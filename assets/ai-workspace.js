@@ -1775,7 +1775,7 @@
           return
         }
         if (errEl) errEl.hidden = true
-        const allowVision = root.querySelector('#gp-ai-vision-toggle')?.checked !== false
+        const allowVision = root.querySelector('#gp-ai-vision-toggle')?.checked === true
         btn.disabled = true
         btn.innerHTML = '<span class="gp-ob-btn-spinner" aria-hidden="true"></span>'
         try {
@@ -1797,7 +1797,7 @@
             new Promise(resolve => setTimeout(resolve, 600))
           ])
           const d = await r.json().catch(() => ({}))
-          if (!r.ok) throw new Error(d.error || t.consentErrDefault)
+          if (!r.ok || d.consentValid!==true || d.record?.allowVisionRawImage!==allowVision) throw new Error(d.error || t.consentErrDefault)
           state.consentValid = Boolean(d.consentValid)
           state.requiresReconsent = false
           state.allowVisionRawImage = allowVision

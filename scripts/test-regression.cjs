@@ -172,9 +172,14 @@ test('S3 unavailable authenticator lookup fails closed', async()=>{
 })
 test('S1 protected session at API, RLS and email/password/restore boundaries',()=>{
  const s=source('assets/cloud-account-entry.js')
- for(const [start,end] of [['async verifyEmailCode','async finishEmailLogin'],['async function attach','const keyId'],['signInWithPassword','async updatePassword']]){
+ for(const [start,end] of [['async verifyEmailCode','async finishEmailLogin'],['async function attach','const keyId'],['async passwordLogin','saveProfile(profile)']]){
   const i=s.indexOf(start)
-  assert.ok(i>=0 && s.slice(i,s.indexOf(end,i)).includes('enforceTotpIfEnabled'))
+  const stop=s.indexOf(end,i)
+  assert.ok(i>=0 && stop>i)
+  const section=s.slice(i,stop)
+  const check=section.indexOf('enforceTotpIfEnabled')
+  assert.ok(check>=0)
+  if(start==='async passwordLogin')assert.ok(section.indexOf('await attach(')>check)
  }
  assert.ok(source('api/_lib/supabase.js').includes('gpaway_session_allowed') && migrations().includes('as restrictive'))
 })

@@ -225,8 +225,8 @@ async function handleAttachments(req, res, auth) {
  * Enforces ownership, non-deleted, and non-expired checks.
  */
 // 读取对话可使用的附件。
-async function loadAttachmentsForChat(auth, attachmentIds = [], tier = 'free') {
-  const validIds = (Array.isArray(attachmentIds) ? attachmentIds : []).filter(id => UUID_RE.test(String(id || ''))).slice(0, 6)
+async function loadAttachmentsForChat(auth, attachmentIds = [], tier = 'free', allowVisionRawImage = false) {
+  const validIds = (Array.isArray(attachmentIds) ? attachmentIds : []).filter(id => typeof id === 'string' && UUID_RE.test(id)).slice(0, 6).map(id => id.toLowerCase())
   if (!validIds.length) return { images: [], files: [], metadata: [] }
   const r = await supabaseRest(
     auth.env,
@@ -234,8 +234,9 @@ async function loadAttachmentsForChat(auth, attachmentIds = [], tier = 'free') {
   )
   if (!r.ok) throw Error('附件读取失败')
   const rows = await r.json()
-  if(rows.length!==validIds.length||rows.some(a=>!ownsAttachment(a,auth.user.id)||
-    (a.kind==='image'?!['plus','pro'].includes(tier):tier!=='pro')))throw Object.assign(Error('附件已过期或无权使用'),{status:403})
+  // 所有附件通过归属、套餐及原图授权检查后才可读取私有对象。
+  if(rows.length!==validIds.length||rows.some(a=>!validIds.includes(a.id)||!ownsAttachment(a,auth.user.id)||
+    (a.kind==='image'?allowVisionRawImage!==true||!['plus','pro'].includes(tier):a.kind!=='file'||tier!=='pro')))throw Object.assign(Error('附件已过期或无权使用'),{status:403})
   const images = []
   const files = []
   const metadata = []

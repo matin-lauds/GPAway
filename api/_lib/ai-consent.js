@@ -66,7 +66,7 @@ async function getConsentStatus(env, userId) {
       consentVersion: row.consent_version,
       status: row.status,
       scopes: row.scopes || {},
-      allowVisionRawImage: row.allow_vision_raw_image !== false,
+      allowVisionRawImage: consentValid && row.allow_vision_raw_image === true,
       authorizedProviders: row.authorized_providers || ['scnet', 'deepseek'],
       grantedAt: row.granted_at,
       withdrawnAt: row.withdrawn_at,
@@ -101,6 +101,16 @@ async function assertAiConsent(auth) {
   return { ok: true, consent: state.record }
 }
 
+// 写入后只认数据库实际返回的本人记录，避免权限或并发变化时误报成功。
+async function consentSaved(response, userId, status, allowVisionRawImage) {
+  if (!response.ok) return false
+  const rows = await response.json().catch(() => null)
+  if (!Array.isArray(rows) || rows.length !== 1) return false
+  const row = rows[0]
+  return row?.user_id === userId && row.status === status &&
+    row.consent_version === CURRENT_AI_CONSENT_VERSION && row.allow_vision_raw_image === allowVisionRawImage
+}
+
 // 处理授权和撤回。
 async function handleConsent(req, res, auth) {
   res.setHeader('Cache-Control', 'private, no-store')
@@ -118,7 +128,11 @@ async function handleConsent(req, res, auth) {
   const nowIso = new Date().toISOString()
 
   if (op === 'grant') {
-    const { accepted, version, allowVisionRawImage = true, scopes } = req.body || {}
+    const { accepted, version, allowVisionRawImage = false, scopes } = req.body || {}
+    if (typeof allowVisionRawImage !== 'boolean' ||
+        (allowVisionRawImage && (scopes?.original_media_upload === false || scopes?.vision_raw_image === false))) {
+      return res.status(400).json({ error: '请确认原图分析授权选项。' })
+    }
     if (accepted !== true) {
       return res.status(400).json({ error: '请先勾选明确同意选项。' })
     }
@@ -132,8 +146,8 @@ async function handleConsent(req, res, auth) {
       third_party_providers: true,
       data_transfer_accepted: true,
       disclaimer_accepted: true,
-      original_media_upload: Boolean(allowVisionRawImage),
-      vision_raw_image: Boolean(allowVisionRawImage),
+      original_media_upload: allowVisionRawImage,
+      vision_raw_image: allowVisionRawImage,
       ...(scopes && typeof scopes === 'object' ? { web_search_opt_in: Boolean(scopes.web_search_opt_in) } : {})
     }
     if (scopes && typeof scopes === 'object') {
@@ -152,14 +166,14 @@ async function handleConsent(req, res, auth) {
         consent_version: CURRENT_AI_CONSENT_VERSION,
         status: 'granted',
         scopes: cleanScopes,
-        allow_vision_raw_image: Boolean(allowVisionRawImage),
+        allow_vision_raw_image: allowVisionRawImage,
         authorized_providers: ['scnet', 'deepseek'],
         granted_at: nowIso,
         withdrawn_at: null,
         updated_at: nowIso
       }
     })
-    if (!upRes.ok) return res.status(503).json({ error: '无法保存授权记录，请重试。' })
+    if (!await consentSaved(upRes, auth.user.id, 'granted', allowVisionRawImage)) return res.status(503).json({ error: '无法保存授权记录，请重试。' })
     await supabaseRest(auth.env, '/rest/v1/gpaway_ai_consent_audit', {
       method: 'POST',
       body: {
@@ -175,7 +189,7 @@ async function handleConsent(req, res, auth) {
       userId: auth.user.id,
       category: 'ai',
       action: auditAction === 'reconfirm' ? 'ai_consent_reconfirm' : 'ai_consent_grant',
-      detail: { allowVisionRawImage: Boolean(allowVisionRawImage) },
+      detail: { allowVisionRawImage },
       createdAt: nowIso
     }).catch(() => {})
     if (auth.user?.email) {
@@ -202,11 +216,12 @@ async function handleConsent(req, res, auth) {
         user_id: auth.user.id,
         consent_version: CURRENT_AI_CONSENT_VERSION,
         status: 'withdrawn',
+        allow_vision_raw_image: false,
         withdrawn_at: nowIso,
         updated_at: nowIso
       }
     })
-    if (!upRes.ok) return res.status(503).json({ error: '撤回授权失败，请重试。' })
+    if (!await consentSaved(upRes, auth.user.id, 'withdrawn', false)) return res.status(503).json({ error: '撤回授权失败，请重试。' })
     await supabaseRest(auth.env, '/rest/v1/gpaway_ai_consent_audit', {
       method: 'POST',
       body: {
@@ -241,14 +256,16 @@ async function handleConsent(req, res, auth) {
   }
 
   if (op === 'update-privacy') {
+    const allowVisionRawImage = req.body?.allowVisionRawImage
+    if (typeof allowVisionRawImage !== 'boolean') return res.status(400).json({ error: '请确认原图分析授权选项。' })
     const cur = await getConsentStatus(auth.env, auth.user.id)
     if (!cur.consentValid) return res.status(403).json({ error: '尚未启用 Lauds 授权。' })
-    const allowVisionRawImage = Boolean(req.body?.allowVisionRawImage)
-    const nextScopes = { ...(cur.record?.scopes || {}), vision_raw_image: allowVisionRawImage }
-    await supabaseRest(auth.env, `/rest/v1/gpaway_ai_consents?user_id=eq.${encodeURIComponent(auth.user.id)}`, {
-      method: 'PATCH',
+    const nextScopes = { ...(cur.record?.scopes || {}), original_media_upload: allowVisionRawImage, vision_raw_image: allowVisionRawImage }
+    const upRes = await supabaseRest(auth.env, `/rest/v1/gpaway_ai_consents?user_id=eq.${encodeURIComponent(auth.user.id)}&status=eq.granted&consent_version=eq.${encodeURIComponent(CURRENT_AI_CONSENT_VERSION)}`, {
+      method: 'PATCH', headers: { Prefer: 'return=representation' },
       body: { allow_vision_raw_image: allowVisionRawImage, scopes: nextScopes, updated_at: nowIso }
     })
+    if (!await consentSaved(upRes, auth.user.id, 'granted', allowVisionRawImage)) return res.status(503).json({ error: '无法保存隐私设置，请重试。' })
     await require('./account-activity').recordAccountActivity(auth.env, req, {
       userId: auth.user.id,
       category: 'ai',

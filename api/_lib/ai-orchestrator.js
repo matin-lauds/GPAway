@@ -209,9 +209,9 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
     }
 
     // Load user-owned attachments (images + parsed files)
-    const att = await loadAttachmentsForChat(auth, attachmentIds, tier)
+    const allowRawImage = consentCheck.consent?.allowVisionRawImage === true
+    const att = await loadAttachmentsForChat(auth, attachmentIds, tier, allowRawImage)
     const hasImages = att.images.length > 0
-    const allowRawImage = consentCheck.consent?.allowVisionRawImage !== false
     if (hasImages && !allowRawImage) {
       throw Object.assign(new Error('你当前在隐私设置中关闭了「将原图交给支持视觉的模型」。如需分析图片，请在隐私设置或重新授权时开启。'), { status: 403 })
     }
@@ -489,7 +489,7 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
   } catch (err) {
     const consumed=Math.max(totalUsage.total_tokens,totalUsage.prompt_tokens+totalUsage.completion_tokens)
     if(!settling)await (consumed ? quota('finish',finalModel?.includes('pro')?'pro':'flash',consumed) : quota('cancel')).catch(()=>{})
-    if(err?.code==='quota'||err?.status===402)return degraded(slot.meter)
+    if(err?.code==='quota')return degraded(slot.meter)
     const msg=err?.name==='AbortError'?'已停止生成':err?.status===403?'请检查当前账号的授权、权限及附件。':err?.status===404?'会话不存在或已过期。':'暂时无法完成分析，请稍后重试。'
     sseWrite(res,'error',{error:msg,status:[400,403,404,409].includes(err?.status)?err.status:503})
     res.end()

@@ -1,5 +1,6 @@
 'use strict'
 const { randomUUID } = require('node:crypto')
+const { estimateInput } = require('./ai-guard')
 const { getModelRegistry, resolveCredentials, findFallbackModel } = require('./ai-models')
 const { assertSafeOutboundUrl } = require('./ai-crypto')
 const {
@@ -10,12 +11,31 @@ const {
   getFxRateCnyPerUsd
 } = require('./ai-budget')
 
-/**
- * Strip any internal <think>...</think> reasoning blocks so they are never shown to students.
- */
+// 推理标记可能跨越多个事件。每次只暂存未完成的标记，不缓存推理文本。
+function thinkingFilter() {
+  let pending = '', depth = 0
+  // 只交付标记外的正文，未闭合的推理块在流结束时直接丢弃。
+  return function visible(text, final = false) {
+    const source = pending + text
+    pending = ''
+    let start = 0, output = ''
+    for (const match of source.matchAll(/<(\/?)think>/gi)) {
+      if (!depth) output += source.slice(start, match.index)
+      depth = match[1] ? Math.max(0, depth - 1) : depth + 1
+      start = match.index + match[0].length
+    }
+    const last = source.lastIndexOf('<')
+    if (!final && last >= start && source.length - last < 8) {
+      const tag = source.slice(last).toLowerCase()
+      if ('<think>'.startsWith(tag) || '</think>'.startsWith(tag)) pending = source.slice(last)
+    }
+    return depth ? output : output + source.slice(start, source.length - pending.length)
+  }
+}
+
 // 移除推理标记。
 function stripThinkingTags(text) {
-  return String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
+  return thinkingFilter()(String(text || ''), true).trim()
 }
 
 /**
@@ -62,7 +82,14 @@ async function parseSseCompletionStream(res, { onDelta, signal }) {
   let usage = null
   let finishReason = null
   const toolCallsMap = new Map()
-  let inThink = false
+  const visible = thinkingFilter()
+  // 流式回调和最终响应共享相同的过滤结果。
+  function emit(text, final = false) {
+    const piece = visible(text, final)
+    if (!piece) return
+    content += piece
+    if (onDelta) onDelta(piece)
+  }
 
   while (true) {
     if (signal?.aborted) {
@@ -70,8 +97,7 @@ async function parseSseCompletionStream(res, { onDelta, signal }) {
       throw Object.assign(new Error('generation_aborted'), { name: 'AbortError' })
     }
     const { value, done } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
+    buffer += done ? decoder.decode() + '\n' : decoder.decode(value, { stream: true })
     const lines = buffer.split(/\r?\n/)
     buffer = lines.pop() || ''
     for (const rawLine of lines) {
@@ -88,19 +114,7 @@ async function parseSseCompletionStream(res, { onDelta, signal }) {
       if (choice.finish_reason) finishReason = choice.finish_reason
       const delta = choice.delta || {}
       // NEVER forward delta.reasoning_content to the client!
-      if (typeof delta.content === 'string' && delta.content) {
-        let piece = delta.content
-        if (piece.includes('<think>')) { inThink = true; piece = piece.split('<think>')[0] }
-        if (inThink) {
-          if (piece.includes('</think>')) { inThink = false; piece = piece.split('</think>').slice(1).join('') }
-          else if (delta.content.includes('</think>')) { inThink = false; piece = delta.content.split('</think>').slice(1).join('') }
-          else piece = ''
-        }
-        if (piece) {
-          content += piece
-          if (onDelta) onDelta(piece)
-        }
-      }
+      if (typeof delta.content === 'string' && delta.content) emit(delta.content)
       if (Array.isArray(delta.tool_calls)) {
         for (const tc of delta.tool_calls) {
           const idx = tc.index ?? 0
@@ -112,9 +126,11 @@ async function parseSseCompletionStream(res, { onDelta, signal }) {
         }
       }
     }
+    if (done) break
   }
+  emit('', true)
   return {
-    content: stripThinkingTags(content),
+    content,
     toolCalls: [...toolCallsMap.values()],
     usage,
     finishReason,
@@ -202,8 +218,14 @@ async function invokeChatModel(env, {
         userId,
         admin
       })
-      if (!reservation.allowed) {
-        throw Object.assign(new Error(reservation.reason || 'budget_limit_reached'), { status: 402, canFallback: true, reason: reservation.reason })
+      if (reservation?.allowed !== true || reservation.reason === 'no_db_env') {
+        // 只有明确的额度耗尽才能降级，预算校验失败时禁止向任何供应商发送内容。
+        const reason = reservation?.reason
+        if (reservation?.allowed === false && ['budget_limit_reached','voucher_exhausted'].includes(reason)) {
+          throw Object.assign(Error('quota'), { status: 402, code: 'quota', canFallback: true, reason })
+        }
+        const canFallback = reservation?.allowed === false && ['provider_disabled','voucher_expired'].includes(reason)
+        throw Object.assign(Error('budget_unavailable'), { status: 503, canFallback, reason })
       }
     }
 
@@ -297,8 +319,8 @@ async function invokeChatModel(env, {
       if(reservation)await releaseScnetBudget(env,attemptRequestId).catch(()=>{})
       throw Object.assign(Error('filtered'),{isRisk:true,status:400})
     }
-    const usage = result.usage || {
-      prompt_tokens: Math.ceil(JSON.stringify(messages).length / 3),
+    const usage = result.usage?.total_tokens > 0 ? result.usage : {
+      prompt_tokens: estimateInput(messages, body.tools || null, true),
       completion_tokens: Math.ceil((result.content || '').length / 3),
       reasoning_tokens: 0,
       prompt_cache_hit_tokens: 0,
@@ -358,6 +380,7 @@ async function invokeChatModel(env, {
   const backup=alternatives.find(m=>m.provider==='scnet'&&m.family==='DeepSeek')
   const candidates=[...new Set([selected,exact,...siblings.slice(0,2),official,backup].filter(Boolean))]
   let firstError
+  let onlyQuota = true
   for(const candidate of candidates){
     if(signal?.aborted)throw Object.assign(Error('generation_aborted'),{name:'AbortError'})
     if(firstError){
@@ -369,9 +392,11 @@ async function invokeChatModel(env, {
       return await attemptCall(candidate,firstError?randomUUID():requestId)
     }catch(err){
       if(err.name==='AbortError'||err.isRisk||!err.canFallback)throw err
+      if(err.code!=='quota')onlyQuota=false
       firstError??=err
     }
   }
+  if(onlyQuota && firstError?.code==='quota')throw firstError
   throw Object.assign(Error('当前没有可用的兼容模型，请稍后重试。'),{status:503,code:'models_unavailable'})
 }
 

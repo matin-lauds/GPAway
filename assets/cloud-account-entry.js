@@ -25,18 +25,18 @@ function isGpawayDomain() {
 /** 清除主域与子域共享的指定 Cookie。 */
 let ticketQueue = Promise.resolve();
 // 将票据加入队列。
-function queueTicket(ticket, accessToken) {
+function queueTicket(ticket, accessToken, forgetOAuth=false) {
   ticketQueue = ticketQueue.then(async () => {
     const headers = {'Content-Type':'application/json'};
     if (accessToken) headers.Authorization = 'Bearer '+accessToken;
-    const result = await fetch('/api/account-status',{method:'POST',headers,body:JSON.stringify({ticket}),keepalive:true,signal:AbortSignal.timeout(8000)});
+    const result = await fetch('/api/account-status',{method:'POST',headers,body:JSON.stringify({ticket,forgetOAuth}),keepalive:true,signal:AbortSignal.timeout(8000)});
     return result.ok;
   }).catch(()=>false);
   return ticketQueue;
 }
 // 清除共享凭据。
-function clearSharedCookie(name) {
-  const cleared = name==='gpaway_at' ? queueTicket('clear') : undefined;
+function clearSharedCookie(name, forgetOAuth=false) {
+  const cleared = name==='gpaway_at' ? queueTicket('clear',undefined,forgetOAuth) : undefined;
   const domainAttr = isGpawayDomain() ? '; Domain=.gpaway.cn' : '';
   const secureAttr = location.protocol === 'https:' ? '; Secure' : '';
   document.cookie = `${name}=; Path=/${domainAttr}${secureAttr}; SameSite=Lax; Max-Age=0`;
@@ -322,6 +322,7 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
   const local = localStorage.getItem(storageKey);
   const synced = localStorage.getItem(syncKey);
   const cloud = await (statePromise || readState(user.id));
+  if (window.GPAwayAccountErased?.(user.id)) throw Error('当前账号已注销。');
   const remote = cloud ? JSON.stringify(cloud.state) : null;
   const dirty = local !== null && local !== synced;
   let equivalent = false;
@@ -404,12 +405,8 @@ async function readGoogleCallback() {
     url.searchParams.delete(key);
   }
   history.replaceState(history.state, '', url);
-  const local=sessionStorage.getItem(googleRequestKey);
-  const saved = local || await window.gpawayOAuthState('gpaway_oauth_req',state).catch(()=>null);
-  sessionStorage.removeItem(googleRequestKey);
+  const request=await window.gpawayTakeOAuthState('gpaway_oauth_req',state,googleRequestKey);
   clearSharedCookie('gpaway_oauth_req');
-  let request = null;
-  try { request = saved ? JSON.parse(saved) : null; } catch {}
   const rawReturn = request?.returnTo || '';
   const returnTo = isAllowedReturnTarget(rawReturn) ? rawReturn : '';
   if (oauthError || request?.state !== state || !code || !Number.isFinite(request.startedAt) || Math.abs(Date.now() - request.startedAt)>600_000) {
@@ -948,7 +945,8 @@ async function initialize() {
         if (!confirm('仍有未同步的数据。继续退出会清除本机记录，请先备份。确定退出？')) throw Error('Cancelled');
       }
       window.__gpawayClearUserTotpCache?.();
-      await clearSharedCookie('gpaway_at');
+      await clearSharedCookie('gpaway_at',true);
+      try { sessionStorage.removeItem(googleRequestKey); } catch {}
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw error;
       if (account) clearLocalAccount(account);
@@ -967,11 +965,11 @@ async function initialize() {
   }
   // 其他标签页注销当前账号后，停止排队的同步任务并清空内存身份。
   window.addEventListener('gpaway:erased',event=>{
+    if (event.detail===pendingUser?.id) pendingUser=undefined;
     if (event.detail!==active?.id) return;
     clearTimeout(pushTimer);
     active=undefined;
-    pendingUser=undefined;
-    window.__gpawayClearUserTotpCache?.();
+    window.__gpawayClearUserTotpCache?.(event.detail);
   });
   window.addEventListener('online', queueSave);
 

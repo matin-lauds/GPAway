@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="dark">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-9TaaoMU7XIdH03gtdEBbZv+hL1CDdGE58adI6uBIPNc=' 'sha256-oOCVBPjLF4cSSRUBEOQO9SZLs3sQj7XgdXmoDlZTKLQ='; script-src-attr 'none'"><script src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-9TaaoMU7XIdH03gtdEBbZv+hL1CDdGE58adI6uBIPNc=' 'sha256-22n31cDiLOqL6gvyZYZ4FVW2EOC13LvTrQ4NamQBJSw='; script-src-attr 'none'"><script src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
   <script src="/assets/i18n-zh-hant.js?v=6117431a468e"></script>
   <script defer src="/assets/action-feedback.js?v=ebe286d2e20c"></script>
   <meta charset="utf-8">
@@ -15,10 +15,10 @@
   <link rel="stylesheet" href="/assets/public-terms.css?v=c90127a45e5f">
   <link rel="stylesheet" href="/assets/subpages.css?v=ba21524ab478">
   <script src="/assets/auth-sketch.js?v=64a2e84f24cf" defer></script>
-  <script src="/assets/oauth-request.js?v=8164cb0bd60c" defer></script>
-  <script src="/assets/subpage-auth.js?v=5b28ae3edb96" defer></script>
-  <script src="/assets/account-cleanup.js?v=5a4eb1b4b757" defer></script>
-  <script src="/assets/user-totp.js?v=05732191f4d4" defer></script>
+  <script src="/assets/oauth-request.js?v=2c00be4b299d" defer></script>
+  <script src="/assets/subpage-auth.js?v=d23662bdcb68" defer></script>
+  <script src="/assets/account-cleanup.js?v=fcee32761d4a" defer></script>
+  <script src="/assets/user-totp.js?v=fd746cc6d6f1" defer></script>
   <link rel="stylesheet" href="/assets/privacy-portal.css?v=26d71db11ee6">
   <link rel="preconnect" href="https://fonts.loli.net" crossorigin>
   <link rel="preconnect" href="https://gstatic.loli.net" crossorigin>
@@ -1881,13 +1881,15 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         const visionWrap = document.getElementById('ai-consent-vision-wrap');
         const visionCheck = document.getElementById('ai-consent-vision-check');
         const withdrawBtn = document.getElementById('btn-ai-withdraw');
-        if (!statusEl) return;
+        const owner=currentUser?.id;
+        if (!statusEl || !owner) return;
         try {
           const res = await portalFetch('/api/account-status?action=ai-consent', {
             credentials: 'include',
             headers: currentUser?.id ? { 'X-GPAway-Account': currentUser.id } : undefined
           });
           const data = await res.json().catch(() => ({}));
+          if(currentUser?.id!==owner)return;
           if (!res.ok) throw new Error(data.error || '无法读取授权状态');
           if (data.consentValid) {
             statusEl.textContent = '已启用';
@@ -1899,7 +1901,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
             }
             divider.hidden = false;
             visionWrap.hidden = false;
-            visionCheck.checked = data.record?.allowVisionRawImage !== false;
+            visionCheck.checked = data.record?.allowVisionRawImage === true;
             withdrawBtn.hidden = false;
           } else if (data.record?.status === 'withdrawn') {
             statusEl.textContent = '已撤回';
@@ -1918,15 +1920,27 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           statusEl.textContent = err.message || '读取失败';
         }
       }
+      // 仅在后台确认本账号的偏好已保存后提示成功，失败则恢复并重读。
       document.getElementById('ai-consent-vision-check')?.addEventListener('change', async e => {
+        const field=e.target, requested=field.checked, owner=currentUser?.id;
+        if(!owner){field.checked=!requested;return}
+        field.disabled=true;
         try {
-          await portalFetch('/api/account-status?action=ai-consent', {
+          const res=await portalFetch('/api/account-status?action=ai-consent', {
             method: 'POST', credentials: 'include',
-            headers: { 'Content-Type': 'application/json', ...(currentUser?.id ? { 'X-GPAway-Account': currentUser.id } : {}) },
-            body: JSON.stringify({ op: 'update-privacy', allowVisionRawImage: e.target.checked })
+            headers: { 'Content-Type': 'application/json', 'X-GPAway-Account':owner },
+            body: JSON.stringify({ op: 'update-privacy', allowVisionRawImage: requested })
           });
+          const data=await res.json();
+          if(currentUser?.id!==owner)return;
+          if(!res.ok || data?.consentValid!==true || data.record?.allowVisionRawImage!==requested)throw Error();
           showAlert(null, 'success', '已更新图片与文件识别偏好。');
-        } catch { showAlert(null, 'error', '更新失败，请重试。'); }
+        } catch {
+          if(currentUser?.id!==owner)return;
+          field.checked=!requested;
+          showAlert(null, 'error', '更新失败，请重试。');
+          await loadAiConsentPortal();
+        } finally { field.disabled=false; }
       });
       const confirmDlg = document.getElementById('privacy-confirm-dialog');
       const confirmCancel = document.getElementById('privacy-confirm-cancel');
@@ -2072,7 +2086,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           const erased=currentUser?.id;
           passwordToken='';
           try {
-            window.GPAwayEraseAccount(erased,[localStorage,sessionStorage]);
+            window.GPAwayEraseAccount(erased);
             void window.GPAwayEraseCaches(erased).catch(()=>{});
           } catch {}
           const cleanup=document.createElement('iframe');
@@ -2150,11 +2164,9 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         let next='/portal/export';
         let oauthMethod='microsoft';
         try {
-          const saved=sessionStorage.getItem('portal.pkce')||await window.gpawayOAuthState('gpaway_portal_pkce',callback.get('state'));
-          const pending=JSON.parse(saved||'null');
+          const pending=await window.gpawayTakeOAuthState('gpaway_portal_pkce',callback.get('state'),'portal.pkce');
           document.cookie='gpaway_portal_pkce=; Domain=.gpaway.cn; Path=/; Secure; SameSite=Lax; Max-Age=0';
           if(!pending || pending.state!==callback.get('state') || !Number.isFinite(pending.time) || Math.abs(Date.now()-pending.time)>600000) throw Error();
-          sessionStorage.removeItem('portal.pkce');
           if(/^\/portal\/(export|delete|history|account-log|authenticator|passkeys|ai)$/.test(pending.next))next=pending.next;
           const code=callback.get('code');
           if(!code)throw Error();

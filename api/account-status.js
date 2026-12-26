@@ -159,6 +159,8 @@ async function routeAccount(request, response) {
   const ticket = request.method === 'POST' && request.body?.ticket
   if (ticket === 'clear' && request.headers.origin === 'https://' + request.headers.host) {
     response.setHeader('Set-Cookie',[
+      // 主动退出清除当前站点的备用 OAuth 凭据，会话恢复时的票据刷新不干扰其他标签页。
+      ...(request.body?.forgetOAuth===true?['__Host-gpaway_oauth_req','__Host-gpaway_portal_pkce'].map(name=>name+'=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'):[]),
       ...['__Host-gpaway','__Host-gpaway-privacy','__Host-gpaway-google'].map(name=>name+'=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'),
       ...['gpaway_google_at','gpaway_privacy_verified','gpaway_sso'].map(name=>name+'=; Path=/; Domain=.gpaway.cn; HttpOnly; Secure; SameSite=Lax; Max-Age=0')
     ])

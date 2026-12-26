@@ -774,8 +774,9 @@
   };
 
   // 清除用户验证缓存。
-  window.__gpawayClearUserTotpCache = function clearUserTotpCache() {
-    try { sessionStorage.removeItem(CACHE_KEY); } catch {}
+  window.__gpawayClearUserTotpCache = function clearUserTotpCache(erasedId) {
+    // 注销按回执所属账号清理持久化缓存，普通退出仍清除当前会话。
+    try { if(!erasedId) sessionStorage.removeItem(CACHE_KEY); } catch {}
     totpState = { enabled: false, count: 0, hasPasskey: false, passkeyEnabled: false, passkeyCount: 0 };
   };
 

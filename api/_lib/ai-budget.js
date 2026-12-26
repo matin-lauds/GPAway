@@ -176,7 +176,7 @@ async function reserveScnetBudget(env, { requestId = randomUUID(), taskType = 's
     }
   })
   if (!res.ok) {
-    // Fail-closed for budget safety -> triggers DeepSeek fallback
+    // 预算状态无法确认，当前请求不继续发送模型内容。
     return { allowed: false, reason: 'budget_check_unavailable', requestId, fx, limitUsd }
   }
   const data = await res.json()

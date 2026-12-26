@@ -140,10 +140,16 @@ module.exports = async function deleteAccountHandler(request, response) {
     if (step === 'send-code') {
       const existingRes = await supabaseRest(
         env,
-        `/rest/v1/gpaway_deletion_codes?user_id=eq.${encodeURIComponent(user.id)}&limit=1`
+        `/rest/v1/gpaway_deletion_codes?user_id=eq.${encodeURIComponent(user.id)}&select=issued_at,window_start,sent_count&limit=1`
       );
-      const existing = existingRes.ok ? (await existingRes.json())?.[0] : null;
-      if (existing) {
+      if (!existingRes.ok) throw Error('Rate check unavailable');
+      const rows = await existingRes.json();
+      if (!Array.isArray(rows) || rows.length>1) throw Error('Invalid rate response');
+      const [existing] = rows;
+      if (rows.length) {
+        if (!Number.isFinite(Date.parse(existing?.issued_at)) ||
+            !Number.isFinite(Date.parse(existing?.window_start)) ||
+            !Number.isSafeInteger(existing?.sent_count) || existing.sent_count<1) throw Error('Invalid rate record');
         const lastIssued = new Date(existing.issued_at).getTime();
         if (now - lastIssued < 60_000) {
           return response.status(429).json({ error: '验证码发送过于频繁，请 60 秒后重试。' });
@@ -158,11 +164,14 @@ module.exports = async function deleteAccountHandler(request, response) {
       const digest = hashDeleteCode(secret, user.id, user.email, token);
       const withinHour = existing && (now - new Date(existing.window_start).getTime()) < 3600_000;
 
-      const upsertRes = await supabaseRest(env, '/rest/v1/gpaway_deletion_codes', {
-        method: 'POST',
-        headers: { Prefer: 'resolution=merge-duplicates' },
+      // 首次签发由用户主键裁决，重发只更新刚读取的版本，只有成功写入者可以寄信。
+      const table='/rest/v1/gpaway_deletion_codes?select=user_id';
+      const filter=existing ? '&user_id=eq.'+encodeURIComponent(user.id)+'&issued_at=eq.'+encodeURIComponent(existing.issued_at) : '';
+      const upsertRes = await supabaseRest(env,table+filter, {
+        method: existing ? 'PATCH' : 'POST',
+        headers: { Prefer: existing ? 'return=representation' : 'resolution=ignore-duplicates,return=representation' },
         body: {
-          user_id: user.id,
+          ...(existing ? {} : {user_id:user.id}),
           email: user.email,
           digest,
           issued_at: new Date(now).toISOString(),
@@ -173,6 +182,11 @@ module.exports = async function deleteAccountHandler(request, response) {
         }
       });
       if (!upsertRes.ok) throw new Error('Code persistence failed');
+      const issued=await upsertRes.json();
+      if (Array.isArray(issued) && issued.length===0)
+        return response.status(429).json({error:'验证码发送过于频繁，请 60 秒后重试。'});
+      if (!Array.isArray(issued) || issued.length!==1 || issued[0]?.user_id!==user.id)
+        throw Error('Code persistence not confirmed');
 
       await sendRawTransactionalEmail({
         to: user.email,

@@ -45,7 +45,7 @@
       const response = await fetch('/api/account-status', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ ticket }),
+        body: JSON.stringify({ ticket, forgetOAuth:ticket==='clear' }),
         keepalive: true,
         signal: AbortSignal.timeout(8000)
       });
@@ -66,7 +66,7 @@
     document.cookie = `gpaway_at=; Path=/${domain}${secure}; SameSite=Lax; Max-Age=0`;
     document.cookie = `gpaway_google_at=; Path=/${domain}${secure}; SameSite=Lax; Max-Age=0`;
     document.cookie = `gpaway_portal_pkce=; Path=/${domain}${secure}; SameSite=Lax; Max-Age=0`;
-    try { sessionStorage.removeItem('gpaway_tab_alive'); } catch {}
+    try { sessionStorage.removeItem('gpaway_tab_alive'); sessionStorage.removeItem('portal.pkce'); } catch {}
   }
 
   // 退出登录。

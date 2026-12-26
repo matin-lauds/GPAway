@@ -57,6 +57,6 @@ function oauthState(req,res){
   const value=raw&&ticket.open(raw,host+'/'+state,key)
   if(!value)return res.status(404).end()
   res.setHeader('Set-Cookie',prefix+'='+cookie+'0')
-  return res.json({payload:value})
+  return res.json(req.body.discard===true?{ok:true}:{payload:value})
 }
 module.exports={auditAdmin,reserveAuth,oauthState}

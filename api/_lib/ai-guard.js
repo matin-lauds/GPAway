@@ -1,17 +1,24 @@
 'use strict'
 
-// 按 UTF-8 字节保守估计文字输入，为工具格式、视觉块和模型封装留出余量。
-function allowedOutput(slot,used,messages,tools,cap){
-  if(slot.unlimited===true)return cap
-  const balance=slot.availableTokens??slot.remaining
-  if(!Number.isSafeInteger(balance)||balance<0||!Number.isSafeInteger(used)||used<0)return 0
+// 预留和缺失用量时按同一视觉块估算，避免把图片编码长度计作文本。
+function estimateInput(messages,tools,forSettlement=false){
   let images=0
   const payload=JSON.stringify({messages,tools},(key,value)=>{
     if(key!=='image_url')return value
     images++
     return null
   })
-  return Math.max(0,Math.min(cap,balance-used-Buffer.byteLength(payload)-images*8192-512))
+  // 纯文本无用量回报时沿用既有估算规则。
+  if(forSettlement&&!images)return Math.ceil(JSON.stringify(messages).length/3)
+  return Buffer.byteLength(payload)+images*8192
+}
+
+// 为工具格式、视觉块和模型封装留出余量。
+function allowedOutput(slot,used,messages,tools,cap){
+  if(slot.unlimited===true)return cap
+  const balance=slot.availableTokens??slot.remaining
+  if(!Number.isSafeInteger(balance)||balance<0||!Number.isSafeInteger(used)||used<0)return 0
+  return Math.max(0,Math.min(cap,balance-used-estimateInput(messages,tools)-512))
 }
 
 // 只返回本地说明，不调用付费模型或改变订阅权益。
@@ -59,4 +66,4 @@ function guardStream(system,write){
   }
   return {push,finish:()=>push('',true)}
 }
-module.exports={allowedOutput,limitedAnswer,guardStream}
+module.exports={estimateInput,allowedOutput,limitedAnswer,guardStream}
