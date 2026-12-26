@@ -136,6 +136,25 @@ test('PDF import reads a synthetic single-page document',async()=>{
   assert.match(result.rawText,/GPAway synthetic QA/)
 })
 
+// 新旧路径均需同时匹配账号和附件，新文件名、目录和签名域名不得由请求方替换。
+test('private attachment paths accept exact legacy names and canonical IDs for the same owner',()=>{
+  const {ownsAttachment,signedPathMatches}=require('../api/_lib/attachment-path')
+  const id=require('node:crypto').randomUUID()
+  const base=owner+'/'+id
+  const url='https://example.invalid'
+  const row={id,user_id:owner,file_name:'课程 简表.pdf',storage_path:base}
+  assert.equal(ownsAttachment(row,owner),true)
+  row.storage_path+='-'+row.file_name
+  const target=new URL('/storage/v1/object/sign/gpaway-ai-attachments/'+row.storage_path,url)
+  assert.equal(ownsAttachment(row,owner),true)
+  assert.equal(signedPathMatches(target,url,row,owner),true)
+  assert.equal(signedPathMatches(target,'https://another.invalid',row,owner),false)
+  assert.equal(ownsAttachment(row,id),false)
+  for(const suffix of ['-unrelated.pdf','/other','-../x','-x%2fy','?q=1']){
+    assert.equal(ownsAttachment({...row,storage_path:base+suffix},owner),false)
+  }
+})
+
 // 确认构建产物里的实际脚本与每一页的摘要一致。
 test('every published HTML page has hashes for its inline scripts',()=>{
   for(const name of ['index','welcome','privacy','admin','appeal','suspended','terms']){

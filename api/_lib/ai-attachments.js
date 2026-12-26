@@ -1,4 +1,5 @@
 'use strict'
+const { ownsAttachment, signedPathMatches } = require('./attachment-path')
 const { randomUUID } = require('node:crypto')
 const { supabaseRest } = require('./supabase')
 const { assertAiConsent } = require('./ai-consent')
@@ -89,7 +90,7 @@ async function handleAttachments(req, res, auth) {
     )
     const [att] = r.ok ? await r.json() : []
     if (!att) return res.status(404).json({ error: '附件不存在或已删除。' })
-    if(att.storage_path!==uid+'/'+att.id)return res.status(404).json({error:'附件不存在'})
+    if(!ownsAttachment(att,uid))return res.status(404).json({error:'附件不存在'})
     const expiresIn=att.expires_at?Math.min(300,Math.floor((Date.parse(att.expires_at)-Date.now())/1000)):300
     if(!(expiresIn>0))return res.status(410).json({error:'附件已过期'})
     const signRes = await fetch(new URL(`/storage/v1/object/sign/gpaway-ai-attachments/${att.storage_path}`, auth.env.url), {
@@ -102,7 +103,7 @@ async function handleAttachments(req, res, auth) {
     const signed = await signRes.json()
     const signedPath = signed.signedURL || signed.signedUrl || ''
     const target=new URL(signedPath.startsWith('http')?signedPath:'/storage/v1'+signedPath,auth.env.url)
-    if(target.origin!==new URL(auth.env.url).origin||target.pathname!=='/storage/v1/object/sign/gpaway-ai-attachments/'+att.storage_path)
+    if(!signedPathMatches(target,auth.env.url,att,uid))
       return res.status(503).json({error:'附件链接无效。'})
     if(att.kind==='file')target.searchParams.set('download',att.file_name)
     const url=target.href
@@ -233,7 +234,7 @@ async function loadAttachmentsForChat(auth, attachmentIds = [], tier = 'free') {
   )
   if (!r.ok) throw Error('附件读取失败')
   const rows = await r.json()
-  if(rows.length!==validIds.length||rows.some(a=>a.storage_path!==auth.user.id+'/'+a.id||
+  if(rows.length!==validIds.length||rows.some(a=>!ownsAttachment(a,auth.user.id)||
     (a.kind==='image'?!['plus','pro'].includes(tier):tier!=='pro')))throw Object.assign(Error('附件已过期或无权使用'),{status:403})
   const images = []
   const files = []

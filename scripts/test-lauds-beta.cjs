@@ -48,7 +48,8 @@ test('privacy export includes AI rows without disclosing paths or foreign rows',
   await assert.rejects(archive({},uid,async()=>Response.json([{user_id:'foreign'}])))
 })
 test('storage failures preserve cleanup metadata for retry and prevent cross-owner deletion',async()=>{
-  const row={id:'fixture',user_id:uid,storage_path:uid+'/fixture'}
+  const id=crypto.randomUUID()
+  const row={id,user_id:uid,storage_path:uid+'/'+id}
   const read=async(_env,_path,opts)=>{assert.equal(opts,undefined);return Response.json([row])}
   await assert.rejects(cleanup(auth.env,uid,read,async()=>({ok:false})),/cleanup failed/)
   row.storage_path='other/fixture'

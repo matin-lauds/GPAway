@@ -1,5 +1,6 @@
 'use strict'
 const {supabaseRest}=require('./supabase')
+const {ownsAttachment}=require('./attachment-path')
 const base='/rest/v1/gpaway_ai_'
 // 按已验证账号分页导出，排除内部存储路径。
 async function archive(env,uid,read=supabaseRest){
@@ -28,7 +29,7 @@ async function cleanup(env,uid=null,read=supabaseRest,remove=fetch){
   const filter=uid?'user_id=eq.'+encodeURIComponent(uid):'or=(deleted_at.not.is.null,expires_at.lte.'+cutoff+')'
   for(let batch=0;batch<50;batch++){
     const path=base+'attachments?'+filter
-    const r=await read(env,path+'&select=id,user_id,storage_path&limit=100')
+    const r=await read(env,path+'&select=id,user_id,file_name,storage_path&limit=100')
     if(!r.ok)throw Error('Attachment scan failed')
     const rows=await r.json()
     if(!rows.length){
@@ -41,8 +42,7 @@ async function cleanup(env,uid=null,read=supabaseRest,remove=fetch){
       return
     }
     for(const row of rows){
-      const path=row.storage_path
-      if((uid&&uid!==row.user_id)||path!==row.user_id+'/'+row.id||path.split('/').length!==2)
+      if(!ownsAttachment(row,uid||row.user_id))
         throw Error('Unsafe attachment path')
     }
     const del=await remove(new URL('/storage/v1/object/gpaway-ai-attachments',env.url),{
