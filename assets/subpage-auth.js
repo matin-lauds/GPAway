@@ -38,9 +38,10 @@
 
   let ticketQueue = Promise.resolve();
   // 更新登录票据。
-  function updateTicket(ticket, accessToken) {
+  function updateTicket(ticket, accessToken, owner) {
     ticketQueue = ticketQueue.catch(() => {}).then(async () => {
       const headers = { 'Content-Type': 'application/json' };
+      if (owner) headers['X-GPAway-Account'] = owner;
       if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
       const response = await fetch('/api/account-status', {
         method: 'POST',
@@ -59,8 +60,8 @@
   }
 
   // 清除会话Cookie。
-  async function clearSessionCookies() {
-    await updateTicket('clear');
+  async function clearSessionCookies(owner) {
+    await updateTicket('clear', undefined, owner);
     const secure = location.protocol === 'https:' ? '; Secure' : '';
     const domain = isGpawayHost() ? '; Domain=.gpaway.cn' : '';
     document.cookie = `gpaway_at=; Path=/${domain}${secure}; SameSite=Lax; Max-Age=0`;
@@ -70,8 +71,8 @@
   }
 
   // 退出登录。
-  async function logout(redirectUrl) {
-    try { await clearSessionCookies(); }
+  async function logout(redirectUrl, owner) {
+    try { await clearSessionCookies(owner); }
     catch { window.alert('退出未完成，请检查网络后重试。'); return; }
     try {
       for (const store of [localStorage, sessionStorage]) {

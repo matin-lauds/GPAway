@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="light">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-yQI79+C4QCDSatn3IlgOUAZz1veWZEMmOaqFwV9PoSI=' 'sha256-c8qGYUJbJL+T5/KCyhRWSrpeKBM4l5Y73EsX6YoPVWs=' 'sha256-cfsadkGE/IloAUw6vevUbKbi61yWGvVKe0b5elwSMaw=' 'sha256-yGBV99t1TrtgTLAlmJTvSBIpXsAv8D+LZyXIMDYOtfE=' 'sha256-7RlKz5k/Iy1j2meNHq8nTNffqP8XvcN7ZaYyNLKFQjA='; script-src-attr 'unsafe-hashes' 'sha256-8guZlR6emjx8CmiHedjoWzM1GCaa9YexiYeiTmdSQf8='"><script defer src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-yQI79+C4QCDSatn3IlgOUAZz1veWZEMmOaqFwV9PoSI=' 'sha256-c8qGYUJbJL+T5/KCyhRWSrpeKBM4l5Y73EsX6YoPVWs=' 'sha256-cfsadkGE/IloAUw6vevUbKbi61yWGvVKe0b5elwSMaw=' 'sha256-yGBV99t1TrtgTLAlmJTvSBIpXsAv8D+LZyXIMDYOtfE=' 'sha256-K8vtcWKAdMLhSa1U81UO9fz1jIprqrtkArftru1tgdc='; script-src-attr 'unsafe-hashes' 'sha256-8guZlR6emjx8CmiHedjoWzM1GCaa9YexiYeiTmdSQf8='"><script defer src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
   <script defer src="/assets/i18n-zh-hant.js?v=6117431a468e"></script>
   <script defer src="/assets/i18n-catalog-en.js?v=1775eb9e54f8"></script>
   <script defer src="/assets/i18n-legal-en.js?v=fc51412b767a"></script>
@@ -1207,7 +1207,7 @@ html body .tabbar>button[aria-current="page"]{
       <div id="plan-feedback" role="status"></div>
     </div>
   </dialog>
-  <script defer src="/assets/subscription.js?v=83c6b0c90fe1"></script>
+  <script defer src="/assets/subscription.js?v=7863382afd35"></script>
   <dialog id="export-dialog" aria-labelledby="export-title">
     <header class="dialog-head">
       <div><p class="kicker">数据备份</p><h2 id="export-title">导出备份</h2></div>
@@ -1707,7 +1707,7 @@ html body .tabbar>button[aria-current="page"]{
       }
       if (!hasSbSession && localStorage.getItem('gpaway.session.v1')) hasSbSession = true;
     } catch (e) {}
-    if (hasOAuth || hasSbSession) {
+    if (hasOAuth || hasSbSession || location.origin === 'https://gpaway.cn') {
       var overlay = document.getElementById('auth-boot-overlay');
       if (overlay) overlay.hidden = false;
       var label = document.getElementById('auth-boot-label');
@@ -1722,12 +1722,12 @@ html body .tabbar>button[aria-current="page"]{
   <script src="/assets/major-plans.js?v=7f40f8314e12" defer></script>
   <script src="/assets/minor-plans.js?v=6edbd8e4ab8d" defer></script>
   <script src="/assets/guide.js?v=a07e0d472788" defer></script><script src="/assets/core-bundle.js?v=6c6bf8636969" defer></script>
-  <script src="/assets/liquid-glass-auth.js?v=7eeadb6057bd" defer></script>
-  <script src="/assets/compliance-auth-patch.js?v=d4d6de124f8c" defer></script>
+  <script src="/assets/liquid-glass-auth.js?v=6fcf952ce141" defer></script>
+  <script src="/assets/compliance-auth-patch.js?v=2f92bd00bac4" defer></script>
   <script src="/assets/user-totp.js?v=fd746cc6d6f1" defer></script>
   <script src="/assets/oauth-request.js?v=2c00be4b299d" defer></script>
   <script src="/assets/account-cleanup.js?v=80c78a757883" defer></script>
-  <script src="/assets/cloud-account.js?v=99ce5d0ee4ff" defer></script>
+  <script src="/assets/cloud-account.js?v=bc42f5483353" defer></script>
   <script src="/assets/glisse-ui.js?v=c93820d85ec8" defer fetchpriority="low"></script>
   <script defer src="/assets/site-i18n.js?v=de78330f8a75"></script>
 </body>

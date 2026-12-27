@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="dark">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-9TaaoMU7XIdH03gtdEBbZv+hL1CDdGE58adI6uBIPNc=' 'sha256-GyXQ8AaOrOza8AQF6+EAYdw9Ojx3FtkiZYO2YIJecQg='; script-src-attr 'none'"><script src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-9TaaoMU7XIdH03gtdEBbZv+hL1CDdGE58adI6uBIPNc=' 'sha256-7ZnGXad8gfHNjqgu9kShpUlxddqY9Y/1tVc/B/B/tXE='; script-src-attr 'none'"><script src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
   <script src="/assets/i18n-zh-hant.js?v=6117431a468e"></script>
   <script defer src="/assets/action-feedback.js?v=ebe286d2e20c"></script>
   <meta charset="utf-8">
@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="/assets/subpages.css?v=ba21524ab478">
   <script src="/assets/auth-sketch.js?v=64a2e84f24cf" defer></script>
   <script src="/assets/oauth-request.js?v=2c00be4b299d" defer></script>
-  <script src="/assets/subpage-auth.js?v=d23662bdcb68" defer></script>
+  <script src="/assets/subpage-auth.js?v=cbe4458b7714" defer></script>
   <script src="/assets/account-cleanup.js?v=80c78a757883" defer></script>
   <script src="/assets/user-totp.js?v=fd746cc6d6f1" defer></script>
   <link rel="stylesheet" href="/assets/privacy-portal.css?v=26d71db11ee6">
@@ -1012,7 +1012,15 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
             return;
           }
         }
-        if ((entering || justSignedIn) && currentUser && passwordToken) { await window.GPAwaySubpageLogin.setSessionCookie(passwordToken).catch(()=>{}); }
+        if ((entering || justSignedIn) && currentUser && passwordToken) {
+          try {
+            await window.GPAwaySubpageLogin.setSessionCookie(passwordToken);
+            if (sequence !== navigation) return;
+            passwordToken = '';
+          } catch {
+            showAlert(null, 'error', '此页已登录，暂时无法同步到其他页面。');
+          }
+        }
         if(sequence!==navigation) return;
         const user = currentUser;
         if (!user) {
@@ -1978,7 +1986,16 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         return openProtectedView('submit', 'delete', true);
       }));
       document.getElementById('btn-hist-to-submit').addEventListener('click', window.gpAction(() => openProtectedView('submit', 'export', true)));
-      btnNavLogout.addEventListener('click', () => window.GPAwaySubpageLogin.logout('/login'));
+      btnNavLogout.addEventListener('click', () => window.GPAwaySubpageLogin.logout('/login', currentUser?.id));
+      // 从邮件或其他标签页返回时重新确认身份，旧标签页不能沿用退出前的身份。
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden || !currentUser?.id || passwordToken || portalShell.hidden) return;
+        const owner = currentUser.id;
+        portalFetch('/api/account-status', {cache:'no-store', headers:{'X-GPAway-Account':owner}, signal:AbortSignal.timeout(8000)})
+          .then(result => {
+            if (currentUser?.id === owner && [401,403,409].includes(result.status)) location.reload();
+          }).catch(() => {});
+      });
       document.querySelectorAll('[data-req-tab]').forEach(btn => {
         btn.addEventListener('click', () => switchReqTab(btn.dataset.reqTab, true));
       });

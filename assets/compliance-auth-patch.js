@@ -78,8 +78,33 @@
   const appShell = document.getElementById('app-shell');
   if (appShell) {
     let syncingFromPath = false;
-    // 判断是否为授权地址。
-    const isOAuthUrl = () => /[?&](code|state|error)=|access_token=/.test(location.search + location.hash);
+    // 授权参数由对应的登录模块消费，界面切换不能提前清空它们。
+    function isOAuthUrl() {
+      const query = new URLSearchParams(location.search);
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      return ['code', 'state', 'error', 'error_description', 'access_token', 'refresh_token', 'token_hash']
+        .some(key => query.has(key) || fragment.has(key));
+    }
+
+    // 只接受本站实际开放的应用路径和订阅锚点，不保留查询串或完整 URL。
+    function isAppDestination(path) {
+      return typeof path === 'string' && /^\/app(?:\/(?:ai(?:\/[A-Za-z0-9_-]{1,128})?|dashboard|courses(?:\/(?:us(?:\/(?:registered|planned|minor|guide|forecast))?|china(?:\/(?:guide|forecast))?)?)?|settings(?:\/(?:profile|sync|term|rules|backup|privacy))?)?)?(?:#subscription)?$/.test(path);
+    }
+
+    // 随本次授权请求保存入口，手机密码页临时使用 #login 时仍记得订阅入口。
+    window.__gpawayCurrentAppDestination = () => {
+      const subscription = location.hash === '#subscription' ||
+        (location.hash === '#login' && history.state?.gpawaySubscription === true);
+      const path = normalizeAppPath(location.pathname) + (subscription ? '#subscription' : '');
+      return !isOAuthUrl() && isAppDestination(path) ? path : '/app';
+    };
+
+    // 仅在认证完成后还原初始视图，保留回调时已指定的具体页面。
+    window.__gpawayRestoreAppDestination = path => {
+      if (!window.__gpawayActiveAccount?.cloud || !isAppDestination(path) || isOAuthUrl()) return;
+      if (!['/', '/app'].includes(location.pathname) || location.hash === '#subscription') return;
+      history.replaceState(history.state, '', path);
+    };
 
     /** 同步更新浏览器地址栏友好路由路径（不刷新页面）。 */
     function setAppPath(path, push = true) {
@@ -133,7 +158,7 @@
           document.querySelector('[data-page="settings"]')?.click();
           document.querySelector(`[data-settings-open="${sub}"]`)?.click();
         } else {
-          canonical = '/app';
+          canonical = isAppDestination(p) ? p : '/app';
           document.querySelector('[data-page="analysis"]')?.click();
         }
       } finally {

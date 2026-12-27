@@ -100,7 +100,9 @@ function clearSharedCookie(name, forgetOAuth=false) {
 
 // 同步会话凭据。
 function syncSessionCookie(session) {
-  if (!session?.access_token) return clearSharedCookie('gpaway_at');
+  if (!session?.access_token) return false;
+  // 恢复页只消费共享会话，不能反过来延长它或覆盖另一个账号的新登录。
+  if (session.refresh_token === '') return true;
   return queueTicket('issue',session.access_token,false,session.user?.id);
 }
 
@@ -265,9 +267,12 @@ async function enforceTotpIfEnabled(user, session) {
     needTotp = info.enabled && info.verified !== true;
   } catch {
     if (window.GPAwayAccountErased?.(user?.id)) return false;
-    await client.auth.signOut({ scope: 'local' }).catch(() => {});
+    // 只读恢复页遇到网络错误时拒绝进入，不能顺带登出原登录页。
+    if (session.refresh_token !== '') {
+      await client.auth.signOut({ scope: 'local' }).catch(() => {});
+      clearSharedCookie('gpaway_at');
+    }
     sessionStorage.removeItem(pending2faKey);
-    clearSharedCookie('gpaway_at');
     throw new Error('动态验证状态检查失败，请重新登录');
   }
 
@@ -302,8 +307,9 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
   }
   if (!await enforceTotpIfEnabled(user,activeSession)) throw Error('请完成动态验证')
   if (active?.id===user.id) return;
+  // 与资料读取并行，在界面可跳转前等待票据落地。
+  const issued = !oauthProvider && activeSession ? syncSessionCookie(activeSession) : null;
   if (!oauthProvider) {
-    if (activeSession) syncSessionCookie(activeSession);
     recordLoginEvent(user, undefined, activeSession?.access_token, loginMethod);
   }
 
@@ -330,7 +336,7 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
   }
   if (window.GPAwayAccountErased?.(user.id)) throw Error('当前账号已注销。');
   if (suspended) {
-    if (activeSession) syncSessionCookie(activeSession);
+    await (issued || syncSessionCookie(activeSession));
     try { sessionStorage.setItem('gpaway.suspension-confirmed-at', String(Date.now())); } catch {}
     redirectToSuspended();
     return;
@@ -366,8 +372,10 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
     if (refreshed.data?.user) user = refreshed.data.user;
   }
 
+  const shared = await (issued || syncSessionCookie(activeSession));
+  if (window.GPAwayAccountErased?.(user.id)) throw Error('当前账号已注销。');
+  if (!shared) notify('登录成功，但暂时无法在其他页面同步登录。');
   if (oauthProvider) {
-    if (activeSession) syncSessionCookie(activeSession);
     recordLoginEvent(user, undefined, activeSession?.access_token, loginMethod || oauthProvider);
   }
   const keyId = 'cloud-' + user.id;
@@ -474,7 +482,7 @@ async function readGoogleCallback() {
   if (oauthError || request?.state !== state || !code || !Number.isFinite(request.startedAt) || Math.abs(Date.now() - request.startedAt)>600_000) {
     return { cancelled: true, returnTo };
   }
-  return { code, verifier: request.verifier, nonce: request.nonce, returnTo };
+  return { code, verifier: request.verifier, nonce: request.nonce, returnTo, appPath:request.appPath };
 }
 
 /** 调用 /api/google-exchange 兑换 id_token、完成动态验证器二次核验（若已开启）并进入系统。 */
@@ -508,7 +516,7 @@ async function finishGoogleLogin(callback) {
   if (!passed) return;
 
   if (callback.returnTo) {
-    if (data.session) syncSessionCookie(data.session);
+    if (!await syncSessionCookie(data.session)) throw Error('无法同步登录状态');
     recordLoginEvent(data.user, undefined, data.session?.access_token, 'google');
     const sep = callback.returnTo.includes('?') ? '&' : '?';
     location.replace(callback.returnTo + sep + '_from_auth=1');
@@ -517,6 +525,7 @@ async function finishGoogleLogin(callback) {
   sessionStorage.setItem(pending2faKey, '1');
   try {
     await attach(data.user, data.session, false, 'google', 'google');
+    window.__gpawayRestoreAppDestination?.(callback.appPath);
   } finally {
     sessionStorage.removeItem(pending2faKey);
   }
@@ -524,6 +533,38 @@ async function finishGoogleLogin(callback) {
 
 let _resolveCloudReady;
 window.__gpawayCloudReady = new Promise(resolve => { _resolveCloudReady = resolve; });
+// 仅比较已存在会话是否一致，登录权限始终由服务端重新判断。
+function sessionId(token) {
+  try {
+    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).session_id;
+  } catch { return null; }
+}
+
+// 同源请求只使用浏览器自动携带的 HttpOnly 票据，不接受地址栏中的身份信息。
+async function sharedSession(ticket, owner) {
+  const headers = {'Content-Type':'application/json','X-GPAway-Session':'1'};
+  if (owner) headers['X-GPAway-Account'] = owner;
+  return fetch('/api/account-status', {method:'POST', credentials:'same-origin', cache:'no-store',
+    redirect:'error', headers, body:JSON.stringify({ticket}), signal:AbortSignal.timeout(10000)});
+}
+
+// SDK 初始化前恢复新标签或门户登录。只保留原标签的刷新能力，另一个标签不参与刷新轮换。
+async function restoreSharedSession(key) {
+  const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+  const result = await sharedSession('resume');
+  if (!result.ok) {
+    if (saved?.refresh_token === '') sessionStorage.removeItem(key);
+    if (result.status >= 500) throw Error('暂时无法恢复登录');
+    return;
+  }
+  const session = await result.json();
+  if (!session.user?.id || !session.access_token || !sessionId(session.access_token) ||
+      window.GPAwayAccountErased?.(session.user.id)) throw Error('会话不可用');
+  if (saved?.refresh_token && saved.user?.id === session.user.id &&
+      sessionId(saved.access_token) === sessionId(session.access_token)) return;
+  sessionStorage.setItem(key,JSON.stringify({...session, token_type:'bearer', refresh_token:''}));
+}
+
 /** 初始化主站云端账号模块、恢复会话并绑定登录/注册/登出与数据同步钩子。 */
 async function initialize() {
   if (!window.__gpawayEnterCloud) return;
@@ -542,6 +583,18 @@ async function initialize() {
   try {
     for (const key of Object.keys(localStorage)) if (/^sb-.*-auth-token$/.test(key)) localStorage.removeItem(key);
   } catch {}
+  const storageKey = 'sb-' + new URL(config.url).hostname.split('.')[0] + '-auth-token';
+  if (location.origin === 'https://gpaway.cn' && !googleCallback && !sessionStorage.getItem(microsoftRequestKey) &&
+      !sessionStorage.getItem(pendingKey) && !sessionStorage.getItem(pending2faKey) &&
+      !/[?&#](?:code|state|error|access_token|token_hash|refresh_token|type)=/.test(location.search + location.hash)) {
+    window.__gpawaySetAuthBootLoading?.(true, '正在恢复登录状态…');
+    try { await restoreSharedSession(storageKey); }
+    catch {
+      // 恢复失败仍保留登录入口；无独立刷新凭据的页签不能沿用上一次的临时副本。
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+      if (saved?.refresh_token === '') sessionStorage.removeItem(storageKey);
+    }
+  }
   client = createClient(config.url, config.key, {
     auth: {
       flowType: 'pkce',
@@ -592,17 +645,33 @@ async function initialize() {
   client.auth.onAuthStateChange((event, session) => {
     if (sessionStorage.getItem(microsoftRequestKey)) return;
     if (sessionStorage.getItem(pending2faKey) === '1') return;
-    if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') syncMailLanguage(session);
-    if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') {
-      if (session?.access_token) syncSessionCookie(session);
-    } else if (event === 'SIGNED_OUT') {
-      clearSharedCookie('gpaway_at');
-    }
+    if ((event === 'INITIAL_SESSION' || event === 'SIGNED_IN') && session?.access_token &&
+        JSON.parse(sessionStorage.getItem(storageKey) || 'null')?.access_token === session.access_token) syncMailLanguage(session);
+    // 其他标签页也会广播登录和退出，仅本标签实际刷新的凭据可以同步。
+    if (event === 'TOKEN_REFRESHED' && active?.id === session?.user?.id && session?.access_token &&
+        JSON.parse(sessionStorage.getItem(storageKey) || 'null')?.access_token === session.access_token) syncSessionCookie(session);
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !active || sessionStorage.getItem(pending2faKey) === '1') return;
-    client.auth.getSession().then(({ data }) => {
-      if (data?.session?.access_token) syncSessionCookie(data.session);
+    if (document.hidden || !active || sessionStorage.getItem(pending2faKey) === '1' || location.origin !== 'https://gpaway.cn') return;
+    const owner = active.id;
+    sharedSession('probe', owner).then(async result => {
+      if (active?.id !== owner) return;
+      if (result.status === 409) {
+        sessionStorage.removeItem(storageKey);
+        location.reload();
+      } else if (result.status === 401 || result.status === 403) {
+        // 门户已主动退出时移除失效标签会话，避免旧页面再次签发票据。
+        const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+        if (saved?.user?.id !== owner) return;
+        const check = await fetch('/api/account-status', {headers:{Authorization:'Bearer '+saved.access_token},cache:'no-store',signal:AbortSignal.timeout(8000)});
+        if (active?.id === owner && (check.status === 401 || check.status === 403) && saved.expires_at*1000 > Date.now()) {
+          sessionStorage.removeItem(storageKey);
+          location.reload();
+        }
+      } else if (result.ok) {
+        const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+        if (saved?.refresh_token === '' && saved.expires_at*1000 < Date.now()+90000) await restoreSharedSession(storageKey);
+      }
     }).catch(() => {});
   });
 
@@ -754,6 +823,7 @@ async function initialize() {
       if (result.error) throw result.error;
       const revoked=await client.auth.signOut({scope: 'others'});
       if (revoked.error) throw revoked.error;
+      await syncSessionCookie(data.session);
       await notifyPasswordChange(client);
     },
     // 申请变更邮箱。
@@ -778,8 +848,9 @@ async function initialize() {
     // 确认邮箱变更。
     async verifyEmailChange(email, token) {
       await reserveAttempt('verify',email);
-      const { error } = await client.auth.verifyOtp({ email, token, type: 'email_change' });
+      const { data, error } = await client.auth.verifyOtp({ email, token, type: 'email_change' });
       if (error) throw error;
+      if (data.session && data.user?.id === active?.id) await syncSessionCookie(data.session);
     },
     // 获取当前邮箱。
     async currentEmail() {
@@ -793,7 +864,7 @@ async function initialize() {
         throw new Error('Google sign-in unavailable');
       }
       const {url,verifier,state,nonce}=await window.gpawayOAuthRequest(config,true,googleStatePrefix);
-      const reqPayload = JSON.stringify({ verifier, nonce, state, returnTo, startedAt: Date.now() });
+      const reqPayload = JSON.stringify({ verifier, nonce, state, returnTo, appPath:returnTo ? '' : window.__gpawayCurrentAppDestination?.(), startedAt: Date.now() });
       try { sessionStorage.setItem(googleRequestKey, reqPayload); } catch {}
       await window.gpawayOAuthState('gpaway_oauth_req',state,reqPayload).catch(()=>null);
       return url.href;
@@ -816,7 +887,7 @@ async function initialize() {
           ...(provider === 'azure' ? { queryParams: { prompt: 'select_account' } } : {}) }
       });
       if (error || !data?.url) throw error || new Error('Social authorization unavailable');
-      if (provider === 'azure') sessionStorage.setItem(microsoftRequestKey, '1');
+      if (provider === 'azure') sessionStorage.setItem(microsoftRequestKey, window.__gpawayCurrentAppDestination?.() || '1');
       return data.url;
     },
     // 使用通行密钥登录。
@@ -967,6 +1038,7 @@ async function initialize() {
       if (error || !data.session || data.user?.id !== account.id || active !== account) {
         throw new Error('验证码不正确或已过期，请重试。');
       }
+      await syncSessionCookie(data.session);
     },
     // 发送转专业验证码。
     async sendMajorChangeCode(major) {
@@ -1064,6 +1136,7 @@ async function initialize() {
           throw new Error('Microsoft identity unavailable');
         }
         await attach(data.user, session, false, 'microsoft', 'microsoft');
+        window.__gpawayRestoreAppDestination?.(sessionStorage.getItem(microsoftRequestKey));
       } catch {
         await client.auth.signOut({ scope: 'local' }).catch(() => {});
         clearSharedCookie('gpaway_at');
@@ -1076,21 +1149,19 @@ async function initialize() {
       }
       return;
     }
-    if (!sessionData?.session) clearSharedCookie('gpaway_at');
     if (sessionData?.session) {
       window.__gpawaySetAuthBootLoading?.(true, '正在恢复登录状态…');
       const expiresAtMs = Number(sessionData.session.expires_at || 0) * 1000;
       const isFresh = expiresAtMs > Date.now() + 30_000;
       if (isFresh && sessionData.session.user) {
-        syncSessionCookie(sessionData.session);
         try {
           await attach(sessionData.session.user, sessionData.session);
           return;
         } catch {}
       }
+      if (!sessionData.session.refresh_token) throw Error('暂时无法恢复此登录');
       const { data: refreshed, error: refreshErr } = await client.auth.refreshSession();
       if (!refreshErr && refreshed?.session?.user) {
-        syncSessionCookie(refreshed.session);
         await attach(refreshed.session.user, refreshed.session);
         return;
       }
@@ -1101,12 +1172,10 @@ async function initialize() {
         return st === 401 || st === 403 || code.includes('refresh_token') || code.includes('invalid_grant') || code.includes('user_not_found');
       };
       if (sessionData.session.user && !authRevoked(refreshErr)) {
-        syncSessionCookie(sessionData.session);
         await attach(sessionData.session.user, sessionData.session);
         return;
       }
       await client.auth.signOut({ scope: 'local' }).catch(() => {});
-      clearSharedCookie('gpaway_at');
     }
 
     window.__gpawaySetAuthBootLoading?.(false);

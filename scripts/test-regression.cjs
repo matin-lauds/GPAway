@@ -494,7 +494,7 @@ test('Logout waits for pending portal ticket writes and clears corrupt snapshots
  vm.runInNewContext(s.slice(s.indexOf('function clearLocalAccount'),s.indexOf('function resolveConflict'))+';clearLocalAccount({id:"a"})',{localStorage:store,sessionStorage:store})
  assert.equal(store['gpaway.v1:cloud-a.corrupt.1'],undefined)
  assert.equal(store['gpaway.v1:cloud-b.corrupt.1'],'other')
- assert.ok(source('assets/subpage-auth.js').includes('await clearSessionCookies()'))
+ assert.ok(source('assets/subpage-auth.js').includes('await clearSessionCookies(owner)'))
 })
 
 test('Grade matching excludes rule labels and non-GPA markers even with custom points',()=>{

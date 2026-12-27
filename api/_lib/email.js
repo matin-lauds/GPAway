@@ -6,8 +6,6 @@ const FROM_SUPPORT = 'GPAway 支持 <support@gpaway.cn>';
 const FROM_PRIVACY = 'GPAway 隐私事务 <privacy@gpaway.cn>';
 
 const SERIF_FONT = "'Times New Roman', Times, 'Songti SC', SimSun, STSong, 'Noto Serif SC', serif";
-// 邮件字标以 Fraunces Medium 排印，客户端禁用图片时保留可读的替代文字。
-const MAIL_WORDMARK = '<img src="https://gpaway.cn/assets/gpaway-email-wordmark.png?v=fraunces1" width="151" height="47" alt="GPAway" style="display:block;border:0">';
 const DEFAULT_SECURITY_NOTE = 'GPAway 团队不会以任何方式向您索取密码或验证码，也不会索取您的学校教务账号或密码。';
 
 const ALIYUN_DM_ENDPOINTS = {
@@ -228,7 +226,7 @@ function wrapEmailLayout(title, bodyRowsHtml, options = {}) {
       <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%; max-width:500px;">
         <tr>
           <td align="left" style="padding:0 0 40px 0; font-family:Palatino, 'Palatino Linotype', 'Book Antiqua', Baskerville, Georgia, 'Times New Roman', Times, serif; font-size:38px; line-height:46px; font-weight:normal; letter-spacing:0; color:#2a2118; mso-line-height-rule:exactly;">
-            ${MAIL_WORDMARK}
+            ${options.brandLogo ? '<img src="https://gpaway.cn/assets/gpaway-email-wordmark.png" width="151" height="47" alt="GPAway" style="display:block;border:0">' : 'GPAway'}
           </td>
         </tr>
         <tr>
@@ -468,8 +466,7 @@ const DEFAULT_TEMPLATES = {
       `<tr><td align="left" style="padding:0 0 6px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">经人工复核，您对以下 GPAway 账号提交的申诉未获通过：</td></tr>
       <tr><td align="left" style="padding:0 0 22px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#2a2118; word-break:break-all;">{{email}}</td></tr>
       <tr><td align="left" style="padding:14px 18px; font-family:${SERIF_FONT}; font-size:14px; line-height:24px; color:#4a3f32; background-color:#f4efe3; border-left:3px solid #7a2a25;">申诉编号：{{appeal_id}}<br>审核时间：{{reviewed_at}}<br>审核说明：{{decision_reason}}</td></tr>
-      <tr><td align="left" style="padding:22px 0 22px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">我们维持此前的暂停决定，该账号将继续保持暂停状态。您仍可前往隐私门户导出个人数据或注销账号。</td></tr>
-      <tr><td align="left" style="padding:0 0 22px 0;">${renderEmailButton('https://privacy.gpaway.cn/', '前往隐私门户')}</td></tr>
+      <tr><td align="left" style="padding:22px 0 22px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">我们维持此前的暂停决定，该账号将继续保持暂停状态。</td></tr>
       <tr><td align="left" style="padding:0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">如果您有新的情况或补充材料，可以发送邮件至 support@gpaway.cn，并写明账号邮箱。</td></tr>`,
       {
         preheader: '您的账号申诉未通过，账号将继续保持暂停。',
@@ -622,9 +619,13 @@ function renderTemplateString(template, variables = {}) {
 }
 
 // 兼容旧模板中已迁移到隐私门户的入口和历史字体。
-function normalizeMailTemplate(html) {
+function normalizeMailTemplate(html, eventType) {
+  // 旧版导出完成通知将文件的有效期误写成了下载链接的有效期。
+  if (eventType === 'export_completed') {
+    html = html.replaceAll('请在下方下载导出文件：', '请在隐私门户的「数据导出记录」中下载文件：')
+      .replaceAll('下载链接将于', '导出文件将于');
+  }
   return html.replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, '').replace(/'Tinos',\s*'Noto Serif SC',\s*serif/g,SERIF_FONT)
-    .replace(/(<td\b[^>]*font-family:Palatino[^>]*>)\s*GPAway\s*(<\/td>)/i, (_,open,close) => open + MAIL_WORDMARK + close)
     // 只压缩历史邮件按钮，不影响正文、验证码及各段的留白。
     .replace(/<a\b[^>]*\bgp-cta-btn\b[^>]*>/gi, tag => tag.replace(/padding:\s*12px\s+26px/g, 'padding:7px 15px').replace(/line-height:\s*22px/g, 'line-height:20px'))
     .replaceAll('在「设置」中重新申请导出','在隐私门户重新申请导出')
@@ -644,6 +645,27 @@ async function resolveTemplate(env, eventType) {
     if (res.ok) {
       const rows = await res.json();
       if (Array.isArray(rows) && rows[0]) {
+        // 保留自定义文案和版式。旧版缺失主按钮或向暂停账号推荐受限操作时使用内置正文。
+        const action = {
+          account_restored: 'https://gpaway.cn/app',
+          account_restored_manual: 'https://gpaway.cn/app',
+          export_failed: 'https://privacy.gpaway.cn/portal/export',
+          export_completed: '{{download_url}}',
+          ai_consent_granted: '{{portal_url}}',
+          ai_consent_withdrawn: 'https://gpaway.cn/app'
+        }[eventType];
+        let custom = normalizeMailTemplate(rows[0].html_body || '', eventType);
+        // 沿用旧版简体中文的自定义正文，在原有的操作提示下补上缺失的入口。
+        if (action && !/<a\b/i.test(custom)) {
+          if (eventType === 'account_restored') custom = custom.replace('您现在可以重新登录并继续使用 GPAway。',
+            '您现在可以继续使用 GPAway。' + renderEmailButton(action, '返回 GPAway'));
+          if (eventType === 'export_failed') custom = custom.replace('在隐私门户重新申请导出。',
+            '在隐私门户重新申请导出。' + renderEmailButton(action, '前往隐私门户'));
+        }
+        if ((action && !/<a\b[^>]*\bgp-cta-btn\b/i.test(custom)) ||
+            (eventType === 'appeal_rejected' && /隐私门户|privacy\.gpaway\.cn|<a\b/i.test(custom))) {
+          return { ...fallback, subject: rows[0].subject || fallback.subject };
+        }
         const styleKeys = [
           'font-size', 'letter-spacing', 'line-height', 'padding', 'margin',
           'color', 'background-color', 'font-family', 'font-weight', 'text-align',
@@ -654,7 +676,7 @@ async function resolveTemplate(env, eventType) {
           ...fallback,
           from_address: fallback.from_address,
           subject: rows[0].subject || fallback.subject,
-          html_body: rows[0].html_body ? require('./legal-sanitizer.cjs')(normalizeMailTemplate(rows[0].html_body), {
+          html_body: custom ? require('./legal-sanitizer.cjs')(custom, {
             allowedTags: ['p', 'table', 'tbody', 'tr', 'th', 'td', 'a', 'img', 'br', 'strong', 'div', 'span', 'h1', 'h2', 'b', 'em', 'code'],
             allowedAttributes: {
               a: ['href', 'class', 'target'],
@@ -669,7 +691,8 @@ async function resolveTemplate(env, eventType) {
                 tagName,
                 attribs: {
                   ...attribs,
-                  href: /^(?:https:\/\/(?:privacy\.)?gpaway\.cn\/|\{\{(?:appeal_url|download_url|portal_url)\}\}$)/.test(attribs.href || '') ? attribs.href : ''
+                  href: action && /\bgp-cta-btn\b/.test(attribs.class || '') ? action :
+                    /^(?:https:\/\/(?:privacy\.)?gpaway\.cn\/|\{\{(?:appeal_url|download_url|portal_url)\}\}$)/.test(attribs.href || '') ? attribs.href : ''
                 }
               })
             },
@@ -754,8 +777,6 @@ async function sendAutomatedEmail(env, { eventKey, eventType, to, variables = {}
     const tpl = await resolveTemplate(env, resolvedType);
     const vars = {
       appeal_url: 'https://gpaway.cn/account/appeal',
-      download_url: 'https://privacy.gpaway.cn/portal/history',
-      portal_url: 'https://privacy.gpaway.cn/portal/ai',
       reason_note: '经 GPAway 团队人工核查处理',
       ...variables
     };

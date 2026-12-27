@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-8jCNQzzgI7HDec011yFUpfFpLc/qLFAId5lJV01wE9w=' 'sha256-J+DHpGOknSQ9cALz/QoXcl41e1T9EL9ia5CV1vBpbbU=' 'sha256-lS0mKoMvPMFkZMs8aSQ/KrnOvQwHBAZ90VphSEBzpbo='; script-src-attr 'none'"><script defer src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-RzaMVmM4WPvCmGA8jCGMH54xifyCPbvLS8ZYUCDxWLQ=' 'sha256-J+DHpGOknSQ9cALz/QoXcl41e1T9EL9ia5CV1vBpbbU=' 'sha256-lS0mKoMvPMFkZMs8aSQ/KrnOvQwHBAZ90VphSEBzpbo='; script-src-attr 'none'"><script defer src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
   <script defer src="/assets/i18n-zh-hant.js?v=6117431a468e"></script>
 
 
@@ -25,7 +25,16 @@
     }
     if (!hasSession && localStorage.getItem('gpaway.session.v1')) hasSession = true;
 
-    if (hasSession) location.replace('/app');
+    var app = '/app' + (location.hash === '#subscription' ? location.hash : '');
+    if (hasSession || location.hash === '#subscription') location.replace(app);
+    else if (location.origin === 'https://gpaway.cn') {
+      // 首页只查询是否已登录，不接收用户资料或访问凭据。
+      fetch('/api/account-status', {method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',
+        headers:{'Content-Type':'application/json','X-GPAway-Session':'1'},body:JSON.stringify({ticket:'probe'}),
+        signal:AbortSignal.timeout(8000)}).then(function(result){
+          if (result.ok && !document.hidden) location.replace(app);
+        }).catch(function(){});
+    }
   } catch (e) {}
 })();
 </script>

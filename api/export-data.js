@@ -304,7 +304,7 @@ module.exports = async function exportDataHandler(request, response) {
           export_id: exportRow.id,
           failed_at: formatBeijingTime(failedAt),
           error_message: ({en:'Unable to package the export file.', 'zh-Hant':'匯出檔案打包失敗。'})[require('./_lib/mail-locale').requestLang(request)] || msg,
-          export_url: 'https://gpaway.cn/account/export'
+          export_url: 'https://privacy.gpaway.cn/portal/export'
         }
       }).catch(() => null);
       if (!notice?.sent) console.warn('export_failed notice unconfirmed');

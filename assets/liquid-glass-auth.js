@@ -1729,7 +1729,7 @@
     // 打开移动端密码页。
     function openMobilePasswordPage() {
       if (!mobileAuthLayout.matches || currentAuthRoute()) return;
-      history.pushState({ gpawayAuth: true }, '', '#login');
+      history.pushState({ gpawayAuth: true, gpawaySubscription: location.hash === '#subscription' }, '', '#login');
       syncMobileAuthRoute(true);
     }
 
@@ -2071,7 +2071,10 @@
 
       setTimeout(() => {
         authPage.hidden = true;
-        if (currentAuthRoute()) history.replaceState(null, '', location.pathname + location.search);
+        if (currentAuthRoute()) {
+          const anchor = history.state?.gpawaySubscription === true ? '#subscription' : '';
+          history.replaceState(null, '', location.pathname + location.search + anchor);
+        }
         syncMobileAuthRoute();
         authPage.classList.remove('is-exiting');
         submitBtn.disabled = false;

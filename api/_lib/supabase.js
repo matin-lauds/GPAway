@@ -94,10 +94,11 @@ async function getAuthenticatedUser(request, {challenge = false, allowSuspended 
       return {status:403,error:'请在当前站点重新登录。'}
     const cookies = parseCookies(request.headers.cookie);
     const ticketLib = require('./ticket');
-    let ticket = cookies['__Host-gpaway'] && ticketLib.open(cookies['__Host-gpaway'],request.headers.host);
-    if (!ticket && ['gpaway.cn','privacy.gpaway.cn'].includes(request.headers.host) && cookies['gpaway_sso']) {
-      ticket = ticketLib.openSso(cookies['gpaway_sso']);
-    }
+    // 两站只认当前共享身份。退出或换号后，旧的站点票据不能代替共享凭据。
+    const shared = ['gpaway.cn','privacy.gpaway.cn'].includes(request.headers.host);
+    const ticket = shared && cookies['gpaway_sso']
+      ? ticketLib.openSso(cookies['gpaway_sso'])
+      : (!shared || allowSuspended) && cookies['__Host-gpaway'] && ticketLib.open(cookies['__Host-gpaway'],request.headers.host);
     if (ticket) bearer = 'Bearer ' + ticket;
   }
   if (!bearer?.startsWith('Bearer ')) {

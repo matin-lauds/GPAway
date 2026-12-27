@@ -188,8 +188,7 @@ function buildTemplates() {
       pRow('After manual review, your appeal for the following GPAway account was declined:', '0 0 6px 0') +
       emailRow('0 0 22px 0') +
       boxRow('Appeal ID: {{appeal_id}}<br>Reviewed at: {{reviewed_at}}<br>Review note: {{decision_reason}}') +
-      pRow('The previous suspension decision remains in effect. You may still visit the Privacy Portal to export your personal data or permanently delete your account:', '22px 0 22px 0') +
-      btnRow('https://privacy.gpaway.cn/', 'Open Privacy Portal', '0 0 22px 0') +
+      pRow('The previous suspension decision remains in effect.', '22px 0 22px 0') +
       pRow('If you have new context or supporting details, please email support@gpaway.cn and include your account email.', '0'),
       APPEAL_NOTES.en,
       '申訴未通過',
@@ -197,8 +196,7 @@ function buildTemplates() {
       pRow('經人工複核，您對以下 GPAway 帳號提交的申訴未獲通過：', '0 0 6px 0') +
       emailRow('0 0 22px 0') +
       boxRow('申訴編號：{{appeal_id}}<br>審核時間：{{reviewed_at}}<br>審核說明：{{decision_reason}}') +
-      pRow('我們維持此前的暫停決定，該帳號將繼續保持暫停狀態。您仍可前往隱私門戶匯出個人資料或註銷帳號：', '22px 0 22px 0') +
-      btnRow('https://privacy.gpaway.cn/', '前往隱私門戶', '0 0 22px 0') +
+      pRow('我們維持此前的暫停決定，該帳號將繼續保持暫停狀態。', '22px 0 22px 0') +
       pRow('若您有新的情況或補充資料，可以傳送郵件至 support@gpaway.cn，並寫明帳號電子郵件。', '0'),
       APPEAL_NOTES['zh-Hant']
     ),
@@ -803,8 +801,6 @@ function localized(kind, lang, vars = {}) {
   const tpl = all[kind][lang];
   const merged = {
     appeal_url: 'https://gpaway.cn/account/appeal',
-    download_url: 'https://privacy.gpaway.cn/portal/history',
-    portal_url: 'https://privacy.gpaway.cn/portal/ai',
     consented_at: vars.consented_at || '2026/12/25 16:00:00',
     withdrawn_at: vars.withdrawn_at || '2026/12/25 16:10:00',
     reason: en ? 'Handled manually by the GPAway team.' : '經 GPAway 團隊人工核查處理。',
@@ -835,7 +831,14 @@ function localized(kind, lang, vars = {}) {
 // 只给已绑定且需要操作的服务商生成固定官方入口。普通变量始终按纯文本转义。
 function renderBody(kind, html, vars, lang) {
   const { renderTemplateString, renderEmailButton, escapeHtml } = require('./email');
-  if (kind !== 'account_deleted' || !vars.deletion) return renderTemplateString(html, vars);
+  // 通知仅包含固定站内入口。下载签名须登录门户后单独申请，申诉专用链接独立保留。
+  if (kind !== 'account_deleted' || !vars.deletion) return renderTemplateString(html, {
+    ...vars,
+    download_url: 'https://privacy.gpaway.cn/portal/history',
+    portal_url: 'https://privacy.gpaway.cn/portal/ai',
+    export_url: 'https://privacy.gpaway.cn/portal/export',
+    login_url: 'https://gpaway.cn/app'
+  });
   const { googleLinked, googleStatus, microsoftLinked } = vars.deletion;
   const copy = deletionCopy[lang] || deletionCopy.zh;
   const labels = lang === 'en' ? ['Manage Google access', 'Manage Microsoft access']

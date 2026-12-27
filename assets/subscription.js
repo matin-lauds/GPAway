@@ -329,19 +329,16 @@
   window.addEventListener('gpaway:langchange',render)
   render()
   if(!page.hidden)request()
-  if(location.hash==='#subscription'){
-    const shell=$('app-shell')
-    // 从通知打开订阅页。
-    const openFromNotice=()=>{
-      if(shell.hidden||!window.__gpawayActiveAccount||!window.__gpawayOpenDialog)return
-      observer.disconnect()
-      document.querySelector('nav [data-page="settings"]')?.click()
-      $('subscription-row').scrollIntoView({block:'center'})
-      history.replaceState(history.state,'',location.pathname+location.search)
-      $('plan-open').click()
-    }
-    const observer=new MutationObserver(openFromNotice)
-    observer.observe(shell,{attributes:true,attributeFilter:['hidden']})
-    window.addEventListener('load',openFromNotice,{once:true})
+  const shell=$('app-shell')
+  // 第三方登录完成后才会还原订阅锚点，在应用可见时消费一次。
+  function openFromNotice(){
+    if(location.hash!=='#subscription'||shell.hidden||!window.__gpawayActiveAccount||!window.__gpawayOpenDialog)return
+    history.replaceState(history.state,'',location.pathname+location.search)
+    document.querySelector('nav [data-page="settings"]')?.click()
+    $('subscription-row').scrollIntoView({block:'center'})
+    $('plan-open').click()
   }
+  new MutationObserver(openFromNotice).observe(shell,{attributes:true,attributeFilter:['hidden']})
+  window.addEventListener('load',openFromNotice,{once:true})
+  window.addEventListener('hashchange',openFromNotice)
 })()
