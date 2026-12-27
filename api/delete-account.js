@@ -277,7 +277,8 @@ module.exports = async function deleteAccountHandler(request, response) {
       variables: {
         email: user.email,
         deleted_at: formatBeijingTime(deletedAt),
-        google_revoke_note: googleRevokeNote
+        google_revoke_note: googleRevokeNote,
+        deletion: { googleLinked, googleStatus, microsoftLinked }
       }
     }).catch(() => null);
 

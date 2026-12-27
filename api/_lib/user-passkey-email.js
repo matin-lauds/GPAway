@@ -4,7 +4,7 @@
  */
 const { wrapEmailLayout, escapeHtml } = require('./email');
 
-const SERIF_FONT = "'Tinos', 'Noto Serif SC', serif";
+const SERIF_FONT = "'Times New Roman', Times, 'Songti SC', SimSun, STSong, 'Noto Serif SC', serif";
 
 // 生成通行密钥绑定验证码邮件。
 function renderUserPasskeyBindCodeEmail(email, token) {

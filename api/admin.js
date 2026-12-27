@@ -14,7 +14,7 @@ const {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INBOX_MAILBOXES = ['support@gpaway.cn', 'privacy@gpaway.cn'];
-const SERIF_FONT = "'Tinos', 'Noto Serif SC', serif";
+const SERIF_FONT = "'Times New Roman', Times, 'Songti SC', SimSun, STSong, 'Noto Serif SC', serif";
 const INBOX_CACHE_TTL_MS = 30_000;
 let resendInboxCache = { at: 0, items: null };
 
@@ -987,6 +987,15 @@ module.exports = async function adminHandler(request, response) {
       if (!item) return response.status(409).json({ error: '导出记录不存在、尚未生成完成或已过期。' });
 
       if (decision === 'approve') {
+        // 仅在原申请人仍存在且已验证邮箱未变化时发送下载通知。
+        const current = await fetch(new URL('/auth/v1/admin/users/' + encodeURIComponent(item.user_id), env.url), {
+          headers: { apikey: env.serviceKey, Authorization: 'Bearer ' + env.serviceKey },
+          signal: AbortSignal.timeout(8000)
+        }).then(r => r.ok ? r.json() : null).catch(() => null);
+        if (!current?.email_confirmed_at || current.deleted_at || current.id !== item.user_id ||
+            !current.email || current.email.toLowerCase() !== item.email?.toLowerCase()) {
+          return response.json({ ok: true, decision, emailSent: false });
+        }
         await sendAutomatedEmail(env, {
           eventKey: `export_completed:${item.id}`,
           eventType: 'export_completed',

@@ -185,7 +185,7 @@ async function routeAccount(request, response) {
     const limit=await require('./_lib/admin-auth').checkBruteForce(env,'password-notice:'+user.id)
     if (limit.blocked) return response.status(429).json({ok:false})
     const result=await require('./_lib/email').sendAutomatedEmail(env,{
-      lang, eventType:'password_changed',eventKey:'password_changed:'+user.id+':'+changed,to:user.email
+      lang, eventType:'password_changed',eventKey:'password_changed:'+user.id+':'+changed,to:user.email,variables:{email:user.email}
     })
     const { recordAccountActivity, detectRequestSource } = require('./_lib/account-activity')
     await recordAccountActivity(env, request, {

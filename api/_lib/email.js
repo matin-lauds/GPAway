@@ -5,7 +5,7 @@ const FROM_NO_REPLY = 'GPAway <no-reply@gpaway.cn>';
 const FROM_SUPPORT = 'GPAway 支持 <support@gpaway.cn>';
 const FROM_PRIVACY = 'GPAway 隐私事务 <privacy@gpaway.cn>';
 
-const SERIF_FONT = "'Tinos', 'Noto Serif SC', serif";
+const SERIF_FONT = "'Times New Roman', Times, 'Songti SC', SimSun, STSong, 'Noto Serif SC', serif";
 const DEFAULT_SECURITY_NOTE = 'GPAway 团队不会以任何方式向您索取密码或验证码，也不会索取您的学校教务账号或密码。';
 
 const ALIYUN_DM_ENDPOINTS = {
@@ -65,7 +65,7 @@ function escapeHtml(value) {
 function renderEmailButton(href, label) {
   const safeHref = escapeHtml(href);
   const safeLabel = escapeHtml(label);
-  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;"><tr><td align="center" bgcolor="#7a2a25" style="background-color:#7a2a25; border-radius:4px;"><a class="gp-cta-btn" href="${safeHref}" target="_blank" style="display:inline-block; padding:12px 26px; font-family:${SERIF_FONT}; font-size:15px; line-height:22px; color:#fcf9f2; text-decoration:none; border-bottom:0; letter-spacing:1px;"><span style="color:#fcf9f2; text-decoration:none; border-bottom:0;">${safeLabel}</span></a></td></tr></table>`;
+  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;"><tr><td align="center" bgcolor="#7a2a25" style="background-color:#7a2a25; border-radius:4px;"><a class="gp-cta-btn" href="${safeHref}" target="_blank" style="display:inline-block; padding:7px 15px; font-family:${SERIF_FONT}; font-size:15px; line-height:20px; color:#fcf9f2; text-decoration:none; border-bottom:0; letter-spacing:1px;"><span style="color:#fcf9f2; text-decoration:none; border-bottom:0;">${safeLabel}</span></a></td></tr></table>`;
 }
 
 // 按阿里云规则编码参数。
@@ -312,9 +312,9 @@ function renderMajorChangeCodeEmail(email, token) {
 function renderDeleteAccountCodeEmail(email, token) {
   return wrapEmailLayout(
     '确认删除账号',
-    `<tr><td align="left" style="padding:0 0 6px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">您正在删除 GPAway 账号，账号及云端数据将被永久删除，此操作无法撤销。账号邮箱：</td></tr>
+    `<tr><td align="left" style="padding:0 0 6px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">您申请了注销以下 GPAway 账号。确认后，账号及云端数据将永久删除，无法恢复。</td></tr>
     <tr><td align="left" style="padding:0 0 6px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#2a2118; word-break:break-all;">${escapeHtml(email)}</td></tr>
-    <tr><td align="left" style="padding:0 0 36px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">如需保留数据，请先在「设置」中导出。确认删除请输入下方验证码：</td></tr>
+    <tr><td align="left" style="padding:0 0 36px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">账号尚未删除。请仅在隐私门户输入下方验证码，并确认永久删除。</td></tr>
     ${codeRows(token)}`,
     {
       preheader: '请回到 GPAway 输入验证码以确认删除账号。此操作无法撤销。',
@@ -619,6 +619,15 @@ function renderTemplateString(template, variables = {}) {
   });
 }
 
+// 兼容旧模板中已迁移到隐私门户的入口和历史字体。
+function normalizeMailTemplate(html) {
+  return html.replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, '').replace(/'Tinos',\s*'Noto Serif SC',\s*serif/g,SERIF_FONT)
+    // 只压缩历史邮件按钮，不影响正文、验证码及各段的留白。
+    .replace(/<a\b[^>]*\bgp-cta-btn\b[^>]*>/gi, tag => tag.replace(/padding:\s*12px\s+26px/g, 'padding:7px 15px').replace(/line-height:\s*22px/g, 'line-height:20px'))
+    .replaceAll('在「设置」中重新申请导出','在隐私门户重新申请导出')
+    .replaceAll('在「设置」中删除账号','在隐私门户注销账号');
+}
+
 // 选择邮件模板。
 async function resolveTemplate(env, eventType) {
   const fallback = DEFAULT_TEMPLATES[eventType];
@@ -642,7 +651,7 @@ async function resolveTemplate(env, eventType) {
           ...fallback,
           from_address: fallback.from_address,
           subject: rows[0].subject || fallback.subject,
-          html_body: rows[0].html_body ? require('./legal-sanitizer.cjs')(rows[0].html_body, {
+          html_body: rows[0].html_body ? require('./legal-sanitizer.cjs')(normalizeMailTemplate(rows[0].html_body), {
             allowedTags: ['p', 'table', 'tbody', 'tr', 'th', 'td', 'a', 'img', 'br', 'strong', 'div', 'span', 'h1', 'h2', 'b', 'em', 'code'],
             allowedAttributes: {
               a: ['href', 'class', 'target'],
@@ -752,7 +761,7 @@ async function sendAutomatedEmail(env, { eventKey, eventType, to, variables = {}
       from: tpl.from_address || FROM_NO_REPLY,
       replyTo,
       subject: renderTemplateString(tpl.subject, vars),
-      html: renderTemplateString(tpl.html_body, vars),
+      html: require('./mail-copy').renderBody(resolvedType, tpl.html_body, vars, 'zh'),
       ...require('./mail-copy').localized(resolvedType, lang || await require('./mail-locale').recipientLang(env, to), vars)
     };
     submitted = true;

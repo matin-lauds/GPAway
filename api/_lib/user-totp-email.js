@@ -4,7 +4,7 @@
  */
 const { wrapEmailLayout, sendRawTransactionalEmail, FROM_NO_REPLY, escapeHtml } = require('./email');
 
-const SERIF_FONT = "'Tinos', 'Noto Serif SC', serif";
+const SERIF_FONT = "'Times New Roman', Times, 'Songti SC', SimSun, STSong, 'Noto Serif SC', serif";
 
 // 生成验证器绑定验证码邮件。
 function renderUserTotpBindCodeEmail(email, token) {

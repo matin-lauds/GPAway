@@ -1,6 +1,6 @@
 // Full trilingual (en / zh-Hant) adapted email templates matching 1:1 with the Chinese layout.
 // Zero em/en dashes in English copy; bulletproof no-underline CTA buttons everywhere.
-const SERIF_FONT = "'Tinos', 'Noto Serif SC', serif";
+const SERIF_FONT = "'Times New Roman', Times, 'Songti SC', SimSun, STSong, 'Noto Serif SC', serif";
 
 const risks = {
   ai_input_risk: [
@@ -335,14 +335,14 @@ function buildTemplates() {
       'Enter this code to confirm permanent deletion of your GPAway account. This cannot be undone.',
       pRow('You are about to permanently delete your GPAway account and all cloud data. This action cannot be undone. Account email:', '0 0 6px 0') +
       emailRow('0 0 6px 0') +
-      pRow('If you want to keep your records, export them first in Settings. Enter the code below to confirm permanent deletion:', '0 0 36px 0') +
+      pRow('Your account is still active. Only enter this code in the Privacy Portal if you want to confirm permanent deletion.', '0 0 36px 0') +
       codeBlock('VERIFICATION CODE'),
       'This code expires in 5 minutes. Do not share it with anyone. If you did not request deletion, do not enter this code, change your password right away, and contact support@gpaway.cn.',
       '確認永久刪除帳號',
       '請回到 GPAway 輸入驗證碼以確認刪除帳號。此操作無法撤銷。',
       pRow('您正在刪除 GPAway 帳號，帳號及雲端資料將被永久刪除，此操作無法撤銷。帳號電子郵件：', '0 0 6px 0') +
       emailRow('0 0 6px 0') +
-      pRow('如需保留資料，請先在「設定」中匯出。確認刪除請輸入下方驗證碼：', '0 0 36px 0') +
+      pRow('帳號尚未刪除。請僅在隱私入口網站輸入下方驗證碼，並確認永久刪除。', '0 0 36px 0') +
       codeBlock('驗證碼'),
       '驗證碼 5 分鐘內有效，請勿將驗證碼轉發或告知任何人。若這不是您本人發起的請求，請勿輸入驗證碼，立即修改密碼並聯絡 support@gpaway.cn。'
     ),
@@ -828,8 +828,31 @@ function localized(kind, lang, vars = {}) {
   });
   return {
     subject: 'GPAway · ' + tpl.title,
-    html: emailMod.renderTemplateString(html, merged)
+    html: renderBody(kind, html, merged, lang)
   };
 }
 
-module.exports = { localized, layout, messages, deletionNotice };
+// 只给已绑定且需要操作的服务商生成固定官方入口。普通变量始终按纯文本转义。
+function renderBody(kind, html, vars, lang) {
+  const { renderTemplateString, renderEmailButton, escapeHtml } = require('./email');
+  if (kind !== 'account_deleted' || !vars.deletion) return renderTemplateString(html, vars);
+  const { googleLinked, googleStatus, microsoftLinked } = vars.deletion;
+  const copy = deletionCopy[lang] || deletionCopy.zh;
+  const labels = lang === 'en' ? ['Manage Google access', 'Manage Microsoft access']
+    : lang === 'zh-Hant' ? ['管理 Google 授權', '管理 Microsoft 授權'] : ['管理 Google 授权', '管理 Microsoft 授权'];
+  // 在原信纸内按纵向排版，保留邮件客户端可识别的表格按钮。
+  function row(text, link, label) {
+    const action = link ? '<div style="padding-top:12px">' + renderEmailButton(link, label) + '</div>' : '';
+    return `<tr><td style="padding:18px 0 0;font-family:${SERIF_FONT};font-size:15px;line-height:25px;color:#4a3f32;letter-spacing:0;word-break:normal">${escapeHtml(text)}${action}</td></tr>`;
+  }
+  const parts = [row(copy.consent)];
+  if (googleLinked === true) {
+    if (googleStatus === 'revoked') parts.push(row(copy.revoked));
+    else parts.push(row(copy.google, 'https://myaccount.google.com/connections', labels[0]));
+  }
+  if (microsoftLinked === true) parts.push(row(copy.microsoft, 'https://account.live.com/consent/Manage', labels[1]));
+  const block = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">' + parts.join('') + '</table>';
+  return renderTemplateString(html.replace(/(?:<br\s*\/?>\s*)*\{\{\s*google_revoke_note\s*\}\}/g, () => block), vars);
+}
+
+module.exports = { renderBody, localized, layout, messages, deletionNotice };

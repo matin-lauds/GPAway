@@ -779,9 +779,9 @@ module.exports = async function userTotpHandler(request, response) {
       try {
         if (purpose === 'export') {
           const subject=lang==='en'?'Verify your GPAway data export':lang==='zh-Hant'?'確認匯出個人學業資料':'确认导出个人学业数据';
-          const note=lang==='en'?'This code expires in 5 minutes. Do not share it.':'验证码 5 分钟内有效。请勿转发，非本人操作请忽略。';
+          const note=lang==='en'?'This code expires in 5 minutes. Do not share it.':lang==='zh-Hant'?'驗證碼 5 分鐘內有效。請勿轉傳，若非本人操作請忽略。':'验证码 5 分钟内有效。请勿转发，非本人操作请忽略。';
           await sendUserTotpEmail({to:user.email,subject,html:require('./_lib/email').wrapEmailLayout(subject,
-            '<tr><td><strong>'+token+'</strong><p>'+note+'</p></td></tr>',{lang})});
+            "<div style='font-size:36px;letter-spacing:5px;color:#7a2a25'>"+token+"</div>",{lang,rawBody:true,securityNote:note})});
         } else if (purpose === 'bind') {
           const existingTotpRow = await getUserTotpRow(env, user.id);
           const isTotpReset = getNormalizedEntries(existingTotpRow).length > 0;

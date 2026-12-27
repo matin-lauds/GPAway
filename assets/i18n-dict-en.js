@@ -906,6 +906,7 @@
     '原账号的个人信息授权已终止。重新注册时，GPAway 会再次征求您的同意。': 'Your consent to GPAway’s use of personal information for this account has ended. If you register again, GPAway will ask for your consent again.',
     'Google 已受理撤权请求，生效可能需要一些时间。': 'Google has accepted the revocation request. It may take a little time to take effect.',
     '请在 Microsoft 个人账号中手动移除 GPAway 的应用权限。': 'Remove GPAway’s app permissions in your personal Microsoft account.',
+    '账号、学业规划数据及关联导出文件将被永久删除。如需保留数据，请先完成导出并下载文件，再申请注销。': 'Your account, academic records and export files will be permanently deleted. To keep a copy, finish exporting and download your file before requesting deletion.',
     '管理 Microsoft 授权': 'Manage Microsoft permissions',
     '注销验证码邮件未能确认发送，账号未删除。请等待 60 秒后重试。': 'We could not confirm that your code was sent. Your account has not been deleted. Try again in 60 seconds.',
     '注销确认信未能确认发送，您的账号已删除，无需再次操作。': 'Your account has been deleted. We could not confirm that your notification was sent. No further action is needed.',
