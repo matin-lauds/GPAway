@@ -1606,9 +1606,9 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       return '黄兴翊是 GPAway 平台的开发者，就读于温州肯恩大学，是 2026 级金融学（国际金融方向）学生。'
     const intent=q.replace(/^(?:你好|您好|嗨)?(?:请问一下|请问|想问一下)?/,'').replace(/[呀啊呢嘛吧~～]+$/,'')
     if(/^(你好|您好|嗨|哈喽|早上好|晚上好|hi|hello)[呀啊~～]*$/i.test(q))
-      return '你好，我是 Lauds。今天想查课程，还是看看自己的学业进度？'
+      return '你好，我是 Matins。今天想查课程，还是看看自己的学业进度？'
     if(/^(你是谁|你叫什么名字?|你是什么|你是不是AI|介绍一下你自己|自我介绍一下|你是哪个AI|whoareyou)$/i.test(intent))
-      return '我是 Lauds，你的学业助手。我可以帮你查课程、解读绩点，也可以根据你的修读记录一起规划下学期的选课。'
+      return '我是 Matins，你的学业助手。我可以帮你查课程、解读绩点，也可以根据你的修读记录一起规划下学期的选课。'
     if(/^(你会什么|你(?:都)?(?:能|可以|会)(?:帮我)?(?:做|干|查)什么|你有哪些功能|你有什么用|怎么用你)$/i.test(intent))
       return '我可以帮你核对学分进度、查看课程的先修要求、分析绩点，还能对照培养方案给出选课建议。你可以试着问我：“下学期想修微积分，需要先上哪些课？”'
     if(/^(?:介绍一下GPAway|什么是GPAway|(?:GPAway|这个平台|你们平台|你们|你)(?:平台)?(?:是什么(?:平台)?|是做什么的|是(?:由)?(?:温州肯恩大学|温肯|学校|校方)?(?:官方)?(?:开发|运营|推出|提供)?的?(?:平台|系统|网站|教务系统)?吗|是不是(?:学校|校方)?官方的?(?:平台|系统)?))$/i.test(intent))
@@ -1720,7 +1720,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     const host=$('analysis-page')
     const owner=window.__gpawayActiveAccount?.keyId
     if(!owner?.startsWith('cloud-')) {
-      host.textContent='请先登录后使用 Lauds'
+      host.textContent='请先登录后使用 Matins'
       return
     }
     if(window.GPAwayAiWorkspace?.mount) {
@@ -1845,7 +1845,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       return
     }
     host.innerHTML=`<div class="study-chat">
-      <header><h1 id="study-title">Lauds</h1></header>
+      <header><h1 id="study-title">Matins</h1></header>
       <div class="study-log" role="log" aria-label="学业对话">
         <div class="study-intro"><strong>今天想了解什么？</strong>
         <button type="button">分析学分进度</button><button type="button">解读当前绩点</button><button type="button">规划下一步</button></div>
