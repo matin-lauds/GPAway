@@ -91,7 +91,7 @@ async function assertAiConsent(auth) {
         error: state.requiresReconsent ? 'ai_reconsent_required' : 'ai_consent_required',
         message: state.requiresReconsent
           ? 'AI 使用条款或第三方服务方式已更新，请重新确认授权后继续使用。'
-          : '请先完成 Lauds 首次启用授权后再使用此功能。',
+          : '请先完成 Matins 首次启用授权后再使用此功能。',
         consentRequired: true,
         requiresReconsent: state.requiresReconsent,
         currentVersion: CURRENT_AI_CONSENT_VERSION
@@ -259,7 +259,7 @@ async function handleConsent(req, res, auth) {
     const allowVisionRawImage = req.body?.allowVisionRawImage
     if (typeof allowVisionRawImage !== 'boolean') return res.status(400).json({ error: '请确认原图分析授权选项。' })
     const cur = await getConsentStatus(auth.env, auth.user.id)
-    if (!cur.consentValid) return res.status(403).json({ error: '尚未启用 Lauds 授权。' })
+    if (!cur.consentValid) return res.status(403).json({ error: '尚未启用 Matins 授权。' })
     const nextScopes = { ...(cur.record?.scopes || {}), original_media_upload: allowVisionRawImage, vision_raw_image: allowVisionRawImage }
     const upRes = await supabaseRest(auth.env, `/rest/v1/gpaway_ai_consents?user_id=eq.${encodeURIComponent(auth.user.id)}&status=eq.granted&consent_version=eq.${encodeURIComponent(CURRENT_AI_CONSENT_VERSION)}`, {
       method: 'PATCH', headers: { Prefer: 'return=representation' },

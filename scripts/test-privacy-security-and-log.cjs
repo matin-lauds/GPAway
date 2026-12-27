@@ -53,7 +53,7 @@ test('account-activity detects main vs privacy vs admin origin accurately and fo
     source: 'main',
     detail: { allowVisionRawImage: true }
   });
-  assert.equal(consent.event, '启用 Lauds 授权');
+  assert.equal(consent.event, '启用 Matins 授权');
   assert.match(consent.provider, /允许发送图片与文件原件/);
 
   const pkDel = formatActivityEntry({
@@ -169,7 +169,7 @@ test('account-login-log merges activity logs and legacy records, deduplicates, a
     assert.equal(ok.body.entries.length, 5);
     assert.deepEqual(
       ok.body.entries.map(e => e.event),
-      ['删除通行密钥', '隐私门户登录', '启用 Lauds 授权', '申请导出个人数据', '主站登录']
+      ['删除通行密钥', '隐私门户登录', '启用 Matins 授权', '申请导出个人数据', '主站登录']
     );
     assert.equal(ok.body.entries[0].sourceLabel, '隐私门户');
     assert.equal(ok.body.entries[4].sourceLabel, '主站');
