@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-RzaMVmM4WPvCmGA8jCGMH54xifyCPbvLS8ZYUCDxWLQ=' 'sha256-J+DHpGOknSQ9cALz/QoXcl41e1T9EL9ia5CV1vBpbbU=' 'sha256-lS0mKoMvPMFkZMs8aSQ/KrnOvQwHBAZ90VphSEBzpbo='; script-src-attr 'none'"><script defer src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
-  <script defer src="/assets/i18n-zh-hant.js?v=6117431a468e"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-RzaMVmM4WPvCmGA8jCGMH54xifyCPbvLS8ZYUCDxWLQ=' 'sha256-J+DHpGOknSQ9cALz/QoXcl41e1T9EL9ia5CV1vBpbbU=' 'sha256-RN5jrgys4RWIJm4BPzreZziOBZQmpNJqBW0kjWxhDAc='; script-src-attr 'none'"><script defer src="/assets/i18n-core.js?v=af72b3aedaff"></script>
+  <script defer src="/assets/i18n-zh-hant.js?v=87a0ea2a353f"></script>
 
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <script defer src="/assets/desktop-scale.js?v=7034d7521018"></script>
+  <script defer src="/assets/desktop-scale.js?v=acd5bdecb985"></script>
 <script>
 (function(){
   if (/[?#&](code|state|error|error_description|access_token|token_hash|refresh_token|type)=/.test(location.search+location.hash)) {
@@ -42,7 +42,7 @@
 <link rel="preload" href="/assets/fonts/tinos-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/welcome-400.woff2" as="font" type="font/woff2" crossorigin media="(min-width:781px)">
 <link rel="preload" href="/assets/fonts/welcome-ext.woff2?v=20261220-2" as="font" type="font/woff2" crossorigin media="(min-width:781px)">
-<meta name="description" content="在 GPAway 查阅两校课程与主辅修方案、通过浏览器插件自动同步课表与成绩、试算绩点，并使用多模型驱动的 Lauds 规划每个学期，最大限度保护个人隐私。">
+<meta name="description" content="在 GPAway 查阅两校课程与主辅修方案、通过浏览器插件自动同步课表与成绩、试算绩点，并使用多模型驱动的 Matins 规划每个学期，最大限度保护个人隐私。">
 <link rel="icon" href="/favicon.png">
 <link rel="preload" href="/assets/grade-lettering.svg" as="image">
 <link rel="preload" href="/assets/shell.webp" as="image" fetchpriority="high">
@@ -761,7 +761,7 @@ small{display:block;font-size:13px}
 #options [aria-selected=true]:after{content:"✓";color:var(--gold)}
 #options .focused{background:rgba(255,255,255,.15)}
 
-/* 01 Lauds Dark Glass Panel */
+/* 01 Matins Dark Glass Panel */
 .glass-panel--ai{
   padding:clamp(24px,3vw,34px);
 }
@@ -1270,7 +1270,7 @@ footer{padding:24px max(7%,calc((100% - 1120px)/2));color:#b4b4b4;font-size:13px
 <link rel="preconnect" href="https://fonts.loli.net" crossorigin>
 <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap">
   <link rel="canonical" href="https://gpaway.cn/">
-  <link rel="stylesheet" href="/assets/i18n-en.css?v=2f5f8468a560">
+  <link rel="stylesheet" href="/assets/i18n-en.css?v=c27e74fe36b7">
 </head>
 <body>
 <header class="site-header">
@@ -1278,7 +1278,7 @@ footer{padding:24px max(7%,calc((100% - 1120px)/2));color:#b4b4b4;font-size:13px
     <img class="logo" src="/assets/gpaway-logo.svg" alt="GPAway">
   </div>
   <nav class="header-nav" aria-label="主导航">
-    <a href="#ai">Lauds</a>
+    <a href="#ai">Matins</a>
     <a href="#courses">课程导览</a>
     <a href="#minor">辅修方案</a>
     <a href="#sync">课程同步</a>
@@ -1296,7 +1296,7 @@ footer{padding:24px max(7%,calc((100% - 1120px)/2));color:#b4b4b4;font-size:13px
   <nav class="floating-dock lg lg--clear" id="floating-dock" data-lg="pill" data-lg-blur="3" data-lg-dispersion="0.09" aria-label="快速导航">
     <div class="lg-body">
       <span class="dock-thumb" id="dock-thumb" aria-hidden="true"></span>
-      <a href="#ai" aria-label="Lauds"><span class="dock-full">Lauds</span><span class="dock-short" aria-hidden="true">Lauds</span></a>
+      <a href="#ai" aria-label="Matins"><span class="dock-full">Matins</span><span class="dock-short" aria-hidden="true">Matins</span></a>
       <a href="#courses" aria-label="课程导览"><span class="dock-full">课程导览</span><span class="dock-short" aria-hidden="true">导览</span></a>
       <a href="#minor" aria-label="辅修方案"><span class="dock-full">辅修方案</span><span class="dock-short" aria-hidden="true">辅修</span></a>
       <a href="#sync" aria-label="课程同步"><span class="dock-full">课程同步</span><span class="dock-short" aria-hidden="true">同步</span></a>
@@ -1320,7 +1320,7 @@ footer{padding:24px max(7%,calc((100% - 1120px)/2));color:#b4b4b4;font-size:13px
   </div>
   <p class="hero-note">现阶段仅面向温州肯恩大学推出，后续也将与更多院校见面</p>
 </div>
-<div class="hero-sketch" id="auth-scene-sketch" aria-hidden="true" data-src="/assets/auth-sketch.js?v=64a2e84f24cf">
+<div class="hero-sketch" id="auth-scene-sketch" aria-hidden="true" data-src="/assets/auth-sketch.js?v=a7e0f6f26af9">
   <canvas id="auth-sketch-canvas" width="468" height="210"></canvas>
 </div>
 <div class="shell-scene" lang="en">
@@ -1405,7 +1405,7 @@ still.addEventListener('change',updateFilm);
 
 <section class="intro wrap" id="features">
   <h1 class="kn"><img class="intro-calligraphy" src="/assets/see-beyond-cn.svg" width="937" height="196" alt="看见成绩之外"></h1>
-  <p class="kn" style="--kn-delay:calc(var(--step) * 1)">面向大学生的四年学业规划与 GPA 管理工具<sup class="fn"><a href="#fn-1" aria-label="注释 1">1</a></sup>。把培养方案、两校课程、辅修要求、插件同步、绩点试算与你的学业助手 Lauds 放在一处，从选课到毕业掌握每一学分的去向。</p>
+  <p class="kn" style="--kn-delay:calc(var(--step) * 1)">面向大学生的四年学业规划与 GPA 管理工具<sup class="fn"><a href="#fn-1" aria-label="注释 1">1</a></sup>。把培养方案、两校课程、辅修要求、插件同步、绩点试算与你的学业助手 Matins 放在一处，从选课到毕业掌握每一学分的去向。</p>
   <div class="metrics-bar lg kn" style="--kn-delay:calc(var(--step) * 2)" data-lg="card" data-lg-blur="12" data-lg-dispersion="0.05">
     <div class="lg-body metrics-grid">
       <div class="metric"><strong>21</strong><span>本科专业与方向</span><small>内置四年培养方案与原始 PDF<sup class="fn"><a href="#fn-2" aria-label="注释 2">2</a></sup></small></div>
@@ -1417,20 +1417,20 @@ still.addEventListener('change',updateFilm);
 </section>
 
   <section class="wrap split split--reverse" id="ai">
-    <figure class="glass-panel glass-panel--dark glass-panel--ai lg lg--dark kn" style="--kn-delay:calc(var(--step) * 2)" data-lg="card" data-lg-blur="12" data-lg-dispersion="0.06" aria-label="Lauds 问答示例">
+    <figure class="glass-panel glass-panel--dark glass-panel--ai lg lg--dark kn" style="--kn-delay:calc(var(--step) * 2)" data-lg="card" data-lg-blur="12" data-lg-dispersion="0.06" aria-label="Matins 问答示例">
       <div class="lg-body">
         <div class="ai-head">
           <div class="ai-identity">
             <span class="ai-orb" aria-hidden="true"><svg viewBox="0 0 32 32" width="32" height="32" fill="none"><rect x="11.2" y="12.2" width="3.1" height="6.8" rx="1.55" fill="#18191c"/><rect x="17.7" y="12.2" width="3.1" height="6.8" rx="1.55" fill="#18191c"/></svg></span>
             <div class="ai-id-text">
-              <strong>Lauds</strong>
+              <strong>Matins</strong>
               <span>你的专属学业助手</span>
             </div>
           </div>
           <span class="gpa-delta">多模型驱动</span>
         </div>
         <div class="ai-bar">
-          <div class="ai-tabs" role="tablist" aria-label="切换 Lauds 示例场景">
+          <div class="ai-tabs" role="tablist" aria-label="切换 Matins 示例场景">
             <span class="ai-thumb" id="ai-thumb" aria-hidden="true"></span>
             <button type="button" class="ai-tab" role="tab" aria-selected="true" data-ai="progress">选课规划</button>
             <button type="button" class="ai-tab" role="tab" aria-selected="false" data-ai="minor">主辅修对照</button>
@@ -1439,7 +1439,7 @@ still.addEventListener('change',updateFilm);
         </div>
         <div class="ai-panel" id="ai-progress">
           <div class="ai-q"><span class="ai-role">提问</span><p>金融主修兼顾数学辅修和申研，下学期怎么选课？</p></div>
-          <div class="ai-a"><span class="ai-role">Lauds</span><p>已结合你的学业记录完成梳理：
+          <div class="ai-a"><span class="ai-role">Matins</span><p>已结合你的学业记录完成梳理：
 01　读取已修 72 学分与当前绩点快照
 02　校验金融主修、数学辅修与先修链
 03　联网核对目标硕士项目当期先修要求
@@ -1448,12 +1448,12 @@ still.addEventListener('change',updateFilm);
         </div>
         <div class="ai-panel" id="ai-minor" hidden>
           <div class="ai-q"><span class="ai-role">提问</span><p>金融学主修想加修温肯数学辅修，还差哪些必修课？</p></div>
-          <div class="ai-a"><span class="ai-role">Lauds</span><p>已对照金融学四年方案与温肯数学辅修（20 学分）：微积分 I 已在主修计划中，尚需补修微积分 II 与 12 学分 MATH 2000+ 选修（其中至少 6 学分为 3000 级及以上）。课程是否可重复计入请以院系核定为准。</p></div>
+          <div class="ai-a"><span class="ai-role">Matins</span><p>已对照金融学四年方案与温肯数学辅修（20 学分）：微积分 I 已在主修计划中，尚需补修微积分 II 与 12 学分 MATH 2000+ 选修（其中至少 6 学分为 3000 级及以上）。课程是否可重复计入请以院系核定为准。</p></div>
           <div class="ai-tags"><span class="ai-tag">温肯数学辅修方案</span><span class="ai-tag">两校课程导览</span><span class="ai-tag">基于个人学业快照</span></div>
         </div>
         <div class="ai-panel" id="ai-grad" hidden>
           <div class="ai-q"><span class="ai-role">提问</span><p>我想申请金融或数据科学硕士，对照目标项目的先修要求，在温肯应该提前补哪些课？</p></div>
-          <div class="ai-a"><span class="ai-role">Lauds</span><p>结合你已修与在修记录，建议优先修读微积分、线性代数、概率统计、计量经济学与编程相关课程，以覆盖常见的量化与数理先修方向；具体院校项目的硬性门槛可开启联网检索核对当期官网要求。</p></div>
+          <div class="ai-a"><span class="ai-role">Matins</span><p>结合你已修与在修记录，建议优先修读微积分、线性代数、概率统计、计量经济学与编程相关课程，以覆盖常见的量化与数理先修方向；具体院校项目的硬性门槛可开启联网检索核对当期官网要求。</p></div>
           <div class="ai-tags"><span class="ai-tag">申研先修对照</span><span class="ai-tag">公开联网检索</span><span class="ai-tag">DeepSeek · Qwen · Kimi · GLM</span></div>
         </div>
         <div class="calc-foot">
@@ -1463,8 +1463,8 @@ still.addEventListener('change',updateFilm);
       </div>
     </figure>
     <div class="copy-col kn">
-      <span class="eyebrow">01　Lauds</span>
-      <h2>Lauds，<br>你的专属学业助手</h2>
+      <span class="eyebrow">01　Matins</span>
+      <h2>Matins，<br>你的专属学业助手</h2>
       <p>GPAway 内置的智能学业助手，支持 DeepSeek、Qwen、Kimi、GLM 等多款前沿模型自由切换与四档推理强度<sup class="fn"><a href="#fn-3" aria-label="注释 3">3</a></sup>。基于你的个人课表、专业培养方案与两校课程导览，帮你测算绩点、核对主辅修缺口、规划下学期选课，并结合公开联网检索将申研先修条件对应到本校课程<sup class="fn"><a href="#fn-4" aria-label="注释 4">4</a></sup>。</p>
       <ul class="feature-list">
         <li><strong>精准核对</strong><span>GPA、学分与毕业进度均以服务端个人学业快照和站内目录为依据，严格区分正式成绩与预设模拟，减少凭空估算。</span></li>
@@ -1630,7 +1630,7 @@ still.addEventListener('change',updateFilm);
       <article class="trust-card lg lg--dark kn" style="--kn-delay:calc(var(--step) * 4)" data-lg="card" data-lg-blur="12" data-lg-dispersion="0.05">
         <div class="lg-body">
           <h3>AI 对话与训练边界</h3>
-          <p>Lauds 完全可选。除非你主动同意并启用智能分析，否则你的学业记录与对话数据不会被用于训练 AI 模型<sup class="fn"><a href="#fn-9" aria-label="注释 9">9</a></sup>；启用后仅按最小必要原则传输相关学业摘要与授权附件。</p>
+          <p>Matins 完全可选。除非你主动同意并启用智能分析，否则你的学业记录与对话数据不会被用于训练 AI 模型<sup class="fn"><a href="#fn-9" aria-label="注释 9">9</a></sup>；启用后仅按最小必要原则传输相关学业摘要与授权附件。</p>
         </div>
       </article>
       <article class="trust-card lg lg--dark kn" style="--kn-delay:calc(var(--step) * 4)" data-lg="card" data-lg-blur="12" data-lg-dispersion="0.05">
@@ -1652,13 +1652,13 @@ still.addEventListener('change',updateFilm);
     <ol class="footnotes-list">
       <li id="fn-1"><span class="fn-num">1.</span><span>GPAway 由温州肯恩大学学生独立开发与维护，与温州肯恩大学及美国肯恩大学无隶属、合作或官方背书关系。平台信息与测算结果仅供个人学业规划参考，正式选课、辅修认定、学分核算与毕业审核请以校方官方系统及学院通知为准。</span></li>
       <li id="fn-2"><span class="fn-num">2.</span><span>专业培养方案、两校辅修要求与 4,553 门美方独立课号、68 门中方课程数据基于平台当前收录版本整理。不同入学年份的适用方案以及各学期实际开课班次、先修条件与名额可能调整，选课前请对照当期官方培养方案与选课系统核实。</span></li>
-      <li id="fn-3"><span class="fn-num">3.</span><span>Lauds 支持 DeepSeek、Qwen、Kimi、GLM 等多款模型及四档推理强度，实际可用模型、联网检索能力与额度以主站界面实时展示为准，并可能随版本迭代持续优化。</span></li>
-      <li id="fn-4"><span class="fn-num">4.</span><span>Lauds 提供的选课建议、主辅修对照及研究生项目先修条件对应分析功能仍在持续完善中，AI 回复可能存在遗漏或偏差，不构成官方录取或毕业认定依据。目标院校项目的先修门槛、申请截止时间与录取要求请以招生官网当期公告为准。</span></li>
+      <li id="fn-3"><span class="fn-num">3.</span><span>Matins 支持 DeepSeek、Qwen、Kimi、GLM 等多款模型及四档推理强度，实际可用模型、联网检索能力与额度以主站界面实时展示为准，并可能随版本迭代持续优化。</span></li>
+      <li id="fn-4"><span class="fn-num">4.</span><span>Matins 提供的选课建议、主辅修对照及研究生项目先修条件对应分析功能仍在持续完善中，AI 回复可能存在遗漏或偏差，不构成官方录取或毕业认定依据。目标院校项目的先修门槛、申请截止时间与录取要求请以招生官网当期公告为准。</span></li>
       <li id="fn-5"><span class="fn-num">5.</span><span>课程同步插件目前处于持续完善阶段，支持桌面端 Chrome、Edge 与 Firefox 浏览器。受学校教务系统页面结构或接口不定期调整影响，如遇识别偏差，请在勾选确认前逐项核对，并建议同步前先导出 JSON 学业备份。</span></li>
       <li id="fn-6"><span class="fn-num">6.</span><span>本页展示的课程信息、学分构成、插件同步状态、试算绩点与 AI 问答均为功能演示示例，不代表任何真实学生记录。</span></li>
       <li id="fn-7"><span class="fn-num">7.</span><span>「预设成绩」及首页示例试算仅用于情景模拟，不会覆盖或写入个人正式成绩记录。默认美方 4.0 与中方绩点换算规则支持在主站自定义调整，特殊成绩标记、重修替代及转学分计入规则请以学校正式成绩单为准。</span></li>
-      <li id="fn-8"><span class="fn-num">8.</span><span>云端同步、Lauds、通行密钥（Passkey）、TOTP 二步验证及隐私门户功能需登录云账号后使用。</span></li>
-      <li id="fn-9"><span class="fn-num">9.</span><span>Lauds 为完全可选功能，不启用时不向任何 AI 服务商发送个人学业记录。当你主动同意并发送问题后，平台仅按最小必要原则传输相关学业摘要与授权附件内容；数据处理详情见<a href="/legal/privacy">《隐私权政策》</a>。</span></li>
+      <li id="fn-8"><span class="fn-num">8.</span><span>云端同步、Matins、通行密钥（Passkey）、TOTP 二步验证及隐私门户功能需登录云账号后使用。</span></li>
+      <li id="fn-9"><span class="fn-num">9.</span><span>Matins 为完全可选功能，不启用时不向任何 AI 服务商发送个人学业记录。当你主动同意并发送问题后，平台仅按最小必要原则传输相关学业摘要与授权附件内容；数据处理详情见<a href="/legal/privacy">《隐私权政策》</a>。</span></li>
     </ol>
   </section>
 </div>
@@ -2013,7 +2013,7 @@ still.addEventListener('change',updateFilm);
  }
 })();
 
-/* ===== Lauds Interactive Scenario Switcher with Sliding Pill ===== */
+/* ===== Matins Interactive Scenario Switcher with Sliding Pill ===== */
 ;(()=>{
  const tabs=[...document.querySelectorAll('.ai-tab')];
  const thumb=document.querySelector('#ai-thumb');
@@ -2257,6 +2257,6 @@ still.addEventListener('change',updateFilm);
  calculate();
 })();
 </script>
-  <script defer src="/assets/welcome-i18n.js?v=9d9672ffa91d"></script>
+  <script defer src="/assets/welcome-i18n.js?v=fc9dc2cdfc68"></script>
 </body>
 </html>
