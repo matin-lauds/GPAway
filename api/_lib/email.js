@@ -6,6 +6,8 @@ const FROM_SUPPORT = 'GPAway 支持 <support@gpaway.cn>';
 const FROM_PRIVACY = 'GPAway 隐私事务 <privacy@gpaway.cn>';
 
 const SERIF_FONT = "'Times New Roman', Times, 'Songti SC', SimSun, STSong, 'Noto Serif SC', serif";
+// 邮件字标以 Fraunces Medium 排印，客户端禁用图片时保留可读的替代文字。
+const MAIL_WORDMARK = '<img src="https://gpaway.cn/assets/gpaway-email-wordmark.png?v=fraunces1" width="151" height="47" alt="GPAway" style="display:block;border:0">';
 const DEFAULT_SECURITY_NOTE = 'GPAway 团队不会以任何方式向您索取密码或验证码，也不会索取您的学校教务账号或密码。';
 
 const ALIYUN_DM_ENDPOINTS = {
@@ -226,7 +228,7 @@ function wrapEmailLayout(title, bodyRowsHtml, options = {}) {
       <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%; max-width:500px;">
         <tr>
           <td align="left" style="padding:0 0 40px 0; font-family:Palatino, 'Palatino Linotype', 'Book Antiqua', Baskerville, Georgia, 'Times New Roman', Times, serif; font-size:38px; line-height:46px; font-weight:normal; letter-spacing:0; color:#2a2118; mso-line-height-rule:exactly;">
-            ${options.brandLogo ? '<img src="https://gpaway.cn/assets/gpaway-email-wordmark.png" width="151" height="47" alt="GPAway" style="display:block;border:0">' : 'GPAway'}
+            ${MAIL_WORDMARK}
           </td>
         </tr>
         <tr>
@@ -622,6 +624,7 @@ function renderTemplateString(template, variables = {}) {
 // 兼容旧模板中已迁移到隐私门户的入口和历史字体。
 function normalizeMailTemplate(html) {
   return html.replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, '').replace(/'Tinos',\s*'Noto Serif SC',\s*serif/g,SERIF_FONT)
+    .replace(/(<td\b[^>]*font-family:Palatino[^>]*>)\s*GPAway\s*(<\/td>)/i, (_,open,close) => open + MAIL_WORDMARK + close)
     // 只压缩历史邮件按钮，不影响正文、验证码及各段的留白。
     .replace(/<a\b[^>]*\bgp-cta-btn\b[^>]*>/gi, tag => tag.replace(/padding:\s*12px\s+26px/g, 'padding:7px 15px').replace(/line-height:\s*22px/g, 'line-height:20px'))
     .replaceAll('在「设置」中重新申请导出','在隐私门户重新申请导出')
