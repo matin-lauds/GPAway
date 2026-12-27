@@ -1,5 +1,5 @@
 /* ============================================================================
-   Lauds Workspace & Claude-Style Full-Canvas Onboarding
+   Matins Workspace & Claude-Style Full-Canvas Onboarding
    Strictly aligned to GPAway Liquid Glass & Classical Serif Tokens
    ============================================================================ */
 
@@ -3188,7 +3188,7 @@
 .gp-ai-stage[data-readonly=true] .gp-ai-log button:not([data-copy]):not([aria-expanded]){display:none}
 .gp-ai-hist-menu [hidden]{display:none}
 
-/* Lauds Memory View */
+/* Matins Memory View */
 .gp-ai-memory-inner {
   width: min(100%, 760px);
   margin: 0 auto;
