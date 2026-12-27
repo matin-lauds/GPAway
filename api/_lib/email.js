@@ -398,7 +398,7 @@ const DEFAULT_TEMPLATES = {
     variables: ['email', 'suspended_at', 'ai_reason', 'appeal_url'],
     html_body: wrapEmailLayout(
       '您的账号已被暂停',
-      `<tr><td align="left" style="padding:0 0 6px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">Lauds 内容安全检测机制在复核后触发了安全拦截，系统已自动暂停您的账号访问权限。账号邮箱：</td></tr>
+      `<tr><td align="left" style="padding:0 0 6px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">Matins 内容安全检测机制在复核后触发了安全拦截，系统已自动暂停您的账号访问权限。账号邮箱：</td></tr>
       <tr><td align="left" style="padding:0 0 22px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#2a2118; word-break:break-all;">{{email}}</td></tr>
       <tr><td align="left" style="padding:14px 18px; font-family:${SERIF_FONT}; font-size:14px; line-height:24px; color:#4a3f32; background-color:#f4efe3; border-left:3px solid #7a2a25;">暂停时间：{{suspended_at}}<br>触发原因：{{ai_reason}}<br>处理方式：AI 内容安全自动拦截</td></tr>
       <tr><td align="left" style="padding:22px 0 22px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">暂停期间您的云端课程与成绩数据依然安全，不会被自动删除。如您认为此次拦截存在误判，请点击下方按钮说明提问背景并申请人工复核：</td></tr>
@@ -573,37 +573,37 @@ const DEFAULT_TEMPLATES = {
     )
   },
   ai_consent_granted: {
-    display_name: 'Lauds 启用授权通知',
+    display_name: 'Matins 启用授权通知',
     from_address: FROM_NO_REPLY,
-    subject: '已启用 Lauds',
+    subject: '已启用 Matins',
     variables: ['email', 'consented_at', 'portal_url'],
     html_body: wrapEmailLayout(
-      '已启用 Lauds',
-      `<tr><td align="left" style="padding:0 0 6px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">您已同意《服务条款》和《隐私权政策》，Lauds 已为您启用。账号邮箱：</td></tr>
+      '已启用 Matins',
+      `<tr><td align="left" style="padding:0 0 6px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">您已同意《服务条款》和《隐私权政策》，Matins 已为您启用。账号邮箱：</td></tr>
       <tr><td align="left" style="padding:0 0 22px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#2a2118; word-break:break-all;">{{email}}</td></tr>
       <tr><td align="left" style="padding:14px 18px; font-family:${SERIF_FONT}; font-size:14px; line-height:24px; color:#4a3f32; background-color:#f4efe3; border-left:3px solid #7a2a25;">启用时间：{{consented_at}}</td></tr>
-      <tr><td align="left" style="padding:22px 0 22px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">Lauds 仅在您主动发起对话时读取授权的课程、成绩与培养方案，个人记录和附件均严格隔离。您可随时在隐私门户管理或撤回授权：</td></tr>
+      <tr><td align="left" style="padding:22px 0 22px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">Matins 仅在您主动发起对话时读取授权的课程、成绩与培养方案，个人记录和附件均严格隔离。您可随时在隐私门户管理或撤回授权：</td></tr>
       <tr><td align="left" style="padding:0;">${renderEmailButton('{{portal_url}}', '管理 AI 授权')}</td></tr>`,
       {
-        preheader: '您已同意相关条款并启用 Lauds。',
-        securityNote: '如果这不是您本人进行的操作，请登录隐私门户撤回 Lauds 授权并修改账号密码，如有疑问请联系 support@gpaway.cn。'
+        preheader: '您已同意相关条款并启用 Matins。',
+        securityNote: '如果这不是您本人进行的操作，请登录隐私门户撤回 Matins 授权并修改账号密码，如有疑问请联系 support@gpaway.cn。'
       }
     )
   },
   ai_consent_withdrawn: {
-    display_name: 'Lauds 撤回授权通知',
+    display_name: 'Matins 撤回授权通知',
     from_address: FROM_NO_REPLY,
-    subject: '已撤回 Lauds 授权',
+    subject: '已撤回 Matins 授权',
     variables: ['email', 'withdrawn_at', 'portal_url'],
     html_body: wrapEmailLayout(
-      '已撤回 Lauds 授权',
-      `<tr><td align="left" style="padding:0 0 6px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">您已撤回 Lauds 授权，后续 AI 数据处理已停止，课程管理与绩点计算等其他功能不受影响。账号邮箱：</td></tr>
+      '已撤回 Matins 授权',
+      `<tr><td align="left" style="padding:0 0 6px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">您已撤回 Matins 授权，后续 AI 数据处理已停止，课程管理与绩点计算等其他功能不受影响。账号邮箱：</td></tr>
       <tr><td align="left" style="padding:0 0 22px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#2a2118; word-break:break-all;">{{email}}</td></tr>
       <tr><td align="left" style="padding:14px 18px; font-family:${SERIF_FONT}; font-size:14px; line-height:24px; color:#4a3f32; background-color:#f4efe3; border-left:3px solid #7a2a25;">撤回时间：{{withdrawn_at}}</td></tr>
       <tr><td align="left" style="padding:22px 0 22px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">如需重新启用，可随时登录 GPAway 完成授权确认：</td></tr>
       <tr><td align="left" style="padding:0;">${renderEmailButton('https://gpaway.cn/app', '前往 GPAway')}</td></tr>`,
       {
-        preheader: '您已撤回 Lauds 授权，后续 AI 数据处理已停止。',
+        preheader: '您已撤回 Matins 授权，后续 AI 数据处理已停止。',
         securityNote: '如果这不是您本人进行的操作，请立即修改账号密码并联系 support@gpaway.cn。'
       }
     )
