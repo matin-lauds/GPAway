@@ -1,11 +1,15 @@
-# GPAway-WKU 部署历史
+# GPAway-WKU deployment history
 
-此目录保存迁移时可查询的历史元数据，时间采用 UTC。新仓库的 Deployments 页面只展示在新仓库实际发起的部署。原始提交编号指向旧仓库，原始日志、构建产物和环境变量不在此目录。
+This directory preserves deployment metadata available at the time of the repository migration. All timestamps use UTC. The new repository’s Deployments page lists deployments initiated there. The original commit IDs refer to the earlier repository.
 
-| 平台 | 记录数 | 内容 |
+| Platform record | Count | What the archive contains |
 | --- | ---: | --- |
-| [GitHub Pages 部署](pages.json) | 76 | 原始部署编号、分支、提交、时间与状态事件 |
-| [GitHub Pages 构建](builds.json) | 76 | 构建结果、提交、时间及耗时 |
-| [Vercel 部署](vercel.json) | 80 | gpaway 项目中与旧仓库本地历史提交编号匹配的部署，含目标环境和状态 |
+| [GitHub Pages deployments](pages.json) | 76 | Original deployment IDs, branches, commits, timestamps, and status events |
+| [GitHub Pages builds](builds.json) | 76 | Build results, commits, timestamps, and durations |
+| [Vercel deployments](vercel.json) | 80 | Deployments from the `gpaway` project that match commits in the previous repository’s local history, including target environments and status |
 
-部署与构建由平台分别记录，数量可能不同。Vercel 中直接上传文件产生的部署没有对应 Git 提交，保留在原项目中。此目录仅用于追溯，不执行发布或回滚。
+The platforms record deployments and builds independently, so their counts can differ. Direct file uploads to Vercel have no associated Git commit and remain in the original project.
+
+This archive is for historical reference. It contains no original logs, build artifacts, or environment variables. It performs no deployments or rollbacks.
+
+[Return to GPAway](../../README.md)
