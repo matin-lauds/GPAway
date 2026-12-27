@@ -1,53 +1,56 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="dark">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-9TaaoMU7XIdH03gtdEBbZv+hL1CDdGE58adI6uBIPNc=' 'sha256-7ZnGXad8gfHNjqgu9kShpUlxddqY9Y/1tVc/B/B/tXE='; script-src-attr 'none'"><script src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
-  <script src="/assets/i18n-zh-hant.js?v=6117431a468e"></script>
-  <script defer src="/assets/action-feedback.js?v=ebe286d2e20c"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-9TaaoMU7XIdH03gtdEBbZv+hL1CDdGE58adI6uBIPNc=' 'sha256-aK28vmmXV/CMllBeffA58Aco3MLnLYUUmkhQFa3x0JA='; script-src-attr 'none'"><script src="/assets/i18n-core.js?v=af72b3aedaff"></script>
+  <script src="/assets/i18n-zh-hant.js?v=87a0ea2a353f"></script>
+  <script defer src="/assets/action-feedback.js?v=928d04a6aa08"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <script src="/assets/desktop-scale.js?v=7034d7521018"></script>
+  <script src="/assets/desktop-scale.js?v=acd5bdecb985"></script>
   <title>GPAway 隐私门户</title>
   <link rel="preload" href="/assets/fonts/tinos-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/tinos-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" type="image/png" href="/favicon.png?v=20261204-brand">
-  <link rel="stylesheet" href="/assets/styles.css?v=eda2e6f768df">
-  <link rel="stylesheet" href="/assets/compliance-overrides.css?v=d8994a29c533">
-  <link rel="stylesheet" href="/assets/public-terms.css?v=c90127a45e5f">
-  <link rel="stylesheet" href="/assets/subpages.css?v=ba21524ab478">
-  <script src="/assets/auth-sketch.js?v=64a2e84f24cf" defer></script>
+  <link rel="stylesheet" href="/assets/styles.css?v=e8574978ed09">
+  <link rel="stylesheet" href="/assets/compliance-overrides.css?v=001642a3a7b6">
+  <link rel="stylesheet" href="/assets/public-terms.css?v=da4d5bd9085d">
+  <link rel="stylesheet" href="/assets/subpages.css?v=1600e4f8ef34">
+  <script src="/assets/auth-sketch.js?v=a7e0f6f26af9" defer></script>
   <script src="/assets/oauth-request.js?v=2c00be4b299d" defer></script>
   <script src="/assets/subpage-auth.js?v=cbe4458b7714" defer></script>
   <script src="/assets/account-cleanup.js?v=80c78a757883" defer></script>
   <script src="/assets/user-totp.js?v=fd746cc6d6f1" defer></script>
-  <link rel="stylesheet" href="/assets/privacy-portal.css?v=26d71db11ee6">
+  <link rel="stylesheet" href="/assets/privacy-portal.css?v=32e0fd486637">
   <link rel="preconnect" href="https://fonts.loli.net" crossorigin>
   <link rel="preconnect" href="https://gstatic.loli.net" crossorigin>
   <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap">
   <noscript><link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap"></noscript>
-  <script defer src="/assets/legal-reader.js?v=c9112f11cf94"></script>
-<link rel="stylesheet" href="/assets/action-feedback.css?v=a8ac1b913774">
+  <script defer src="/assets/legal-reader.js?v=00769192011f"></script>
+<link rel="stylesheet" href="/assets/action-feedback.css?v=e3ffae3974c4">
 <style id="gp-policy-links">html:has(#gp-policy-links) body a:is([href="/legal/privacy"],[href="/legal/terms"],[href="https://gpaway.cn/legal/privacy"],[href="https://gpaway.cn/legal/terms"],.privacy-login-policy):not(.terms-nav-item):not([role="tab"]){color:var(--gp-policy-blue,#1d4ed8)!important;text-decoration:none!important;border-bottom:none!important;background-image:none!important;box-shadow:none!important}html[data-theme="dark"]{--gp-policy-blue:#93c5fd}</style>
 <style>html[data-theme=dark],html[data-theme=dark] body.privacy-portal,#privacy-boot{background:#141415!important;color-scheme:dark}</style><style>html body :is(.auth-bottom-disclaimer,.subpage-footer,p) a[href^="https://privacy.gpaway.cn/"]{color:var(--gp-policy-blue,#1d4ed8)!important;text-decoration:none!important;border-bottom:0!important;box-shadow:none!important;background-image:none!important}html body .auth-bottom-disclaimer a[href^="https://privacy.gpaway.cn/"]::after{content:none!important}</style><style id="gp-code-geometry">
-html body :is(.gp-totp-code-row,.delete-code-row,.admin-code-row,.gp-email-pair){
+html body :is(.gp-totp-code-row,.delete-code-row,.portal-code-row,.admin-code-row,.gp-email-pair){
   --pair-height:44px;
   align-items:center!important;
 }
-html body :is(.delete-code-row,.admin-code-row){display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:10px}
-html body .delete-code-row{--pair-height:48px}
-html body :is(.delete-code-row,.admin-code-row) input{min-width:0;width:100%}
+html body :is(.delete-code-row,.portal-code-row,.admin-code-row){display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:10px}
+html body .delete-code-row{--pair-height:44px}
+html body :is(.delete-code-row,.portal-code-row,.admin-code-row) input{min-width:0;width:100%}
 html body .admin-code-row{--pair-height:42px}
 html body .gp-email-pair{display:flex;gap:10px;min-width:0;margin-block:6px 10px}
 html body .gp-email-pair>div:not([hidden]),html body .gp-email-pair>input{flex:1 1 0;min-width:0}
 html body .gp-email-pair>div[hidden]{display:none!important}
 html body .gp-email-pair input{width:100%}
 html body .gp-email-pair .email-resend{flex:0 0 auto;white-space:nowrap;padding-inline:10px!important;font-size:13px}
-html:has(#gp-code-geometry) body :is(.gp-totp-code-row,.delete-code-row,.admin-code-row,.gp-email-pair) :is(input,button){
+html:has(#gp-code-geometry) body :is(.gp-totp-code-row,.delete-code-row,.portal-code-row,.admin-code-row,.gp-email-pair) :is(input,button){
  box-sizing:border-box!important;
  height:var(--pair-height)!important;min-height:var(--pair-height)!important;max-height:var(--pair-height)!important;
  margin-block:0!important;padding-block:0!important;align-self:center!important;line-height:1.25!important;
 }
-html:has(#gp-code-geometry) body :is(.gp-totp-code-row,.delete-code-row,.admin-code-row,.gp-email-pair) button:not([hidden]){
- display:inline-flex!important;align-items:center!important;justify-content:center!important;
+html:has(#gp-code-geometry) body :is(.gp-totp-code-row,.delete-code-row,.portal-code-row,.admin-code-row,.gp-email-pair) input{
+ padding-inline:12px!important;
+}
+html:has(#gp-code-geometry) body :is(.gp-totp-code-row,.delete-code-row,.portal-code-row,.admin-code-row,.gp-email-pair) button:not([hidden]){
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;white-space:nowrap!important;
 }
 html body .gp-totp-step .gp-device-name{display:grid;gap:6px;margin-block:10px}
 html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-box}
@@ -56,12 +59,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
 <style id="gp-privacy-ai-style">
     #view-ai-consent,
     #privacy-confirm-dialog {
-      font-family: "Times New Roman", "GPAway Tinos", "Noto Serif SC", "GPAway Noto Serif SC", "Source Han Serif SC", "Songti SC", serif !important;
       color-scheme: dark;
-    }
-    #view-ai-consent *,
-    #privacy-confirm-dialog * {
-      font-family: inherit !important;
     }
     #view-ai-consent .ai-consent-card {
       padding: 20px 24px;
@@ -147,9 +145,9 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
     }
     </style>
   <link rel="canonical" href="https://privacy.gpaway.cn/">
-  <link rel="stylesheet" href="/assets/i18n-en.css?v=2f5f8468a560">
-  <script src="/assets/i18n-legal-en.js?v=fc51412b767a"></script>
-  <script src="/assets/i18n-dict-en.js?v=90ee5ca09eef"></script>
+  <link rel="stylesheet" href="/assets/i18n-en.css?v=c27e74fe36b7">
+  <script src="/assets/i18n-legal-en.js?v=b77b1dc742f4"></script>
+  <script src="/assets/i18n-dict-en.js?v=78d859104183"></script>
 </head>
 <body class="terms-center-body privacy-portal" data-privacy-view="policy">
   <script>
@@ -199,10 +197,12 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         </div>
         <div class="privacy-nav-group" data-nav-group hidden>
           <p class="privacy-nav-heading">智能助手</p>
-          <a href="/portal/ai" id="btn-nav-ai" class="privacy-topbar-btn" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg><span>Lauds 授权</span></a>
+          <a href="/portal/ai" id="btn-nav-ai" class="privacy-topbar-btn" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg><span>Matins 授权</span></a>
         </div>
       </nav>
-      <button type="button" id="btn-nav-logout" class="privacy-topbar-btn" hidden>退出登录</button>
+      <div class="privacy-sidebar-foot" id="privacy-sidebar-foot">
+        <button type="button" id="btn-nav-logout" class="privacy-topbar-btn" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>退出登录</span></button>
+      </div>
     </aside>
     <div class="privacy-workspace">
 
@@ -229,7 +229,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         <article class="terms-article" id="privacy-policy-article">
           <header class="terms-doc-header">
             <p class="terms-doc-kicker">GPAway 隐私门户 · 个人数据权利中心</p>
-            <h1>欢迎访问 GPAway隐私门户</h1>
+            <h1>欢迎访问 GPAway 隐私门户</h1>
             <p class="terms-doc-meta">最后更新：2026年12月25日</p>
           </header>
 
@@ -269,7 +269,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
     <tr><td data-label="事务类别"><strong>四、执行账号永久注销</strong></td><td data-label="操作入口与触发步骤">进入删除账号栏目，向注册邮箱发送六位一次性安全验证码，完整阅读不可逆风险提示并输入验证码后确认提交。</td><td data-label="涵盖的数据或执行结果">立即永久销毁您的云端学业规划记录、个人资料、关联导出文件与身份认证账号，并全面终止当前全部登录会话。</td><td data-label="安全审核与注意事项">账号注销不可撤销且数据永不可恢复，请务必在提交前确认已完成所有必要数据的导出与本地保存。</td></tr>
   </tbody>
 </table></div>
-<h3>Lauds 授权与撤回管理</h3><p>您可登录隐私门户进入「Lauds 授权」（/portal/ai）查看当前 Lauds 授权版本、授权时间与已披露第三方模型服务商（SCNet / DeepSeek），随时调整图片与文件原始内容发送偏好，或一键撤回 Lauds 授权。撤回授权立即停止后续 AI 数据处理，不影响课程管理、GPA 计算、数据导出及账号注销等非 AI 功能。如需查阅或删除服务端保存的 AI 调用与审计记录，请联系 <a href="mailto:privacy@gpaway.cn">privacy@gpaway.cn</a>。</p>
+<h3>Matins 授权与撤回管理</h3><p>您可登录隐私门户进入「Matins 授权」（/portal/ai）查看当前 Matins 授权版本、授权时间与已披露第三方模型服务商（SCNet / DeepSeek），随时调整图片与文件原始内容发送偏好，或一键撤回 Matins 授权。撤回授权立即停止后续 AI 数据处理，不影响课程管理、GPA 计算、数据导出及账号注销等非 AI 功能。如需查阅或删除服务端保存的 AI 调用与审计记录，请联系 <a href="mailto:privacy@gpaway.cn">privacy@gpaway.cn</a>。</p>
 </section>
 
           <section id="portal-verification" class="terms-section">
@@ -337,8 +337,8 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
     </main>
 
     <main id="view-ai-consent" class="subpage-main privacy-view" hidden>
-      <h1 class="subpage-title">Lauds 授权</h1>
-      <p class="subpage-lead">管理你的 Lauds 授权状态与图片及文件识别偏好。撤回后将停止后续 AI 处理，不影响其他功能。</p>
+      <h1 class="subpage-title">Matins 授权</h1>
+      <p class="subpage-lead">管理你的 Matins 授权状态与图片及文件识别偏好。撤回后将停止后续 AI 处理，不影响其他功能。</p>
       <div id="ai-consent-box" class="subpage-box ai-consent-card">
         <dl class="ai-consent-list" id="ai-consent-fields">
           <div><dt>当前状态</dt><dd id="ai-consent-status-text">正在读取…</dd></div>
@@ -352,7 +352,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         </label>
         <div class="ai-consent-actions">
           <button type="button" id="btn-ai-withdraw" class="subpage-btn-black subpage-btn-danger" style="margin-top:0;" hidden>撤回授权</button>
-          <a href="https://gpaway.cn/app" class="subpage-btn-outline" style="text-decoration:none;display:inline-flex;align-items:center;">返回 Lauds</a>
+          <a href="https://gpaway.cn/app" class="subpage-btn-outline" style="text-decoration:none;display:inline-flex;align-items:center;">返回 Matins</a>
         </div>
       </div>
     </main>
@@ -414,14 +414,14 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
     <main id="view-account-log" class="subpage-main privacy-view" hidden>
       <header class="login-log-header">
         <h1 class="subpage-title">账号日志</h1>
-        <p class="subpage-lead">记录最近 30 天内的主站与隐私门户登录、动态验证器与通行密钥变更、Lauds 授权及隐私数据操作，均附带完整精确时间戳。</p>
+        <p class="subpage-lead">记录最近 30 天内的主站与隐私门户登录、动态验证器与通行密钥变更、Matins 授权及隐私数据操作，均附带完整精确时间戳。</p>
       </header>
       <div class="log-toolbar">
         <div class="privacy-seg" role="tablist" aria-label="日志分类筛选">
           <button type="button" class="privacy-seg-btn is-active" data-log-filter="all" role="tab" aria-selected="true">全部</button>
           <button type="button" class="privacy-seg-btn" data-log-filter="login" role="tab" aria-selected="false">登录</button>
           <button type="button" class="privacy-seg-btn" data-log-filter="security" role="tab" aria-selected="false">安全验证</button>
-          <button type="button" class="privacy-seg-btn" data-log-filter="ai" role="tab" aria-selected="false">Lauds 授权</button>
+          <button type="button" class="privacy-seg-btn" data-log-filter="ai" role="tab" aria-selected="false">Matins 授权</button>
           <button type="button" class="privacy-seg-btn" data-log-filter="privacy" role="tab" aria-selected="false">隐私与数据</button>
         </div>
         <button type="button" id="btn-log-refresh" class="subpage-btn-outline log-toolbar-refresh">刷新</button>
@@ -848,10 +848,12 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
               dlBtn.className = 'subpage-btn-outline';
               dlBtn.textContent = '安全下载';
               dlBtn.addEventListener('click', async () => {
-                setButtonLoading(dlBtn, true, '安全下载');
+                let loadingStarted = false;
                 try {
                   const emailCode=await confirmExport();
                   if (!emailCode) return;
+                  loadingStarted = true;
+                  setButtonLoading(dlBtn, true, '安全下载');
                   const dlRes = await portalFetch('/api/export-data?action=download&id=' + encodeURIComponent(item.id), {
                     method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({emailCode})
                   });
@@ -862,7 +864,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
                     window.location.assign(dlData.downloadUrl);
                   }
                 } catch { showAlert(feedbackEl, 'error', '网络异常，获取下载链接失败。'); }
-                finally { setButtonLoading(dlBtn, false, '安全下载'); }
+                finally { if (loadingStarted) setButtonLoading(dlBtn, false, '安全下载'); }
               });
               content.append(dlBtn);
             }
@@ -1880,7 +1882,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           showAlert(null, 'error', err.message || '开启失败，请重试。');
         }
       });
-      // 加载Lauds授权管理。
+      // 加载Matins授权管理。
       async function loadAiConsentPortal() {
         const statusEl = document.getElementById('ai-consent-status-text');
         const timeRow = document.getElementById('ai-consent-time-row');
@@ -1968,7 +1970,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           });
           if (!res.ok) throw new Error('撤回失败');
           confirmDlg?.close();
-          showAlert(null, 'success', '已撤回 Lauds 授权，并已发送确认邮件。');
+          showAlert(null, 'success', '已撤回 Matins 授权，并已发送确认邮件。');
           loadAiConsentPortal();
         } catch (err) {
           confirmDlg?.close();
@@ -2021,10 +2023,12 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       const exportFeedbackEl = document.getElementById('export-feedback');
       reqExportBtn.addEventListener('click', async () => {
         exportFeedbackEl.hidden = true;
-        setButtonLoading(reqExportBtn, true, '申请导出个人学业数据');
+        let loadingStarted = false;
         try {
           const emailCode=await confirmExport();
           if (!emailCode) return;
+          loadingStarted = true;
+          setButtonLoading(reqExportBtn, true, '申请导出个人学业数据');
           const res = await portalFetch('/api/export-data', {
             method: 'POST', credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
@@ -2043,7 +2047,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         } catch {
           showAlert(exportFeedbackEl, 'error', '网络异常，导出请求未完成。');
         } finally {
-          setButtonLoading(reqExportBtn, false, '申请导出个人学业数据');
+          if (loadingStarted) setButtonLoading(reqExportBtn, false, '申请导出个人学业数据');
         }
       });
 
@@ -2244,6 +2248,6 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       }else await syncRouteFromLocation();
     });
   </script>
-  <script defer src="/assets/site-i18n.js?v=de78330f8a75"></script>
+  <script defer src="/assets/site-i18n.js?v=0c3bbf5d6f32"></script>
 </body>
 </html>
