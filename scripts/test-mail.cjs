@@ -9,7 +9,9 @@ const message = { eventType: 'account_deleted', eventKey: 'demo', to: 'demo@exam
   variables: { email: 'demo@example.invalid' } };
 process.env.GPAWAY_ALIYUN_DM_ACCESS_KEY_ID = 'dummy';
 process.env.GPAWAY_ALIYUN_DM_ACCESS_KEY_SECRET = 'dummy';
+// 此套件单独模拟阿里云的拒绝、重试与去重，不读取部署环境中的 Resend 配置。
 delete process.env.GPAWAY_RESEND_API_KEY;
+delete process.env.GPAWAY_RESEND_INBOX_API_KEY;
 
 test('all 39 split business and 5 auth layouts use brand chrome and bulletproof no-underline buttons', () => {
   const bodies = Object.values(mail.DEFAULT_TEMPLATES).map(t => t.html_body);
