@@ -311,7 +311,7 @@
 
     panel.innerHTML = `
       <header class="ad-page-head ad-page-head-row">
-        <h1>Lauds 数据库管理${state.docs.length ? `<span class="ad-head-sub">共 ${state.docs.length} 份</span>` : ''}</h1>
+        <h1>Matins 数据库管理${state.docs.length ? `<span class="ad-head-sub">共 ${state.docs.length} 份</span>` : ''}</h1>
         <div class="ad-head-actions">
           <input type="file" id="kb-file-input" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt,.md,.json" hidden>
           <button type="button" class="ad-btn ad-btn-sm ad-btn-primary" id="kb-upload-btn" ${state.uploading ? 'disabled' : ''}>${state.uploading ? '上传解析中…' : '上传资料'}</button>
