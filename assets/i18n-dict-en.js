@@ -907,6 +907,8 @@
     'Google 已受理撤权请求，生效可能需要一些时间。': 'Google has accepted the revocation request. It may take a little time to take effect.',
     '请在 Microsoft 个人账号中手动移除 GPAway 的应用权限。': 'Remove GPAway’s app permissions in your personal Microsoft account.',
     '管理 Microsoft 授权': 'Manage Microsoft permissions',
+    '注销验证码邮件未能确认发送，账号未删除。请等待 60 秒后重试。': 'We could not confirm that your code was sent. Your account has not been deleted. Try again in 60 seconds.',
+    '注销确认信未能确认发送，您的账号已删除，无需再次操作。': 'Your account has been deleted. We could not confirm that your notification was sent. No further action is needed.',
     '网络异常，未能完成删除操作。': 'Network error while deleting account.',
     '请求地址无效': 'Invalid request URL',
     '操作未完成': 'Action incomplete',

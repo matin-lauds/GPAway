@@ -79,7 +79,7 @@ module.exports = async function deleteAccountHandler(request, response) {
   }
 
   const secret = require('./_lib/keys')('DELETE_ACCOUNT');
-  if (!secret || !require('./_lib/email').mailConfigured()) return response.status(503).json({ error: '账号删除服务暂不可用。' });
+  if (!secret || !require('./_lib/email').mailConfigured('delete_code')) return response.status(503).json({ error: '账号删除服务暂不可用。' });
 
   const authResult = await getAuthenticatedUser(request);
   if (authResult.error) return response.status(authResult.status).json({ error: authResult.error });
@@ -149,12 +149,22 @@ module.exports = async function deleteAccountHandler(request, response) {
       if (!Array.isArray(issued) || issued.length!==1 || issued[0]?.user_id!==user.id)
         throw Error('Code persistence not confirmed');
 
-      await sendRawTransactionalEmail({
-        to: user.email,
-        subject: '确认删除账号',
-        html: renderDeleteAccountCodeEmail(user.email, token),
-        ...require('./_lib/mail-copy').localized('DeleteAccountCode', require('./_lib/mail-locale').requestLang(request), {email:user.email, code:token})
-      });
+      try {
+        const sent = await sendRawTransactionalEmail({
+          purpose: 'delete_code', to: user.email,
+          subject: 'GPAway 账号注销验证码',
+          html: renderDeleteAccountCodeEmail(user.email, token),
+          ...require('./_lib/mail-copy').localized('DeleteAccountCode', require('./_lib/mail-locale').requestLang(request), {email:user.email, code:token})
+        });
+        if (!sent?.id) throw Error('Mail not confirmed');
+      } catch (error) {
+        // 只使本轮未确认投递的验证码失效，不覆盖后续签发，也不重置限流计数。
+        const failed = '/rest/v1/gpaway_deletion_codes?user_id=eq.' + encodeURIComponent(user.id)
+          + '&issued_at=eq.' + encodeURIComponent(new Date(now).toISOString()) + '&consumed=eq.false';
+        const disabled = await supabaseRest(env, failed, { method: 'PATCH', body: { consumed: true } }).catch(() => null);
+        console.warn('deletion mail unconfirmed', Number(error?.status) || 0, Boolean(disabled?.ok));
+        return response.status(503).json({ error: '注销验证码邮件未能确认发送，账号未删除。请等待 60 秒后重试。' });
+      }
 
       await require('./_lib/account-activity').recordAccountActivity(env, request, {
         userId: user.id,
@@ -261,7 +271,7 @@ module.exports = async function deleteAccountHandler(request, response) {
     const googleRevokeNote = require('./_lib/mail-copy').deletionNotice({ googleLinked, googleStatus, microsoftLinked }, lang);
 
     // 验证码已原子核销，删除确认信不再按旧用户 ID 新建邮件跟踪记录。
-    await sendAutomatedEmail(env, {
+    const confirmation = await sendAutomatedEmail(env, {
       lang, eventType: 'account_deleted',
       to: user.email,
       variables: {
@@ -269,10 +279,11 @@ module.exports = async function deleteAccountHandler(request, response) {
         deleted_at: formatBeijingTime(deletedAt),
         google_revoke_note: googleRevokeNote
       }
-    }).catch(() => {});
+    }).catch(() => null);
 
     return response.json({
       ok: true,
+      confirmationSent: confirmation?.sent === true,
       deletedAt,
       googleLinked,
       googleRevoke,

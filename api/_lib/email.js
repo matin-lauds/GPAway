@@ -91,8 +91,19 @@ function parseFromHeader(fromHeader) {
   return { alias: 'GPAway', address: raw.toLowerCase() };
 }
 
-// 检查邮件服务配置。
-function mailConfigured() {
+// 注销事务优先使用本站已验证的 Resend 发信域名，不跨服务重复提交同一封邮件。
+function resendKey() {
+  return process.env.GPAWAY_RESEND_INBOX_API_KEY?.trim() || process.env.GPAWAY_RESEND_API_KEY?.trim() || '';
+}
+
+// 限定注销验证码和完成通知的发信路由，其他通知维持原配置。
+function useDeletionMail(purpose) {
+  return (purpose === 'delete_code' || purpose === 'account_deleted') && Boolean(resendKey());
+}
+
+// 检查对应邮件服务的配置。
+function mailConfigured(purpose) {
+  if (useDeletionMail(purpose)) return true;
   return Boolean(process.env.GPAWAY_ALIYUN_DM_ACCESS_KEY_ID?.trim() &&
     process.env.GPAWAY_ALIYUN_DM_ACCESS_KEY_SECRET?.trim());
 }
@@ -685,7 +696,7 @@ async function sendViaAliyunDirectMail(message) {
 
 // 发送自动通知。
 async function sendAutomatedEmail(env, { eventKey, eventType, to, variables = {}, replyTo, lang }) {
-  if (!mailConfigured() || !to) {
+  if (!mailConfigured(eventType) || !to) {
     console.error('aliyun-dm configuration missing', eventType);
     return { sent: false, skipped: false, error: 'Missing Aliyun DirectMail configuration' };
   }
@@ -745,9 +756,11 @@ async function sendAutomatedEmail(env, { eventKey, eventType, to, variables = {}
       ...require('./mail-copy').localized(resolvedType, lang || await require('./mail-locale').recipientLang(env, to), vars)
     };
     submitted = true;
-    const data = await sendViaAliyunDirectMail(message);
+    const useResend = useDeletionMail(eventType);
+    const data = useResend ? await sendRawTransactionalEmail({ ...message, purpose: eventType })
+      : await sendViaAliyunDirectMail(message);
     await finish({ status: 'sent', resend_id: data.id });
-    return { sent: true, skipped: false, id: data.id, provider: 'aliyun-dm' };
+    return { sent: true, skipped: false, id: data.id, provider: useResend ? 'resend' : 'aliyun-dm' };
   } catch (err) {
     const status = !submitted || err.rejected ? 'failed' : 'unknown';
     await finish({ status });
@@ -757,14 +770,14 @@ async function sendAutomatedEmail(env, { eventKey, eventType, to, variables = {}
 }
 
 // 发送事务邮件。
-async function sendRawTransactionalEmail({ to, from = FROM_NO_REPLY, replyTo, subject, html, text }) {
-  if (isNoReplyAddress(from)) {
+async function sendRawTransactionalEmail({ to, from = FROM_NO_REPLY, replyTo, subject, html, text, purpose }) {
+  if (isNoReplyAddress(from) && !useDeletionMail(purpose)) {
     return sendViaAliyunDirectMail({ to, from, replyTo, subject, html, text });
   }
-  const mailKey = process.env.GPAWAY_RESEND_INBOX_API_KEY || process.env.GPAWAY_RESEND_API_KEY;
+  const mailKey = resendKey();
   if (!mailKey) throw new Error('Missing Resend inbox API key');
   const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
+    method: 'POST', redirect: 'error',
     headers: {
       Authorization: 'Bearer ' + mailKey,
       'Content-Type': 'application/json'
@@ -779,8 +792,16 @@ async function sendRawTransactionalEmail({ to, from = FROM_NO_REPLY, replyTo, su
     }),
     signal: AbortSignal.timeout(10000)
   });
-  if (!res.ok) throw new Error('Email rejected by Resend');
-  return res.json().catch(() => ({}));
+  const result = await res.json().catch(() => null);
+  // 发信服务必须返回受理编号。仅记录 HTTP 状态，不保留收件人、验证码或服务商正文。
+  if (!res.ok || typeof result?.id !== 'string' || !result.id.trim()) {
+    const error = new Error('Mail not confirmed');
+    error.code = 'resend_http_' + res.status;
+    error.status = res.status;
+    error.rejected = res.status >= 400 && res.status < 500;
+    throw error;
+  }
+  return { id: result.id };
 }
 
 module.exports = {
