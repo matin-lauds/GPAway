@@ -856,8 +856,11 @@
     }
 
     const bootCacheKey = 'gpaway.ai.boot.v1:' + String(owner || 'anon')
+    // 注销后即使账号切换或网络请求晚到，也不能恢复这个工作区的授权与对话摘要。
+    const ownerErased = () => window.GPAwayAccountErased?.(String(owner).replace(/^cloud-/, ''))
     // 读取启动缓存。
     function readBootCache() {
+      if (ownerErased()) { clearBootCache(); return null }
       try {
         const raw = sessionStorage.getItem(bootCacheKey)
         if (!raw) return null
@@ -870,7 +873,7 @@
     // 更新启动缓存。
     function writeBootCache() {
       try {
-        if (!state.consentValid) { sessionStorage.removeItem(bootCacheKey); return }
+        if (ownerErased() || !state.consentValid) { clearBootCache(); return }
         sessionStorage.setItem(bootCacheKey, JSON.stringify({
           at: Date.now(),
           consentValid: true,

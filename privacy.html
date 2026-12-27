@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="dark">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-9TaaoMU7XIdH03gtdEBbZv+hL1CDdGE58adI6uBIPNc=' 'sha256-22n31cDiLOqL6gvyZYZ4FVW2EOC13LvTrQ4NamQBJSw='; script-src-attr 'none'"><script src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-9TaaoMU7XIdH03gtdEBbZv+hL1CDdGE58adI6uBIPNc=' 'sha256-51Nq7Eae1EblY2uIDrPS/OoBVMO8INCVFWQKsm8uYMg='; script-src-attr 'none'"><script src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
   <script src="/assets/i18n-zh-hant.js?v=6117431a468e"></script>
   <script defer src="/assets/action-feedback.js?v=ebe286d2e20c"></script>
   <meta charset="utf-8">
@@ -17,7 +17,7 @@
   <script src="/assets/auth-sketch.js?v=64a2e84f24cf" defer></script>
   <script src="/assets/oauth-request.js?v=2c00be4b299d" defer></script>
   <script src="/assets/subpage-auth.js?v=d23662bdcb68" defer></script>
-  <script src="/assets/account-cleanup.js?v=fcee32761d4a" defer></script>
+  <script src="/assets/account-cleanup.js?v=80c78a757883" defer></script>
   <script src="/assets/user-totp.js?v=fd746cc6d6f1" defer></script>
   <link rel="stylesheet" href="/assets/privacy-portal.css?v=26d71db11ee6">
   <link rel="preconnect" href="https://fonts.loli.net" crossorigin>
@@ -149,7 +149,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
   <link rel="canonical" href="https://privacy.gpaway.cn/">
   <link rel="stylesheet" href="/assets/i18n-en.css?v=2f5f8468a560">
   <script src="/assets/i18n-legal-en.js?v=fc51412b767a"></script>
-  <script src="/assets/i18n-dict-en.js?v=fc7df93de524"></script>
+  <script src="/assets/i18n-dict-en.js?v=7057935a2d0d"></script>
 </head>
 <body class="terms-center-body privacy-portal" data-privacy-view="policy">
   <script>
@@ -2089,11 +2089,6 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
             window.GPAwayEraseAccount(erased);
             void window.GPAwayEraseCaches(erased).catch(()=>{});
           } catch {}
-          const cleanup=document.createElement('iframe');
-          cleanup.hidden=true;
-          cleanup.src='https://gpaway.cn/assets/account-cleanup.html';
-          document.body.append(cleanup);
-          setTimeout(()=>cleanup.remove(),20000);
           currentUser = null;
           historyLoaded = false;
           delFormEl.hidden = true;
@@ -2103,20 +2098,48 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           const heading=document.createElement('strong');
           heading.textContent='您的 GPAway 账号已永久删除。';
           delDoneEl.append(heading);
-          if (data.googleLinked) {
+          const consent=document.createElement('p');
+          consent.textContent='原账号的个人信息授权已终止。重新注册时，GPAway 会再次征求您的同意。';
+          delDoneEl.append(consent);
+          // 沿用注销结果区的文本和链接，仅列出当前账号已绑定的提供商。
+          function providerNote(message,label,url){
             const note=document.createElement('p');
-            note.textContent='Google 授权状态：'+(data.googleRevoke?.status==='revoked'?'已通过官方接口撤销授权。':'请在 Google 账号中确认是否已移除授权。');
-            delDoneEl.append(note);
-            if (data.googleRevoke?.status!=='revoked') {
-              const link=document.createElement('a');
-              link.href='https://myaccount.google.com/connections';
-              link.textContent='管理 Google 授权';
-              link.rel='noopener noreferrer';
-              link.target='_blank';
-              delDoneEl.append(link);
-            }
+            note.textContent=message;
+            const link=document.createElement('a');
+            link.href=url;
+            link.textContent=label;
+            link.rel='noopener noreferrer';
+            link.target='_blank';
+            delDoneEl.append(note,link);
+            return note;
           }
+          const acceptedText='Google 已受理撤权请求，生效可能需要一些时间。';
+          const googleNote=data.googleLinked && providerNote(
+            data.googleRevoke?.status==='revoked'?acceptedText:'请在 Google 账号中确认是否已移除授权。',
+            '管理 Google 授权','https://myaccount.google.com/connections');
+          if(data.microsoftLinked)providerNote('请在 Microsoft 个人账号中手动移除 GPAway 的应用权限。',
+            '管理 Microsoft 授权','https://account.live.com/consent/Manage');
           delDoneEl.hidden = false;
+          // 复用主站清理页。仅信任本次 iframe 和本次操作编号对应的结果。
+          const cleanup=document.createElement('iframe');
+          cleanup.hidden=true;
+          cleanup.src='https://gpaway.cn/assets/account-cleanup.html';
+          const requestId=data.mainRequest;
+          function receiveWithdrawal(event){
+            if(event.origin!=='https://gpaway.cn'||event.source!==cleanup.contentWindow||
+              event.data?.type!=='gpaway:withdraw-result'||event.data.requestId!==requestId)return;
+            if(event.data.accepted===true)googleNote.textContent=acceptedText;
+            window.removeEventListener('message',receiveWithdrawal);
+          }
+          if(googleNote&&requestId){
+            window.addEventListener('message',receiveWithdrawal);
+            // 只有随机操作编号跨窗口传递，令牌始终由持有它的域处理。
+            cleanup.addEventListener('load',()=>cleanup.contentWindow?.postMessage(
+              {type:'gpaway:withdraw',requestId},'https://gpaway.cn'),{once:true});
+          }
+          document.body.append(cleanup);
+          // 与现有跨域清理使用同一超时，保留未确认时的自助入口。
+          setTimeout(()=>{window.removeEventListener('message',receiveWithdrawal);cleanup.remove();},20000);
         } catch {
           showAlert(delFeedbackEl, 'error', '网络异常，未能完成删除操作。');
           setButtonLoading(deleteBtn, false, '确认永久删除账号');

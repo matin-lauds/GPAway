@@ -538,7 +538,7 @@ const DEFAULT_TEMPLATES = {
       '账号已删除',
       `<tr><td align="left" style="padding:0 0 6px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">您的 GPAway 账号及关联云端数据已按您的请求永久删除。账号邮箱：</td></tr>
       <tr><td align="left" style="padding:0 0 22px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#2a2118; word-break:break-all;">{{email}}</td></tr>
-      <tr><td align="left" style="padding:14px 18px; font-family:${SERIF_FONT}; font-size:14px; line-height:24px; color:#4a3f32; background-color:#f4efe3; border-left:3px solid #7a2a25;">删除时间：{{deleted_at}}<br>第三方授权：{{google_revoke_note}}</td></tr>
+      <tr><td align="left" style="padding:14px 18px; font-family:${SERIF_FONT}; font-size:14px; line-height:24px; color:#4a3f32; background-color:#f4efe3; border-left:3px solid #7a2a25;">删除时间：{{deleted_at}}<br>{{google_revoke_note}}</td></tr>
       <tr><td align="left" style="padding:22px 0 22px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">此操作无法撤销。如需继续使用 GPAway，您可以使用同一邮箱重新注册新账号，但无法找回已删除的数据。</td></tr>
       <tr><td align="left" style="padding:0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">数据与隐私相关问题，请发送邮件至 privacy@gpaway.cn。</td></tr>`,
       {

@@ -22,6 +22,10 @@ module.exports = async function googleExchange(request, response) {
   if (request.headers.origin !== new URL(redirectUri).origin && request.headers.origin !== 'https://privacy.gpaway.cn') return response.status(403).end();
 
   response.setHeader('Cache-Control', 'no-store');
+  // 注销后的清理只消费主站同源的专用回执，不复用取消登录的操作。
+  if (request.body?.action === 'after-deletion') {
+    return require('./_lib/google-erasure').finishMain(request, response);
+  }
   if (request.body?.action === 'revoke') {
     const token = grant.current(parseCookies(request.headers.cookie)[grant.name],request.headers.host);
     response.setHeader('Set-Cookie', grant.cookie(''));

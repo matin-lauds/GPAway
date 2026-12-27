@@ -283,7 +283,7 @@ function buildTemplates() {
       'Your GPAway account and associated cloud data have been permanently deleted.',
       pRow('Your GPAway account and associated cloud data have been permanently deleted at your request. Account email:', '0 0 6px 0') +
       emailRow('0 0 22px 0') +
-      boxRow('Deleted at: {{deleted_at}}<br>Third-party access: {{google_revoke_note_resolved}}') +
+      boxRow('Deleted at: {{deleted_at}}<br>{{google_revoke_note}}') +
       pRow('This action cannot be undone. You may register a new account using the same email address in the future, but previously deleted data cannot be recovered.', '22px 0 22px 0') +
       pRow('For data and privacy questions, please email privacy@gpaway.cn.', '0'),
       'If you did not request account deletion, please contact support@gpaway.cn immediately. The GPAway team will never ask for your password, verification code, or university portal credentials.',
@@ -291,7 +291,7 @@ function buildTemplates() {
       '您的 GPAway 帳號及雲端資料已永久刪除。',
       pRow('您的 GPAway 帳號及關聯雲端資料已按您的請求永久刪除。帳號電子郵件：', '0 0 6px 0') +
       emailRow('0 0 22px 0') +
-      boxRow('刪除時間：{{deleted_at}}<br>第三方授權：{{google_revoke_note_resolved}}') +
+      boxRow('刪除時間：{{deleted_at}}<br>{{google_revoke_note}}') +
       pRow('此操作無法撤銷。如需繼續使用 GPAway，您可以使用同一電子郵件重新註冊新帳號，但無法找回已刪除的資料。', '22px 0 22px 0') +
       pRow('資料與隱私相關問題，請傳送郵件至 privacy@gpaway.cn。', '0'),
       '若這不是您本人的操作，請立即傳送郵件至 support@gpaway.cn。GPAway 團隊不會以任何方式向您索取密碼或驗證碼，也不會索取您的學校教務帳號或密碼。'
@@ -756,6 +756,45 @@ function layout(lang, title, body, securityNote, brandLogo = false) {
   });
 }
 
+const deletionCopy = {
+  zh: {
+    consent: 'GPAway 不再依据原账号的授权使用您的个人信息。若重新注册，需重新征得您的同意。',
+    revoked: 'Google 已受理撤权请求，生效可能需要一些时间。',
+    pending: 'GPAway 主站可能仍在尝试撤销 Google 授权。',
+    unconfirmed: 'GPAway 未能确认 Google 已撤销授权。',
+    google: '请在 Google 账号中核对 GPAway 的连接，如仍有授权，请手动移除。',
+    microsoft: '请在 Microsoft 个人账号中手动移除 GPAway 的应用权限。'
+  },
+  'zh-Hant': {
+    consent: 'GPAway 不再依據原帳號的授權使用您的個人資料。若重新註冊，需重新徵得您的同意。',
+    revoked: 'Google 已受理撤銷授權的請求，生效可能需要一些時間。',
+    pending: 'GPAway 主站可能仍在嘗試撤銷 Google 授權。',
+    unconfirmed: 'GPAway 未能確認 Google 已撤銷授權。',
+    google: '請在 Google 帳號中確認 GPAway 的連結，如仍有授權，請手動移除。',
+    microsoft: '請在 Microsoft 個人帳號中手動移除 GPAway 的應用程式權限。'
+  },
+  en: {
+    consent: 'GPAway will no longer use your personal information under the consent you gave for this account. If you register again, we will ask for your consent again.',
+    revoked: 'Google has accepted the revocation request. The change may take a little time to appear.',
+    pending: 'The GPAway main site may still be requesting revocation from Google.',
+    unconfirmed: 'GPAway could not confirm that Google has revoked access.',
+    google: 'Check your Google Account and remove GPAway if it still has access.',
+    microsoft: 'Please remove GPAway’s app permissions from your personal Microsoft account.'
+  }
+};
+
+// 沿用数据库模板的 google_revoke_note 文本变量，只列出已绑定的身份，不将待处理或未知结果写成成功。
+function deletionNotice({ googleLinked, googleStatus, microsoftLinked } = {}, lang = 'zh') {
+  const copy = Object.hasOwn(deletionCopy, lang) ? deletionCopy[lang] : deletionCopy.zh;
+  const parts = [copy.consent];
+  if (googleLinked === true) {
+    const result = googleStatus === 'revoked' ? copy.revoked : googleStatus === 'pending_main' ? copy.pending : copy.unconfirmed;
+    parts.push(result, copy.google, 'https://myaccount.google.com/connections');
+  }
+  if (microsoftLinked === true) parts.push(copy.microsoft, 'https://account.live.com/consent/Manage');
+  return parts.join(' ');
+}
+
 // 选择本地化文案。
 function localized(kind, lang, vars = {}) {
   const all = getMessages();
@@ -778,9 +817,7 @@ function localized(kind, lang, vars = {}) {
       ? (en ? 'Text and redacted analysis only' : '僅文字與去識別化處理')
       : (en ? 'Send original images when supported' : '支援視覺識別時傳送原圖'),
     ai_reason_resolved: risks[vars.risk]?.[en ? 0 : 1] || (en ? 'Content safety check triggered a block.' : (vars.ai_reason || '內容安全檢查觸發攔截。')),
-    google_revoke_note_resolved: en
-      ? 'If your account used Google sign-in, please verify and remove GPAway from https://myaccount.google.com/connections.'
-      : (vars.google_revoke_note || '若曾綁定 Google 登入，建議前往 https://myaccount.google.com/connections 確認移除授權。')
+    google_revoke_note: vars.google_revoke_note || (kind === 'account_deleted' ? deletionNotice({}, lang) : '')
   };
   const emailMod = require('./email');
   const html = emailMod.wrapEmailLayout(tpl.title, tpl.rows, {
@@ -795,4 +832,4 @@ function localized(kind, lang, vars = {}) {
   };
 }
 
-module.exports = { localized, layout, messages };
+module.exports = { localized, layout, messages, deletionNotice };

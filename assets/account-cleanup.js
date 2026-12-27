@@ -79,12 +79,30 @@ async function processAccountDeletion(){
   }
 }
 
+// 隐私门户只传操作编号。主站在自己域内核验 HttpOnly 回执，外层页面只能收到结果。
+async function processGoogleWithdrawal(event){
+  if(event.origin!=='https://privacy.gpaway.cn'||event.source!==window.parent||event.data?.type!=='gpaway:withdraw')return
+  const {requestId}=event.data
+  if(!validErasureId(requestId))return
+  window.removeEventListener('message',processGoogleWithdrawal)
+  let accepted=false
+  try{
+    const r=await fetch('/api/google-exchange',{method:'POST',credentials:'same-origin',redirect:'error',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'after-deletion',requestId}),
+      signal:AbortSignal.timeout(16500)})
+    accepted=r.ok&&(await r.json()).status==='revoked'
+  }catch{}
+  window.parent.postMessage({type:'gpaway:withdraw-result',requestId,accepted},event.origin)
+}
+
 if(typeof window!=='undefined'){
   window.GPAwayEraseAccount=eraseAccountStores
   window.GPAwayEraseCaches=eraseAccountCaches
   // 防止晚到的云端快照重新写回已注销的学业状态。
   window.GPAwayAccountErased=id=>erasedAccounts.has(id)
   if(location.hostname==='gpaway.cn'){
+    if(window.parent!==window&&location.pathname==='/assets/account-cleanup.html')
+      window.addEventListener('message',processGoogleWithdrawal)
     window.addEventListener('pageshow',processAccountDeletion)
     window.addEventListener('storage',e=>{
       if(e.key?.startsWith('gpaway.v1:cloud-')&&e.newValue===null)void processAccountDeletion()

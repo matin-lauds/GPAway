@@ -5,7 +5,7 @@ const cookie = value => name+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Str
 // 封装授权数据。
 function seal(token, subject, host, key) {
   if (!subject || !token) return ''
-  return ticket.issue({subject,token}, 'google:'+host, key)
+  return ticket.issue({subject,token,issuedAt:Date.now()}, 'google:'+host, key)
 }
 // 读取当前值。
 function read(value, host, subject, key) {

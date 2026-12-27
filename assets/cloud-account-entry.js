@@ -17,6 +17,60 @@ const googleRequestKey = 'gpaway.google-login';
 const googleStatePrefix = 'gpaway-google-';
 const cloudConfigCacheKey = 'gpaway.cloud-config.v1';
 
+// 仅保留 Supabase 登录凭据。第三方令牌无需供本站读取，已注销账号的会话不得恢复。
+function sessionValue(key, raw) {
+  if (raw === null || !/^sb-.*-auth-token$/.test(key)) return raw;
+  let session;
+  try { session = JSON.parse(raw); } catch { return null; }
+  if (!session || typeof session !== 'object' || Array.isArray(session)) return null;
+  if (window.GPAwayAccountErased?.(session.user?.id)) return null;
+  if (!('provider_token' in session || 'provider_refresh_token' in session)) return raw;
+  delete session.provider_token;
+  delete session.provider_refresh_token;
+  return JSON.stringify(session);
+}
+
+// 浏览器禁止访问标签页存储时仅在本页记住清理后的值，不向其他存储转移凭据。
+function createTabStorage() {
+  const memory = new Map();
+  // 存储写入失败时尽量移除旧副本，避免旧凭据在下次加载时再次出现。
+  function save(key, value) {
+    try {
+      if (value === null) window.sessionStorage.removeItem(key);
+      else window.sessionStorage.setItem(key, value);
+      memory.delete(key);
+    } catch {
+      memory.set(key, value);
+      try { window.sessionStorage.removeItem(key); } catch {}
+    }
+  }
+  return {
+    // 登出时仍能枚举学业及 AI 缓存，避免只枚举到适配器的方法。
+    listKeys() {
+      const keys = new Set(memory.keys());
+      try { for (const key of Object.keys(window.sessionStorage)) keys.add(key); } catch {}
+      return keys;
+    },
+    // 读取旧版登录记录时同步移除提供商令牌。
+    getItem(key) {
+      let raw;
+      try { raw = memory.has(key) ? memory.get(key) : window.sessionStorage.getItem(key); }
+      catch { return null; }
+      const value = sessionValue(key, raw);
+      if (value !== raw) save(key, value);
+      return value;
+    },
+    // 丢弃已注销账号迟到的刷新结果，保留同标签页新账号的有效会话。
+    setItem(key, raw) {
+      const value = sessionValue(key, raw);
+      if (value !== null) save(key, value);
+    },
+    // 删除时同步覆盖内存回退值。
+    removeItem(key) { save(key, null); }
+  };
+}
+const sessionStorage = createTabStorage();
+
 /** 判断当前域名是否属于 gpaway.cn（用于跨子域 Cookie Domain 设置）。 */
 function isGpawayDomain() {
   return location.hostname === 'gpaway.cn' || location.hostname.endsWith('.gpaway.cn');
@@ -25,8 +79,9 @@ function isGpawayDomain() {
 /** 清除主域与子域共享的指定 Cookie。 */
 let ticketQueue = Promise.resolve();
 // 将票据加入队列。
-function queueTicket(ticket, accessToken, forgetOAuth=false) {
+function queueTicket(ticket, accessToken, forgetOAuth=false, userId) {
   ticketQueue = ticketQueue.then(async () => {
+    if (userId && window.GPAwayAccountErased?.(userId)) return false;
     const headers = {'Content-Type':'application/json'};
     if (accessToken) headers.Authorization = 'Bearer '+accessToken;
     const result = await fetch('/api/account-status',{method:'POST',headers,body:JSON.stringify({ticket,forgetOAuth}),keepalive:true,signal:AbortSignal.timeout(8000)});
@@ -46,7 +101,7 @@ function clearSharedCookie(name, forgetOAuth=false) {
 // 同步会话凭据。
 function syncSessionCookie(session) {
   if (!session?.access_token) return clearSharedCookie('gpaway_at');
-  return queueTicket('issue',session.access_token);
+  return queueTicket('issue',session.access_token,false,session.user?.id);
 }
 
 /** 向 /api/account-status 上报登录或注册审计事件（同会话去重）。 */
@@ -124,7 +179,7 @@ async function notifyPasswordChange(target) {
 // 清除本地账号数据。
 function clearLocalAccount(account) {
   for (const storage of [localStorage,sessionStorage]) {
-    for (const key of Object.keys(storage)) {
+    for (const key of typeof storage.listKeys === 'function' ? storage.listKeys() : Object.keys(storage)) {
       const base = key.split('.corrupt.')[0];
       if (key.startsWith('gpaway.') && (base.endsWith(':guest') || base.endsWith(':cloud-'+account.id))) storage.removeItem(key);
     }
@@ -205,9 +260,11 @@ async function enforceTotpIfEnabled(user, session) {
     if (!res.ok) throw new Error('动态验证状态暂不可用');
     const info = await res.json();
     if (info?.ok !== true || typeof info.enabled !== 'boolean') throw new Error('动态验证状态无效');
+    if (window.GPAwayAccountErased?.(user?.id)) return false;
     window.__gpawayHydrateUserTotp?.(info);
     needTotp = info.enabled && info.verified !== true;
   } catch {
+    if (window.GPAwayAccountErased?.(user?.id)) return false;
     await client.auth.signOut({ scope: 'local' }).catch(() => {});
     sessionStorage.removeItem(pending2faKey);
     clearSharedCookie('gpaway_at');
@@ -223,6 +280,7 @@ async function enforceTotpIfEnabled(user, session) {
   window.__gpawaySetAuthBootLoading?.(false);
   window.__gpawayRevealAuthPage?.();
   const verified = await window.__gpawayPromptTotpChallenge?.(user?.email || '', token);
+  if (window.GPAwayAccountErased?.(user?.id)) return false;
   sessionStorage.removeItem(pending2faKey);
   if (!verified) {
     window.__gpawayFinishTotpPanel?.();
@@ -270,6 +328,7 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
     if (typeof status !== 'boolean') throw new Error('暂时无法确认账号状态，请重试');
     suspended = status;
   }
+  if (window.GPAwayAccountErased?.(user.id)) throw Error('当前账号已注销。');
   if (suspended) {
     if (activeSession) syncSessionCookie(activeSession);
     try { sessionStorage.setItem('gpaway.suspension-confirmed-at', String(Date.now())); } catch {}
@@ -280,7 +339,9 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
   if (needsAgreement) {
     window.__gpawaySetAuthBootLoading?.(false);
     if (!consentBeforeRegistration) window.__gpawayFinishTotpPanel?.();
-    if (!consentBeforeRegistration && !await window.__gpawayReadCloudAgreement()) {
+    const agreed = consentBeforeRegistration || await window.__gpawayReadCloudAgreement();
+    if (window.GPAwayAccountErased?.(user.id)) throw Error('当前账号已注销。');
+    if (!agreed) {
       const revokeGoogle = oauthProvider === 'google' && fetch('/api/google-exchange', {
         method: 'POST',
         credentials: 'same-origin',
@@ -301,6 +362,7 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
     window.__gpawaySetAuthBootLoading?.(true, '正在保存协议并登录');
     await recordServerConsent();
     const refreshed = await client.auth.getUser();
+    if (window.GPAwayAccountErased?.(user.id) || (refreshed.data?.user && refreshed.data.user.id !== user.id)) throw Error('登录账号已更换。');
     if (refreshed.data?.user) user = refreshed.data.user;
   }
 
@@ -483,7 +545,7 @@ async function initialize() {
   client = createClient(config.url, config.key, {
     auth: {
       flowType: 'pkce',
-      storage: window.sessionStorage,
+      storage: sessionStorage,
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: true
@@ -505,6 +567,7 @@ async function initialize() {
   // 获取访问令牌。
   window.__gpawayGetAccessToken = async () => {
     const { data } = await client.auth.getSession();
+    if (window.GPAwayAccountErased?.(data?.session?.user?.id)) return '';
     return data?.session?.access_token || '';
   };
 
@@ -515,7 +578,7 @@ async function initialize() {
   let localeQueue = Promise.resolve();
   // 同步邮件语言。
   function syncMailLanguage(session) {
-    if (!session?.access_token || sessionStorage.getItem(pending2faKey) === '1') return;
+    if (!session?.access_token || window.GPAwayAccountErased?.(session.user?.id) || sessionStorage.getItem(pending2faKey) === '1') return;
     const language = mailLanguage();
     localeQueue = localeQueue.then(() => fetch('/api/account-status', {
       method:'POST', keepalive:true, signal:AbortSignal.timeout(8000),

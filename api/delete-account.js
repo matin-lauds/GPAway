@@ -1,7 +1,7 @@
 const getAuthenticatedUser=require('./_lib/portal-user');
 /**
  * 账号永久删除接口（POST /api/delete-account）
- * 采用 6 位邮箱验证码 + 主动二次确认机制，删除前清理导出存储文件并尝试撤销 Google OAuth 授权，
+ * 采用 6 位邮箱验证码 + 主动二次确认机制，先清理存储并删除用户，再尝试撤销对应的 Google 授权，
  * 完成后写入脱敏审计记录并发送删除确认邮件。
  */
 const { privacyVerificationRequired } = require('./_lib/privacy-verification');
@@ -25,47 +25,8 @@ function hashDeleteCode(secret, userId, email, code) {
     .digest('hex');
 }
 
-/**
- * 若账号绑定了 Google 登录且当前会话持有短期 OAuth 令牌，则调用 Google 官方接口撤销授权。
- * @param {boolean} googleLinked 是否绑定 Google
- * @param {Record<string, string>} cookies 解析后的请求 Cookie
- * @returns {Promise<{status: string, detail: string}>} 撤销结果与说明
- */
 const grant = require('./_lib/google-grant');
-// 尝试撤销Google授权。
-async function attemptGoogleRevocation(googleLinked, cookies, host, subject) {
-  if (!googleLinked) {
-    return { status: 'not_applicable', detail: '账号未绑定 Google 登录。' };
-  }
-  const googleAccessToken = grant.read(cookies[grant.name],host,subject);
-  if (!googleAccessToken) {
-    return {
-      status: 'not_held_or_expired',
-      detail: 'GPAway 不长期存储 Google OAuth 令牌，当前会话无可用的 Google 令牌，请前往 Google 账号第三方应用授权页面手动移除。'
-    };
-  }
-  try {
-    const res = await fetch('https://oauth2.googleapis.com/revoke', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ token: googleAccessToken }),
-      signal: AbortSignal.timeout(10000)
-    });
-    if (res.ok) {
-      return { status: 'revoked', detail: '已通过 Google 官方 Token Revocation 接口成功撤销授权。' };
-    }
-    const text = await res.text().catch(() => '');
-    return {
-      status: 'failed',
-      detail: `Google 撤销接口返回状态 ${res.status}${text ? '（令牌可能已过期）' : ''}，建议前往 Google 账号设置手动确认移除。`
-    };
-  } catch {
-    return {
-      status: 'failed',
-      detail: '连接 Google 撤销接口超时或失败，请前往 Google 账号第三方应用授权页面手动移除。'
-    };
-  }
-}
+const erasure = require('./_lib/google-erasure');
 
 /**
  * 删除用户在 Supabase Storage（gpaway-exports 桶）中残留的所有历史导出文件。
@@ -239,9 +200,16 @@ module.exports = async function deleteAccountHandler(request, response) {
     })
     if(!checked.ok || !(await checked.json()).length) throw Error("Code already used or changed")
 
-    const googleLinked = Boolean(user.identities?.some(i => i.provider === 'google'));
-    const identity = user.identities?.find(i=>i.provider==='google');
-    const googleRevoke = await attemptGoogleRevocation(googleLinked, cookies, request.headers.host, identity?.identity_data?.sub || identity?.id);
+    // 在删除前从已验证的身份记录核对绑定；既不根据邮箱猜测，也不信任前端传入的身份。
+    const identities = Array.isArray(user.identities) ? user.identities : [];
+    const providers = new Set([user.app_metadata?.provider, ...(Array.isArray(user.app_metadata?.providers) ? user.app_metadata.providers : []),
+      ...identities.map(i => i.provider)]);
+    const microsoftLinked = providers.has('azure') || providers.has('microsoft');
+    const googleLinked = providers.has('google');
+    const identity = identities.find(i => i.provider === 'google');
+    const subject = identity?.identity_data?.sub || identity?.id;
+    const localGrant = grant.read(cookies[grant.name], request.headers.host, subject);
+    const receiptKey = require('./_lib/keys')('DELETION_RECEIPT');
 
     await require('./_lib/ai-lifecycle').cleanup(env,user.id);
     await cleanupUserExportFiles(env, user.id);
@@ -256,7 +224,13 @@ module.exports = async function deleteAccountHandler(request, response) {
     });
     if (!delRes.ok) throw new Error('User deletion failed');
 
+    // Auth 删除会级联清除原身份、会话、协议及 AI 同意。第三方异常不得把成功注销显示为失败。
     const deletedAt = new Date().toISOString();
+    const googleRevoke = await erasure.attempt(googleLinked, localGrant);
+    let main = null;
+    if (request.headers.host === 'privacy.gpaway.cn' && typeof subject === 'string' && subject) {
+      try { main = erasure.prepareMain(subject, now, googleRevoke.status === 'revoked'); } catch {}
+    }
 
     await supabaseRest(env, '/rest/v1/gpaway_deletion_audit', {
       method: 'POST',
@@ -264,34 +238,31 @@ module.exports = async function deleteAccountHandler(request, response) {
         deleted_at: deletedAt,
         google_linked: googleLinked,
         google_revoke_status: googleRevoke.status,
-        google_revoke_detail: googleRevoke.detail
+        google_revoke_detail: googleRevoke.detail + (main && googleRevoke.status !== 'revoked' ? ' 已安排主站核对。' : '')
       }
     }).catch(() => {});
 
     // 注销确认后由主域验证加密回执，清理该账号跨子域的缓存。
-    const receipt=require('./_lib/ticket').issueSso(user.id,require('./_lib/keys')('DELETION_RECEIPT'),Date.now(),604800000);
+    const receipt=require('./_lib/ticket').issueSso(user.id,receiptKey,Date.now(),604800000);
     response.setHeader('Set-Cookie', [
       '__Secure-gpaway-deleted='+receipt+'; Path=/; Domain=gpaway.cn; HttpOnly; Secure; SameSite=Strict; Max-Age=604800',
       'gpaway_cleanup=1; Path=/; Domain=gpaway.cn; Secure; SameSite=Strict; Max-Age=604800',
       '__Host-gpaway-privacy=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
       'gpaway_sso=; Path=/; Domain=gpaway.cn; HttpOnly; Secure; SameSite=Lax; Max-Age=0',
-      grant.cookie(''),
+      ...(localGrant ? [grant.cookie('')] : []),
+      ...(main ? [main.cookie] : []),
       '__Host-gpaway=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
       'gpaway_google_at=; Path=/; Domain=.gpaway.cn; HttpOnly; Secure; SameSite=Lax; Max-Age=0',
       'gpaway_at=; Path=/; Domain=.gpaway.cn; Secure; SameSite=Lax; Max-Age=0'
     ]);
 
-    let googleRevokeNote = '您的账号未绑定 Google 登录。';
-    if (googleLinked) {
-      googleRevokeNote = googleRevoke.status === 'revoked'
-        ? '我们已通过 Google 官方接口自动撤销 GPAway 的 Google OAuth 授权。您也可随时访问 https://myaccount.google.com/connections 确认。'
-        : '由于 GPAway 不长期保存 Google OAuth 令牌，未能自动撤销 Google 第三方应用授权（仅退出 GPAway 不等同于撤销 Google 授权）。请前往 Google 账号第三方应用管理页面手动移除 GPAway：https://myaccount.google.com/connections';
-    }
+    const lang = require('./_lib/mail-locale').requestLang(request);
+    const googleStatus = main && googleRevoke.status !== 'revoked' ? 'pending_main' : googleRevoke.status;
+    const googleRevokeNote = require('./_lib/mail-copy').deletionNotice({ googleLinked, googleStatus, microsoftLinked }, lang);
 
+    // 验证码已原子核销，删除确认信不再按旧用户 ID 新建邮件跟踪记录。
     await sendAutomatedEmail(env, {
-        lang: require('./_lib/mail-locale').requestLang(request),
-      eventKey: `account_deleted:${user.id}`,
-      eventType: 'account_deleted',
+      lang, eventType: 'account_deleted',
       to: user.email,
       variables: {
         email: user.email,
@@ -304,7 +275,9 @@ module.exports = async function deleteAccountHandler(request, response) {
       ok: true,
       deletedAt,
       googleLinked,
-      googleRevoke
+      googleRevoke,
+      microsoftLinked,
+      mainRequest: main?.id || null
     });
   } catch {
     return response.status(503).json({ error: '账号删除过程中出现异常，请稍后重试。' });
