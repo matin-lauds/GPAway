@@ -10,7 +10,7 @@ const { getUserTier, retentionExpiryIso } = require('./ai-sessions')
 const { searchSharedKnowledge } = require('./kb-search')
 const { getUserMemory, buildMemoryPromptBlock } = require('./ai-memory')
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const UUID_RE = require('./uuid')
 
 const SYSTEM_PROMPT = `你是 Matins，由温州肯恩大学 2026 级金融学（国际金融方向）学生黄兴翊构建的智能学业助手，面向温州肯恩大学本科生提供学业规划服务。
 原则：

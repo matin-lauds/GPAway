@@ -2,7 +2,7 @@
 const { supabaseRest } = require('./supabase')
 const { assertAiConsent } = require('./ai-consent')
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const UUID_RE = require('./uuid')
 
 // 查询会员等级。
 async function getUserTier(env, userId) {

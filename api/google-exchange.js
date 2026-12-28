@@ -32,6 +32,7 @@ module.exports = async function googleExchange(request, response) {
     if (!token) return response.status(409).end();
     try {
       const result = await fetch('https://oauth2.googleapis.com/revoke', {
+        redirect: 'error',
         method: 'POST',
         body: new URLSearchParams({ token }),
         signal: AbortSignal.timeout(5000)
@@ -54,6 +55,7 @@ module.exports = async function googleExchange(request, response) {
 
   try {
     const result = await fetch('https://oauth2.googleapis.com/token', {
+      redirect: 'error',
       method: 'POST',
       body: new URLSearchParams({
         client_id: clientId,

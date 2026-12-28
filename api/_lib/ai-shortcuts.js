@@ -2,7 +2,7 @@
 const { supabaseRest } = require('./supabase')
 const { getUserTier } = require('./ai-sessions')
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const UUID_RE = require('./uuid')
 
 // 获取当前等级的快捷指令上限。
 function getShortcutLimit(tier) {

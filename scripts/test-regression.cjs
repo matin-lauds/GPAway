@@ -328,7 +328,7 @@ test('extractor deduplicates identical attempts and accepts NP',()=>{
 })
 test('stale local writes and changed sync account are rejected',()=>{
  assert.ok(source('assets/core-app.js').includes('loadedSnapshot'))
- assert.ok(source('assets/plugin/popup.js').includes('scanAccount'))
+ assert.match(source('assets/plugin/popup.js'),/scan\.account\s*!==\s*targetAccount/)
 })
 
 test('compiled core: all majors, state recovery, stale snapshot, policy and repeat',()=>{

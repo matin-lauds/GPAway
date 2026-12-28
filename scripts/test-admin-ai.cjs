@@ -416,6 +416,6 @@ test('Build outputs wire Admin AI panel, members center, cost dashboard, passkey
   assert.ok(welcomeHtml.includes('现阶段仅面向温州肯恩大学推出'))
   assert.ok(welcomeHtml.includes('grid-template-columns:1fr auto 1fr'))
   assert.ok(welcomeHtml.includes('min-width:132px'))
-  assert.ok(welcomeHtml.includes('function attach(el){return;'))
+  assert.doesNotMatch(welcomeHtml, /function (?:refractionProfile|buildMaps|attach)\(/)
   assert.ok(!welcomeHtml.includes('.shell-scene.is-ready img'))
 })

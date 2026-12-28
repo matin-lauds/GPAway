@@ -126,6 +126,7 @@ async function fetchDeepSeekBalance() {
   if (!apiKey) return { configured: false, available: false, balances: [] };
   try {
     const res = await fetch('https://api.deepseek.com/user/balance', {
+      redirect: 'error',
       headers: { Authorization: 'Bearer ' + apiKey },
       signal: AbortSignal.timeout(5000)
     });
@@ -185,7 +186,7 @@ async function fetchVercelMetrics() {
 
   try {
     const depUrl = `https://api.vercel.com/v6/deployments?projectId=${encodeURIComponent(projectId)}&teamId=${encodeURIComponent(teamId)}&since=${monthStartMs}&limit=100`;
-    const depRes = await fetch(depUrl, { headers, signal: AbortSignal.timeout(6000) });
+    const depRes = await fetch(depUrl, { redirect: 'error', headers, signal: AbortSignal.timeout(6000) });
     if (depRes.status === 401 || depRes.status === 403) {
       tokenInvalid = true;
     } else if (depRes.ok) {
@@ -210,6 +211,7 @@ async function fetchVercelMetrics() {
   try {
     const obsUrl = `https://api.vercel.com/v1/observability/metrics?teamId=${encodeURIComponent(teamId)}`;
     const obsRes = await fetch(obsUrl, {
+      redirect: 'error',
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -244,7 +246,7 @@ async function fetchVercelMetrics() {
   if (bandwidthBytes === null && functionInvocations === null && !tokenInvalid) {
     try {
       const billingUrl = `https://api.vercel.com/v1/billing/charges?teamId=${encodeURIComponent(teamId)}&from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`;
-      const bRes = await fetch(billingUrl, { headers, signal: AbortSignal.timeout(6000) });
+      const bRes = await fetch(billingUrl, { redirect: 'error', headers, signal: AbortSignal.timeout(6000) });
       billingStatus = bRes.status;
       if (bRes.ok) {
         const text = await bRes.text();
@@ -286,6 +288,7 @@ async function fetchResendReceivedMonthCount() {
   try {
     const monthStartMs = getShanghaiMonthStartMs();
     const res = await fetch('https://api.resend.com/emails/receiving?limit=100', {
+      redirect: 'error',
       headers: { Authorization: 'Bearer ' + mailKey },
       signal: AbortSignal.timeout(5000)
     });

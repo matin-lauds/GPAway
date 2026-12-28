@@ -34,13 +34,7 @@
     return json
   }
 
-  // 等待弹窗确认。
-  function confirmDialog(title, message, confirmText = '确认', danger = true) {
-    if (typeof window.GPAwayAdminConfirm === 'function') {
-      return window.GPAwayAdminConfirm({ title, message, confirmText, danger })
-    }
-    return Promise.resolve(confirm(message))
-  }
+  const {confirmDialog} = window.GPAwayAdminUI;
 
   // 获取服务商显示名。
   function providerLabel(p) {

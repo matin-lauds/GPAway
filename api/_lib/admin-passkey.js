@@ -1,42 +1,10 @@
-const { createHash, createHmac, createPublicKey, randomInt, timingSafeEqual, verify } = require('node:crypto');
+const { sha256, sha256Hex, toB64u, fromB64u, safeEqualStr, safeEqualBuf, sanitizeTransports } = require('./webauthn-common');
+const { createHmac, createPublicKey, randomInt, verify } = require('node:crypto');
 
 const RP_ID = 'admin.gpaway.cn';
 const RP_NAME = 'GPAway Admin';
 const ORIGIN = 'https://admin.gpaway.cn';
 const RECOVERY_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-
-// 计算SHA256摘要。
-function sha256(buf) {
-  return createHash('sha256').update(buf).digest();
-}
-
-// 返回十六进制摘要。
-function sha256Hex(value) {
-  return createHash('sha256').update(value).digest('hex');
-}
-
-// 编码为Base64URL。
-function toB64u(buf) {
-  return Buffer.from(buf).toString('base64url');
-}
-
-// 解码Base64URL。
-function fromB64u(str) {
-  if (typeof str !== 'string' || !str) throw new Error('Invalid base64url');
-  return Buffer.from(str, 'base64url');
-}
-
-// 等长时以恒定时间比较字符串。
-function safeEqualStr(a, b) {
-  const ab = Buffer.from(String(a || ''), 'utf8');
-  const bb = Buffer.from(String(b || ''), 'utf8');
-  return ab.length === bb.length && ab.length > 0 && timingSafeEqual(ab, bb);
-}
-
-// 等长时以恒定时间比较字节。
-function safeEqualBuf(a, b) {
-  return Buffer.isBuffer(a) && Buffer.isBuffer(b) && a.length === b.length && timingSafeEqual(a, b);
-}
 
 // 读取CBOR字段长度。
 function readCborLength(buf, offset, ai) {
@@ -63,7 +31,8 @@ function readCborLength(buf, offset, ai) {
 }
 
 // 解码CBOR结构。
-function decodeCbor(buf, offset = 0) {
+function decodeCbor(buf, offset = 0, depth = 0) {
+  if (depth > 24) throw new Error('CBOR nesting limit');
   if (!Buffer.isBuffer(buf)) buf = Buffer.from(buf);
   if (offset >= buf.length) throw new Error('CBOR unexpected EOF');
   const initial = buf[offset++];
@@ -95,7 +64,7 @@ function decodeCbor(buf, offset = 0) {
     const arr = [];
     let cur = r.offset;
     for (let i = 0; i < r.length; i++) {
-      const item = decodeCbor(buf, cur);
+      const item = decodeCbor(buf, cur, depth + 1);
       arr.push(item.value);
       cur = item.offset;
     }
@@ -106,8 +75,9 @@ function decodeCbor(buf, offset = 0) {
     const map = new Map();
     let cur = r.offset;
     for (let i = 0; i < r.length; i++) {
-      const k = decodeCbor(buf, cur);
-      const v = decodeCbor(buf, k.offset);
+      const k = decodeCbor(buf, cur, depth + 1);
+      const v = decodeCbor(buf, k.offset, depth + 1);
+      if (map.has(k.value)) throw new Error('Duplicate CBOR key');
       map.set(k.value, v.value);
       cur = v.offset;
     }
@@ -201,13 +171,6 @@ function verifyClientData(clientDataJSONB64, expectedType, expectedChallengeB64)
   if (data.origin !== ORIGIN) throw new Error('Origin mismatch');
   if (data.crossOrigin === true) throw new Error('Cross-origin credential rejected');
   return { clientDataBuf, clientData: data };
-}
-
-// 筛选允许的传输方式。
-function sanitizeTransports(raw) {
-  if (!Array.isArray(raw)) return [];
-  const allowed = new Set(['usb', 'nfc', 'ble', 'internal', 'hybrid', 'smart-card']);
-  return [...new Set(raw.filter(v => typeof v === 'string' && allowed.has(v)))].slice(0, 6);
 }
 
 // 校验通行密钥注册响应。

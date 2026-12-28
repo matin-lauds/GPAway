@@ -36,6 +36,7 @@ const erasure = require('./_lib/google-erasure');
 async function cleanupUserExportFiles(env, userId) {
   for (;;) {
     const listRes = await fetch(new URL(`/storage/v1/object/list/${BUCKET}`, env.url), {
+      redirect: 'error',
       method: 'POST',
       headers: {
         apikey: env.serviceKey,
@@ -52,6 +53,7 @@ async function cleanupUserExportFiles(env, userId) {
     if (files.some(f=>!f?.name || /[\\/]/.test(f.name) || f.name==='.' || f.name==='..')) throw Error('Invalid export path');
     const paths = files.map(f => `${userId}/${f.name}`);
     const deleted = await fetch(new URL(`/storage/v1/object/${BUCKET}`, env.url), {
+      redirect: 'error',
       method: 'DELETE',
       headers: {
         apikey: env.serviceKey,
@@ -227,6 +229,7 @@ module.exports = async function deleteAccountHandler(request, response) {
     await cleanupUserExportFiles(env, user.id);
 
     const delRes = await fetch(new URL(`/auth/v1/admin/users/${encodeURIComponent(user.id)}`, env.url), {
+      redirect: 'error',
       method: 'DELETE',
       headers: {
         apikey: env.serviceKey,
@@ -260,6 +263,7 @@ module.exports = async function deleteAccountHandler(request, response) {
       '__Secure-gpaway-deleted='+receipt+'; Path=/; Domain=gpaway.cn; HttpOnly; Secure; SameSite=Strict; Max-Age=604800',
       'gpaway_cleanup=1; Path=/; Domain=gpaway.cn; Secure; SameSite=Strict; Max-Age=604800',
       '__Host-gpaway-privacy=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
+      ...require('./_lib/browser-session').clearRemembered(),
       'gpaway_sso=; Path=/; Domain=gpaway.cn; HttpOnly; Secure; SameSite=Lax; Max-Age=0',
       ...(localGrant ? [grant.cookie('')] : []),
       ...(main ? [main.cookie] : []),

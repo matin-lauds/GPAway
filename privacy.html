@@ -519,7 +519,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
     window.addEventListener('DOMContentLoaded', async function () {
       const fromAuth = new URLSearchParams(location.search).get('_from_auth') === '1';
       // A new origin has separate sessionStorage. Let the server validate the shared session.
-      let passwordToken = '';
+      let passwordToken = '', renewalToken = '';
 
       // 请求隐私门户接口。
       function portalFetch(path, options = {}) {
@@ -751,7 +751,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           : targetView === 'account-log' ? '/portal/account-log'
           : ('/portal/' + (targetTab === 'delete' ? 'delete' : 'export'));
         const returnUrl = location.origin + destPath;
-        passwordToken = ''; activeView = 'login';
+        passwordToken = renewalToken = ''; activeView = 'login';
         verifiedUntil=0; currentUser=null; historyLoaded=false; logLoaded=false; allLogEntries=[];
         setCurrentNavigation(activeView);
         bootEl.hidden = true;
@@ -765,7 +765,8 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           returnTo: returnUrl,
           logoHref: '/',
           // 处理成功结果。
-          onSuccess: (token, loginMethod) => {
+          onSuccess: (token, loginMethod, refresh) => {
+            renewalToken = refresh || '';
             passwordToken = token;
             lastPortalLoginMethod = loginMethod || 'password';
             return openProtectedView(targetView, targetTab, false, true);
@@ -1016,9 +1017,9 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         }
         if ((entering || justSignedIn) && currentUser && passwordToken) {
           try {
-            await window.GPAwaySubpageLogin.setSessionCookie(passwordToken);
+            await window.GPAwaySubpageLogin.setSessionCookie(passwordToken, renewalToken);
             if (sequence !== navigation) return;
-            passwordToken = '';
+            passwordToken = renewalToken = '';
           } catch {
             showAlert(null, 'error', '此页已登录，暂时无法同步到其他页面。');
           }
@@ -2107,7 +2108,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           if (res.status === 401) { openLoginGate('submit', 'delete', false); return; }
           if (!res.ok) { showAlert(delFeedbackEl, 'error', data.error || '账号删除失败，请重试。'); setButtonLoading(deleteBtn, false, '确认永久删除账号'); return; }
           const erased=currentUser?.id;
-          passwordToken='';
+          passwordToken = renewalToken = '';
           try {
             window.GPAwayEraseAccount(erased);
             void window.GPAwayEraseCaches(erased).catch(()=>{});
@@ -2238,6 +2239,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           const session=await post(new URL('/auth/v1/token?grant_type='+grant,cfg.url),body,{apikey:cfg.key});
           if(!session.access_token || !session.user?.identities?.some(i=>i.provider===(pending.google?'google':'azure')))throw Error();
           passwordToken=session.access_token;
+          renewalToken=session.refresh_token || '';
           lastPortalLoginMethod=oauthMethod;
         } catch {
           openLoginGate(next.endsWith('/ai')?'ai':next.endsWith('/authenticator')?'authenticator':next.endsWith('/passkeys')?'passkeys':next.endsWith('history')?'history':next.endsWith('account-log')?'account-log':'submit',next.endsWith('delete')?'delete':'export',false);

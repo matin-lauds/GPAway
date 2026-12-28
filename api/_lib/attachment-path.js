@@ -1,6 +1,6 @@
 'use strict'
 
-const UUID=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
+const UUID = require('./uuid')
 
 // 新附件只使用账号和附件 UUID。旧附件还必须完整匹配上传时保存的安全文件名。
 function ownsAttachment(row,uid){
@@ -18,4 +18,14 @@ function signedPathMatches(target,baseUrl,row,uid){
     return decodeURIComponent(target.pathname)==='/storage/v1/object/sign/gpaway-ai-attachments/'+row.storage_path
   }catch{return false}
 }
-module.exports={ownsAttachment,signedPathMatches}
+// 申请签名的对象必须与存储服务返回的对象完全相同，不把异常地址转交浏览器。
+function signedObjectUrl(raw, baseUrl, path) {
+  if (typeof raw !== 'string' || !raw.startsWith('/object/') || raw.split('?')[0] !== path) return null
+  try {
+    const url = new URL('/storage/v1' + raw, baseUrl)
+    if (url.pathname !== '/storage/v1' + path || url.hash || !url.searchParams.get('token') ||
+        url.searchParams.getAll('token').length !== 1) return null
+    return url.href
+  } catch { return null }
+}
+module.exports={ownsAttachment,signedPathMatches,signedObjectUrl}

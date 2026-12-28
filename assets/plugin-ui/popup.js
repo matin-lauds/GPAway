@@ -30,7 +30,8 @@
       .replace('更新 · ','Update · ').replace('成绩 ','Grade ').replace('已注册未开课','Registered').replace('计划中','Planned').replace('在读','In progress')
       .replace('秋季','Fall').replace('冬季','Winter').replace('春季','Spring').replace('夏季','Summer').replace('学期','Semester')
   }
-  const extensionOrigin = decodeURIComponent(location.hash.slice(1))
+  let extensionOrigin = ''
+  try { extensionOrigin = decodeURIComponent(location.hash.slice(1)) } catch {}
   if (!/^(?:chrome|moz)-extension:\/\/[a-z0-9-]+$/i.test(extensionOrigin)) {
     document.body.textContent=tr('插件需要更新。请重新下载 GPAway 课程同步插件，并在浏览器扩展管理中重新加载。')
     return
@@ -221,7 +222,7 @@
   // 调用插件端方法。
   function rpc(action, payload = {}, timeoutMs = 18000) {
     return new Promise((resolve) => {
-      const reqId = 'rpc_' + Math.random().toString(36).slice(2) + '_' + Date.now();
+      const reqId = 'rpc_' + crypto.randomUUID();
       let done = false;
       const timer = setTimeout(() => {
         if (done) return;

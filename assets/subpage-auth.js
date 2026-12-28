@@ -38,7 +38,7 @@
 
   let ticketQueue = Promise.resolve();
   // 更新登录票据。
-  function updateTicket(ticket, accessToken, owner) {
+  function updateTicket(ticket, accessToken, owner, refresh) {
     ticketQueue = ticketQueue.catch(() => {}).then(async () => {
       const headers = { 'Content-Type': 'application/json' };
       if (owner) headers['X-GPAway-Account'] = owner;
@@ -46,7 +46,8 @@
       const response = await fetch('/api/account-status', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ ticket, forgetOAuth:ticket==='clear' }),
+        redirect: 'error',
+        body: JSON.stringify({ ticket, refresh, forgetOAuth:ticket==='clear' }),
         keepalive: true,
         signal: AbortSignal.timeout(8000)
       });
@@ -55,8 +56,8 @@
     return ticketQueue;
   }
   // 设置会话Cookie。
-  function setSessionCookie(accessToken) {
-    return updateTicket('issue', accessToken);
+  function setSessionCookie(accessToken, refresh) {
+    return updateTicket('issue', accessToken, undefined, refresh);
   }
 
   // 清除会话Cookie。
@@ -384,13 +385,13 @@
           throw new Error('登录会话创建失败。');
         }
         // The privacy portal checks privacy-status before setting its session cookie.
-        if (sketchTheme !== 'privacy') await setSessionCookie(sessionData.access_token);
+        if (sketchTheme !== 'privacy') await setSessionCookie(sessionData.access_token, sessionData.refresh_token);
         oauthInFlightBtn = null;
         oauthSavedHtml = '';
         if (stopSketch) { stopSketch(); stopSketch = null; }
         host.hidden = true;
         host.innerHTML = '';
-        if (typeof onSuccess === 'function') await onSuccess(sessionData.access_token, 'passkey');
+        if (typeof onSuccess === 'function') await onSuccess(sessionData.access_token, 'passkey', sessionData.refresh_token);
       } catch (err) {
         oauthInFlightBtn = null;
         oauthSavedHtml = '';
@@ -436,11 +437,11 @@
         if (!res.ok || !data?.access_token) {
           throw new Error('登录失败');
         }
-        if (sketchTheme !== 'privacy') await setSessionCookie(data.access_token);
+        if (sketchTheme !== 'privacy') await setSessionCookie(data.access_token, data.refresh_token);
         if (stopSketch) { stopSketch(); stopSketch = null; }
         host.hidden = true;
         host.innerHTML = '';
-        if (typeof onSuccess === 'function') await onSuccess(data.access_token, 'password');
+        if (typeof onSuccess === 'function') await onSuccess(data.access_token, 'password', data.refresh_token);
       } catch (error) {
         showErr(error.name === 'TimeoutError' ? '登录请求超时，请重试。' : '登录失败，请检查邮箱、密码和网络。');
         setBtnSpinner(submitBtn, false, currentSubmitLabel);

@@ -110,6 +110,7 @@ async function getAuthenticatedUser(request, {challenge = false, allowSuspended 
       redirect: 'error',
       signal: AbortSignal.timeout(8000)
     });
+    if (res.status >= 500 || res.status === 429) throw Error('Auth unavailable');
     if (!res.ok) return { error: '登录会话已失效，请重新登录。', status: 401 };
     const user = await res.json();
     if (!user?.id || !user?.email) {

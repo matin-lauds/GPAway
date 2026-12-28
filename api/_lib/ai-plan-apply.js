@@ -2,7 +2,7 @@
 const { supabaseRest } = require('./supabase')
 const { assertAiConsent } = require('./ai-consent')
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const UUID_RE = require('./uuid')
 
 /**
  * Apply a user-confirmed academic plan draft into gpaway_account_state.

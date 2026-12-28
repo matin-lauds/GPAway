@@ -5,11 +5,12 @@ const { processDocumentJob, reindexAllChunks, getKbRules, DOC_TYPES } = require(
 const { ALLOWED_EXTENSIONS, detectFileType } = require('./kb-parser')
 const path = require('node:path')
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const UUID_RE = require('./uuid')
 
 // 将文件写入知识库存储桶。
 async function uploadBufferToKbBucket(env, storagePath, buffer, mimeType) {
   const res = await fetch(new URL(`/storage/v1/object/gpaway-ai-kb/${storagePath}`, env.url), {
+    redirect: 'error',
     method: 'POST',
     headers: {
       apikey: env.serviceKey,

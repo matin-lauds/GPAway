@@ -180,6 +180,7 @@ async function processDocumentJob(env, { documentId, versionNo, buffer = null, r
       parsed = { fileType: 'text', ext: '.txt', mimeType: 'text/plain', rawText: String(rawTextOverride).trim(), pages: [{ page: 1, text: String(rawTextOverride).trim() }], tables: [], needsOcr: false, injectionDetected: false, warnings: [] }
     } else if (storagePath) {
       const dl = await fetch(new URL(`/storage/v1/object/gpaway-ai-kb/${storagePath}`, env.url), {
+        redirect: 'error',
         headers: { apikey: env.serviceKey, Authorization: 'Bearer ' + env.serviceKey },
         signal: AbortSignal.timeout(20_000)
       })

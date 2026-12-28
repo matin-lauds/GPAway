@@ -165,3 +165,27 @@ test('every published HTML page has hashes for its inline scripts',()=>{
       assert.ok(policy.includes(require('node:crypto').createHash('sha256').update(match[1]).digest('base64')))
   }
 })
+
+test('storage upload and export links require the requested object and a single token',()=>{
+  const {signedObjectUrl}=require('../api/_lib/attachment-path')
+  const base='https://db.invalid'
+  for(const path of ['/object/upload/sign/gpaway-ai-attachments/'+owner+'/'+other,
+                     '/object/sign/gpaway-exports/'+owner+'/'+other+'.json']){
+    const raw=path+'?token=fixture'
+    assert.equal(signedObjectUrl(raw,base,path),base+'/storage/v1'+raw)
+    for(const bad of [null,path,raw+'&token=second',path+'?token=',raw+'#fragment',raw.replace(owner,other),'https://other.invalid'+raw])
+      assert.equal(signedObjectUrl(bad,base,path),null)
+  }
+})
+
+test('passkey parsing accepts canonical bytes and rejects ambiguous or excessively nested inputs',()=>{
+  const {toB64u,fromB64u,sanitizeTransports}=require('../api/_lib/webauthn-common')
+  const {decodeCbor}=require('../api/_lib/admin-passkey')
+  const bytes=Buffer.from([1,2,3,254,255])
+  assert.deepEqual(fromB64u(toB64u(bytes)),bytes)
+  for(const bad of ['',null,'YQ==','YQ ','a'.repeat(131073)]) assert.throws(()=>fromB64u(bad),/Invalid base64url/)
+  assert.deepEqual(sanitizeTransports(['internal','internal','ble','unknown']),['internal','ble'])
+  assert.deepEqual(decodeCbor(Buffer.from([0xa1,1,2])).value,new Map([[1,2]]))
+  assert.throws(()=>decodeCbor(Buffer.from([0xa2,1,2,1,3])),/Duplicate CBOR key/)
+  assert.throws(()=>decodeCbor(Buffer.concat([Buffer.alloc(25,0x81),Buffer.from([1])])),/nesting limit/)
+})

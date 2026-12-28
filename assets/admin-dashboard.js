@@ -15,15 +15,7 @@
     window.GPAwayAdminSetPanelLoading?.(panel, Boolean(flag));
   }
 
-  // 转义HTML特殊字符。
-  function esc(str) {
-    return String(str ?? '')
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;')
-      .replaceAll("'", '&#39;');
-  }
+  const {esc} = window.GPAwayAdminUI;
 
   // 格式化整数。
   function fmtInt(n) {

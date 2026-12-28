@@ -79,14 +79,17 @@ function isGpawayDomain() {
 /** 清除主域与子域共享的指定 Cookie。 */
 let ticketQueue = Promise.resolve();
 // 将票据加入队列。
-function queueTicket(ticket, accessToken, forgetOAuth=false, userId) {
-  ticketQueue = ticketQueue.then(async () => {
+function queueTicket(ticket, accessToken, forgetOAuth=false, userId, refresh) {
+  ticketQueue = ticketQueue.then(() => withSessionLock(async () => {
     if (userId && window.GPAwayAccountErased?.(userId)) return false;
     const headers = {'Content-Type':'application/json'};
     if (accessToken) headers.Authorization = 'Bearer '+accessToken;
-    const result = await fetch('/api/account-status',{method:'POST',headers,body:JSON.stringify({ticket,forgetOAuth}),keepalive:true,signal:AbortSignal.timeout(8000)});
+    const result = await fetch('/api/account-status',{
+      method:'POST',headers,redirect:'error',body:JSON.stringify({ticket,forgetOAuth,refresh}),
+      keepalive:true,signal:AbortSignal.timeout(8000)
+    });
     return result.ok;
-  }).catch(()=>false);
+  })).catch(()=>false);
   return ticketQueue;
 }
 // 清除共享凭据。
@@ -99,11 +102,25 @@ function clearSharedCookie(name, forgetOAuth=false) {
 }
 
 // 同步会话凭据。
-function syncSessionCookie(session) {
+async function syncSessionCookie(session) {
   if (!session?.access_token) return false;
   // 恢复页只消费共享会话，不能反过来延长它或覆盖另一个账号的新登录。
-  if (session.refresh_token === '') return true;
-  return queueTicket('issue',session.access_token,false,session.user?.id);
+  if (session.refresh_token === '' || session.refresh_token?.startsWith('gpaway:')) return true;
+  const ok = await queueTicket('issue',session.access_token,false,session.user?.id,session.refresh_token);
+  // 票据写入成功后，SDK 只保留会话标识。刷新由同源接口完成，多个页签不各自轮换令牌。
+  if (ok && window.location?.origin === 'https://gpaway.cn' && session.refresh_token && session.user?.id) {
+    const sid = sessionId(session.access_token);
+    if (sid) {
+      for (const key of sessionStorage.listKeys()) {
+        if (!/^sb-.*-auth-token$/.test(key)) continue;
+        const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+        if (saved?.access_token === session.access_token && saved.user?.id === session.user.id) {
+          sessionStorage.setItem(key, JSON.stringify({...saved, refresh_token:browserHandle(saved)}));
+        }
+      }
+    }
+  }
+  return ok;
 }
 
 /** 向 /api/account-status 上报登录或注册审计事件（同会话去重）。 */
@@ -116,6 +133,7 @@ function recordLoginEvent(user, explicitType, accessToken, loginMethod) {
     fetch('/api/account-status', {
       keepalive: true,
       method: 'POST',
+      redirect: 'error',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify({ eventType, ...(loginMethod ? { loginMethod } : {}) })
@@ -268,7 +286,7 @@ async function enforceTotpIfEnabled(user, session) {
   } catch {
     if (window.GPAwayAccountErased?.(user?.id)) return false;
     // 只读恢复页遇到网络错误时拒绝进入，不能顺带登出原登录页。
-    if (session.refresh_token !== '') {
+    if (session.refresh_token !== '' && !session.refresh_token?.startsWith('gpaway:')) {
       await client.auth.signOut({ scope: 'local' }).catch(() => {});
       clearSharedCookie('gpaway_at');
     }
@@ -298,14 +316,18 @@ async function enforceTotpIfEnabled(user, session) {
 
 /** 完成登录后核验暂停状态与协议版本，并并行加载云端个人资料与学业数据（TOTP 状态后台静默预热，不阻塞首屏）。 */
 
-async function attach(user, session, consentBeforeRegistration = false, oauthProvider, loginMethod) {
+async function attach(user, session, consentBeforeRegistration = false, oauthProvider, loginMethod, restored) {
   if (!user) return;
   let activeSession = session;
   if (!activeSession) {
     const { data } = await client.auth.getSession();
     activeSession = data?.session || null;
   }
-  if (!await enforceTotpIfEnabled(user,activeSession)) throw Error('请完成动态验证')
+  // restored 仅由本次同源 resume 返回，不使用本地缓存判断是否已完成验证。
+  const resumed = !!restored && restored.access_token === activeSession?.access_token && restored.user.id === user.id;
+  if (!resumed) {
+    if (!await enforceTotpIfEnabled(user,activeSession)) throw Error('请完成动态验证')
+  }
   if (active?.id===user.id) return;
   // 与资料读取并行，在界面可跳转前等待票据落地。
   const issued = !oauthProvider && activeSession ? syncSessionCookie(activeSession) : null;
@@ -313,13 +335,14 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
     recordLoginEvent(user, undefined, activeSession?.access_token, loginMethod);
   }
 
-  const consent = await client.from('gpaway_agreement_consents').select('user_id')
+  const initial = resumed && restored.initial?.version === agreementVersion ? restored.initial : null;
+  const consent = initial ? {data:[{user_id:user.id}]} : await client.from('gpaway_agreement_consents').select('user_id')
     .eq('user_id',user.id).eq('terms_version',agreementVersion).eq('privacy_version',privacyVersion).limit(1);
   if (consent.error) throw consent.error;
   const needsAgreement = !consent.data.length;
-  const statePromise = needsAgreement ? null : readState(user.id);
+  const statePromise = needsAgreement ? null : initial ? Promise.resolve(initial.cloud) : readState(user.id);
   statePromise?.catch(() => {});
-  const { data: rpcSuspended, error: suspensionError } = await client
+  const { data: rpcSuspended, error: suspensionError } = resumed ? {data:false} : await client
     .rpc('gpaway_is_suspended')
     .abortSignal(AbortSignal.timeout(6000));
   let suspended = rpcSuspended;
@@ -540,29 +563,59 @@ function sessionId(token) {
   } catch { return null; }
 }
 
-// 同源请求只使用浏览器自动携带的 HttpOnly 票据，不接受地址栏中的身份信息。
-async function sharedSession(ticket, owner) {
-  const headers = {'Content-Type':'application/json','X-GPAway-Session':'1'};
-  if (owner) headers['X-GPAway-Account'] = owner;
-  return fetch('/api/account-status', {method:'POST', credentials:'same-origin', cache:'no-store',
-    redirect:'error', headers, body:JSON.stringify({ticket}), signal:AbortSignal.timeout(10000)});
+// 多个标签页中的签发、续期和退出按同一顺序处理。
+function withSessionLock(send) {
+  return globalThis.navigator?.locks?.request ? navigator.locks.request('gpaway.session.renew',send) : send();
 }
 
-// SDK 初始化前恢复新标签或门户登录。只保留原标签的刷新能力，另一个标签不参与刷新轮换。
-async function restoreSharedSession(key) {
+// 同源请求只使用浏览器自动携带的 HttpOnly 票据，不接受地址栏中的身份信息。
+async function sharedSession(ticket, owner, bootstrap = false) {
+  const headers = {'Content-Type':'application/json','X-GPAway-Session':'1'};
+  if (owner) headers['X-GPAway-Account'] = owner;
+  const send = () => fetch('/api/account-status', {method:'POST', credentials:'same-origin', cache:'no-store',
+    redirect:'error', headers, body:JSON.stringify({ticket,bootstrap}), signal:AbortSignal.timeout(15000)});
+  return ticket === 'resume' ? withSessionLock(send) : send();
+}
+
+function browserHandle(session) {
+  return 'gpaway:' + session.user.id + ':' + sessionId(session.access_token);
+}
+
+// SDK 通过不含令牌的句柄请求续期。切号、退出和会话撤销时不接收其他会话。
+async function refreshBrowserSession(handle) {
+  const [,owner] = handle.split(':');
+  const result = await sharedSession('resume',owner);
+  if (result.status >= 500) return Response.json({message:'暂时无法恢复登录'}, {status:503});
+  const session = result.ok ? await result.json() : null;
+  if (!session?.renewable || !session.user?.id || browserHandle(session) !== handle ||
+      window.GPAwayAccountErased?.(owner)) {
+    return Response.json({message:'会话已结束',error_code:'refresh_token_not_found'}, {status:400});
+  }
+  return Response.json({user:session.user, access_token:session.access_token, token_type:'bearer',
+    refresh_token:handle, expires_at:session.expires_at, expires_in:session.expires_at - Math.floor(Date.now()/1000)});
+}
+
+// 首次恢复与配置读取并行。不要把首屏数据或验证状态写入 SDK 缓存。
+async function restoreSharedSession(key, pending) {
   const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
-  const result = await sharedSession('resume');
+  const result = await (pending || sharedSession('resume', undefined, true));
+  if (!result) throw Error('暂时无法恢复登录');
   if (!result.ok) {
-    if (saved?.refresh_token === '') sessionStorage.removeItem(key);
+    if (saved?.refresh_token === '' || saved?.refresh_token?.startsWith('gpaway:')) sessionStorage.removeItem(key);
     if (result.status >= 500) throw Error('暂时无法恢复登录');
     return;
   }
   const session = await result.json();
   if (!session.user?.id || !session.access_token || !sessionId(session.access_token) ||
       window.GPAwayAccountErased?.(session.user.id)) throw Error('会话不可用');
-  if (saved?.refresh_token && saved.user?.id === session.user.id &&
-      sessionId(saved.access_token) === sessionId(session.access_token)) return;
-  sessionStorage.setItem(key,JSON.stringify({...session, token_type:'bearer', refresh_token:''}));
+  const original = saved?.refresh_token && !saved.refresh_token.startsWith('gpaway:') &&
+    saved.user?.id === session.user.id && sessionId(saved.access_token) === sessionId(session.access_token);
+  if (!original || session.renewable) {
+    const {access_token, expires_at, user} = session;
+    sessionStorage.setItem(key,JSON.stringify({access_token,expires_at,user,token_type:'bearer',
+      refresh_token:session.renewable ? browserHandle(session) : ''}));
+  }
+  return session;
 }
 
 /** 初始化主站云端账号模块、恢复会话并绑定登录/注册/登出与数据同步钩子。 */
@@ -573,6 +626,11 @@ async function initialize() {
     window.__gpawaySetAuthBootLoading?.(true, '正在完成登录验证');
   }
 
+  const shouldResume = !window.__gpawayDirectLogin && location.origin === 'https://gpaway.cn' && !googleCallback &&
+    !sessionStorage.getItem(microsoftRequestKey) && !sessionStorage.getItem(pendingKey) && !sessionStorage.getItem(pending2faKey) &&
+    !/[?&#](?:code|state|error|access_token|token_hash|refresh_token|type)=/.test(location.search + location.hash);
+  const pendingResume = shouldResume ? sharedSession('resume', undefined, true).catch(()=>null) : null;
+  let restored;
   // Only the same-origin configuration endpoint may choose the authentication server.
   try { localStorage.removeItem(cloudConfigCacheKey); } catch {}
   const response = await fetch('/api/cloud-config', {redirect:'error',signal:AbortSignal.timeout(12000)});
@@ -584,15 +642,12 @@ async function initialize() {
     for (const key of Object.keys(localStorage)) if (/^sb-.*-auth-token$/.test(key)) localStorage.removeItem(key);
   } catch {}
   const storageKey = 'sb-' + new URL(config.url).hostname.split('.')[0] + '-auth-token';
-  if (location.origin === 'https://gpaway.cn' && !googleCallback && !sessionStorage.getItem(microsoftRequestKey) &&
-      !sessionStorage.getItem(pendingKey) && !sessionStorage.getItem(pending2faKey) &&
-      !/[?&#](?:code|state|error|access_token|token_hash|refresh_token|type)=/.test(location.search + location.hash)) {
-    window.__gpawaySetAuthBootLoading?.(true, '正在恢复登录状态…');
-    try { await restoreSharedSession(storageKey); }
+  if (pendingResume) {
+    try { restored = await restoreSharedSession(storageKey, pendingResume); }
     catch {
       // 恢复失败仍保留登录入口；无独立刷新凭据的页签不能沿用上一次的临时副本。
       const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
-      if (saved?.refresh_token === '') sessionStorage.removeItem(storageKey);
+      if (saved?.refresh_token === '' || saved?.refresh_token?.startsWith('gpaway:')) sessionStorage.removeItem(storageKey);
     }
   }
   client = createClient(config.url, config.key, {
@@ -607,12 +662,16 @@ async function initialize() {
       // 发起网络请求。
       fetch(input, options) {
         const url = new URL(input instanceof Request ? input.url : input);
+        if (url.origin === authOrigin && url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token') {
+          const handle = JSON.parse(options?.body || '{}').refresh_token;
+          if (typeof handle === 'string' && handle.startsWith('gpaway:')) return refreshBrowserSession(handle);
+        }
         if (url.origin !== authOrigin || !url.pathname.startsWith('/auth/v1/') || !AbortSignal.any) {
           return fetch(input, options);
         }
         const timeout = AbortSignal.timeout(15000);
         const signal = options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
-        return fetch(input, { ...options, signal });
+        return fetch(input, { ...options, redirect:'error', signal });
       }
     }
   });
@@ -628,16 +687,21 @@ async function initialize() {
   const mailLanguage = () => window.GPAwayI18n?.getLang?.() || 'zh';
   // 构造邮件跳转地址。
   const mailRedirect = () => redirect + '?lang=' + mailLanguage();
-  let localeQueue = Promise.resolve();
+  let localeQueue = Promise.resolve(), lastLocale;
   // 同步邮件语言。
   function syncMailLanguage(session) {
     if (!session?.access_token || window.GPAwayAccountErased?.(session.user?.id) || sessionStorage.getItem(pending2faKey) === '1') return;
     const language = mailLanguage();
+    const key = sessionId(session.access_token) + ':' + session.user?.id + ':' + language;
+    if (lastLocale === key) return;
+    lastLocale = key;
     localeQueue = localeQueue.then(() => fetch('/api/account-status', {
-      method:'POST', keepalive:true, signal:AbortSignal.timeout(8000),
+      method:'POST', keepalive:true, redirect:'error', signal:AbortSignal.timeout(8000),
       headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
       body:JSON.stringify({ticket:'mail-locale', language})
-    })).catch(()=>{});
+    })).then(response => {
+      if (!response.ok && lastLocale === key) lastLocale = undefined;
+    }).catch(() => { if (lastLocale === key) lastLocale = undefined; });
   }
   window.addEventListener('gpaway:langchange', () => {
     client.auth.getSession().then(({data})=>syncMailLanguage(data.session)).catch(()=>{});
@@ -1057,7 +1121,7 @@ async function initialize() {
         if (!confirm('仍有未同步的数据。继续退出会清除本机记录，请先备份。确定退出？')) throw Error('Cancelled');
       }
       window.__gpawayClearUserTotpCache?.();
-      await clearSharedCookie('gpaway_at',true);
+      if (!await clearSharedCookie('gpaway_at',true)) throw Error('会话清理失败');
       try { sessionStorage.removeItem(googleRequestKey); } catch {}
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw error;
@@ -1132,7 +1196,7 @@ async function initialize() {
       const isFresh = expiresAtMs > Date.now() + 30_000;
       if (isFresh && sessionData.session.user) {
         try {
-          await attach(sessionData.session.user, sessionData.session);
+          await attach(sessionData.session.user, sessionData.session, false, undefined, undefined, restored);
           return;
         } catch {}
       }

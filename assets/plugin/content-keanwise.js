@@ -484,10 +484,14 @@
   }
 
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+    if (globalThis.__gpawayCourseReader) return;
+    globalThis.__gpawayCourseReader = true;
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+      if (_sender?.id !== chrome.runtime.id || location.protocol !== 'https:' ||
+          !/(?:^|\.)(?:kean\.edu|elluciancloud\.com|wku\.edu\.cn)$/i.test(location.hostname)) return;
       if (msg && msg.type === 'KEANWISE_EXTRACT') {
         try {
-          const isWkuChina = /wku\.edu\.cn/i.test(location.hostname);
+          const isWkuChina = /(?:^|\.)wku\.edu\.cn$/i.test(location.hostname);
           const calibratedTerm = msg.calibratedTerm || null;
           const data = isWkuChina
             ? extractChinaCourses(new Date(), msg.rules || null, calibratedTerm)

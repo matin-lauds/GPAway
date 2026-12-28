@@ -158,6 +158,7 @@ async function submitMail({ to, from = FROM_NO_REPLY, replyTo, subject, html, te
   const body = `Signature=${aliyunPercentEncode(signature)}&${canonical}`;
 
   const res = await fetch(endpoint, {
+    redirect: 'error',
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8' },
     body,

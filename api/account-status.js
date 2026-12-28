@@ -164,17 +164,10 @@ async function routeAccount(request, response) {
         h['x-gpaway-session'] !== '1' || (h['sec-fetch-site'] && h['sec-fetch-site'] !== 'same-origin')) {
       return response.status(403).json({ok:false});
     }
+    if (ticket === 'resume') return require('./_lib/browser-session').resume(request,response);
     const auth = await getAuthenticatedUser(request);
     if (auth.error) return response.status(auth.status).json({ok:false});
-    if (ticket === 'probe') return response.json({ok:true});
-    // 只复用经服务端实时核验的短期访问凭据，不签发新会话，也不复制刷新凭据。
-    const token = auth.bearer.slice(7);
-    const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
-    if (!claims.session_id || claims.sub !== auth.user.id || !Number.isSafeInteger(claims.exp) ||
-        claims.exp * 1000 <= Date.now() + 30000) return response.status(401).json({ok:false});
-    const {id,email,app_metadata,user_metadata,identities} = auth.user;
-    return response.json({access_token:token, expires_at:claims.exp,
-      user:{id,email,app_metadata,user_metadata,identities:identities?.map(({provider})=>({provider}))}});
+    return response.json({ok:true});
   }
   if (ticket === 'clear' && request.headers.origin === 'https://' + request.headers.host) {
     // 隐私门户没有主站 SDK，主动退出时撤销同一会话，防止旧标签页再将它恢复。
@@ -191,6 +184,7 @@ async function routeAccount(request, response) {
       }
     }
     response.setHeader('Set-Cookie',[
+      ...require('./_lib/browser-session').clearRemembered(),
       // 主动退出清除当前站点的备用 OAuth 凭据，会话恢复时的票据刷新不干扰其他标签页。
       ...(request.body?.forgetOAuth===true?['__Host-gpaway_oauth_req','__Host-gpaway_portal_pkce'].map(name=>name+'=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'):[]),
       ...['__Host-gpaway','__Host-gpaway-privacy','__Host-gpaway-google'].map(name=>name+'=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'),
@@ -238,9 +232,11 @@ async function routeAccount(request, response) {
       const shared = ticketLib.issueSso(authResult.bearer.slice(7));
       if (shared.length > 4000) return response.status(413).json({ok:false});
       cookies.push('__Host-gpaway=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');
+      cookies.push(...require('./_lib/browser-session').remember(authResult,request.body?.refresh));
       cookies.push('gpaway_sso='+shared+'; Path=/; Domain=.gpaway.cn; HttpOnly; Secure; SameSite=Lax; Max-Age=3600');
     } else {
       cookies.push('__Host-gpaway='+ticketLib.issue(authResult.bearer.slice(7),request.headers.host)+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=600');
+      if (authResult.suspended) cookies.push(...require('./_lib/browser-session').clearRemembered());
       if (authResult.suspended && ['gpaway.cn','privacy.gpaway.cn'].includes(request.headers.host))
         cookies.push('gpaway_sso=; Path=/; Domain=.gpaway.cn; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
     }

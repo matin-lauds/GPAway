@@ -29,8 +29,8 @@
   const modalModeBtns = [...modal.querySelectorAll('[data-ai-modal-mode]')];
   const modalPresetBtns = [...modal.querySelectorAll('[data-ai-modal-preset]')];
 
-  const toastEl = document.getElementById('ad-toast');
-  let toastTimer = null;
+  const {esc, showToast} = window.GPAwayAdminUI;
+  const fmtUid = window.GPAwayFormatUserId;
   let searchTimer = null;
   let state = { totals: null, accounts: [], recentLogs: [] };
   let activeFilter = 'all';
@@ -49,34 +49,6 @@
   // 切换加载状态。
   function setLoading(flag) {
     window.GPAwayAdminSetPanelLoading?.(panel, Boolean(flag));
-  }
-
-  // 显示临时提示。
-  function showToast(msg, isError = false) {
-    if (!msg || !toastEl) return;
-    toastEl.textContent = msg;
-    toastEl.classList.toggle('is-error', Boolean(isError));
-    toastEl.classList.add('is-visible');
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2800);
-  }
-
-  // 转义HTML特殊字符。
-  function esc(str) {
-    return String(str ?? '')
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;')
-      .replaceAll("'", '&#39;');
-  }
-
-  // 格式化用户标识。
-  function fmtUid(id) {
-    if (typeof window.GPAwayFormatUserId === 'function') return window.GPAwayFormatUserId(id);
-    const hex = String(id || '').replace(/[^0-9a-f]/gi, '').toUpperCase();
-    if (hex.length < 8) return hex ? `UID-${hex}` : 'UID-—';
-    return `UID-${hex.slice(0, 4)}-${hex.slice(-4)}`;
   }
 
   // 复制用户标识。

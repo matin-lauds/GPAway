@@ -1,6 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const { applyCors, getSupabaseEnv, supabaseRest, formatBeijingTime, getClientIp } = require('./_lib/supabase');
 const {
+  escapeHtml,
   FROM_SUPPORT,
   FROM_PRIVACY,
   wrapEmailLayout,
@@ -12,7 +13,7 @@ const {
   checkBruteForce,
 } = require('./_lib/admin-auth');
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = require('./_lib/uuid');
 const INBOX_MAILBOXES = ['support@gpaway.cn', 'privacy@gpaway.cn'];
 const SERIF_FONT = "'Times New Roman', Times, 'Songti SC', SimSun, STSong, 'Noto Serif SC', serif";
 const INBOX_CACHE_TTL_MS = 30_000;
@@ -124,16 +125,6 @@ function getResendInboxKey() {
   return process.env.GPAWAY_RESEND_INBOX_API_KEY || process.env.GPAWAY_RESEND_API_KEY || '';
 }
 
-// 转义HTML文本。
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
-
 // 提取邮件地址。
 function extractEmailAddress(raw) {
   const s = String(raw || '').trim();
@@ -187,6 +178,7 @@ async function fetchResendReceivedList(force = false) {
   const mailKey = getResendInboxKey();
   if (!mailKey) return [];
   const res = await fetch('https://api.resend.com/emails/receiving?limit=100', {
+    redirect: 'error',
     headers: { Authorization: 'Bearer ' + mailKey },
     signal: AbortSignal.timeout(10000)
   });
@@ -282,6 +274,7 @@ function formatSuspensionReasonLabel(raw) {
 // 分页查询认证用户。
 async function listAuthPage(env, page) {
   const res = await fetch(new URL('/auth/v1/admin/users?page=' + (page + 1) + '&per_page=25', env.url), {
+    redirect: 'error',
     headers: { apikey: env.serviceKey, Authorization: 'Bearer ' + env.serviceKey },
     signal: AbortSignal.timeout(10000)
   });
@@ -404,6 +397,7 @@ module.exports = async function adminHandler(request, response) {
 
       const [emailRes, repliesRes] = await Promise.all([
         fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`, {
+          redirect: 'error',
           headers: { Authorization: 'Bearer ' + mailKey },
           signal: AbortSignal.timeout(10000)
         }),
@@ -503,6 +497,7 @@ module.exports = async function adminHandler(request, response) {
       if (!inboxKey || !sendKey) return response.status(503).json({ error: '邮件服务未配置。' });
 
       const emailRes = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(cleanId)}`, {
+        redirect: 'error',
         headers: { Authorization: 'Bearer ' + inboxKey },
         signal: AbortSignal.timeout(10000)
       });
@@ -525,6 +520,7 @@ module.exports = async function adminHandler(request, response) {
       const html = renderInboxReplyHtml(cleanTitle, cleanBody, mailbox);
 
       const sendRes = await fetch('https://api.resend.com/emails', {
+        redirect: 'error',
         method: 'POST',
         headers: {
           Authorization: 'Bearer ' + sendKey,
@@ -570,6 +566,7 @@ module.exports = async function adminHandler(request, response) {
       const nowIso = encodeURIComponent(new Date().toISOString());
       const [userRes, suspRes, logsRes, subRes] = await Promise.all([
         fetch(new URL(`/auth/v1/admin/users/${encodeURIComponent(userId)}`, env.url), {
+          redirect: 'error',
           headers: { apikey: env.serviceKey, Authorization: 'Bearer ' + env.serviceKey },
           signal: AbortSignal.timeout(8000)
         }),
@@ -752,6 +749,7 @@ module.exports = async function adminHandler(request, response) {
       const cleanReason = typeof reason === 'string' ? reason.trim().slice(0, 300) : '';
 
       const userRes = await fetch(new URL(`/auth/v1/admin/users/${encodeURIComponent(userId)}`, env.url), {
+        redirect: 'error',
         headers: { apikey: env.serviceKey, Authorization: 'Bearer ' + env.serviceKey },
         signal: AbortSignal.timeout(8000)
       });
@@ -992,6 +990,7 @@ module.exports = async function adminHandler(request, response) {
       if (decision === 'approve') {
         // 仅在原申请人仍存在且已验证邮箱未变化时发送下载通知。
         const current = await fetch(new URL('/auth/v1/admin/users/' + encodeURIComponent(item.user_id), env.url), {
+          redirect: 'error',
           headers: { apikey: env.serviceKey, Authorization: 'Bearer ' + env.serviceKey },
           signal: AbortSignal.timeout(8000)
         }).then(r => r.ok ? r.json() : null).catch(() => null);

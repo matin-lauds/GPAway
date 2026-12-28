@@ -3,7 +3,7 @@ const { privacyVerificationRequired } = require('./_lib/privacy-verification');
 const { applyCors, getSupabaseEnv, supabaseRest, formatBeijingTime } = require('./_lib/supabase');
 const { sendAutomatedEmail } = require('./_lib/email');
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = require('./_lib/uuid');
 const BUCKET = 'gpaway-exports';
 const EXPORT_TTL_DAYS = 7;
 
@@ -33,6 +33,7 @@ async function createSignedDownloadUrl(env, item) {
   const signRes = await fetch(
     new URL(`/storage/v1/object/sign/${BUCKET}/${item.storage_path}`, env.url),
     {
+      redirect: 'error',
       method: 'POST',
       headers: {
         apikey: env.serviceKey,
@@ -45,9 +46,9 @@ async function createSignedDownloadUrl(env, item) {
   );
   if (!signRes.ok) throw new Error('Signed URL failed');
   const signed = await signRes.json();
-  const signedUrl = signed?.signedURL
-    ? new URL('/storage/v1' + signed.signedURL, env.url).href
-    : null;
+  const signedUrl = require('./_lib/attachment-path').signedObjectUrl(
+    signed?.signedURL, env.url, '/object/sign/' + BUCKET + '/' + item.storage_path
+  );
   if (!signedUrl) throw new Error('Missing signedURL');
   return { signedUrl, expiresIn };
 }
@@ -96,6 +97,7 @@ async function generateExportArchive(env, exportRow, user) {
 
   const storagePath = `${user.id}/${exportRow.id}.json`;
   const uploadRes = await fetch(new URL(`/storage/v1/object/${BUCKET}/${storagePath}`, env.url), {
+    redirect: 'error',
     method: 'POST',
     headers: {
       apikey: env.serviceKey,
@@ -147,7 +149,7 @@ module.exports = async function exportDataHandler(request, response) {
         const rows=await res.json()
         if (!rows.length) break
         if(rows.some(r=>r.storage_path!==r.user_id+'/'+r.id+'.json')) throw Error()
-        const del=await fetch(new URL('/storage/v1/object/'+BUCKET,env.url),{method:'DELETE',
+        const del=await fetch(new URL('/storage/v1/object/'+BUCKET,env.url),{redirect: 'error', method:'DELETE',
           headers:{apikey:env.serviceKey,Authorization:'Bearer '+env.serviceKey,'Content-Type':'application/json'},
           body:JSON.stringify({prefixes:rows.map(r=>r.storage_path)}),signal:AbortSignal.timeout(8000)})
         if(!del.ok) throw Error()

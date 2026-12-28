@@ -1,7 +1,7 @@
-const { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } = require('node:crypto');
+const { sha256, sha256Hex, toB64u, fromB64u, safeEqualStr, safeEqualBuf, sanitizeTransports } = require('./webauthn-common');
+const { createHmac, createPublicKey, randomBytes, verify } = require('node:crypto');
 const { isAllowedOrigin, supabaseRest, formatBeijingTime } = require('./supabase');
 const {
-  sha256Hex,
   decodeCbor,
   coseKeyToSpki,
   parseAuthenticatorData,
@@ -15,42 +15,7 @@ const SHARED_DOMAIN_ORIGINS = new Set([
   'https://privacy.gpaway.cn'
 ]);
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-// 计算SHA256摘要。
-function sha256(buf) {
-  return createHash('sha256').update(buf).digest();
-}
-
-// 编码为Base64URL。
-function toB64u(buf) {
-  return Buffer.from(buf).toString('base64url');
-}
-
-// 解码Base64URL。
-function fromB64u(str) {
-  if (typeof str !== 'string' || !str) throw new Error('Invalid base64url');
-  return Buffer.from(str, 'base64url');
-}
-
-// 等长时以恒定时间比较字符串。
-function safeEqualStr(a, b) {
-  const ab = Buffer.from(String(a || ''), 'utf8');
-  const bb = Buffer.from(String(b || ''), 'utf8');
-  return ab.length === bb.length && ab.length > 0 && timingSafeEqual(ab, bb);
-}
-
-// 等长时以恒定时间比较字节。
-function safeEqualBuf(a, b) {
-  return Buffer.isBuffer(a) && Buffer.isBuffer(b) && a.length === b.length && timingSafeEqual(a, b);
-}
-
-// 筛选允许的传输方式。
-function sanitizeTransports(raw) {
-  if (!Array.isArray(raw)) return [];
-  const allowed = new Set(['usb', 'nfc', 'ble', 'internal', 'hybrid', 'smart-card']);
-  return [...new Set(raw.filter(v => typeof v === 'string' && allowed.has(v)))].slice(0, 6);
-}
+const UUID_RE = require('./uuid');
 
 // 获取用户认证上下文。
 function getUserWebAuthnContext(request) {
@@ -391,6 +356,7 @@ function verifyAuthProofToken(token, expectedUserId) {
 // 按编号读取认证用户。
 async function getAuthUserById(env, userId) {
   const res = await fetch(new URL(`/auth/v1/admin/users/${encodeURIComponent(userId)}`, env.url), {
+    redirect: 'error',
     headers: {
       apikey: env.serviceKey,
       Authorization: 'Bearer ' + env.serviceKey
@@ -405,6 +371,7 @@ async function getAuthUserById(env, userId) {
 // 生成登录链接令牌摘要。
 async function generateMagicLinkTokenHash(env, email) {
   const res = await fetch(new URL('/auth/v1/admin/generate_link', env.url), {
+    redirect: 'error',
     method: 'POST',
     headers: {
       apikey: env.serviceKey,

@@ -256,6 +256,22 @@
       }
     },
     {
+      "src": "^/$",
+      "has": [{"type":"host","value":"gpaway.cn"}],
+      "headers": {"Cache-Control":"private, no-store"},
+      "continue": true
+    },
+    {
+      "src": "^/$",
+      "has": [{"type":"host","value":"gpaway.cn"},{"type":"cookie","key":"gpaway_seen","value":"1"}],
+      "dest": "/index.html"
+    },
+    {
+      "src": "^/$",
+      "has": [{"type":"host","value":"gpaway.cn"},{"type":"cookie","key":"gpaway_sso"}],
+      "dest": "/index.html"
+    },
+    {
       "src": "^/(?:en|zh|zh-hant|tc)?$",
       "dest": "/welcome.html"
     },

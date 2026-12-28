@@ -9,6 +9,10 @@
 
 
 <script>
+// 根域命中已登录浏览器的入口规则时，直接使用应用页面，保留回调参数和锚点。
+if (location.origin === 'https://gpaway.cn' && location.pathname === '/') {
+  history.replaceState(history.state,'','/app' + location.search + location.hash);
+}
 window.addEventListener('error',function(event){
   if(event.target?.tagName!=='SCRIPT'||!event.target.src)return
   // 展示加载失败信息。
@@ -1707,7 +1711,11 @@ html body .tabbar>button[aria-current="page"]{
       }
       if (!hasSbSession && localStorage.getItem('gpaway.session.v1')) hasSbSession = true;
     } catch (e) {}
-    if (hasOAuth || hasSbSession || location.origin === 'https://gpaway.cn') {
+    // 欢迎页的未登录入口直接显示登录表单，不探测共享票据。
+    const start = location.hash === '#start' && !hasOAuth;
+    if (start) history.replaceState(history.state,'',location.pathname + location.search);
+    window.__gpawayDirectLogin = start && !hasSbSession && !/(?:^|;\s*)gpaway_seen=1(?:;|$)/.test(document.cookie);
+    if (!window.__gpawayDirectLogin && (hasOAuth || hasSbSession || location.origin === 'https://gpaway.cn')) {
       var overlay = document.getElementById('auth-boot-overlay');
       if (overlay) overlay.hidden = false;
       var label = document.getElementById('auth-boot-label');

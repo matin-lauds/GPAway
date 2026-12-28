@@ -1,28 +1,20 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "description": "__MSG_description__",
   "icons": {
     "32": "icon-32.png",
     "128": "icon-128.png"
   },
   "permissions": [
-    "activeTab",
-    "scripting",
-    "tabs",
-    "storage"
+    "scripting"
   ],
   "host_permissions": [
     "https://*.kean.edu/*",
     "https://*.elluciancloud.com/*",
     "https://*.wku.edu.cn/*",
-    "http://*.wku.edu.cn/*",
-    "https://gpaway.cn/*",
-    "https://*.gpaway.cn/*",
-    "http://localhost/*",
-    "http://127.0.0.1/*",
-    "file:///*"
+    "https://gpaway.cn/*"
   ],
   "action": {
     "default_title": "__MSG_extensionName__",
@@ -37,8 +29,7 @@
       "matches": [
         "https://*.kean.edu/*",
         "https://*.elluciancloud.com/*",
-        "https://*.wku.edu.cn/*",
-        "http://*.wku.edu.cn/*"
+        "https://*.wku.edu.cn/*"
       ],
       "js": [
         "content-keanwise.js"
@@ -47,11 +38,7 @@
     },
     {
       "matches": [
-        "https://gpaway.cn/*",
-        "https://*.gpaway.cn/*",
-        "http://localhost/*",
-        "http://127.0.0.1/*",
-        "file:///*"
+        "https://gpaway.cn/*"
       ],
       "js": [
         "content-gpaway.js"

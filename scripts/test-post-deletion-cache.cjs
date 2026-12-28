@@ -28,8 +28,9 @@ function client(window, fetch) {
   const start = cloud.indexOf('function sessionValue(')
   const end = cloud.indexOf('function recordLoginEvent(')
   const cleanup = cloud.slice(cloud.indexOf('function clearLocalAccount('),cloud.indexOf('function resolveConflict('))
-  return vm.runInNewContext(cloud.slice(start,end)+cleanup+';({sessionStorage,syncSessionCookie,clearLocalAccount})',
-    {window,fetch,AbortSignal,localStorage:new Store()})
+  const shared = cloud.slice(cloud.indexOf('function sessionId('),cloud.indexOf('/** 初始化主站云端账号模块'))
+  return vm.runInNewContext(cloud.slice(start,end)+shared+cleanup+';({sessionStorage,syncSessionCookie,clearLocalAccount})',
+    {window,fetch,AbortSignal,atob,localStorage:new Store()})
 }
 
 // 模拟首次 OAuth 回调和旧版缓存读取。

@@ -241,6 +241,7 @@ async function fetchScnetOfficialStatus() {
   for (const baseUrl of candidates) {
     try {
       const res = await fetch(baseUrl + '/models', {
+        redirect: 'error',
         headers: { Authorization: 'Bearer ' + apiKey, Accept: 'application/json' },
         signal: AbortSignal.timeout(6000)
       })

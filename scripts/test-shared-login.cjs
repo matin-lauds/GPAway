@@ -7,7 +7,7 @@ const {getAuthenticatedUser}=require('../api/_lib/supabase')
 const {readFileSync}=require('node:fs')
 const vm=require('node:vm')
 Object.assign(process.env,{GPAWAY_KEY_ROOT:'synthetic',GPAWAY_SUPABASE_URL:'https://db.invalid',
-  GPAWAY_SUPABASE_SERVICE_ROLE_KEY:'fixture',GPAWAY_SUPABASE_PUBLISHABLE_KEY:'fixture'})
+  GPAWAY_SUPABASE_SERVICE_ROLE_KEY:'service-fixture',GPAWAY_SUPABASE_PUBLISHABLE_KEY:'public-fixture'})
 const id='test-user',exp=Math.floor(Date.now()/1000)+3000
 // 模拟由上游认证服务接受的临时会话。
 function token(session_id,expires=exp) {
@@ -20,6 +20,19 @@ function upstream(t) {
   t.mock.method(global,'fetch',async (url,opts)=>{
     const path=new URL(url).pathname+new URL(url).search
     calls.push([path,opts.headers.Authorization])
+    if(path==='/auth/v1/token?grant_type=refresh_token') {
+      control.refreshRequest=JSON.parse(opts.body)
+      control.redirect=opts.redirect
+      if(control.refreshError) return new Response(null,{status:control.refreshError})
+      return Response.json({access_token:token(control.session || 'one'),user:{id:control.user || id},refresh_token:'new-fixture'})
+    }
+    if(path.startsWith('/rest/v1/gpaway_agreement_consents?') || path.startsWith('/rest/v1/gpaway_account_state?')) {
+      control.reads ||= []
+      control.reads.push({path,headers:opts.headers})
+      if(control.unavailable) return new Response(null,{status:503})
+      if(path.includes('consents?')) return Response.json(control.consent===false?[]:[{user_id:id}])
+      return Response.json([{user_id:control.stateId||id,state:{courses:[]},revision:3}])
+    }
     if(path==='/auth/v1/user') return control.revoked?new Response(null,{status:401}):Response.json({id,email:'fixture@example.invalid',identities:[{provider:'azure',identity_data:{secret:'private'}}]})
     if(path.endsWith('/gpaway_session_allowed')) return control.outage?new Response(null,{status:503}):Response.json(!control.pending)
     if(path.startsWith('/rest/v1/gpaway_account_suspensions?')) return Response.json(control.suspended?[{id:'x'}]:[])
@@ -121,4 +134,124 @@ test('new tab restores without copying refresh credentials and keeps the origina
   context.fetch=async()=>new Response(null,{status:401})
   await restore(key)
   assert.equal(storage.has(key),false)
+})
+
+async function remembered() {
+  const result=await call('issue','',{authorization:'Bearer '+access},{refresh:'original-fixture'})
+  assert.equal(result.code,200)
+  const cookies=result.headers['Set-Cookie']
+  const renewal=cookies.find(value=>value.startsWith('__Secure-gpaway-renew='))
+  assert.match(renewal,/; Path=\/api\/account-status; Domain=\.gpaway\.cn; HttpOnly; Secure; SameSite=Strict; Max-Age=34560000$/)
+  assert.ok(!renewal.includes('original-fixture'))
+  const hint=cookies.find(value=>value.startsWith('gpaway_seen='))
+  assert.match(hint,/^gpaway_seen=1; Path=\/; Domain=\.gpaway\.cn; Secure; SameSite=Lax;/)
+  const short=cookies.find(value=>value.startsWith('gpaway_sso=')).split(';')[0]
+  const long=[renewal,hint].map(v=>v.split(';')[0]).join('; ')
+  return {short,long,all:short+'; '+long}
+}
+
+test('a browser with a valid ticket restores once with user-scoped optional bootstrap data',async t=>{
+  const c=upstream(t)
+  const {all}=await remembered()
+  const r=await call('resume',all,{},{bootstrap:true})
+  assert.equal(r.code,200)
+  assert.equal(r.data.renewable,true)
+  assert.equal(c.refreshRequest,undefined)
+  assert.equal(r.headers['Set-Cookie'],undefined)
+  assert.equal(r.headers['Cache-Control'],'no-store')
+  assert.deepEqual(r.data.initial.cloud,{state:{courses:[]},revision:3})
+  assert.equal(c.reads.length,2)
+  for (const {path,headers} of c.reads) {
+    assert.equal(headers.apikey,'public-fixture')
+    assert.equal(headers.Authorization,'Bearer '+access)
+    assert.ok(path.includes('user_id=eq.'+id+'&'))
+  }
+  assert.ok(!JSON.stringify(r.data).includes('original-fixture'))
+  for (const opt of [{stateId:'other'},{stateId:id,consent:false},{consent:true,unavailable:true}]) {
+    Object.assign(c,opt)
+    const fallback=await call('resume',all,{},{bootstrap:true})
+    assert.equal(fallback.code,200)
+    assert.equal(fallback.data.initial,undefined)
+  }
+})
+
+test('expired browser ticket rotates only through same-origin resume and never returns the refresh token',async t=>{
+  const c=upstream(t)
+  const {long}=await remembered()
+  for (const headers of [{host:portal,origin:'https://'+portal},{'sec-fetch-site':'cross-site'},{'x-gpaway-session':''}])
+    assert.equal((await call('resume',long,headers)).code,403)
+  assert.equal((await call('resume',long,{'x-gpaway-account':'other'})).code,409)
+  assert.equal((await call('resume','gpaway_seen=1',{}, {refresh:'original-fixture'})).code,401)
+  assert.equal(c.refreshRequest,undefined)
+  const r=await call('resume',long,{'x-gpaway-account':id})
+  assert.equal(r.code,200)
+  assert.deepEqual(c.refreshRequest,{refresh_token:'original-fixture'})
+  assert.equal(c.redirect,'error')
+  assert.equal(r.data.renewable,true)
+  assert.equal(r.data.user.id,id)
+  assert.equal(r.data.refresh_token,undefined)
+  assert.ok(!JSON.stringify(r).includes('new-fixture'))
+  assert.ok(r.headers['Set-Cookie'].some(v=>v.startsWith('__Secure-gpaway-renew=')&&v.includes('HttpOnly')))
+  assert.ok(r.headers['Set-Cookie'].some(v=>v.startsWith('gpaway_sso=')&&v.includes('HttpOnly')))
+  const cleared=await call('clear',long,{},{forgetOAuth:true})
+  for(const name of ['gpaway_sso','gpaway_seen','__Secure-gpaway-renew']) {
+    assert.ok(cleared.headers['Set-Cookie'].some(v=>v.startsWith(name+'=;')&&v.endsWith('Max-Age=0')))
+  }
+})
+
+test('renewal checks the user, session, live verification and suspension, preserving cookies during outages',async t=>{
+  const c=upstream(t)
+  const {long}=await remembered()
+  for(const [key,value,status] of [
+    ['session','different',401],['user','different',401],['pending',true,403],['revoked',true,401],
+    ['suspended',true,403],['outage',true,503],['refreshError',429,503],['refreshError',500,503],['refreshError',400,401]
+  ]) {
+    c[key]=value
+    const r=await call('resume',long,{},{bootstrap:true})
+    assert.equal(r.code,status,key)
+    assert.deepEqual(r.data,{ok:false})
+    assert.equal(c.reads,undefined)
+    if(status===503) assert.equal(r.headers['Set-Cookie'],undefined)
+    if(status===401) assert.ok(r.headers['Set-Cookie'].every(v=>v.endsWith('Max-Age=0')))
+    delete c[key]
+  }
+})
+
+test('welcome routing makes no network check, keeps guest, sign-in callback and subscription destinations separate',()=>{
+  const html=readFileSync('welcome.html','utf8')
+  const source=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].find(m=>m[1].includes('gpaway_seen'))[1]
+  assert.equal((html.match(/href="\/app#start"/g)||[]).length,4)
+  function navigate(cookie='',hash='',search='',data={}) {
+    let to
+    const sessionStorage={...data,getItem:key=>data[key]||null}
+    vm.runInNewContext(source,{document:{cookie},location:{hash,search,replace:v=>{to=v}},sessionStorage})
+    return to
+  }
+  assert.equal(navigate(),undefined)
+  assert.equal(navigate('gpaway_seen=1'),'/app')
+  assert.equal(navigate('gpaway_seen=10'),undefined)
+  assert.equal(navigate('','','',{'sb-db-auth-token':'fixture'}),'/app')
+  assert.equal(navigate('gpaway_seen=1','','',{'gpaway.pending-2fa':'1'}),undefined)
+  assert.equal(navigate('','#subscription'),'/app#subscription')
+  assert.equal(navigate('gpaway_seen=1','','?code=test&state=fixture'),'/app?code=test&state=fixture')
+})
+
+test('root serves only an app shell for a returning browser, with no shared page caching',()=>{
+  const {routes}=require('../vercel.json')
+  function route(host,cookies={}) {
+    const headers={}
+    for (const r of routes) {
+      if (!r.src || !new RegExp(r.src).test('/')) continue
+      if (r.has && !r.has.every(h=>h.type==='host'?host===h.value:
+        h.type==='cookie' && h.key in cookies && (!h.value||cookies[h.key]===h.value))) continue
+      Object.assign(headers,r.headers)
+      if (!r.continue) return {dest:r.dest,cache:headers['Cache-Control']}
+    }
+  }
+  assert.deepEqual(route(host),{dest:'/welcome.html',cache:'private, no-store'})
+  for (const cookies of [{gpaway_sso:'legacy'},{gpaway_seen:'1'}]) {
+    assert.deepEqual(route(host,cookies),{dest:'/index.html',cache:'private, no-store'})
+    assert.equal(route('privacy.gpaway.cn',cookies).dest,'/privacy.html')
+    assert.equal(route('admin.gpaway.cn',cookies).dest,'/admin.html')
+  }
 })

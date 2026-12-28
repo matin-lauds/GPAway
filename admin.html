@@ -2761,7 +2761,40 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
   <div id="ad-toast" class="ad-toast" role="status" aria-live="polite"></div>
 
   <script>
+    // 各后台面板在 DOMContentLoaded 前加载，共用转义、用户编号与消息提示。
+    (() => {
+      const toastEl = document.getElementById('ad-toast');
+      let toastTimer;
+      function showToast(msg, isError = false) {
+        if (!msg || !toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.toggle('is-error', Boolean(isError));
+        toastEl.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { toastEl.classList.remove('is-visible'); }, 2800);
+      }
+      function esc(str) {
+        return String(str ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+      }
+      function formatUserId(id) {
+        const hex = String(id || '').replace(/[^0-9a-f]/gi, '').toUpperCase();
+        if (hex.length < 8) return hex ? 'UID-' + hex : 'UID-—';
+        return 'UID-' + hex.slice(0, 4) + '-' + hex.slice(-4);
+      }
+      function confirmDialog(title, message, confirmText = '确认', danger = true) {
+        if (typeof window.GPAwayAdminConfirm === 'function') {
+          return window.GPAwayAdminConfirm({ title, message, confirmText, danger });
+        }
+        return Promise.resolve(confirm(message));
+      }
+      window.GPAwayFormatUserId = formatUserId;
+      window.GPAwayAdminUI = Object.freeze({esc, showToast, confirmDialog});
+    })();
+
     window.addEventListener('DOMContentLoaded', async function () {
+      const {esc, showToast} = window.GPAwayAdminUI;
+      const formatUserId = window.GPAwayFormatUserId;
 
       const bootLoading = document.getElementById('admin-boot-loading');
       const authSection = document.getElementById('admin-auth-section');
@@ -2787,7 +2820,6 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       const confirmBodyEl = document.getElementById('ad-modal-body');
       const confirmCancelBtn = document.getElementById('ad-modal-cancel');
       const confirmOkBtn = document.getElementById('ad-modal-confirm');
-      const toastEl = document.getElementById('ad-toast');
 
       let dashData = { appeals: [], exports: [], users: [], inbox: [] };
       let appealsFilter = 'all';
@@ -2799,19 +2831,8 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       let selectedUserId = null;
       let selectedEmailId = null;
       let stopSketch = null;
-      let toastTimer = null;
       let pendingSecretRaw = '';
       let totpIsEnabled = false;
-
-      // 显示临时提示。
-      function showToast(msg, isError = false) {
-        if (!msg) return;
-        toastEl.textContent = msg;
-        toastEl.classList.toggle('is-error', Boolean(isError));
-        toastEl.classList.add('is-visible');
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => { toastEl.classList.remove('is-visible'); }, 2800);
-      }
 
       window.GPAwayAdminConfirm = showAdminConfirm;
       // 等待管理员确认。
@@ -2857,17 +2878,6 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         authFeedback.style.color = isSuccess ? '#4CC38A' : '#F87171';
         authFeedback.classList.toggle('is-visible', Boolean(msg));
       }
-      // 转义HTML特殊字符。
-      function esc(str) {
-        return String(str ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-      }
-      // 格式化用户编号。
-      function formatUserId(id) {
-        const hex = String(id || '').replace(/[^0-9a-f]/gi, '').toUpperCase();
-        if (hex.length < 8) return hex ? 'UID-' + hex : 'UID-—';
-        return 'UID-' + hex.slice(0, 4) + '-' + hex.slice(-4);
-      }
-      window.GPAwayFormatUserId = formatUserId;
       // 复制文本到剪贴板。
       function copyText(text, label) {
         const val = String(text || '');

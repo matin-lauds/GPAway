@@ -1,6 +1,6 @@
 const { supabaseRest, formatBeijingTime } = require('./supabase');
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = require('./uuid');
 
 const MODEL_LABELS = {
   'deepseek-flash': 'DeepSeek V4.1 Flash',

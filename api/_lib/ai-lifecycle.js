@@ -46,6 +46,7 @@ async function cleanup(env,uid=null,read=supabaseRest,remove=fetch){
         throw Error('Unsafe attachment path')
     }
     const del=await remove(new URL('/storage/v1/object/gpaway-ai-attachments',env.url),{
+      redirect:'error',
       method:'DELETE',headers:{apikey:env.serviceKey,Authorization:'Bearer '+env.serviceKey,'Content-Type':'application/json'},
       body:JSON.stringify({prefixes:rows.map(r=>r.storage_path)}),signal:AbortSignal.timeout(10000)
     })

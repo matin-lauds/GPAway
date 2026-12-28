@@ -13,29 +13,13 @@
     location.replace('/app'+location.search+location.hash);
     return;
   }
+  // 首页只做本地分流。提示标记不具有认证能力，失效凭据由应用统一处理。
+  var returning = /(?:^|;\s*)gpaway_seen=1(?:;|$)/.test(document.cookie);
   try {
     if (sessionStorage.getItem('gpaway.pending-email-verification') || sessionStorage.getItem('gpaway.pending-2fa') === '1') return;
-    var hasSession = false;
-    for (var i = 0; i < sessionStorage.length; i++) {
-      var k = sessionStorage.key(i);
-      if (k && /^sb-.*-auth-token$/.test(k)) {
-        var parsed = JSON.parse(sessionStorage.getItem(k) || 'null');
-        if (parsed && (parsed.access_token || parsed.refresh_token)) { hasSession = true; break; }
-      }
-    }
-    if (!hasSession && localStorage.getItem('gpaway.session.v1')) hasSession = true;
-
-    var app = '/app' + (location.hash === '#subscription' ? location.hash : '');
-    if (hasSession || location.hash === '#subscription') location.replace(app);
-    else if (location.origin === 'https://gpaway.cn') {
-      // 首页只查询是否已登录，不接收用户资料或访问凭据。
-      fetch('/api/account-status', {method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',
-        headers:{'Content-Type':'application/json','X-GPAway-Session':'1'},body:JSON.stringify({ticket:'probe'}),
-        signal:AbortSignal.timeout(8000)}).then(function(result){
-          if (result.ok && !document.hidden) location.replace(app);
-        }).catch(function(){});
-    }
-  } catch (e) {}
+    returning = returning || Object.keys(sessionStorage).some(function(key) { return /^sb-.*-auth-token$/.test(key); });
+  } catch {}
+  if (returning || location.hash === '#subscription') location.replace('/app' + (location.hash === '#subscription' ? location.hash : ''));
 })();
 </script>
 <title>GPAway</title>
@@ -1288,7 +1272,7 @@ footer{padding:24px max(7%,calc((100% - 1120px)/2));color:#b4b4b4;font-size:13px
   <div class="header-actions">
     <button type="button" id="lang-toggle" class="lang-toggle" aria-label="Switch language">简体中文</button>
     <a class="header-link" href="https://privacy.gpaway.cn/">隐私中心</a>
-    <a class="pill" href="/app">开始使用</a>
+    <a class="pill" href="/app#start">开始使用</a>
   </div>
 </header>
 
@@ -1302,7 +1286,7 @@ footer{padding:24px max(7%,calc((100% - 1120px)/2));color:#b4b4b4;font-size:13px
       <a href="#sync" aria-label="课程同步"><span class="dock-full">课程同步</span><span class="dock-short" aria-hidden="true">同步</span></a>
       <a href="#calculator" aria-label="成绩试算"><span class="dock-full">成绩试算</span><span class="dock-short" aria-hidden="true">绩点</span></a>
       <a href="#privacy" aria-label="云端隐私"><span class="dock-full">云端隐私</span><span class="dock-short" aria-hidden="true">隐私</span></a>
-      <a class="dock-cta" href="/app">开始使用</a>
+      <a class="dock-cta" href="/app#start">开始使用</a>
     </div>
   </nav>
 </div>
@@ -1315,7 +1299,7 @@ footer{padding:24px max(7%,calc((100% - 1120px)/2));color:#b4b4b4;font-size:13px
     <span class="hero-headline-sub">一处清晰掌握</span>
   </h2>
   <div class="hero-actions">
-    <a class="pill hero-cta-primary" href="/app">立即开始</a>
+    <a class="pill hero-cta-primary" href="/app#start">立即开始</a>
     <a class="hero-cta-secondary" href="#features">查看功能</a>
   </div>
   <p class="hero-note">现阶段仅面向温州肯恩大学推出，后续也将与更多院校见面</p>
@@ -1644,7 +1628,7 @@ still.addEventListener('change',updateFilm);
 
   <div id="options" role="listbox" tabindex="-1" aria-label="选择成绩" hidden></div>
 
-  <section class="end"><div class="wrap kn"><img class="logo" src="/assets/gpaway-logo.svg" alt="GPAway"><h2>从现在开始</h2><a class="pill" href="/app">开始使用</a></div>
+  <section class="end"><div class="wrap kn"><img class="logo" src="/assets/gpaway-logo.svg" alt="GPAway"><h2>从现在开始</h2><a class="pill" href="/app#start">开始使用</a></div>
   <video class="kn" data-poster="/assets/astrolabe.webp" width="1600" height="900" style="height:auto;--kn-delay:calc(var(--step) * 3)" muted loop playsinline disablepictureinpicture aria-hidden="true"></video></section>
 
   <section class="wrap footnotes" id="footnotes" aria-label="页面注释与说明">
@@ -1666,176 +1650,6 @@ still.addEventListener('change',updateFilm);
 <footer><span>© GPAway</span><nav><a href="/legal/terms">服务条款</a><a href="/legal/privacy">隐私政策</a></nav></footer>
 
 <script>
-/* ===== Authentic Snell's-Law Liquid Glass Engine ===== */
-;(()=>{
- const reduceTransp=matchMedia('(prefers-reduced-transparency:reduce)');
- if(reduceTransp.matches)return;
- const ua=navigator.userAgent||'';
- const supportsSvg=/Chrome\/\d+/.test(ua)&&!/CriOS|FxiOS|EdgiOS/.test(ua);
- const SVG_NS='http://www.w3.org/2000/svg';
- const SAMPLES=128;
- let seq=0;
-
- // 计算曲面高度。
- function profileHeight(t){
-  t=Math.min(1,Math.max(0,t));
-  return Math.pow(1-Math.pow(1-t,4),.25);
- }
- // 计算折射曲线。
- function refractionProfile(bezel,thickness,ior){
-  const out=new Float32Array(SAMPLES),eta=1/ior,h=1e-3;
-  for(let i=0;i<SAMPLES;i++){
-   const t=(i+.5)/SAMPLES,z=profileHeight(t)*thickness;
-   const slope=((profileHeight(t+h)-profileHeight(t-h))/(2*h))*(thickness/bezel);
-   const inv=1/Math.hypot(slope,1),nx=-slope*inv,nz=inv;
-   const k=1-eta*eta*(1-nz*nz);
-   if(k<0){out[i]=0;continue}
-   const f=eta*nz-Math.sqrt(k);
-   out[i]=((f*nx)/-(-eta+f*nz))*z;
-  }
-  return out;
- }
- // 计算圆角矩形距离场。
- function rrField(px,py,w,h,r,f){
-  const hw=w/2,hh=h/2,dx=px-hw,dy=py-hh;
-  const sx=dx<0?-1:1,sy=dy<0?-1:1;
-  const qx=Math.abs(dx)-(hw-r),qy=Math.abs(dy)-(hh-r);
-  if(qx>0&&qy>0){
-   const len=Math.hypot(qx,qy)||1e-4;
-   f.dist=r-len;f.nx=(sx*qx)/len;f.ny=(sy*qy)/len;
-  }else if(qx>qy){f.dist=r-qx;f.nx=sx;f.ny=0}
-  else{f.dist=r-qy;f.nx=0;f.ny=sy}
- }
- // 转为PNG图像。
- function toPng(w,h,rgba){
-  const c=document.createElement('canvas');
-  c.width=w;c.height=h;
-  const ctx=c.getContext('2d');
-  if(!ctx)return'';
-  const img=ctx.createImageData(w,h);
-  img.data.set(rgba);
-  ctx.putImageData(img,0,0);
-  return c.toDataURL('image/png');
- }
- // 构建效果贴图。
- function buildMaps(width,height,radius,bezel,thickness){
-  const step=(width*height>110000)?.5:1;
-  const W=Math.max(16,Math.round(width*step)),H=Math.max(16,Math.round(height*step));
-  const R=Math.min(radius*step,W/2,H/2),B=Math.max(3,Math.min(bezel*step,W/2,H/2));
-  const prof=refractionProfile(bezel,thickness,1.5);
-  let max=0;
-  for(let i=0;i<prof.length;i++)max=Math.max(max,Math.abs(prof[i]));
-  max=max||1;
-  const disp=supportsSvg?new Uint8ClampedArray(W*H*4):null;
-  const spec=new Uint8ClampedArray(W*H*4);
-  const rad1=-135*Math.PI/180,lx1=Math.cos(rad1),ly1=Math.sin(rad1);
-  const rad2=45*Math.PI/180,lx2=Math.cos(rad2),ly2=Math.sin(rad2);
-  const rimW=Math.max(2,2.6*step);
-  const f={dist:0,nx:0,ny:0};
-  for(let y=0;y<H;y++){
-   for(let x=0;x<W;x++){
-    const o=(y*W+x)*4;
-    rrField(x+.5,y+.5,W,H,R,f);
-    if(disp){
-     let vx=0,vy=0;
-     if(f.dist>=0&&f.dist<B){
-      const s=prof[Math.min(SAMPLES-1,Math.floor((f.dist/B)*SAMPLES))]/max;
-      vx=-f.nx*s;vy=-f.ny*s;
-     }
-     disp[o]=128+vx*127;disp[o+1]=128+vy*127;disp[o+2]=128;disp[o+3]=255;
-    }
-    if(f.dist>=0&&f.dist<rimW){
-     const edge=1-f.dist/rimW;
-     const d1=Math.max(0,f.nx*lx1+f.ny*ly1);
-     const d2=Math.max(0,f.nx*lx2+f.ny*ly2);
-     const intensity=(Math.pow(d1,1.35)+Math.pow(d2,2.2)*.55)*edge;
-     const a=Math.min(255,Math.round(intensity*238));
-     spec[o]=255;spec[o+1]=255;spec[o+2]=255;spec[o+3]=a;
-    }
-   }
-  }
-  return{dispUrl:disp?toPng(W,H,disp):'',specUrl:toPng(W,H,spec),scale:Math.min(34,Math.max(16,max*1.75))};
- }
- // 绑定页面效果。
- function attach(el){return;
-  const rect=el.getBoundingClientRect();
-  const w=Math.round(rect.width),h=Math.round(rect.height);
-  if(w<24||h<24)return;
-  if(el._lgW===w&&el._lgH===h)return;
-  el._lgW=w;el._lgH=h;
-  const isPill=el.dataset.lg==='pill';
-  const isDark=el.classList.contains('lg--dark');
-  const isClear=el.classList.contains('lg--clear');
-  const radius=isPill?Math.min(w,h)/2:Math.min(26,Math.min(w,h)/2);
-  const bezel=isPill?Math.min(20,h*.42):Math.min(28,Math.min(w,h)*.16);
-  const maps=buildMaps(w,h,radius,bezel,isPill?18:22);
-
-  let specEl=el.querySelector(':scope > .lg-specular');
-  if(!specEl){
-   specEl=document.createElement('span');
-   specEl.className='lg-specular';
-   specEl.setAttribute('aria-hidden','true');
-   el.prepend(specEl);
-  }
-  let sheenEl=el.querySelector(':scope > .lg-sheen');
-  if(!sheenEl){
-   sheenEl=document.createElement('span');
-   sheenEl.className='lg-sheen';
-   sheenEl.setAttribute('aria-hidden','true');
-   el.prepend(sheenEl);
-  }
-  if(maps.specUrl)specEl.style.backgroundImage='url('+maps.specUrl+')';
-
-  if(supportsSvg&&maps.dispUrl){
-   let svg=el.querySelector(':scope > svg.lg-defs');
-   const id=el._lgId||('lg-f-'+(++seq));
-   el._lgId=id;
-   if(!svg){
-    svg=document.createElementNS(SVG_NS,'svg');
-    svg.setAttribute('class','lg-defs');
-    svg.setAttribute('aria-hidden','true');
-    svg.setAttribute('width','0');
-    svg.setAttribute('height','0');
-    el.prepend(svg);
-   }
-   const dispAmt=Number(el.dataset.lgDispersion||0.06);
-   const sc=maps.scale;
-   let inner='<feImage href="'+maps.dispUrl+'" x="0" y="0" width="'+w+'" height="'+h+'" preserveAspectRatio="none" result="map"/>';
-   if(dispAmt>0){
-    inner+=
-     '<feDisplacementMap in="SourceGraphic" in2="map" scale="'+(sc*(1+dispAmt)).toFixed(2)+'" xChannelSelector="R" yChannelSelector="G" result="br"/>'+
-     '<feColorMatrix in="br" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>'+
-     '<feDisplacementMap in="SourceGraphic" in2="map" scale="'+sc.toFixed(2)+'" xChannelSelector="R" yChannelSelector="G" result="bg"/>'+
-     '<feColorMatrix in="bg" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g"/>'+
-     '<feDisplacementMap in="SourceGraphic" in2="map" scale="'+(sc*(1-dispAmt)).toFixed(2)+'" xChannelSelector="R" yChannelSelector="G" result="bb"/>'+
-     '<feColorMatrix in="bb" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b"/>'+
-     '<feComposite in="r" in2="g" operator="arithmetic" k2="1" k3="1" result="rg"/>'+
-     '<feComposite in="rg" in2="b" operator="arithmetic" k2="1" k3="1"/>';
-   }else{
-    inner+='<feDisplacementMap in="SourceGraphic" in2="map" scale="'+sc.toFixed(2)+'" xChannelSelector="R" yChannelSelector="G"/>';
-   }
-   svg.innerHTML='<defs><filter id="'+id+'" x="0" y="0" width="'+w+'" height="'+h+'" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">'+inner+'</filter></defs>';
-   const blurPx=el.dataset.lgBlur||(isClear?'3':'12');
-   const sat=isClear?'195%':'180%';
-   const br=isDark?(isClear?'1.04':'0.98'):'1.03';
-   el.style.backdropFilter='blur('+blurPx+'px) url(#'+id+') saturate('+sat+') brightness('+br+')';
-  }
- }
- const targets=[...document.querySelectorAll('.lg')];
- if(!targets.length)return;
- /* pointermove sheen disabled for 60fps */
- // 刷新全部效果。
- const updateAll=()=>targets.forEach(attach);
- if('ResizeObserver' in window){
-  const ro=new ResizeObserver(entries=>{for(const entry of entries)attach(entry.target)});
-  targets.forEach(el=>ro.observe(el));
- }else{
-  updateAll();
-  addEventListener('resize',updateAll,{passive:true});
- }
- requestAnimationFrame(updateAll);
-})();
-
 /* ===== Floating Liquid Glass Dock with Sliding Glass Droplet ===== */
 ;(()=>{
  const dockWrap=document.querySelector('#floating-dock-wrap');
@@ -1845,7 +1659,6 @@ still.addEventListener('change',updateFilm);
  const darkZone=document.querySelector('.dark');
  const endZone=document.querySelector('.end');
  const links=[...dock.querySelectorAll('a[href^="#"]')];
- const sections=links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
  let activeLink=null;
  let lockUntil=0;
  let moveTimer=0;

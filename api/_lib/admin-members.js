@@ -1,6 +1,6 @@
 const { supabaseRest, formatBeijingTime } = require('./supabase');
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = require('./uuid');
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const TIER_BUDGETS = {
@@ -96,6 +96,7 @@ async function fetchMembersFallback(env) {
   const nowIso = encodeURIComponent(new Date().toISOString());
   const [authRes, subRes, waitRes, logsRes] = await Promise.all([
     fetch(new URL('/auth/v1/admin/users?page=1&per_page=200', env.url), {
+      redirect: 'error',
       headers: { apikey: env.serviceKey, Authorization: 'Bearer ' + env.serviceKey },
       signal: AbortSignal.timeout(10000)
     }),

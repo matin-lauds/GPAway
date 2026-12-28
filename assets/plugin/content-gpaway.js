@@ -1,9 +1,11 @@
 (() => {
   'use strict';
+  if (location.origin !== 'https://gpaway.cn' || globalThis.__gpawayBridgeReady) return;
+  globalThis.__gpawayBridgeReady = true;
 
   // 通知页面插件已就绪。
   function announceReady() {
-    window.postMessage({ type: 'GPAWAY_EXTENSION_READY', version: '2.3.0' }, location.origin);
+    window.postMessage({ type: 'GPAWAY_EXTENSION_READY', version: chrome.runtime.getManifest().version }, location.origin);
   }
   announceReady();
   window.addEventListener('message', (e) => {
@@ -13,7 +15,7 @@
   // 向页面发送请求。
   function requestPage(reqType, resType, extra = {}, timeoutMs = 15000) {
     return new Promise((resolve) => {
-      const reqId = 'gp_' + Math.random().toString(36).slice(2) + '_' + Date.now();
+      const reqId = 'gp_' + crypto.randomUUID();
       let done = false;
       const timer = setTimeout(() => {
         if (done) return;
@@ -36,7 +38,7 @@
   }
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    if (!msg || !msg.type) return;
+    if (_sender?.id !== chrome.runtime.id || !msg?.type || !/^\/app(?:\/|$)/.test(location.pathname)) return;
     if (msg.type === 'GPAWAY_CHECK_AUTH') {
       requestPage('GPAWAY_AUTH_STATUS_REQ', 'GPAWAY_AUTH_STATUS_RES', {}, 4000)
         .then((res) => sendResponse({...res,language:document.documentElement.dataset.lang}))

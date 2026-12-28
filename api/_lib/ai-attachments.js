@@ -1,12 +1,12 @@
 'use strict'
-const { ownsAttachment, signedPathMatches } = require('./attachment-path')
+const { ownsAttachment, signedPathMatches, signedObjectUrl } = require('./attachment-path')
 const { randomUUID } = require('node:crypto')
 const { supabaseRest } = require('./supabase')
 const { assertAiConsent } = require('./ai-consent')
 const { getUserTier, retentionExpiryIso } = require('./ai-sessions')
 const { parseDocumentBuffer } = require('./kb-parser')
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const UUID_RE = require('./uuid')
 const IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp'])
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -94,6 +94,7 @@ async function handleAttachments(req, res, auth) {
     const expiresIn=att.expires_at?Math.min(300,Math.floor((Date.parse(att.expires_at)-Date.now())/1000)):300
     if(!(expiresIn>0))return res.status(410).json({error:'附件已过期'})
     const signRes = await fetch(new URL(`/storage/v1/object/sign/gpaway-ai-attachments/${att.storage_path}`, auth.env.url), {
+      redirect: 'error',
       method: 'POST',
       headers: { apikey: auth.env.serviceKey, Authorization: 'Bearer ' + auth.env.serviceKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ expiresIn }),
@@ -165,18 +166,19 @@ async function handleAttachments(req, res, auth) {
       }})
       if(!pending.ok)return res.status(503).json({error:'附件登记失败'})
       const sign=await fetch(new URL('/storage/v1/object/upload/sign/gpaway-ai-attachments/'+storagePath,auth.env.url),
-        {method:'POST',headers,signal:AbortSignal.timeout(8000)})
+        {redirect: 'error', method:'POST',headers,signal:AbortSignal.timeout(8000)})
       if(!sign.ok)return res.status(503).json({error:'无法签发上传地址'})
       const {url}=await sign.json()
-      if(!url?.startsWith('/object/upload/sign/'))return res.status(503).json({error:'上传地址无效'})
-      return res.json({id:attId,mimeType:cleanMime,url:new URL('/storage/v1'+url,auth.env.url).href})
+      const href=signedObjectUrl(url,auth.env.url,'/object/upload/sign/gpaway-ai-attachments/'+storagePath)
+      if(!href)return res.status(503).json({error:'上传地址无效'})
+      return res.json({id:attId,mimeType:cleanMime,url:href})
     }
     const filter=table+'?id=eq.'+attId+'&user_id=eq.'+uid+'&parse_status=eq.pending'+live()
     const pending=await supabaseRest(auth.env,filter)
     const [row]=pending.ok?await pending.json():[]
     if(!row||row.storage_path!==storagePath||row.file_name!==safeName||row.file_size!==fileSize||row.kind!==kind||row.mime_type!==cleanMime)
       return res.status(409).json({error:'上传信息已失效'})
-    const dl=await fetch(new URL('/storage/v1/object/gpaway-ai-attachments/'+storagePath,auth.env.url),{headers,signal:AbortSignal.timeout(20000)})
+    const dl=await fetch(new URL('/storage/v1/object/gpaway-ai-attachments/'+storagePath,auth.env.url),{redirect: 'error', headers,signal:AbortSignal.timeout(20000)})
     if(!dl.ok)return res.status(503).json({error:'无法读取附件'})
     const buffer=await readVerified(dl,fileSize,cleanMime)
     if(!buffer)return res.status(400).json({error:'文件内容与声明不一致'})
@@ -246,6 +248,7 @@ async function loadAttachmentsForChat(auth, attachmentIds = [], tier = 'free', a
     if (att.kind === 'image') {
       try {
         const dl = await fetch(new URL(`/storage/v1/object/gpaway-ai-attachments/${att.storage_path}`, auth.env.url), {
+          redirect: 'error',
           headers: { apikey: auth.env.serviceKey, Authorization: 'Bearer ' + auth.env.serviceKey },
           signal: AbortSignal.timeout(10_000)
         })

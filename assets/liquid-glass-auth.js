@@ -2189,7 +2189,7 @@
     if (window.__gpawayActiveAccount) {
       syncAccountBadge();
       checkCurrentTermPrompt(260);
-    } else {
+    } else if (!window.__gpawayDirectLogin) {
       requestAnimationFrame(() => window.__gpawaySafeFocus?.(userInput));
     }
 
