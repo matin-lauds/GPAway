@@ -1292,6 +1292,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || '发送验证码失败。');
+            if (data.inlineCode) input.value = data.inlineCode;
             startCodeCooldown(sendBtn, timerRefName, '重新发送');
           } catch (err) {
             sendBtn.disabled = false;
@@ -2072,7 +2073,8 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           const data = await res.json().catch(() => ({}));
           if (res.status === 401) { openLoginGate('submit', 'delete', false); return; }
           if (!res.ok) { showAlert(delFeedbackEl, 'error', data.error || '发送验证码失败，请稍后重试。'); setButtonLoading(sendCodeBtn, false, '发送验证码'); return; }
-          showAlert(delFeedbackEl, 'success', '6 位数字验证码已发送至您的注册邮箱，5 分钟内有效。');
+          if (data.inlineCode) delCodeInput.value = data.inlineCode;
+          else showAlert(delFeedbackEl, 'success', '6 位数字验证码已发送至您的注册邮箱，5 分钟内有效。');
           let left = 60;
           sendCodeBtn.disabled = true;
           sendCodeBtn.textContent = `${left} 秒后重发`;

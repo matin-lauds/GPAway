@@ -79,11 +79,12 @@ module.exports = async function deleteAccountHandler(request, response) {
   }
 
   const secret = require('./_lib/keys')('DELETE_ACCOUNT');
-  if (!secret || !require('./_lib/email').mailConfigured('delete_code')) return response.status(503).json({ error: '账号删除服务暂不可用。' });
 
   const authResult = await getAuthenticatedUser(request);
   if (authResult.error) return response.status(authResult.status).json({ error: authResult.error });
   const { user, env } = authResult;
+  const inline = require('./_lib/qa-account').inlineChallenge(authResult);
+  if (!secret || (!inline && !require('./_lib/email').mailConfigured('delete_code'))) return response.status(503).json({ error: '账号删除服务暂不可用。' });
   try {
     if (await privacyVerificationRequired(request, authResult)) {
       return response.status(403).json({ code: 'totp_required', error: '请先完成动态验证。' });
@@ -149,6 +150,7 @@ module.exports = async function deleteAccountHandler(request, response) {
       if (!Array.isArray(issued) || issued.length!==1 || issued[0]?.user_id!==user.id)
         throw Error('Code persistence not confirmed');
 
+      if (inline) return response.json({ ok: true, inlineCode: token });
       try {
         const sent = await sendRawTransactionalEmail({
           purpose: 'delete_code', to: user.email,

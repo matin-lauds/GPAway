@@ -15,11 +15,12 @@ module.exports = async function majorChange(request, response) {
   }
 
   const secret = require('./_lib/keys')('MAJOR_CHANGE');
-  if (!secret || !require('./_lib/email').mailConfigured()) return response.status(503).json({ error: '服务暂不可用。' });
 
   const authResult = await getAuthenticatedUser(request);
   if (authResult.error) return response.status(authResult.status).json({ error: authResult.error });
   const { user, env } = authResult;
+  const inline = require('./_lib/qa-account').inlineChallenge(authResult);
+  if (!secret || (!inline && !require('./_lib/email').mailConfigured())) return response.status(503).json({ error: '服务暂不可用。' });
   if (!user.email_confirmed_at) {
     return response.status(403).json({ error: '请先验证账号邮箱。' });
   }
@@ -88,6 +89,7 @@ module.exports = async function majorChange(request, response) {
       return response.status(429).json({ error: '暂时无法发送验证码，请稍后重试。' });
     }
 
+    if (inline) return response.json({ ok: true, inlineCode: token });
     await sendRawTransactionalEmail({
       to: user.email,
       subject: '确认更换专业',

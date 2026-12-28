@@ -1017,32 +1017,9 @@ async function initialize() {
       const raw = localStorage.getItem(account.storageKey);
       return { synced: !raw || raw === account.synced, revision: account.revision };
     },
-    // 发送敏感操作邮件。
-    async sendSensitiveEmail() {
-      const { data, error } = await client.auth.getUser();
-      if (error || !active || data.user?.id !== active.id || !data.user.email) {
-        throw new Error('请重新登录云端账号。');
-      }
-      await this.sendEmailCode(data.user.email);
-    },
-    // 验证敏感操作验证码。
-    async verifySensitiveEmail(token) {
-      const account = active;
-      const { data: current, error: sessionError } = await client.auth.getUser();
-      if (sessionError || !account || current.user?.id !== account.id || !current.user.email) {
-        throw new Error('请重新登录云端账号。');
-      }
-      const { data, error } = await client.auth.verifyOtp({
-        email: current.user.email, token, type: 'email'
-      });
-      if (error || !data.session || data.user?.id !== account.id || active !== account) {
-        throw new Error('验证码不正确或已过期，请重试。');
-      }
-      await syncSessionCookie(data.session);
-    },
     // 发送转专业验证码。
     async sendMajorChangeCode(major) {
-      await requestMajorChange({ step: 'code', major }, active);
+      return requestMajorChange({ step: 'code', major }, active);
     },
     // 提交专业变更。
     async commitMajorChange(next, code) {

@@ -204,7 +204,6 @@ async function handleAdminAi(request, response, env, session, action) {
     let testKey = typeof apiKey === 'string' && apiKey.trim() ? apiKey.trim() : null;
     if (!testKey && slug) {
       const { getModelRegistry } = require('./ai-models');
-      const { decryptApiKey } = require('./ai-crypto');
       const reg = await getModelRegistry(env, { includeDisabled: true, forAdmin: false });
       const existing = reg._rawModels.find(m => m.slug === slug);
       const configured=existing && require('./ai-models').resolveCredentials(existing)
@@ -218,8 +217,8 @@ async function handleAdminAi(request, response, env, session, action) {
         return response.json(result)
       }
       if (existing?._api_key_enc) {
-        if(!configured||!baseUrl||baseUrl.replace(/\/+$/,'')!==configured.baseUrl)return response.status(400).json({error:'请使用已保存的模型地址'})
-        testKey = decryptApiKey(existing._api_key_enc)
+        if(!configured || existing.provider !== provider || require('./ai-models').providerEndpoint(provider,baseUrl) !== configured.baseUrl)return response.status(400).json({error:'请使用已保存的模型地址'})
+        testKey = configured.apiKey
       }
     }
     const result = await require('./ai-models').testModelConfig({ provider, baseUrl, modelId, apiKey: testKey, useCase });
@@ -239,17 +238,27 @@ async function handleAdminAi(request, response, env, session, action) {
       cleanBaseUrl = checked.url;
     }
     const cleanSlug = String(slug || `${provider}:${modelId}`).replace(/[^a-zA-Z0-9:_./-]/g, '-').slice(0, 100);
-    // Test connection BEFORE saving! On failure, existing valid configuration stays untouched.
+    const targetSlug = overrideOf ? 'override:' + String(overrideOf).trim() : cleanSlug;
+    if (!/^[a-zA-Z0-9:_./-]{2,100}$/.test(targetSlug)) return response.status(400).json({ error: '无效的模型标识。' });
+    const { providerEndpoint } = require('./ai-models');
+    const endpoint = providerEndpoint(provider, cleanBaseUrl);
+    if (!endpoint) return response.status(400).json({ error: '请核对供应商和模型地址。' });
     let keyToUse = typeof apiKey === 'string' && apiKey.trim() ? apiKey.trim() : null;
     let encryptedKey = keyToUse ? encryptApiKey(keyToUse) : null;
     if (!encryptedKey) {
-      const existingRes = await supabaseRest(env, `/rest/v1/gpaway_ai_model_configs?slug=eq.${encodeURIComponent(cleanSlug)}&limit=1`);
-      const [ex] = existingRes.ok ? await existingRes.json() : [];
+      const existingRes = await supabaseRest(env, `/rest/v1/gpaway_ai_model_configs?slug=eq.${encodeURIComponent(targetSlug)}&limit=1`);
+      if (!existingRes.ok) throw Error('Model lookup unavailable');
+      const rows = await existingRes.json();
+      if (!Array.isArray(rows) || (rows.length && rows[0]?.slug !== targetSlug)) throw Error('Invalid model lookup');
+      const [ex] = rows;
       if (ex?.api_key_enc) {
+        if (ex.provider !== provider || providerEndpoint(ex.provider, ex.base_url) !== endpoint)
+          return response.status(400).json({ error: '变更供应商或地址时请重新填写密钥。' });
         encryptedKey = ex.api_key_enc;
         keyToUse = decryptApiKey(ex.api_key_enc);
       }
     }
+    if (provider === 'custom' && !keyToUse) return response.status(400).json({ error: '请填写自定义模型密钥。' });
     let testResult = { ok: true };
     if (!skipTest) {
       testResult = await require('./ai-models').testModelConfig({ provider, baseUrl: cleanBaseUrl, modelId, apiKey: keyToUse, useCase });
@@ -259,7 +268,7 @@ async function handleAdminAi(request, response, env, session, action) {
     }
     const nowIso = new Date().toISOString();
     const row = {
-      slug: overrideOf ? `override:${overrideOf}` : cleanSlug,
+      slug: targetSlug,
       display_name: String(displayName).trim().slice(0, 120),
       provider,
       base_url: cleanBaseUrl,
@@ -275,9 +284,9 @@ async function handleAdminAi(request, response, env, session, action) {
       updated_by: session?.username || 'admin',
       updated_at: nowIso
     };
-    if (encryptedKey) row.api_key_enc = encryptedKey;
+    row.api_key_enc = encryptedKey;
 
-    const saveRes = await supabaseRest(env, '/rest/v1/gpaway_ai_model_configs', {
+    const saveRes = await supabaseRest(env, '/rest/v1/gpaway_ai_model_configs?on_conflict=slug', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
       body: row
@@ -301,20 +310,22 @@ async function handleAdminAi(request, response, env, session, action) {
       updated_by: session?.username || 'admin',
       updated_at: new Date().toISOString()
     };
-    await supabaseRest(env, '/rest/v1/gpaway_ai_model_configs', {
+    const toggleRes = await supabaseRest(env, '/rest/v1/gpaway_ai_model_configs?on_conflict=slug', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates' },
       body: row
     });
+    if (!toggleRes.ok) throw Error('Model toggle failed');
     return response.json({ ok: true, slug, enabled });
   }
 
   if (request.method === 'POST' && action === 'ai-model-delete') {
     const { slug } = request.body || {};
-    if (!slug) return response.status(400).json({ error: '缺少模型标识。' });
-    await supabaseRest(env, `/rest/v1/gpaway_ai_model_configs?or=(slug.eq.${encodeURIComponent(slug)},override_of.eq.${encodeURIComponent(slug)})`, {
+    if (typeof slug !== 'string' || !/^[a-zA-Z0-9:_./-]{2,100}$/.test(slug)) return response.status(400).json({ error: '无效的模型标识。' });
+    const deleteRes = await supabaseRest(env, `/rest/v1/gpaway_ai_model_configs?or=(slug.eq.${encodeURIComponent(slug)},override_of.eq.${encodeURIComponent(slug)})`, {
       method: 'DELETE'
     });
+    if (!deleteRes.ok) throw Error('Model delete failed');
     return response.json({ ok: true });
   }
 

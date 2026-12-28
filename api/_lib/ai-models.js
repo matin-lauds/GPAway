@@ -234,12 +234,12 @@ async function discoverScnetModels(env, { force = false } = {}) {
             Authorization: 'Bearer ' + apiKey,
             Accept: 'application/json'
           },
-          redirect: 'follow',
+          redirect: 'error',
           signal: AbortSignal.timeout(15000)
         })
         if (!res.ok) {
-          const bodySnippet = (await res.text().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 200)
-          const err = new Error(`HTTP ${res.status}${bodySnippet ? ': ' + bodySnippet : ''}`)
+          await res.body?.cancel()
+          const err = new Error('HTTP ' + res.status)
           err.status = res.status
           err.retryable = res.status >= 500 || res.status === 429 || res.status === 408
           throw err
@@ -391,10 +391,11 @@ async function getModelRegistry(env, { forceRefresh = false, includeDisabled = f
       const existing = bySlug.get(cfg.slug)
       bySlug.set(cfg.slug, {
         ...existing,
+        provider: cfg.provider,
         id: cfg.id,
         display_name: cfg.display_name || existing.display_name,
         model_id: cfg.model_id || existing.model_id,
-        base_url: cfg.base_url || existing.base_url,
+        base_url: cfg.base_url || (existing.provider === cfg.provider ? existing.base_url : null),
         enabled: cfg.enabled,
         is_default: cfg.is_default,
         use_case: cfg.use_case || existing.use_case,
@@ -435,7 +436,7 @@ async function getModelRegistry(env, { forceRefresh = false, includeDisabled = f
       slug: targetSlug,
       display_name: cfg.display_name || base?.display_name || targetSlug,
       provider: cfg.provider || base?.provider || 'custom',
-      base_url: cfg.base_url || base?.base_url,
+      base_url: cfg.base_url || (base?.provider === cfg.provider ? base.base_url : null),
       model_id: cfg.model_id,
       version_label: cfg.version_label || cfg.model_id,
       enabled: cfg.enabled,
@@ -498,16 +499,16 @@ async function getModelRegistry(env, { forceRefresh = false, includeDisabled = f
   }
 
   return {
-    models: sortedPublic.map(m => {
-      if (forAdmin) {
-        const copy = { ...m }
-        delete copy._api_key_enc
-        delete copy._fallback_slug
-        delete copy._merged_into_scnet
-        return copy
+    models: sortedPublic.map(model => {
+      const copy = { ...model }
+      delete copy._api_key_enc
+      delete copy._fallback_slug
+      delete copy._merged_into_scnet
+      if (!forAdmin) {
+        delete copy.has_custom_key
+        delete copy.base_url
       }
-      const { _api_key_enc, _fallback_slug, _merged_into_scnet, has_custom_key, base_url, ...pub } = m
-      return pub
+      return copy
     }),
     _rawModels: sortedAll,
     defaults,
@@ -521,12 +522,25 @@ async function getModelRegistry(env, { forceRefresh = false, includeDisabled = f
   }
 }
 
+// 内置供应商只能使用部署配置或内置地址。自定义地址必须使用独立密钥。
+function providerEndpoint(provider, raw) {
+  if (raw != null && typeof raw !== 'string') return null
+  const url = raw?.trim().replace(/\/+$/, '')
+  if (provider === 'custom') return require('./ai-crypto').validateCustomBaseUrl(url).url || null
+  if (provider === 'deepseek') return !url || url === DEEPSEEK_BASE_URL ? DEEPSEEK_BASE_URL : null
+  if (provider !== 'scnet') return null
+  const target = url || getActiveScnetBaseUrl()
+  return [SCNET_BASE_URL, ...SCNET_DEFAULT_ENDPOINTS].includes(target) && target.startsWith('https://') ? target : null
+}
+
 /**
  * Resolve execution credentials (server-only, never sent to client).
  */
 // 解析调用凭据。
 function resolveCredentials(modelEntry) {
   if (!modelEntry) return null
+  const baseUrl = providerEndpoint(modelEntry.provider, modelEntry.base_url)
+  if (!baseUrl) return null
   let apiKey = null
   if (modelEntry._api_key_enc) {
     apiKey = normalizeApiKey(decryptApiKey(modelEntry._api_key_enc))
@@ -535,9 +549,7 @@ function resolveCredentials(modelEntry) {
   } else if (modelEntry.provider === 'deepseek') {
     apiKey = normalizeApiKey(process.env.DEEPSEEK_API_KEY) || null
   }
-  const baseUrl = modelEntry.base_url || (modelEntry.provider === 'scnet' ? getActiveScnetBaseUrl() : DEEPSEEK_BASE_URL)
-  if (!apiKey) return null
-  return { apiKey, baseUrl: baseUrl.replace(/\/+$/, '') }
+  return apiKey ? { apiKey, baseUrl } : null
 }
 
 /**
@@ -568,9 +580,9 @@ function findFallbackModel(rawModels, { requireVision = false, requireTools = fa
  */
 // 测试模型配置。
 async function testModelConfig({ provider, baseUrl, modelId, apiKey, useCase = 'chat' }) {
-  const safeBase = provider === 'scnet'
-    ? (baseUrl ? await assertSafeOutboundUrl(baseUrl) : getActiveScnetBaseUrl())
-    : provider === 'deepseek' ? DEEPSEEK_BASE_URL : await assertSafeOutboundUrl(baseUrl)
+  const safeBase = providerEndpoint(provider, baseUrl)
+  if (!safeBase) return { ok: false, error: '请核对供应商和模型地址。' }
+  if (provider === 'custom') await assertSafeOutboundUrl(safeBase)
   const key = normalizeApiKey(apiKey) || (provider === 'scnet' ? normalizeApiKey(process.env.SCNET_API_KEY) : provider === 'deepseek' ? normalizeApiKey(process.env.DEEPSEEK_API_KEY) : '')
   if (!key) return { ok: false, error: '未提供 API 密钥' }
   const start = Date.now()
@@ -623,6 +635,7 @@ module.exports = {
   discoverScnetModels,
   getDeepSeekModels,
   getModelRegistry,
+  providerEndpoint,
   resolveCredentials,
   findFallbackModel,
   testModelConfig

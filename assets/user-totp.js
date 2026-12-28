@@ -1191,6 +1191,13 @@
       if (e.target === dlg) closeDialogAnimated(dlg);
     });
 
+    async function requestCode(purpose, field, button, announcement) {
+      const data = await totpApi('POST', { action: 'send-code', purpose });
+      activeStopTimer = startCooldown(button, '重新发送');
+      if (data?.inlineCode) dlg.querySelector(field).value = data.inlineCode;
+      else window.__gpawayAnnounce?.(announcement);
+    }
+
     // 动态验证器：添加 / 重置
     const bindSendBtn = dlg.querySelector('#gp-bind-send-code');
     const bindNextBtn = dlg.querySelector('#gp-bind-next');
@@ -1203,9 +1210,7 @@
       bindErr1.classList.remove('is-visible');
       setBtnBusy(bindSendBtn, true);
       try {
-        await totpApi('POST', { action: 'send-code', purpose: 'bind' });
-        activeStopTimer = startCooldown(bindSendBtn, '重新发送');
-        window.__gpawayAnnounce?.('验证码已发送至您的注册邮箱。');
+        await requestCode('bind', '#gp-bind-email-code', bindSendBtn, '验证码已发送至您的注册邮箱。');
       } catch (err) {
         setBtnBusy(bindSendBtn, false, '发送验证码');
         bindErr1.textContent = err.message || '发送失败。';
@@ -1273,9 +1278,7 @@
       pkErr1.classList.remove('is-visible');
       setBtnBusy(pkSendBtn, true);
       try {
-        await totpApi('POST', { action: 'send-code', purpose: 'passkey_bind' });
-        activeStopTimer = startCooldown(pkSendBtn, '重新发送');
-        window.__gpawayAnnounce?.('验证码已发送至您的注册邮箱。');
+        await requestCode('passkey_bind', '#gp-pk-email-code', pkSendBtn, '验证码已发送至您的注册邮箱。');
       } catch (err) {
         setBtnBusy(pkSendBtn, false, '发送验证码');
         pkErr1.textContent = err.message || '发送失败。';
@@ -1346,9 +1349,7 @@
       pkDisErr.classList.remove('is-visible');
       setBtnBusy(pkDisSend, true);
       try {
-        await totpApi('POST', { action: 'send-code', purpose: 'passkey_disable' });
-        activeStopTimer = startCooldown(pkDisSend, '重新发送');
-        window.__gpawayAnnounce?.('关闭验证码已发送至您的注册邮箱。');
+        await requestCode('passkey_disable', '#gp-pk-disable-email-code', pkDisSend, '关闭验证码已发送至您的注册邮箱。');
       } catch (err) {
         setBtnBusy(pkDisSend, false, '发送验证码');
         pkDisErr.textContent = err.message || '发送失败。';
@@ -1437,9 +1438,7 @@
       disableEmailErr.classList.remove('is-visible');
       setBtnBusy(disableSendBtn, true);
       try {
-        await totpApi('POST', { action: 'send-code', purpose: 'disable' });
-        activeStopTimer = startCooldown(disableSendBtn, '重新发送');
-        window.__gpawayAnnounce?.('关闭验证码已发送至您的注册邮箱。');
+        await requestCode('disable', '#gp-disable-email-code', disableSendBtn, '关闭验证码已发送至您的注册邮箱。');
       } catch (err) {
         setBtnBusy(disableSendBtn, false, '发送验证码');
         disableEmailErr.textContent = err.message || '发送失败。';

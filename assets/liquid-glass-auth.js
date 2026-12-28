@@ -1223,7 +1223,7 @@
     }
 
     // 绑定敏感操作邮箱验证。
-    function bindSensitiveEmail(form, dialog, id, errorMessage, confirm, /* 发送验证码 */ sendCode = () => window.__gpawayCloud.sendSensitiveEmail()) {
+    function bindSensitiveEmail(form, dialog, id, errorMessage, confirm, sendCode) {
       const send = document.getElementById(id + '-send');
       const code = document.getElementById(id + '-code');
       const submit = form.querySelector('button[type="submit"]');
@@ -1260,9 +1260,9 @@
         submit.disabled = true;
         message('');
         try {
-          await sendCode();
+          const result = await sendCode();
           if (generation !== requestGeneration) return;
-          code.value = '';
+          code.value = result?.inlineCode || '';
           if (code.parentElement.hidden) {
             code.parentElement.hidden = false;
             window.__gpawayRevealPanel?.(code.parentElement);

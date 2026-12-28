@@ -761,6 +761,9 @@ module.exports = async function adminHandler(request, response) {
         return response.status(404).json({ error: '无法读取该用户的邮箱信息。' });
       }
 
+      if (require('./_lib/qa-account').isQaAccount(targetUser)) {
+        return response.status(409).json({ error: '测试账号不支持暂停。' });
+      }
       const existingRes = await supabaseRest(
         env,
         `/rest/v1/gpaway_account_suspensions?user_id=eq.${encodeURIComponent(userId)}&released_at=is.null&limit=1`

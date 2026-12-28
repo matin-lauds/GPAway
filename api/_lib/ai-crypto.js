@@ -52,22 +52,30 @@ function isPrivateOrReservedIp(ip) {
   const addr = String(ip || '').trim().toLowerCase()
   if (!addr) return true
   // IPv4-mapped IPv6
-  const v4 = addr.startsWith('::ffff:') ? addr.slice(7) : addr
+  const canonical = net.isIPv6(addr) && !addr.includes('%')
+    ? new URL('https://[' + addr + ']').hostname.slice(1,-1) : addr
+  const mapped = canonical.match(/^::ffff:([a-f0-9]{1,4}):([a-f0-9]{1,4})$/)
+  const v4 = mapped ? mapped.slice(1).flatMap(hex => {
+    const n = parseInt(hex, 16)
+    return [n >>> 8, n & 255]
+  }).join('.') : addr
   if (net.isIPv4(v4)) {
     const parts = v4.split('.').map(Number)
     const [a, b] = parts
     if (a === 0 || a === 10 || a === 127) return true
     if (a === 169 && b === 254) return true
     if (a === 172 && b >= 16 && b <= 31) return true
-    if (a === 192 && b === 168) return true
+    if (a === 192 && (b === 168 || (b === 0 && parts[2] <= 2))) return true
+    if (a === 198 && (b === 18 || b === 19 || (b === 51 && parts[2] === 100))) return true
+    if (a === 203 && b === 0 && parts[2] === 113) return true
     if (a === 100 && b >= 64 && b <= 127) return true
     if (a >= 224) return true
     return false
   }
-  if (net.isIPv6(addr)) {
-    if (addr === '::' || addr === '::1') return true
-    if (/^(fc|fd|fe[89ab]|ff)/i.test(addr)) return true
-    return false
+  if (net.isIPv6(canonical)) {
+    // 仅接受全局单播，排除过渡、文档及带接口作用域的地址。
+    return canonical.includes('%') || !/^[23][a-f0-9]{3}:/.test(canonical)
+      || /^(?:2001:(?:0|db8)|2002):/.test(canonical)
   }
   return true
 }
@@ -99,7 +107,7 @@ function validateCustomBaseUrl(rawUrl) {
   if (u.username || u.password) {
     return { ok: false, error: 'API 地址不得包含嵌入凭据。' }
   }
-  const host = u.hostname.toLowerCase()
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
   if (!host || BLOCKED_HOSTS.has(host) || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.localhost')) {
     return { ok: false, error: '不允许访问本地或内网地址。' }
   }

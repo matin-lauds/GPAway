@@ -107,6 +107,7 @@ async function getAuthenticatedUser(request, {challenge = false, allowSuspended 
   try {
     const res = await fetch(new URL('/auth/v1/user', env.url), {
       headers: { apikey: env.publicKey, Authorization: bearer },
+      redirect: 'error',
       signal: AbortSignal.timeout(8000)
     });
     if (!res.ok) return { error: '登录会话已失效，请重新登录。', status: 401 };
@@ -155,8 +156,12 @@ async function getAuthenticatedUser(request, {challenge = false, allowSuspended 
  */
 async function supabaseRest(env, path, options = {}) {
   const { method = 'GET', body, headers = {} } = options;
-  const res = await fetch(new URL(path, env.url), {
-    method,
+  const target = new URL(path, env.url);
+  if (target.origin !== new URL(env.url).origin || !target.pathname.startsWith('/rest/v1/') || target.username || target.password) {
+    throw new Error('Invalid Supabase REST target');
+  }
+  return fetch(target, {
+    method, redirect: 'error',
     headers: {
       apikey: env.serviceKey,
       Authorization: 'Bearer ' + env.serviceKey,
@@ -166,7 +171,6 @@ async function supabaseRest(env, path, options = {}) {
     ...(body !== undefined ? { body: typeof body === 'string' ? body : JSON.stringify(body) } : {}),
     signal: AbortSignal.timeout(10000)
   });
-  return res;
 }
 
 /**

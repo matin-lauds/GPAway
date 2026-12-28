@@ -140,7 +140,7 @@ async function routeAccount(request, response) {
       }
     }
     if (a === 'ai-models') {
-      const reg = await require('./_lib/ai-models').getModelRegistry(auth.env, { forceRefresh: request.query?.refresh === '1' })
+      const reg = await require('./_lib/ai-models').getModelRegistry(auth.env)
       const tier = await require('./_lib/ai-sessions').getUserTier(auth.env, auth.user.id)
       const consent = await require('./_lib/ai-consent').getConsentStatus(auth.env, auth.user.id)
       return response.json({

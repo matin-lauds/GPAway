@@ -739,7 +739,8 @@ module.exports = async function userTotpHandler(request, response) {
       if (!ALLOWED_PURPOSES.has(purpose)) {
         return response.status(400).json({ error: '无效的验证码用途。' });
       }
-      if (!require('./_lib/email').mailConfigured()) {
+      const inline = require('./_lib/qa-account').inlineChallenge(authResult);
+      if (!inline && !require('./_lib/email').mailConfigured()) {
         return response.status(503).json({ error: '邮件服务暂不可用，请稍后重试。' });
       }
 
@@ -774,6 +775,7 @@ module.exports = async function userTotpHandler(request, response) {
         }
       });
       if (!insRes.ok) throw new Error('Failed to store verification code');
+      if (inline) return response.json({ ok: true, inlineCode: token });
 
       const lang = require('./_lib/mail-locale').requestLang(request);
       try {

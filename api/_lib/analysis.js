@@ -376,7 +376,7 @@ async function handle(req,res) {
     }
     if(result.status==='ok') return finish({...result,budgetLimited:budgetLimited&&!!meta.called,sources,...(preview&&{preview})})
     if(result.status==='filtered'){
-      if(!result.reason) return finish({error:'安全检查拦截了本次对话，请调整后重试。'},result.status,422)
+      if(!result.reason || require('./qa-account').isQaAccount(auth.user)) return finish({error:'安全检查拦截了本次对话，请调整后重试。'},result.status,422)
       await require('./analysis-safety').suspend(auth,result.reason,requestId)
       return finish({suspended:true,error:'账号已暂停，请查看原因并申请复核。'},result.status,403)
     }
