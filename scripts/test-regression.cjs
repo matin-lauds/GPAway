@@ -177,9 +177,13 @@ test('S1 protected session at API, RLS and email/password/restore boundaries',()
   const stop=s.indexOf(end,i)
   assert.ok(i>=0 && stop>i)
   const section=s.slice(i,stop)
-  const check=section.indexOf('enforceTotpIfEnabled')
-  assert.ok(check>=0)
-  if(start==='async passwordLogin')assert.ok(section.indexOf('await attach(')>check)
+  if (start==='async passwordLogin') {
+   assert.ok(section.includes("await attach(data.user, data.session, false, undefined, 'password')"))
+   assert.ok(!section.includes('syncSessionCookie('))
+  } else {
+   const gate=section.indexOf('enforceTotpIfEnabled')
+   assert.ok(gate>=0 && gate<section.indexOf('syncSessionCookie('))
+  }
  }
  assert.ok(source('api/_lib/supabase.js').includes('gpaway_session_allowed') && migrations().includes('as restrictive'))
 })

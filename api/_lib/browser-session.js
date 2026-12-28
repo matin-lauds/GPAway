@@ -70,7 +70,9 @@ async function bootstrap(auth) {
     query('gpaway_agreement_consents?select=user_id&user_id=eq.'+uid+'&terms_version=eq.'+version+'&privacy_version=eq.'+version+'&limit=1'),
     query('gpaway_account_state?select=user_id,state,revision&user_id=eq.'+uid+'&limit=1')
   ])
-  if (consent?.user_id !== auth.user.id || (state && state.user_id !== auth.user.id)) return undefined
+  // 明确未签署时只返回空值。查询或身份异常则省略字段，由浏览器重新核对。
+  if (!consent) return null
+  if (consent.user_id !== auth.user.id || (state && state.user_id !== auth.user.id)) return undefined
   const initial = {version, cloud:state ? {state:state.state,revision:state.revision} : null}
   return Buffer.byteLength(JSON.stringify(initial)) <= 512 * 1024 ? initial : undefined
 }

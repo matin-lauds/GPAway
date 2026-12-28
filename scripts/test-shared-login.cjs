@@ -102,6 +102,16 @@ test('explicit portal logout revokes only the matching session before clearing t
   assert.deepEqual(control.calls.at(-1),['/auth/v1/logout?scope=local','Bearer '+access])
   assert.ok(result.headers['Set-Cookie'].some(c=>c.startsWith('gpaway_sso=;')&&c.endsWith('Max-Age=0')))
 })
+// 运行真实入口中的同源会话请求逻辑，保持加载阶段与主程序使用相同上下文。
+function sessionRequests(context) {
+  const page=readFileSync('index.html','utf8')
+  const start=page.indexOf('window.GPAwaySessionRequests =')
+  const end=page.indexOf('\n})();',start)
+  assert.ok(start>0 && end>start)
+  vm.runInNewContext(page.slice(start,end+6),context)
+  return context.window.GPAwaySessionRequests
+}
+
 test('new tab restores without copying refresh credentials and keeps the original tab refresh owner',async()=>{
   const source=readFileSync('assets/cloud-account-entry.js','utf8')
   const storage=new Map(),key='sb-synthetic-auth-token'
@@ -121,6 +131,7 @@ test('new tab restores without copying refresh credentials and keeps the origina
     assert.equal(JSON.parse(options.body).ticket,'resume')
     return Response.json({access_token:access,expires_at:exp,user:{id}})
   }}
+  sessionRequests(context)
   const restore=vm.runInNewContext(source.slice(source.indexOf('function sessionId('),source.indexOf('/** 初始化主站云端账号模块'))+';restoreSharedSession',context)
   await restore(key)
   assert.equal(JSON.parse(storage.get(key)).refresh_token,'')
@@ -171,7 +182,7 @@ test('a browser with a valid ticket restores once with user-scoped optional boot
     Object.assign(c,opt)
     const fallback=await call('resume',all,{},{bootstrap:true})
     assert.equal(fallback.code,200)
-    assert.equal(fallback.data.initial,undefined)
+    assert.equal(fallback.data.initial,opt.consent===false?null:undefined)
   }
 })
 
@@ -230,7 +241,9 @@ test('welcome routing makes no network check, keeps guest, sign-in callback and 
   assert.equal(navigate(),undefined)
   assert.equal(navigate('gpaway_seen=1'),'/app')
   assert.equal(navigate('gpaway_seen=10'),undefined)
-  assert.equal(navigate('','','',{'sb-db-auth-token':'fixture'}),'/app')
+  assert.equal(navigate('','','',{'sb-db-auth-token':JSON.stringify({refresh_token:'fixture'})}),'/app')
+  for (const value of ['', 'gpaway:old:tab'])
+    assert.equal(navigate('','','',{'sb-db-auth-token':JSON.stringify({refresh_token:value})}),undefined)
   assert.equal(navigate('gpaway_seen=1','','',{'gpaway.pending-2fa':'1'}),undefined)
   assert.equal(navigate('','#subscription'),'/app#subscription')
   assert.equal(navigate('gpaway_seen=1','','?code=test&state=fixture'),'/app?code=test&state=fixture')
@@ -253,5 +266,56 @@ test('root serves only an app shell for a returning browser, with no shared page
     assert.deepEqual(route(host,cookies),{dest:'/index.html',cache:'private, no-store'})
     assert.equal(route('privacy.gpaway.cn',cookies).dest,'/privacy.html')
     assert.equal(route('admin.gpaway.cn',cookies).dest,'/admin.html')
+  }
+})
+
+test('remembered sessions start before the app, reuse one response and never race authentication callbacks',async()=>{
+  function start({cookie='gpaway_seen=1',query='',hash='',pending='',origin='https://gpaway.cn',direct=false}={}) {
+    const calls=[]
+    const context={window:{__gpawayDirectLogin:direct},location:{origin,search:query,hash},document:{cookie},
+      sessionStorage:{getItem:key=>key===pending?'1':null},AbortSignal,
+      fetch:async (path,options)=>{
+        calls.push({path,...JSON.parse(options.body)})
+        return Response.json({ok:true})
+      }}
+    return {transport:sessionRequests(context),calls,context}
+  }
+  const early=start()
+  assert.deepEqual(early.calls,[{path:'/api/account-status',ticket:'resume',bootstrap:true}])
+  assert.equal((await early.transport.takeInitial()).ok,true)
+  assert.equal(early.calls.length,1)
+  const closed=start()
+  closed.context.document.cookie=''
+  assert.equal(await closed.transport.takeInitial(),null)
+  for(const params of [{cookie:'',direct:true},{origin:'https://privacy.gpaway.cn'},
+     {query:'?code=fixture'},{hash:'#access_token=fixture'},{query:'?state=fixture'},
+     ...['gpaway.pending-2fa','gpaway.microsoft-oauth','gpaway.pending-email-verification'].map(pending=>({pending}))]){
+    const {calls,transport}=start(params)
+    assert.equal(await transport.takeInitial(),null)
+    assert.equal(calls.length,0)
+  }
+  const legacy=start({cookie:''})
+  assert.equal(legacy.calls.length,0)
+  assert.ok((await legacy.transport.takeInitial()).ok)
+  assert.equal(legacy.calls.length,1)
+})
+
+test('password and Google login each check the authenticator once and stop on a cancelled challenge',async()=>{
+  const source=readFileSync('assets/cloud-account-entry.js','utf8')
+  const attach=source.slice(source.indexOf('async function attach('),source.indexOf('function sameState('))
+  const method=source.slice(source.indexOf('async passwordLogin('),source.indexOf('saveProfile(profile) {'))
+  for(const channel of ['password','google']) {
+    let checks=0,issued=0
+    const data={user:{id},session:{access_token:access,user:{id}}}
+    const env={window:{},pending2faKey:'pending',sessionStorage:{setItem(){}},
+      reserveAttempt:async()=>{},client:{auth:{signInWithPassword:async()=>({data})}},
+      enforceTotpIfEnabled:async()=>{checks++;return false},
+      syncSessionCookie:()=>{issued++}}
+    const code=attach+';({attach,'+method+'})'
+    const login=vm.runInNewContext(code,env)
+    if(channel==='password')await login.passwordLogin('fixture@example.invalid','fixture')
+    else assert.equal(await login.attach(data.user,data.session,false,'google','google'),false)
+    assert.equal(checks,1)
+    assert.equal(issued,0)
   }
 })

@@ -17,7 +17,14 @@
   var returning = /(?:^|;\s*)gpaway_seen=1(?:;|$)/.test(document.cookie);
   try {
     if (sessionStorage.getItem('gpaway.pending-email-verification') || sessionStorage.getItem('gpaway.pending-2fa') === '1') return;
-    returning = returning || Object.keys(sessionStorage).some(function(key) { return /^sb-.*-auth-token$/.test(key); });
+    // 仅旧版具有独立刷新凭据的页签可在无 Cookie 时自行恢复。
+    returning = returning || Object.keys(sessionStorage).some(function(key) {
+      if (!/^sb-.*-auth-token$/.test(key)) return false;
+      try {
+        var token = JSON.parse(sessionStorage.getItem(key))?.refresh_token;
+        return typeof token === 'string' && token !== '' && !token.startsWith('gpaway:');
+      } catch { return false; }
+    });
   } catch {}
   if (returning || location.hash === '#subscription') location.replace('/app' + (location.hash === '#subscription' ? location.hash : ''));
 })();

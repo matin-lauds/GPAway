@@ -12,7 +12,7 @@ test('passkey login reaches the normal authenticator gate without issuing recove
   const src = fs.readFileSync('assets/cloud-account-entry.js','utf8');
   const method = src.slice(src.indexOf('async passkeyLogin()'),src.indexOf('async finishRecoveryResetLogin('));
   const gate = src.slice(src.indexOf('async function enforceTotpIfEnabled'),src.indexOf('async function attach('));
-  assert.match(src, /if \(!await enforceTotpIfEnabled\(user,activeSession\)\) throw/);
+  assert.match(src, /if \(!await enforceTotpIfEnabled\(user,activeSession\)\) \{[^}]*throw Error\('请完成动态验证'\)/);
   for (const enabled of [true, false]) {
     const events = [];
     const env = {

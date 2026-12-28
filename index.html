@@ -13,6 +13,44 @@
 if (location.origin === 'https://gpaway.cn' && location.pathname === '/') {
   history.replaceState(history.state,'','/app' + location.search + location.hash);
 }
+// 在下载主程序时恢复已记住的会话。回调、注册与未完成的二次验证由原流程处理。
+window.GPAwaySessionRequests = (() => {
+  // 多个标签页中的签发、续期和退出按同一顺序处理。
+  function withSessionLock(send) {
+    return globalThis.navigator?.locks?.request ? navigator.locks.request('gpaway.session.renew',send) : send();
+  }
+
+  // 同源请求只使用浏览器自动携带的 HttpOnly 票据，不接受地址栏中的身份信息。
+  async function sharedSession(ticket, owner, bootstrap = false) {
+    const headers = {'Content-Type':'application/json','X-GPAway-Session':'1'};
+    if (owner) headers['X-GPAway-Account'] = owner;
+    const send = () => fetch('/api/account-status', {method:'POST', credentials:'same-origin', cache:'no-store',
+      redirect:'error', headers, body:JSON.stringify({ticket,bootstrap}), signal:AbortSignal.timeout(15000)});
+    return ticket === 'resume' ? withSessionLock(send) : send();
+  }
+  function canResume() {
+    if (location.origin !== 'https://gpaway.cn' ||
+        /[?&#](?:code|state|error|error_description|access_token|token_hash|refresh_token|type)=/.test(location.search + location.hash)) return false;
+    try {
+      return !['gpaway.microsoft-oauth','gpaway.pending-email-verification','gpaway.pending-2fa']
+        .some(key => sessionStorage.getItem(key));
+    } catch { return false; }
+  }
+  function remembered() {
+    try { return /(?:^|;\s*)gpaway_seen=1(?:;|$)/.test(document.cookie); }
+    catch { return false; }
+  }
+  const begin = () => sharedSession('resume', undefined, true).catch(() => null);
+  let early = remembered() && canResume() ? begin() : null;
+  function takeInitial() {
+    const pending = early;
+    early = null;
+    if (!canResume() || window.__gpawayDirectLogin) return null;
+    if (pending && !remembered()) return Promise.resolve(null);
+    return pending || begin();
+  }
+  return Object.freeze({withSessionLock, sharedSession, takeInitial, remembered});
+})();
 window.addEventListener('error',function(event){
   if(event.target?.tagName!=='SCRIPT'||!event.target.src)return
   // 展示加载失败信息。
@@ -1714,7 +1752,7 @@ html body .tabbar>button[aria-current="page"]{
     // 欢迎页的未登录入口直接显示登录表单，不探测共享票据。
     const start = location.hash === '#start' && !hasOAuth;
     if (start) history.replaceState(history.state,'',location.pathname + location.search);
-    window.__gpawayDirectLogin = start && !hasSbSession && !/(?:^|;\s*)gpaway_seen=1(?:;|$)/.test(document.cookie);
+    window.__gpawayDirectLogin = start && !window.GPAwaySessionRequests.remembered();
     if (!window.__gpawayDirectLogin && (hasOAuth || hasSbSession || location.origin === 'https://gpaway.cn')) {
       var overlay = document.getElementById('auth-boot-overlay');
       if (overlay) overlay.hidden = false;
