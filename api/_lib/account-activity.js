@@ -5,7 +5,7 @@ const { supabaseRest, getClientIp } = require('./supabase');
 const CATEGORY_LABELS = {
   login: '登录',
   security: '安全验证',
-  ai: 'Lauds 授权',
+  ai: 'Matins 授权',
   privacy: '隐私与数据'
 };
 
@@ -48,14 +48,14 @@ const ACTION_TITLES = {
   passkey_delete: '删除通行密钥',
   recovery_login: '使用恢复码验证',
   password_changed: '修改登录密码',
-  ai_consent_grant: '启用 Lauds 授权',
-  ai_consent_reconfirm: '重新确认 Lauds 授权',
-  ai_consent_update: '更新 Lauds 图片与文件偏好',
-  ai_consent_withdraw: '撤回 Lauds 授权',
-  ai_memory_enable: '开启 Lauds 记忆',
-  ai_memory_disable: '关闭 Lauds 记忆',
-  ai_memory_update: '更新 Lauds 记忆摘要',
-  ai_memory_clear: '清空 Lauds 记忆摘要',
+  ai_consent_grant: '启用 Matins 授权',
+  ai_consent_reconfirm: '重新确认 Matins 授权',
+  ai_consent_update: '更新 Matins 图片与文件偏好',
+  ai_consent_withdraw: '撤回 Matins 授权',
+  ai_memory_enable: '开启 Matins 记忆',
+  ai_memory_disable: '关闭 Matins 记忆',
+  ai_memory_update: '更新 Matins 记忆摘要',
+  ai_memory_clear: '清空 Matins 记忆摘要',
   export_request: '申请导出个人数据',
   export_download: '下载个人数据导出',
   delete_code_sent: '申请账号删除验证码'

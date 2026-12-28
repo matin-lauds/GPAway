@@ -190,7 +190,7 @@ test('UI Redesign: standalone home nav removed and fused academic overview wired
 
   assert.equal(indexHtml.includes('data-page="home"'), false, 'desktop home nav button should be removed')
   assert.equal(indexHtml.includes('data-m-tab="home"'), false, 'mobile dock home tab should be removed')
-  assert.ok(indexHtml.includes('<button data-page="analysis" aria-current="page">'), 'Lauds should be default desktop nav')
+  assert.ok(indexHtml.includes('<button data-page="analysis" aria-current="page">'), 'Matins should be default desktop nav')
   assert.ok(indexHtml.includes('<button type="button" class="mobile-dock-tab" data-m-tab="analysis" aria-current="page">'), 'AI should be default mobile dock tab')
 
   assert.ok(coreApp.includes('getAcademicOverview'), 'bridge must expose getAcademicOverview')
@@ -333,9 +333,9 @@ test('UI Redesign: standalone home nav removed and fused academic overview wired
   const welcomeI18n = fs.readFileSync('assets/welcome-i18n.js', 'utf8')
   assert.ok(welcomeHtml.includes('多模型驱动') && !welcomeHtml.includes('SCNet'), 'welcome.html must highlight multiple models without mentioning SCNet')
   assert.ok(welcomeI18n.includes('Multi-Model AI') && !welcomeI18n.includes('SCNet'), 'welcome-i18n.js must highlight multiple models without mentioning SCNet')
-  assert.ok(welcomeHtml.includes('Lauds，<br>你的专属学业助手') && welcomeHtml.includes('class="ai-head"'), 'welcome.html must spotlight Lauds as the user academic assistant')
+  assert.ok(welcomeHtml.includes('Matins，<br>你的专属学业助手') && welcomeHtml.includes('class="ai-head"'), 'welcome.html must spotlight Matins as the user academic assistant')
   assert.equal(welcomeHtml.includes('DeepSeek V4.1 Flash') || welcomeI18n.includes('DeepSeek V4.1 Flash'), false, 'welcome page must not show fictional DeepSeek V4.1 Flash tag')
-  assert.ok(welcomeI18n.includes('Lauds,<br>your personal academic assistant'), 'welcome-i18n.js must spotlight Lauds as personal academic assistant')
+  assert.ok(welcomeI18n.includes('Matins,<br>your personal academic assistant'), 'welcome-i18n.js must spotlight Matins as personal academic assistant')
   assert.equal(welcomeHtml.includes('专为温肯学生') || welcomeHtml.includes('为温州肯恩大学学生打造') || welcomeI18n.includes('Built for Wenzhou-Kean students'), false, 'welcome page must not claim WKU-exclusive positioning')
 
   // Round-6: unified Noto Serif SC font, sequential footnotes 1..9, Passkey security copy, zero GPU blur/mask lag, continuous-morph onboarding
@@ -370,7 +370,7 @@ test('UI Redesign: standalone home nav removed and fused academic overview wired
   assert.ok(lgaBuilt.includes('skipAiPointerMove'), 'liquid-glass pointermove listener must skip churn inside AI workspace')
 
   const capJs = fs.readFileSync('assets/compliance-auth-patch.js', 'utf8')
-  assert.ok(capJs.includes('[data-page="analysis"]'), 'compliance-auth-patch must route /app to Lauds')
+  assert.ok(capJs.includes('[data-page="analysis"]'), 'compliance-auth-patch must route /app to Matins')
 
   const privacyBuilt = fs.readFileSync('privacy.html', 'utf8')
   assert.ok(privacyBuilt.includes('id="privacy-confirm-dialog"') && privacyBuilt.includes('id="gp-privacy-ai-style"'), 'privacy.html must style AI consent view uniformly and use custom confirm dialog')
@@ -469,7 +469,7 @@ test('Custom shortcuts enforce Free (0), Plus (10), and Pro (unlimited) limits',
   }
 })
 
-test('Round 7: Lauds rename, cross-subdomain SSO, Privacy Portal link, disclaimers, Settings cleanup & fonts', async () => {
+test('Round 7: Matins rename, cross-subdomain SSO, Privacy Portal link, disclaimers, Settings cleanup & fonts', async () => {
   const fs = require('node:fs')
   const crypto = require('node:crypto')
 
@@ -553,6 +553,9 @@ test('Round 7: Lauds rename, cross-subdomain SSO, Privacy Portal link, disclaime
   for (const f of checkFiles) {
     const content = fs.readFileSync(f, 'utf8')
     assert.doesNotMatch(content, /GPAway(?:\s|&nbsp;)*AI\b/i, `${f} 仍包含旧助手名称`)
+    if (f !== 'assets/legal-reader.js') {
+      assert.doesNotMatch(content, /\bLauds\b/i, `${f} 仍包含旧助手名称 Lauds`)
+    }
   }
 
   // 5. Fonts, homepage link underline removal, privacy portal single-column serif layout
@@ -569,7 +572,7 @@ test('Round 7: Lauds rename, cross-subdomain SSO, Privacy Portal link, disclaime
   // 6. Settings AI row removed
   const indexHtml = fs.readFileSync('index.html', 'utf8')
   assert.equal(indexHtml.includes('profile-ai-withdraw-btn'), false)
-  assert.equal(indexHtml.includes('Lauds 授权与隐私'), false)
+  assert.equal(indexHtml.includes('Matins 授权与隐私'), false)
 
   // 7. Onboarding Step 3 link, switches, back button, spinner, interactive mascot
   const wsJs = fs.readFileSync('assets/ai-workspace.js', 'utf8')

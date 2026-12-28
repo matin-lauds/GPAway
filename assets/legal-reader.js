@@ -73,7 +73,7 @@
           const textNodes = window.document.createTreeWalker(fragment.content, NodeFilter.SHOW_TEXT);
           while (textNodes.nextNode()) {
             const text = textNodes.currentNode;
-            text.data = text.data.replace(/GPAway\s+AI\b/gi, 'Lauds');
+            text.data = text.data.replace(/(?:GPAway\s+AI|Lauds)\b/gi, 'Matins');
           }
           node.replaceChildren(fragment.content);
           if (!enMode) {

@@ -52,9 +52,9 @@ The [Manifest V3 extension](assets/plugin/manifest.json) can compare personal co
 
 If only some terms appear, check the page filters. Compare missing or duplicated entries with the original course code and term before accepting changes. Official enrollment and withdrawal take place in the university system.
 
-### Review a draft with Lauds
+### Review a draft with Matins
 
-After separate authorization, Lauds can look up courses, review degree progress, and draft a proposed course selection. A useful starting question is “Which required courses could I take next term based on my completed courses, and which prerequisites still need confirmation?”
+After separate authorization, Matins can look up courses, review degree progress, and draft a proposed course selection. A useful starting question is “Which required courses could I take next term based on my completed courses, and which prerequisites still need confirmation?”
 
 For drafts that support saving, review the proposed courses and any warnings before confirming. If your academic record changes after the preview, review the draft again. Saving updates planned courses in GPAway. See the [course rules](api/_lib/plan-rules.js) and [draft application process](api/_lib/ai-plan-apply.js).
 
