@@ -2075,7 +2075,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       const pick=(zh,tw,en)=>lang.startsWith('en')?en:lang==='zh-Hant'?tw:zh
       const tier=({free:pick('免费','免費','Free'),plus:'Plus',pro:'Pro'})[usage?.tier]||'—'
       meter.querySelector('header').textContent=pick('额度来源 · '+tier+' 套餐','額度來源 · '+tier+' 方案','Usage limits · '+tier+' plan')
-      const labels=[pick('24 小时使用限额','24 小時使用限額','24-hour limit'),pick('每月使用限额','每月使用限额','Monthly limit')]
+      const labels=[pick('24 小时使用限额','24 小時使用限額','24-hour limit'),pick('每月使用限额','每月使用限額','Monthly limit')]
       const names=[]
       meter.querySelectorAll('button').forEach((row,i)=>{
         const pct=i?usage?.monthlyPercent:usage?.remainingPercent
