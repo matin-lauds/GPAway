@@ -251,17 +251,21 @@ test('welcome routing makes no network check, keeps guest, sign-in callback and 
 
 test('root serves only an app shell for a returning browser, with no shared page caching',()=>{
   const {routes}=require('../vercel.json')
-  function route(host,cookies={}) {
+  function route(host,cookies={},query={}) {
     const headers={}
     for (const r of routes) {
       if (!r.src || !new RegExp(r.src).test('/')) continue
-      if (r.has && !r.has.every(h=>h.type==='host'?host===h.value:
+      if (r.has && !r.has.every(h=>h.type==='host'?host===h.value:h.type==='query'?h.key in query:
         h.type==='cookie' && h.key in cookies && (!h.value||cookies[h.key]===h.value))) continue
       Object.assign(headers,r.headers)
       if (!r.continue) return {dest:r.dest,cache:headers['Cache-Control']}
     }
   }
   assert.deepEqual(route(host),{dest:'/welcome.html',cache:'private, no-store'})
+  for (const key of ['code','error']) {
+    assert.deepEqual(route(host,{},{[key]:'test'}),{dest:'/index.html',cache:'private, no-store'})
+    assert.equal(route(portal,{},{[key]:'test'}).dest,'/privacy.html')
+  }
   for (const cookies of [{gpaway_sso:'legacy'},{gpaway_seen:'1'}]) {
     assert.deepEqual(route(host,cookies),{dest:'/index.html',cache:'private, no-store'})
     assert.equal(route('privacy.gpaway.cn',cookies).dest,'/privacy.html')
@@ -317,5 +321,40 @@ test('password and Google login each check the authenticator once and stop on a 
     else assert.equal(await login.attach(data.user,data.session,false,'google','google'),false)
     assert.equal(checks,1)
     assert.equal(issued,0)
+  }
+})
+
+test('callback issues exactly once after fresh identity, gate and consent, with a scoped bootstrap',async t=>{
+  const u=upstream(t)
+  const headers={authorization:'Bearer '+access,'x-gpaway-account':id}
+  const body={callbackProvider:'azure',refresh:'callback-fixture'}
+  const issue=(extra={},provider={})=>call('issue','',{...headers,...extra},{...body,...provider})
+  const r=await issue()
+  assert.equal(r.code,200)
+  assert.equal(r.data.userId,id)
+  assert.equal(r.data.issued,true)
+  assert.equal(r.data.initial.cloud.revision,3)
+  assert(!JSON.stringify(r.data).includes('callback-fixture'))
+  assert.equal(r.headers['Set-Cookie'].filter(v=>v.startsWith('gpaway_sso=')).length,1)
+  assert.ok(u.reads.every(v=>v.headers.Authorization===headers.authorization))
+  for (const args of [[{'x-gpaway-account':'someone-else'}],[{host:portal,origin:'https://'+portal}],[{},{callbackProvider:'google'}]]) {
+    const bad=await issue(...args)
+    assert.equal(bad.code,args[0]['x-gpaway-account']?409:403)
+    assert.equal(bad.headers['Set-Cookie'],undefined)
+  }
+  for (const control of [{pending:true},{suspended:true},{outage:true},{revoked:true}]) {
+    Object.assign(u,control)
+    const denied=await issue()
+    assert(denied.code>=400)
+    assert.equal(denied.headers['Set-Cookie'],undefined)
+    delete u[Object.keys(control)[0]]
+  }
+  for(const control of [{consent:false},{unavailable:true},{stateId:'other'}]){
+    Object.assign(u,control)
+    const none=await issue()
+    assert.equal(none.data.issued,false)
+    assert.equal(none.data.initial,control.consent===false?null:undefined)
+    assert.equal(none.headers['Set-Cookie'],undefined)
+    delete u[Object.keys(control)[0]]
   }
 })

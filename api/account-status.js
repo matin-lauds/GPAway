@@ -228,6 +228,17 @@ async function routeAccount(request, response) {
       return response.status(403).json({ok:false})
     const ticketLib = require('./_lib/ticket');
     const cookies = [];
+    const provider = request.body?.callbackProvider;
+    let initial;
+    // Only verified main-site OAuth callbacks may combine bootstrap and ticket issuance.
+    if (provider !== undefined) {
+      if (request.headers.host !== 'gpaway.cn' || request.headers['x-gpaway-account'] !== user.id ||
+          !['google','azure'].includes(provider) || !user.identities?.some(row => row.provider === provider) ||
+          !authResult.verified || authResult.suspended) return response.status(403).json({ok:false});
+      initial = await require('./_lib/browser-session').bootstrap(authResult).catch(() => undefined);
+      // Do not issue any cookies until the current agreements are confirmed.
+      if (!initial) return response.json({ok:true, userId:user.id, initial, issued:false});
+    }
     if (!authResult.suspended && authResult.verified === true && ['gpaway.cn','privacy.gpaway.cn'].includes(request.headers.host)) {
       const shared = ticketLib.issueSso(authResult.bearer.slice(7));
       if (shared.length > 4000) return response.status(413).json({ok:false});
@@ -241,7 +252,7 @@ async function routeAccount(request, response) {
         cookies.push('gpaway_sso=; Path=/; Domain=.gpaway.cn; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
     }
     response.setHeader('Set-Cookie', cookies.length === 1 ? cookies[0] : cookies);
-    return response.json({ok:true})
+    return response.json(provider ? {ok:true, userId:user.id, initial, issued:true} : {ok:true})
   }
 
   if (request.method === 'POST') {

@@ -198,7 +198,9 @@ test('Built HTML pages wire 3-language i18n, exclude admin.html, keep calligraph
   assert.ok(appealHtml.includes('dataset.backSuspended'), 'appeal.html must track back-to-suspended via dataset')
 
   const privacyHtml = fs.readFileSync('privacy.html', 'utf8')
-  assert.ok(privacyHtml.includes('gpaway_portal_pkce'), 'privacy.html must support gpaway_portal_pkce cookie fallback')
+  const oauth = fs.readFileSync('assets/oauth-request.js','utf8')
+  assert.ok(privacyHtml.includes('gpawayTakeLoginReturn') && privacyHtml.includes('/assets/oauth-request.js') &&
+    oauth.includes('gpaway_portal_pkce'), 'portal callback uses the shared encrypted state fallback')
 
   const cloudJs = fs.readFileSync('assets/cloud-account.js', 'utf8')
   assert.ok(cloudJs.includes('__gpawayCloudReady'), 'cloud-account.js must expose __gpawayCloudReady')

@@ -79,16 +79,17 @@ function isGpawayDomain() {
 /** 清除主域与子域共享的指定 Cookie。 */
 let ticketQueue = Promise.resolve();
 // 将票据加入队列。
-function queueTicket(ticket, accessToken, forgetOAuth=false, userId, refresh) {
+function queueTicket(ticket, accessToken, forgetOAuth=false, userId, refresh, callbackProvider) {
   ticketQueue = ticketQueue.then(() => withSessionLock(async () => {
     if (userId && window.GPAwayAccountErased?.(userId)) return false;
     const headers = {'Content-Type':'application/json'};
     if (accessToken) headers.Authorization = 'Bearer '+accessToken;
+    if (callbackProvider) headers['X-GPAway-Account'] = userId;
     const result = await fetch('/api/account-status',{
-      method:'POST',headers,redirect:'error',body:JSON.stringify({ticket,forgetOAuth,refresh}),
+      method:'POST',headers,redirect:'error',body:JSON.stringify({ticket,forgetOAuth,refresh,callbackProvider}),
       keepalive:true,signal:AbortSignal.timeout(8000)
     });
-    return result.ok;
+    return callbackProvider && result.ok ? result.json() : result.ok;
   })).catch(()=>false);
   return ticketQueue;
 }
@@ -107,8 +108,14 @@ async function syncSessionCookie(session) {
   // 恢复页只消费共享会话，不能反过来延长它或覆盖另一个账号的新登录。
   if (session.refresh_token === '' || session.refresh_token?.startsWith('gpaway:')) return true;
   const ok = await queueTicket('issue',session.access_token,false,session.user?.id,session.refresh_token);
+  if (ok) retainSessionHandle(session);
+  return ok;
+}
+
+// 登录票据已落地时移除页签内的原始刷新凭据。
+function retainSessionHandle(session) {
   // 票据写入成功后，SDK 只保留会话标识。刷新由同源接口完成，多个页签不各自轮换令牌。
-  if (ok && window.location?.origin === 'https://gpaway.cn' && session.refresh_token && session.user?.id &&
+  if (window.location?.origin === 'https://gpaway.cn' && session.refresh_token && session.user?.id &&
       window.GPAwaySessionRequests.remembered()) {
     const sid = sessionId(session.access_token);
     if (sid) {
@@ -121,7 +128,23 @@ async function syncSessionCookie(session) {
       }
     }
   }
-  return ok;
+}
+
+// 只接收与本次身份匹配的服务端验证结果。挑战、停用、网络异常均走完整登录验证。
+async function attachProvider(data, provider) {
+  const {user, session} = data;
+  if (!user?.id || session?.user?.id !== user.id || !session.access_token ||
+      !user.identities?.some(item => item.provider === provider)) throw Error('登录身份不匹配');
+  let verified;
+  if (location.origin === 'https://gpaway.cn' && !window.GPAwayAccountErased?.(user.id)) {
+    const result = await queueTicket('issue',session.access_token,false,user.id,session.refresh_token,provider);
+    if (result?.ok && result.userId === user.id && typeof result.issued === 'boolean') {
+      if (result.issued) retainSessionHandle(session);
+      verified = {user, access_token:session.access_token, initial:result.initial, issued:result.issued};
+    }
+  }
+  const method = provider === 'azure' ? 'microsoft' : 'google';
+  return attach(user,session,false,method,method,verified);
 }
 
 /** 向 /api/account-status 上报登录或注册审计事件（同会话去重）。 */
@@ -324,7 +347,7 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
     const { data } = await client.auth.getSession();
     activeSession = data?.session || null;
   }
-  // restored 仅由本次同源 resume 返回，不使用本地缓存判断是否已完成验证。
+  // 仅信任本次同源会话恢复或登录签发返回的验证结果。
   const resumed = !!restored && restored.access_token === activeSession?.access_token && restored.user.id === user.id;
   if (!resumed) {
     if (!await enforceTotpIfEnabled(user,activeSession)) {
@@ -334,7 +357,8 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
   }
   if (active?.id===user.id) return;
   // 与资料读取并行，在界面可跳转前等待票据落地。
-  const issued = !oauthProvider && activeSession ? syncSessionCookie(activeSession) : null;
+  const issued = resumed && restored.issued ? Promise.resolve(true) :
+    !oauthProvider && activeSession ? syncSessionCookie(activeSession) : null;
   if (!oauthProvider) {
     recordLoginEvent(user, undefined, activeSession?.access_token, loginMethod);
   }
@@ -493,43 +517,11 @@ function isAllowedReturnTarget(raw) {
   }
 }
 
-/** 解析并校验 Google OAuth 回调 URL 中的授权码与 state 参数。 */
-async function readGoogleCallback() {
-  const url = new URL(location.href);
-  const state = url.searchParams.get('state');
-  if (!state?.startsWith(googleStatePrefix)) return;
-  const code = url.searchParams.get('code');
-  const oauthError = url.searchParams.get('error');
-  for (const key of ['state', 'code', 'scope', 'authuser', 'prompt', 'error', 'error_description', 'hd']) {
-    url.searchParams.delete(key);
-  }
-  history.replaceState(history.state, '', url);
-  const request=await window.gpawayTakeOAuthState('gpaway_oauth_req',state,googleRequestKey);
-  clearSharedCookie('gpaway_oauth_req');
-  const rawReturn = request?.returnTo || '';
-  const returnTo = isAllowedReturnTarget(rawReturn) ? rawReturn : '';
-  if (oauthError || request?.state !== state || !code || !Number.isFinite(request.startedAt) || Math.abs(Date.now() - request.startedAt)>600_000) {
-    return { cancelled: true, returnTo };
-  }
-  return { code, verifier: request.verifier, nonce: request.nonce, returnTo, appPath:request.appPath };
-}
-
-/** 调用 /api/google-exchange 兑换 id_token、完成动态验证器二次核验（若已开启）并进入系统。 */
+/** 领取同一回调已完成的交换结果，继续账号验证。 */
 async function finishGoogleLogin(callback) {
-  if (!callback.code) throw new Error('登录失败');
+  if (!callback.idToken) throw new Error('登录失败');
   sessionStorage.setItem(pending2faKey, '1');
-  const response = await fetch('/api/google-exchange', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code: callback.code, verifier: callback.verifier }),
-    signal: AbortSignal.timeout(16000)
-  });
-  if (!response.ok) {
-    sessionStorage.removeItem(pending2faKey);
-    throw new Error('登录失败');
-  }
-  const { idToken } = await response.json();
+  const { idToken } = callback;
   const { data, error } = await client.auth.signInWithIdToken({
     provider: 'google',
     token: idToken,
@@ -550,7 +542,7 @@ async function finishGoogleLogin(callback) {
     return;
   }
   try {
-    if (await attach(data.user, data.session, false, 'google', 'google') === false) return;
+    if (await attachProvider(data, 'google') === false) return;
     window.__gpawayRestoreAppDestination?.(callback.appPath);
   } finally {
     sessionStorage.removeItem(pending2faKey);
@@ -612,16 +604,25 @@ async function restoreSharedSession(key, pending) {
 /** 初始化主站云端账号模块、恢复会话并绑定登录/注册/登出与数据同步钩子。 */
 async function initialize() {
   if (!window.__gpawayEnterCloud) return;
-  const googleCallback = await readGoogleCallback();
-  if (googleCallback || (sessionStorage.getItem(microsoftRequestKey) && /[?&](?:code|error)=/.test(location.search))) {
-    window.__gpawaySetAuthBootLoading?.(true, '正在完成登录验证');
+  const googleReturn = window.gpawayTakeLoginReturn?.();
+  const callbackUrl = new URL(location.href);
+  const microsoftReturn = !googleReturn && sessionStorage.getItem(microsoftRequestKey);
+  let microsoftCode;
+  if (microsoftReturn) {
+    const p = callbackUrl.searchParams;
+    if (!p.has('error') && p.getAll('code').length === 1) microsoftCode = p.get('code');
+    for (const name of ['code','error','error_code','error_description','state']) p.delete(name);
+    if (callbackUrl.hash.startsWith('#error=')) callbackUrl.hash = '';
+    history.replaceState(history.state, '', callbackUrl);
   }
-
-  const pendingResume = googleCallback ? null : window.GPAwaySessionRequests.takeInitial();
+  if (googleReturn || microsoftReturn) window.__gpawaySetAuthBootLoading?.(true, '正在完成登录验证');
+  const pendingResume = googleReturn || microsoftReturn ? null : window.GPAwaySessionRequests.takeInitial();
   let restored;
   // Only the same-origin configuration endpoint may choose the authentication server.
   try { localStorage.removeItem(cloudConfigCacheKey); } catch {}
-  const response = await fetch('/api/cloud-config', {redirect:'error',signal:AbortSignal.timeout(12000)});
+  const response = await window.gpawayCloudConfigRequest ||
+    await fetch('/api/cloud-config', {redirect:'error',signal:AbortSignal.timeout(12000)});
+  delete window.gpawayCloudConfigRequest;
   if (!response.ok) throw Error('登录配置暂不可用');
   const config = await response.json();
   if (!config?.key || new URL(config.url).protocol !== 'https:') throw Error('登录配置无效');
@@ -648,7 +649,7 @@ async function initialize() {
       storage: sessionStorage,
       autoRefreshToken: true,
       persistSession: true,
-      detectSessionInUrl: true
+      detectSessionInUrl: !googleReturn && !microsoftReturn
     },
     global: {
       // 发起网络请求。
@@ -1140,7 +1141,9 @@ async function initialize() {
   window.addEventListener('online', queueSave);
 
   try {
-    if (googleCallback) {
+    if (googleReturn) {
+      const googleCallback = await googleReturn || {};
+      if (!isAllowedReturnTarget(googleCallback.returnTo)) googleCallback.returnTo = '';
       try {
         await finishGoogleLogin(googleCallback);
       } catch (error) {
@@ -1157,17 +1160,13 @@ async function initialize() {
       return;
     }
 
-    const { data: sessionData } = await client.auth.getSession();
-    if (sessionStorage.getItem(microsoftRequestKey)) {
-      clearSharedCookie('gpaway_at');
+    if (microsoftReturn) {
       try {
-        const session = sessionData?.session;
-        const { data, error } = session ? await client.auth.getUser() : {};
-        if (error || !data?.user?.identities?.some(identity => identity.provider === 'azure')) {
-          throw new Error('Microsoft identity unavailable');
-        }
-        await attach(data.user, session, false, 'microsoft', 'microsoft');
-        window.__gpawayRestoreAppDestination?.(sessionStorage.getItem(microsoftRequestKey));
+        if (!microsoftCode) throw new Error('Microsoft login cancelled');
+        const {data, error} = await client.auth.exchangeCodeForSession(microsoftCode);
+        if (error) throw error;
+        if (await attachProvider(data, 'azure') === false) return;
+        window.__gpawayRestoreAppDestination?.(microsoftReturn);
       } catch {
         await client.auth.signOut({ scope: 'local' }).catch(() => {});
         clearSharedCookie('gpaway_at');
@@ -1180,6 +1179,7 @@ async function initialize() {
       }
       return;
     }
+    const {data: sessionData} = await client.auth.getSession();
     if (sessionData?.session) {
       window.__gpawaySetAuthBootLoading?.(true, '正在恢复登录状态…');
       const expiresAtMs = Number(sessionData.session.expires_at || 0) * 1000;

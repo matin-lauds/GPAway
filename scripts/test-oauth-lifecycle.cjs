@@ -63,3 +63,35 @@ for(const [host,scope,prefix] of [['gpaway.cn','gpaway_oauth_req','gpaway-google
     assert.ok(f.state().last.some(v=>v.startsWith('__Host-'+scope+'=;')&&v.endsWith('Max-Age=0')))
   })
 }
+
+for (const portal of [false,true]) {
+  test('Google return validates the local request before exchange, consumes once and never waits on discard, portal='+portal,async()=>{
+    const origin=portal?'https://privacy.gpaway.cn':'https://gpaway.cn'
+    const state=(portal?'gpaway-portal-google-':'gpaway-google-')+'d'.repeat(64)
+    const time=Date.now()
+    const valid={state,google:true,verifier:'a'.repeat(64),nonce:'c'.repeat(64),startedAt:time,time}
+    for(const [override,allowed] of [[{},true],[{state:'different'},false],[{time:1,startedAt:1},false],[{verifier:''},false]]){
+      const window={}, requests=[]
+      let cleaned=false
+      const url=new URL((portal?'/login#portal-return&':'/app?')+'state='+state+'&code=synthetic',origin)
+      const scope={window,location:url,document:{},history:{replaceState(_a,_b,dest){cleaned=!String(dest).includes('code')}},URL,URLSearchParams,AbortSignal,
+        sessionStorage:{getItem:()=>JSON.stringify({...valid,...override}),removeItem(){}},
+        fetch:async(path,opts)=>{
+          const data=JSON.parse(opts.body)
+          if(data.discard){assert.ok(opts.keepalive);return new Promise(()=>{})}
+          if(path.includes('oauth-state'))return Response.json({})
+          requests.push(path)
+          assert.equal(data.code,'synthetic')
+          assert.equal(data.verifier,valid.verifier)
+          return Response.json({idToken:'test-token'})
+        }}
+      vm.runInNewContext(script,scope)
+      const job=window.gpawayTakeLoginReturn()
+      assert(!window.gpawayTakeLoginReturn())
+      const result=await job
+      assert.ok(cleaned)
+      assert.equal(result?.idToken,allowed?'test-token':undefined)
+      assert.deepEqual(requests,allowed?['/api/google-exchange']:[])
+    }
+  })
+}

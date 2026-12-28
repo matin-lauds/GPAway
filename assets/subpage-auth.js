@@ -28,7 +28,7 @@
   // 获取云端配置。
   async function getCloudConfig() {
     if (cachedConfig) return cachedConfig;
-    const res = await fetch('/api/cloud-config', { signal: AbortSignal.timeout(15000), credentials: 'include' });
+    const res = await fetch('/api/cloud-config', { redirect:'error', signal: AbortSignal.timeout(15000), credentials: 'include' });
     if (!res.ok) throw new Error('无法读取登录服务配置');
     const data = await res.json();
     if (!data?.url || !data?.key) throw new Error('登录服务暂未配置完成');

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="light">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-yQI79+C4QCDSatn3IlgOUAZz1veWZEMmOaqFwV9PoSI=' 'sha256-c8qGYUJbJL+T5/KCyhRWSrpeKBM4l5Y73EsX6YoPVWs=' 'sha256-cfsadkGE/IloAUw6vevUbKbi61yWGvVKe0b5elwSMaw=' 'sha256-yGBV99t1TrtgTLAlmJTvSBIpXsAv8D+LZyXIMDYOtfE=' 'sha256-K8vtcWKAdMLhSa1U81UO9fz1jIprqrtkArftru1tgdc='; script-src-attr 'unsafe-hashes' 'sha256-8guZlR6emjx8CmiHedjoWzM1GCaa9YexiYeiTmdSQf8='"><script defer src="/assets/i18n-core.js?v=af72b3aedaff"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-yQI79+C4QCDSatn3IlgOUAZz1veWZEMmOaqFwV9PoSI=' 'sha256-c8qGYUJbJL+T5/KCyhRWSrpeKBM4l5Y73EsX6YoPVWs=' 'sha256-cfsadkGE/IloAUw6vevUbKbi61yWGvVKe0b5elwSMaw=' 'sha256-yGBV99t1TrtgTLAlmJTvSBIpXsAv8D+LZyXIMDYOtfE=' 'sha256-K8vtcWKAdMLhSa1U81UO9fz1jIprqrtkArftru1tgdc='; script-src-attr 'unsafe-hashes' 'sha256-8guZlR6emjx8CmiHedjoWzM1GCaa9YexiYeiTmdSQf8='"><script src="/assets/oauth-request.js?v=2c00be4b299d" defer></script>
+  <script defer src="/assets/i18n-core.js?v=af72b3aedaff"></script>
   <script defer src="/assets/i18n-zh-hant.js?v=87a0ea2a353f"></script>
   <script defer src="/assets/i18n-catalog-en.js?v=2911e8fd03f5"></script>
   <script defer src="/assets/i18n-legal-en.js?v=b77b1dc742f4"></script>
@@ -105,7 +106,12 @@ html.portal-callback #auth-boot-overlay .auth-boot-spinner{border-color:#454549!
   <base href="/">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <link rel="preload" href="/api/cloud-config" as="fetch" crossorigin>
+  <script>
+    // WebKit 不一定复用 fetch 预加载，页面和账号模块共用一次请求。
+    window.gpawayCloudConfigRequest = fetch('/api/cloud-config', {
+      redirect:'error', signal:AbortSignal.timeout(12000)
+    }).catch(() => null);
+  </script>
   <script defer src="/assets/desktop-scale.js?v=acd5bdecb985"></script>
   <meta name="color-scheme" content="light">
   <title>GPAway</title>
@@ -186,6 +192,7 @@ html body .tabbar>button[aria-current="page"]{
 </style>
 <script src="/assets/settings-notice.js?v=5382b6294955" defer></script>
 <link rel="stylesheet" href="/assets/guide.css?v=c792adb66be3"><link rel="stylesheet" href="/assets/ai-workspace.css?v=6d8a74a8e4af">  <link rel="stylesheet" href="/assets/i18n-en.css?v=c27e74fe36b7">
+  <link rel="stylesheet" href="/assets/mobile-planner.css" media="(max-width: 760px)">
 
 
 </head>
@@ -1771,7 +1778,6 @@ html body .tabbar>button[aria-current="page"]{
   <script src="/assets/liquid-glass-auth.js?v=f6f2de30e961" defer></script>
   <script src="/assets/compliance-auth-patch.js?v=02232fa0fcd3" defer></script>
   <script src="/assets/user-totp.js?v=fd746cc6d6f1" defer></script>
-  <script src="/assets/oauth-request.js?v=2c00be4b299d" defer></script>
   <script src="/assets/account-cleanup.js?v=80c78a757883" defer></script>
   <script src="/assets/cloud-account.js?v=95ae7f2eee27" defer></script>
   <script src="/assets/glisse-ui.js?v=c93820d85ec8" defer fetchpriority="low"></script>

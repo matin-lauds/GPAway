@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="dark">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-9TaaoMU7XIdH03gtdEBbZv+hL1CDdGE58adI6uBIPNc=' 'sha256-aK28vmmXV/CMllBeffA58Aco3MLnLYUUmkhQFa3x0JA='; script-src-attr 'none'"><script src="/assets/i18n-core.js?v=af72b3aedaff"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-9TaaoMU7XIdH03gtdEBbZv+hL1CDdGE58adI6uBIPNc=' 'sha256-aK28vmmXV/CMllBeffA58Aco3MLnLYUUmkhQFa3x0JA='; script-src-attr 'none'"><script src="/assets/oauth-request.js?v=2c00be4b299d" defer></script>
+  <script src="/assets/i18n-core.js?v=af72b3aedaff"></script>
   <script src="/assets/i18n-zh-hant.js?v=87a0ea2a353f"></script>
   <script defer src="/assets/action-feedback.js?v=928d04a6aa08"></script>
   <meta charset="utf-8">
@@ -15,7 +16,6 @@
   <link rel="stylesheet" href="/assets/public-terms.css?v=da4d5bd9085d">
   <link rel="stylesheet" href="/assets/subpages.css?v=1600e4f8ef34">
   <script src="/assets/auth-sketch.js?v=a7e0f6f26af9" defer></script>
-  <script src="/assets/oauth-request.js?v=2c00be4b299d" defer></script>
   <script src="/assets/subpage-auth.js?v=cbe4458b7714" defer></script>
   <script src="/assets/account-cleanup.js?v=80c78a757883" defer></script>
   <script src="/assets/user-totp.js?v=fd746cc6d6f1" defer></script>
@@ -2210,19 +2210,15 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       }
 
       window.addEventListener('popstate', syncRouteFromLocation);
-      if(location.hash.startsWith('#portal-return&')){
-        const callback=new URLSearchParams(location.hash.slice(1));
-        history.replaceState(null,'','/login');
+      const portalReturn=window.gpawayTakeLoginReturn?.();
+      if(portalReturn){
         let next='/portal/export';
         let oauthMethod='microsoft';
         try {
-          const pending=await window.gpawayTakeOAuthState('gpaway_portal_pkce',callback.get('state'),'portal.pkce');
-          document.cookie='gpaway_portal_pkce=; Domain=.gpaway.cn; Path=/; Secure; SameSite=Lax; Max-Age=0';
-          if(!pending || pending.state!==callback.get('state') || !Number.isFinite(pending.time) || Math.abs(Date.now()-pending.time)>600000) throw Error();
+          const [pending,cfg]=await Promise.all([portalReturn,window.GPAwaySubpageLogin.getCloudConfig()]);
+          if(!pending)throw Error();
           if(/^\/portal\/(export|delete|history|account-log|authenticator|passkeys|ai)$/.test(pending.next))next=pending.next;
-          const code=callback.get('code');
-          if(!code)throw Error();
-          const cfg=await window.GPAwaySubpageLogin.getCloudConfig();
+          if(!pending.code&&!pending.idToken)throw Error();
           // 提交请求。
           const post=async(url,body,headers={})=>{
             const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body),signal:AbortSignal.timeout(20000),redirect:'error'});
@@ -2231,11 +2227,8 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           };
           const grant=pending.google?'id_token':'pkce';
           oauthMethod=pending.google?'google':'microsoft';
-          let body={auth_code:code,code_verifier:pending.verifier};
-          if(pending.google){
-            const result=await post('/api/google-exchange',{code,verifier:pending.verifier});
-            body={provider:'google',id_token:result.idToken,nonce:pending.nonce};
-          }
+          const body=pending.google ? {provider:'google',id_token:pending.idToken,nonce:pending.nonce}
+            : {auth_code:pending.code,code_verifier:pending.verifier};
           const session=await post(new URL('/auth/v1/token?grant_type='+grant,cfg.url),body,{apikey:cfg.key});
           if(!session.access_token || !session.user?.identities?.some(i=>i.provider===(pending.google?'google':'azure')))throw Error();
           passwordToken=session.access_token;

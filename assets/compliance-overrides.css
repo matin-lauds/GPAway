@@ -151,20 +151,36 @@ body {
   #subpage-login-host .mobile-auth-logo {
     display: none !important;
   }
-  #auth-page:not([data-mobile-route]) {
-    height: auto !important;
-    max-height: none !important;
-    min-height: 100dvh !important;
-    overflow: visible !important;
-    padding-bottom: 0 !important;
+  /* The first two rows fill the viewport. Only an intentional scroll reveals the notice. */
+  #auth-page:not([data-mobile-route]):not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(min-content, 1fr) 0;
+    align-items: start;
+    justify-items: center;
+    height: 100dvh;
+    overflow: hidden auto;
+    overscroll-behavior: none;
+    padding-bottom: 0;
+    scrollbar-width: none;
   }
   #auth-page:not([data-mobile-route]) .auth-stage {
-    flex: 0 0 auto !important;
-    min-height: calc(100dvh - 54px - max(18px, env(safe-area-inset-top, 0px))) !important;
+    align-self: stretch;
+    min-height: min-content;
     margin: 0 auto !important;
     padding-top: 8px !important;
     padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)) !important;
     justify-content: space-between !important;
+  }
+  #auth-page[data-mobile-route] .auth-stage {
+    min-height: calc(100dvh - max(18px, env(safe-area-inset-top, 0px)));
+  }
+  #auth-page:not([data-mobile-route]) .auth-scenes {
+    height: clamp(36px, 100dvh - 466px, 184px);
+    min-height: 0;
+  }
+  #auth-page:not([data-mobile-route]) .sketch-canvas-wrap {
+    max-width: min(326px, max(64px, (100dvh - 466px) * 2));
   }
   #auth-page .auth-bottom-disclaimer {
     margin-top: 0 !important;

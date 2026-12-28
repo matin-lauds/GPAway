@@ -269,6 +269,16 @@
     },
     {
       "src": "^/$",
+      "has": [{"type":"host","value":"gpaway.cn"},{"type":"query","key":"code"}],
+      "dest": "/index.html"
+    },
+    {
+      "src": "^/$",
+      "has": [{"type":"host","value":"gpaway.cn"},{"type":"query","key":"error"}],
+      "dest": "/index.html"
+    },
+    {
+      "src": "^/$",
       "has": [{"type":"host","value":"gpaway.cn"},{"type":"cookie","key":"gpaway_seen","value":"1"}],
       "dest": "/index.html"
     },

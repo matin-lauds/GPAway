@@ -1765,6 +1765,7 @@
 }
 .gp-ai-stage.is-empty {
   justify-content: center;
+  justify-content: safe center;
   align-items: center;
   padding: 0 16px 8vh;
   overflow-y: auto;
@@ -3027,6 +3028,8 @@
 
 /* ---- Tablet & Mobile Responsive ---- */
 @media (max-width: 960px) {
+  /* The fixed drawer leaves the grid. The main pane must own the only track. */
+  .gp-ai-shell,
   .gp-ai-shell.sidebar-open {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3073,14 +3076,24 @@
     height: calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow: hidden;
   }
+  /* Use the visible part of the page while the software keyboard covers the dock. */
+  #analysis-page[data-keyboard] {
+    top: var(--visual-top, 0px);
+    height: calc(var(--visual-height, 100dvh) - 20px - env(safe-area-inset-top));
+    min-height: 0;
+  }
+  body:has(#analysis-page[data-keyboard]:not([hidden])) .mobile-dock { display: none; }
+  #analysis-page .gp-ai-composer textarea { font-size: 16px; line-height: 1.4; padding-block: 0; }
+  #analysis-page[data-keyboard] .gp-ai-composer textarea { max-height: min(180px, calc(var(--visual-height) * .3)); }
   .gp-ob-scroll { padding: 16px 8px 28px; }
   .gp-ai-onboard-sheet { padding: 6px 18px; }
   .gp-ai-btn { min-height: 42px; }
   .gp-ai-circle-btn { width: 42px; height: 42px; }
   .gp-ai-composer-wrap { padding: 6px 4px 2px; }
   .gp-ai-tool-pill[data-web-toggle] span { display: none; }
-  .gp-ai-tool-pill[data-web-toggle] { width: 34px; padding: 0; }
-  .gp-ai-model-trigger { max-width: 170px; }
+  .gp-ai-tool-pill[data-web-toggle] { width: 34px; padding: 0; flex-shrink: 0; }
+  .gp-ai-model-trigger { max-width: 170px; min-width: 0; }
+  .gp-ai-model-pop { right: -40px; width: min(248px, calc(100vw - 96px)); }
 }
 
 .gp-ai-inline-icon {

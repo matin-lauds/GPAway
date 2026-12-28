@@ -1,6 +1,12 @@
 (() => {
   'use strict'
 
+  const phoneLayout = window.matchMedia('(max-width: 760px), (max-height: 520px) and (pointer: coarse)')
+  // One listener for the current account, including tablet split view changes.
+  phoneLayout.addEventListener('change', () => {
+    document.getElementById('analysis-page')?.firstElementChild?.syncShortcuts?.()
+  })
+
   const ICONS = {
     sidebar: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>',
     newChat: '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
@@ -1001,6 +1007,20 @@
       closeHistMenu()
     }
 
+    // 在输入框上下空间较大的一侧展开，避免窄屏菜单被聊天区裁剪。
+    function placeComposerMenu(menu) {
+      if (!menu || menu.hidden) return
+      const stage = menu.closest('.gp-ai-stage').getBoundingClientRect()
+      const anchor = menu.parentElement.getBoundingClientRect()
+      const above = anchor.top - stage.top - 14
+      const below = stage.bottom - anchor.bottom - 14
+      const down = below > above && above < menu.scrollHeight + 2
+      menu.style.top = down ? 'calc(100% + 10px)' : 'auto'
+      menu.style.bottom = down ? 'auto' : 'calc(100% + 10px)'
+      menu.style.maxHeight = Math.max(0, down ? below : above) + 'px'
+      menu.style.overflowY = 'auto'
+    }
+
     // 同步模型列表状态。
     function syncModelPopView() {
       const mainView = root.querySelector('.gp-ai-model-main')
@@ -1009,6 +1029,7 @@
       const showList = state.modelView === 'list'
       mainView.hidden = showList
       listView.hidden = !showList
+      if (state.modelPopOpen) placeComposerMenu(mainView.parentElement)
     }
 
     // 获取当前模型。
@@ -1352,7 +1373,7 @@
                 <span>${esc(t.memoryToggleSub)}</span>
               </div>
               <span class="gp-ai-switch">
-                <input type="checkbox" data-memory-toggle ${mem.enabled ? 'checked' : ''} ${mem.saving ? 'disabled' : ''}>
+                <input type="checkbox" data-memory-toggle ${mem.enabled ? 'checked' : ''} ${mem.saving || !mem.loaded ? 'disabled' : ''}>
                 <span class="gp-ai-switch-track" aria-hidden="true"></span>
               </span>
             </label>
@@ -1813,14 +1834,7 @@
             await new Promise(resolve => setTimeout(resolve, 260))
           }
           render()
-          loadModelsAndSessions().then(() => {
-            if (!state.consentValid || state.busy || !root.isConnected) return
-            updateModelListInPlace()
-            syncComposerControlsInPlace()
-            updateQuotaWidgetInPlace()
-            updateQuickPromptsInPlace()
-            updateHistoryListInPlace()
-          }).catch(() => {})
+          refreshWorkspace()
         } catch (err) {
           btn.disabled = false
           btn.textContent = t.startAi
@@ -2358,6 +2372,7 @@
       return [...state.shortcuts,...defaults]
     }
     function renderQuickPrompts(t){
+      if (phoneLayout.matches) return ''
       const items=promptItems(t)
       const free=state.tier==='free'
       const edit=state.customizing&&!free
@@ -2538,7 +2553,9 @@
     }
 
     // 渲染当前视图。
+    let renderedLanguage
     function render() {
+      renderedLanguage = document.documentElement.lang
       const en = isEn()
       const t = tr(en)
       const prevScroller = root.querySelector('.gp-ai-scroll')
@@ -2630,15 +2647,16 @@
       const ta = root.querySelector('[data-composer-input]')
       if (!ta) return
       const v = ta.value
-      if (!v.includes('\n') && v.length < 36) {
+      if (!v.includes('\n') && v.length < (window.innerWidth <= 760 ? 10 : 36)) {
         if (ta.style.height !== '24px') ta.style.height = '24px'
         if (ta.style.overflowY !== 'hidden') ta.style.overflowY = 'hidden'
         return
       }
       ta.style.height = 'auto'
-      const nextH = Math.min(180, Math.max(24, ta.scrollHeight))
+      const contentHeight = ta.scrollHeight
+      const nextH = Math.min(180, Math.max(24, contentHeight))
       ta.style.height = nextH + 'px'
-      ta.style.overflowY = ta.scrollHeight > 180 ? 'auto' : 'hidden'
+      ta.style.overflowY = contentHeight > 180 || host.hasAttribute('data-keyboard') ? 'auto' : 'hidden'
     }
     // 安排输入框尺寸更新。
     function scheduleAutosize() {
@@ -3063,6 +3081,7 @@
         state.plusOpen = !state.plusOpen
         const menu = root.querySelector('.gp-ai-plus-menu')
         if (menu) menu.hidden = !state.plusOpen
+        if (state.plusOpen) placeComposerMenu(menu)
         e.currentTarget.setAttribute('aria-expanded', String(state.plusOpen))
       })
       root.querySelector('[data-model-toggle]')?.addEventListener('click', e => {
@@ -3557,13 +3576,22 @@
     }
 
     // 加载模型与会话。
-    async function loadModelsAndSessions() {
+    let refreshing = null
+    let refreshedAt = 0
+    function refreshWorkspace() {
+      if (refreshing || !state.consentValid || !root.isConnected) return
+      refreshing = Promise.all([loadSessions(), loadWorkspaceData()])
+        .catch(() => {})
+        .finally(() => { refreshing = null })
+    }
+
+    async function loadWorkspaceData() {
       const [mRes, aRes, sRes] = await Promise.all([
         apiFetch(bridge, 'ai-models').catch(() => null),
         apiFetch(bridge, 'analysis').catch(() => null),
-        apiFetch(bridge, 'ai-shortcuts').catch(() => null),
-        loadSessions()
+        phoneLayout.matches ? null : apiFetch(bridge, 'ai-shortcuts').catch(() => null)
       ])
+      if (!root.isConnected || !state.consentValid) return
       if (mRes?.ok) {
         const md = await mRes.json()
         state.models = md.models || []
@@ -3582,7 +3610,13 @@
         state.presets=sd.presets||[]; state.shortcuts = sd.shortcuts || []
         state.shortcutLimit = sd.limit === undefined ? (state.tier === 'pro' ? null : state.tier === 'plus' ? 10 : 0) : sd.limit
       }
+      if (mRes?.ok && aRes?.ok && (phoneLayout.matches || sRes?.ok)) refreshedAt = Date.now()
       writeBootCache()
+      if (state.busy) return
+      updateModelListInPlace()
+      syncComposerControlsInPlace()
+      updateQuotaWidgetInPlace()
+      if (!state.customizing) updateQuickPromptsInPlace()
     }
 
     // 读取用户记忆设置与摘要。
@@ -3606,15 +3640,8 @@
     // 初始化工作区。
     async function bootstrap() {
       try {
-        // Fire consent + models + quota + shortcuts + sessions + memory in parallel (no serial waterfall!)
-        const cPromise = apiFetch(bridge, 'ai-consent').catch(() => null)
-        const mPromise = apiFetch(bridge, 'ai-models').catch(() => null)
-        const aPromise = apiFetch(bridge, 'analysis').catch(() => null)
-        const sPromise = apiFetch(bridge, 'ai-shortcuts').catch(() => null)
-        const sessPromise = loadSessions()
-        const memPromise = loadMemory()
-
-        const cRes = await cPromise
+        const cRes = await apiFetch(bridge, 'ai-consent')
+        if (!root.isConnected) return
         if (cRes?.ok) {
           const cd = await cRes.json()
           const prevValid = state.consentValid
@@ -3633,43 +3660,37 @@
           if (!state.consentValid) { render(); return }
         }
 
-        const [mRes, aRes, sRes] = await Promise.all([mPromise, aPromise, sPromise, sessPromise, memPromise])
-        if (mRes?.ok) {
-          const md = await mRes.json()
-          state.models = md.models || []
-          state.tier = md.tier || state.tier
-          state.defaultChatSlug = md.defaults?.chat || state.models[0]?.slug || ''
-          if (!state.selectedModel || !state.models.some(m => m.slug === state.selectedModel)) {
-            state.selectedModel = state.defaultChatSlug
-          }
-        }
-        if (aRes?.ok) {
-          state.meter = await aRes.json()
-          if (state.meter?.tier) state.tier = state.meter.tier
-        }
-        if (sRes?.ok) {
-          const sd = await sRes.json()
-          state.presets=sd.presets||[]; state.shortcuts = sd.shortcuts || []
-          state.shortcutLimit = sd.limit === undefined ? (state.tier === 'pro' ? null : state.tier === 'plus' ? 10 : 0) : sd.limit
-        }
-        writeBootCache()
-        if (!state.busy) {
-          updateModelListInPlace()
-          syncComposerControlsInPlace()
-          updateQuotaWidgetInPlace()
-          updateQuickPromptsInPlace()
-          updateHistoryListInPlace()
-        }
+        refreshWorkspace()
       } catch {
+        if (!root.isConnected) return
         state.consentLoaded = true
         render()
       }
     }
 
+    // Rotate or resize without replacing the composer or discarding saved desktop prompts.
+    root.syncShortcuts = () => {
+      const stage = root.querySelector('.gp-ai-stage.is-empty')
+      if (phoneLayout.matches) {
+        stage?.querySelector('.gp-ai-quick-prompts')?.remove()
+      } else if (state.consentValid) {
+        if (stage && !stage.querySelector('.gp-ai-quick-prompts')) {
+          stage.insertAdjacentHTML('beforeend', renderQuickPrompts(tr(isEn())))
+          bindQuickPromptEvents()
+        }
+        if (refreshing) refreshing.then(() => { if (!phoneLayout.matches) refreshWorkspace() })
+        else refreshWorkspace()
+      }
+      scheduleAutosize()
+    }
+
     // 请求刷新工作区。
     root.__refresh = () => {
-      if (state.consentValid && !state.busy) loadModelsAndSessions().then(() => render())
-      else render()
+      // Keep focus, drafts, scroll position and the live stream when switching tabs.
+      if (state.busy) return
+      if (renderedLanguage !== document.documentElement.lang || state.activeView === 'overview') render()
+      else syncUserChipInPlace()
+      if (state.consentValid && Date.now() - refreshedAt >= 30000) refreshWorkspace()
     }
 
     render()

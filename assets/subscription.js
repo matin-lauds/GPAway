@@ -2,6 +2,7 @@
   // 查询页面元素。
   const $ = id => document.getElementById(id)
   const modal = $('plan-dialog'), page = $('settings-page')
+  const phoneLayout = window.matchMedia('(max-width: 760px), (max-height: 520px) and (pointer: coarse)')
   const TIER_RANK = { free: 0, plus: 1, pro: 2 }
   // 渲染政策说明。
   function renderPolicyNote(el){
@@ -260,6 +261,7 @@
     const price=node('strong','plan-price')
     const list=node('ul','')
     for(const key of p.features){
+      if(key==='shortcuts' && phoneLayout.matches)continue
       const item=node('li','')
       const icon=document.createElementNS('http://www.w3.org/2000/svg','svg')
       icon.setAttribute('viewBox','0 0 24 24')
@@ -327,6 +329,7 @@
   }
   new MutationObserver(sync).observe(page,{attributes:true,attributeFilter:['hidden']})
   window.addEventListener('gpaway:langchange',render)
+  phoneLayout.addEventListener('change', () => { if(modal.open) render() })
   render()
   if(!page.hidden)request()
   const shell=$('app-shell')

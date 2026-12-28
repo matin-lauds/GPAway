@@ -113,4 +113,4 @@ async function resume(request, response) {
   } catch { return response.status(503).json({ok:false}) }
 }
 
-module.exports = {remember,clearRemembered,resume}
+module.exports = {remember,clearRemembered,resume,bootstrap}

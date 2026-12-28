@@ -374,7 +374,7 @@
 
       // 绑定交互。
       function bindInteractions() {
-        const targets = '.masthead, .auth-card, .card, .overview-card, .start-card, .mobile-dock:not([data-glisse-enhanced]), .mobile-courses-nav:not(:has([data-glisse-enhanced])), .term-picker-menu';
+        const targets = '.masthead, .auth-card, .card, .overview-card, .start-card, .term-picker-menu';
         const pillSelector = '.doc-download-pill, .settings-back-btn, .overview-card .manage-courses';
         const glows = new WeakMap();
         const movingPills = new Set();
@@ -617,6 +617,7 @@
       const prof = readProfile(acct);
       const shownName = prof.displayName || (acct ? acct.username : '用户信息');
       if (settingsDisplayName) settingsDisplayName.textContent = shownName;
+      accountLabel?.parentElement?.toggleAttribute('data-repeated-id', shownName === acct?.username);
       renderAvatarCircle(settingsAvatarPreview, prof.avatar);
     }
 
@@ -801,6 +802,9 @@
       dialog.before(anchor);
       settingsDetails.set(dialog, { panel, parent, back, anchor });
     }
+    // 手机设置区在主内容内独立滚动，详情返回时恢复同一容器的位置。
+    const settingsScroller = () => window.matchMedia('(max-width: 760px)').matches
+      ? settingsPageEl.closest('main') : document.scrollingElement
     let activeDetail;
     let activeSettingsPanel = settingsRootView;
     // 切换设置面板。
@@ -811,7 +815,7 @@
         panel.inert = panel !== next;
       }
       if (!settingsPageEl.hidden) {
-        window.scrollTo(0, scroll);
+        settingsScroller().scrollTop = scroll;
         window.__gpawayRevealPanel(next);
       }
     }
@@ -820,7 +824,7 @@
       const detail = settingsDetails.get(dialog);
       if (!detail || settingsPageEl.hidden || activeSettingsPanel.id !== 'settings-sub-' + detail.parent) return false;
       if (dialog.open) return true;
-      activeDetail = { dialog, previous: activeSettingsPanel, trigger: document.activeElement, scroll: window.scrollY };
+      activeDetail = { dialog, previous: activeSettingsPanel, trigger: document.activeElement, scroll: settingsScroller().scrollTop };
       detail.panel.hidden = false;
       detail.panel.inert = false;
       detail.panel.append(dialog);
@@ -1591,6 +1595,7 @@
         setMode('login');
 
         authPage.hidden = false;
+        authPage.scrollTop = 0;
         window.scrollTo(0, 0);
         requestAnimationFrame(() => {
           window.__gpawaySafeFocus?.(userInput);
@@ -1717,6 +1722,7 @@
           mOpenLoginBtn.focus({ preventScroll: true });
         }
       }
+      authPage.scrollTop = 0;
       window.scrollTo(0, 0);
       if (moving) {
         routeMotion = authStage.animate([
@@ -3262,7 +3268,9 @@
       const idx = mobileDockTabs.findIndex(btn=>btn.dataset.mTab===activeTab);
       if (mobileDock) mobileDock.dataset.activeIdx = String(idx);
       mobileDockTabs.forEach(btn => {
-        if (btn.dataset.mTab === activeTab) btn.setAttribute('aria-current', 'page');
+        if (btn.dataset.mTab === activeTab) {
+          if (!btn.hasAttribute('aria-current')) btn.setAttribute('aria-current', 'page');
+        }
         else btn.removeAttribute('aria-current');
       });
 
@@ -3275,7 +3283,18 @@
       if (mSysSeg) mSysSeg.dataset.active = lastMobileCourseSys;
       mSysBtns.forEach(b => b.setAttribute('aria-selected', String(b.dataset.mSys === lastMobileCourseSys)));
       if (mUsWrap) mUsWrap.classList.toggle('is-collapsed', lastMobileCourseSys !== 'US');
-      mViewBtns.forEach(b => b.setAttribute('aria-selected', String(b.dataset.mView === lastMobileUsView)));
+      mViewBtns.forEach(b => {
+        const selected = b.dataset.mView === lastMobileUsView;
+        if (b.getAttribute('aria-selected') === String(selected)) return;
+        b.setAttribute('aria-selected', String(selected));
+        if (selected && lastMobileCourseSys === 'US' && coursesVisible) {
+          requestAnimationFrame(() => {
+            const rail = b.parentElement;
+            if (rail?.clientWidth && rail.scrollWidth > rail.clientWidth)
+              rail.scrollLeft = b.offsetLeft - (rail.clientWidth - b.offsetWidth) / 2;
+          });
+        }
+      });
     }
 
     // 触发桌面端课程入口。
@@ -3288,7 +3307,7 @@
           : `#course-navigation button[data-usview="${usView || 'registered'}"]`;
         document.querySelector(sel)?.click();
       }
-      setTimeout(syncMobileNavState, 20);
+
     }
 
     mobileDockTabs.forEach(btn => {
@@ -3421,6 +3440,8 @@
         style.setProperty('--visual-top', viewport.offsetTop + 'px');
         style.setProperty('--visual-height', viewport.height + 'px');
         style.setProperty('--visual-bottom', (document.documentElement.clientHeight - viewport.offsetTop - viewport.height) + 'px');
+        document.getElementById('analysis-page')?.toggleAttribute('data-keyboard',
+          viewport.scale === 1 && window.innerHeight - viewport.height > 96);
       }
       // 安排弹层定位。
       function queuePosition() {
@@ -3448,7 +3469,6 @@
       }
     }
     mobileDock.addEventListener('pointerdown', event => {
-      if (mobileDock.hasAttribute('data-glisse-enhanced')) return;
       if (!mobileMQ.matches || reduceMotion.matches || !event.isPrimary || event.button !== 0) return;
       const rect = mobileDock.getBoundingClientRect();
       dockGesture = {

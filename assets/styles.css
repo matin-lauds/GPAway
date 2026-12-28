@@ -3925,24 +3925,24 @@ dialog form { min-height: 0; max-height: var(--dialog-height); }
      ========================================================================== */
   .mobile-dock {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: center;
     position: fixed;
     left: 50%;
-    bottom: calc(env(safe-area-inset-bottom) + 10px);
+    bottom: calc(env(safe-area-inset-bottom) + 14px);
     transform: translate3d(-50%, 0, 0);
-    width: min(calc(100% - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)), 356px);
-    height: 62px;
+    width: min(calc(100% - 40px - env(safe-area-inset-left) - env(safe-area-inset-right)), 372px);
+    height: 58px;
     padding: 6px;
     border-radius: 999px;
     overflow: hidden;
     touch-action: pan-y;
     user-select: none;
     z-index: 50;
-    background: linear-gradient(176deg, rgb(255 255 255 / 62%), rgb(255 255 255 / 30%));
+    background: linear-gradient(176deg, rgb(255 255 255 / 62%), rgb(255 255 255 / 60%));
     border: 1px solid rgb(255 255 255 / 82%);
-    -webkit-backdrop-filter: blur(16px) saturate(1.12);
-            backdrop-filter: blur(16px) saturate(1.12);
+    -webkit-backdrop-filter: blur(2px) saturate(1.6);
+            backdrop-filter: blur(2px) saturate(1.6);
     box-shadow: inset 0 1px 1px #fff, inset 0 -1px 2px rgb(70 78 92 / 13%),
       0 1px 1px rgb(31 37 50 / 10%), 0 7px 24px rgb(31 37 50 / 13%);
   }
@@ -3962,7 +3962,7 @@ dialog form { min-height: 0; max-height: var(--dialog-height); }
     position: absolute;
     z-index: 0;
     inset: 5px auto 5px 5px;
-    width: calc((100% - 10px) / 4);
+    width: calc((100% - 10px) / 3);
     border-radius: 999px;
     background: linear-gradient(170deg, rgb(255 255 255 / 89%), rgb(240 243 249 / 63%));
     box-shadow: inset 0 1px 1px #fff, inset 0 -1px 2px rgb(91 104 125 / 16%),
@@ -3973,7 +3973,6 @@ dialog form { min-height: 0; max-height: var(--dialog-height); }
   }
   .mobile-dock[data-active-idx="1"] { --dock-lens-offset: 100%; }
   .mobile-dock[data-active-idx="2"] { --dock-lens-offset: 200%; }
-  .mobile-dock[data-active-idx="3"] { --dock-lens-offset: 300%; }
   .mobile-dock.is-pressed .mobile-dock-indicator {
     transform: translate3d(var(--dock-lens-offset, 0%), 0, 0) scale(.96);
   }
@@ -3983,7 +3982,7 @@ dialog form { min-height: 0; max-height: var(--dialog-height); }
     position: relative;
     z-index: 1;
     display: flex;
-    flex-direction: column;
+    min-width: 0;
     align-items: center;
     justify-content: center;
     gap: 2px;
@@ -3992,132 +3991,90 @@ dialog form { min-height: 0; max-height: var(--dialog-height); }
     border-radius: 999px;
     background: transparent;
     color: rgba(46, 48, 54, 0.58);
-    font-size: 11.5px;
+    font-size: 15px;
     font-weight: 400;
     letter-spacing: 0.02em;
     cursor: pointer;
     transition: color 200ms var(--ease-out), transform 140ms var(--ease-out);
   }
   .mobile-dock-tab:active { transform: scale(0.93); }
-  .mobile-dock-tab svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transition: transform 240ms cubic-bezier(0.22, 1.15, 0.36, 1);
-  }
+  .mobile-dock-tab svg { display: none; }
   .mobile-dock-tab[aria-current="page"] {
     color: var(--ink-strong);
     font-weight: 700;
   }
-  .mobile-dock-tab[aria-current="page"] svg {
-    stroke-width: 2;
-    transform: translateY(-0.5px) scale(1.04);
-  }
+
 
   /* ==========================================================================
      iOS 26 NON-STICKY LIQUID GLASS COURSES SWITCHER (Scrolls away naturally!)
      ========================================================================== */
   .mobile-courses-nav {
     display: block;
-    position: relative;
-    top: auto;
-    z-index: 10;
-    margin: 0 0 14px;
-    padding: 8px;
-    border-radius: 22px;
-    overflow: hidden;
-    background: rgba(255, 255, 255, 0.16);
-    -webkit-backdrop-filter: blur(16px) saturate(1.98) brightness(1.04);
-            backdrop-filter: blur(16px) saturate(1.98) brightness(1.04);
-    border: 1px solid rgba(255, 255, 255, 0.62);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.90),
-      0 0 0 0.5px rgba(15, 23, 42, 0.055),
-      0 10px 26px -8px rgba(15, 23, 42, 0.10);
+    min-width: 0;
+    margin: 0 0 8px;
+    user-select: none;
   }
-
   .m-seg {
-    position: relative;
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 3px;
-    border-radius: 999px;
-    background: rgba(46, 48, 54, 0.065);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    position: relative;
+    border-bottom: 1px solid rgba(60,60,67,.15);
   }
   .m-seg-indicator {
     position: absolute;
-    top: 3px;
-    bottom: 3px;
-    left: 3px;
-    width: calc(50% - 3px);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.96);
-    box-shadow:
-      inset 0 1px 0 #FFFFFF,
-      0 2px 7px rgba(15, 23, 42, 0.09);
+    bottom: -1px;
+    left: 0;
+    width: 50%;
+    height: 3px;
     pointer-events: none;
+    transition: transform 260ms var(--ease-out);
+  }
+  .m-seg-indicator::after {
+    content: '';
+    display: block;
+    margin: auto;
+    width: min(70%, 64px);
+    height: 100%;
+    background: var(--ink-strong);
+    border-radius: 3px;
   }
   .m-seg[data-active="China"] .m-seg-indicator { transform: translateX(100%); }
-
   .m-seg-btn {
+    min-height: 40px;
+    border: 0;
+    background: none;
+    color: var(--ink-secondary);
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .m-seg-btn[aria-selected="true"] { font-weight: 700; color: var(--ink-strong); }
+  .m-subpills-wrap.is-collapsed { display: none; }
+  .m-subpills {
     position: relative;
-    z-index: 1;
-    height: 36px;
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    gap: 6px;
+    padding-block: 10px 4px;
+  }
+  .m-pill {
+    flex: 1 0 auto;
+    min-height: 34px;
+    padding: 5px 10px;
     border: 0;
     border-radius: 999px;
     background: transparent;
     color: var(--ink-secondary);
-    font-size: 14px;
-    font-weight: 400;
-    cursor: pointer;
-    transition: color 180ms var(--ease-out);
-  }
-  .m-seg-btn[aria-selected="true"] {
-    color: var(--ink-strong);
-    font-weight: 700;
-  }
-
-  .m-subpills-wrap {
-    display: grid;
-    grid-template-rows: 1fr;
-    opacity: 1;
-    margin-top: 8px;
-    transition: opacity 170ms var(--ease-out);
-  }
-  .m-subpills-wrap.is-collapsed {
-    grid-template-rows: 0fr;
-    opacity: 0;
-    margin-top: 0;
-    pointer-events: none;
-  }
-  .m-subpills-inner { overflow: hidden; }
-  .m-subpills {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-  }
-  .m-pill {
-    height: 34px;
-    border-radius: 999px;
-    border: 1px solid rgba(46, 48, 54, 0.09);
-    background: rgba(255, 255, 255, 0.62);
-    color: var(--ink-secondary);
     font-size: 13px;
-    font-weight: 400;
     cursor: pointer;
-    transition: background 180ms var(--ease-out), color 180ms var(--ease-out), border-color 180ms ease, transform 130ms ease, box-shadow 180ms ease;
+    transition: background-color 180ms ease, color 180ms ease, transform 130ms ease;
   }
-  .m-pill:active { transform: scale(0.96); }
+  .m-pill:active { transform: scale(.97); }
   .m-pill[aria-selected="true"] {
-    background: linear-gradient(160deg, rgba(84, 88, 96, 0.90) 0%, rgba(64, 68, 76, 0.96) 100%) !important;
-    border-color: transparent !important;
-    color: #F9FAFB !important;
+    background: var(--ink-strong);
+    color: #fff;
     font-weight: 700;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(15, 23, 42, 0.12);
   }
 
   /* Mobile Content & Dedicated Mobile Cards (Apple Official Safe Area Insets on all 4 edges) */
@@ -5100,7 +5057,7 @@ dialog form { min-height: 0; max-height: var(--dialog-height); }
 
 /* Glisse owns the material and interaction on the enhanced controls. */
 [data-glisse-enhanced] > :not(.gpaway-glisse-host) { display: none !important; }
-:is(#auth-tabs, #m-system-seg, .m-subpills, .registration-source, #mobile-dock)[data-glisse-enhanced] {
+:is(#auth-tabs, .registration-source)[data-glisse-enhanced] {
   grid-template-columns: minmax(0, 1fr);
   padding: 0;
   background: none;
@@ -5131,7 +5088,6 @@ dialog form { min-height: 0; max-height: var(--dialog-height); }
     min-height: clamp(220px, 22dvh, 260px);
   }
 }
-#mobile-dock[data-glisse-enhanced]::before { display: none; }
 .gpaway-glisse-progress { width: 100%; }
 
 .gpaway-toast {
@@ -5143,17 +5099,7 @@ dialog form { min-height: 0; max-height: var(--dialog-height); }
   border-radius: 22px;
 }
 .gpaway-toast > span { overflow-wrap: anywhere; }
-#mobile-dock[data-glisse-enhanced],
-#auth-tabs[data-glisse-enhanced],
-.mobile-courses-nav:has([data-glisse-enhanced]),
-.m-subpills-wrap:not(.is-collapsed):has([data-glisse-enhanced]) > .m-subpills-inner {
-  overflow: visible;
-}
-.mobile-courses-nav:has([data-glisse-enhanced]) {
-  background: transparent;
-  box-shadow: none;
-  border-color: transparent;
-}
+#auth-tabs[data-glisse-enhanced] { overflow: visible; }
 
 #auth-email-dialog { width: min(420px, calc(100% - 32px)); }
 #auth-email-address { width: 100%; margin-top: 6px; }

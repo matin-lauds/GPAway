@@ -1,21 +1,10 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { Glass, Button, Progress, SegmentedControl, TabBar } from 'glisse';
-
-// 将原按钮图标转换为组件。
-function readIcon(button) {
-  const svg = button.querySelector('svg');
-  return svg && <svg aria-hidden="true" viewBox={svg.getAttribute('viewBox')}
-    fill="none" stroke="currentColor" strokeWidth="1.6">
-    {[...svg.children].map((shape, index) => shape.localName === 'circle'
-      ? <circle key={index} cx={shape.getAttribute('cx')} cy={shape.getAttribute('cy')} r={shape.getAttribute('r')} />
-      : <path key={index} d={shape.getAttribute('d')} />)}
-  </svg>;
-}
+import { Glass, Button, Progress, SegmentedControl } from 'glisse';
 
 // 保持增强控件与原按钮同步。
-function SyncedControl({ target, buttons, Component, items, selection, label }) {
+function SyncedControl({ target, buttons, items, selection, label }) {
   // 获取选中值。
   const activeValue = () => buttons.find(button =>
     button.getAttribute(selection) === (selection === 'aria-current' ? 'page' : 'true')
@@ -31,14 +20,14 @@ function SyncedControl({ target, buttons, Component, items, selection, label }) 
     return () => observer.disconnect();
   }, []);
 
-  return <Component {...(Component === SegmentedControl && { size: "lg" })} aria-label={label} items={items} value={value} onValueChange={next => {
+  return <SegmentedControl size="lg" aria-label={label} items={items} value={value} onValueChange={next => {
     buttons.find(button => button.dataset.glisseValue === next)?.click();
     setValue(activeValue());
   }} />;
 }
 
 // 增强指定控件。
-function enhance(selector, attribute, selection, label, Component = SegmentedControl) {
+function enhance(selector, attribute, selection, label) {
   const target = document.querySelector(selector);
   if (!target) return;
   const buttons = [...target.querySelectorAll(`button[data-${attribute}]`)];
@@ -48,22 +37,18 @@ function enhance(selector, attribute, selection, label, Component = SegmentedCon
     button.dataset.glisseValue = value;
     return {
       value,
-      label: button.textContent.trim(),
-      ...(Component === TabBar && { icon: readIcon(button) })
+      label: button.textContent.trim()
     };
   });
   const host = document.createElement('div');
   host.className = 'gpaway-glisse-host';
   target.append(host);
   createRoot(host).render(<SyncedControl target={target} buttons={buttons}
-    Component={Component} items={items} selection={selection} label={label} />);
+    items={items} selection={selection} label={label} />);
 }
 
 enhance('#auth-tabs', 'auth-mode', 'aria-selected', '账号操作');
-enhance('#m-system-seg', 'm-sys', 'aria-selected', '课程体系');
-enhance('.m-subpills', 'm-view', 'aria-selected', '美方课程分类');
 enhance('.registration-source', 'registration-source', 'aria-pressed', '选课来源');
-enhance('#mobile-dock', 'm-tab', 'aria-current', '底部导航', TabBar);
 
 
 const overview = document.getElementById('overview');

@@ -1,0 +1,325 @@
+/* The mobile page stays still. Only its current content pane scrolls. */
+html:has(#app-shell:not([hidden])),
+body:has(#app-shell:not([hidden])),
+html:has(#auth-page:not([hidden]):not([data-mobile-route])),
+body:has(#auth-page:not([hidden]):not([data-mobile-route])) {
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#app-shell {
+  --phone-bg: #f2f2f7;
+  --phone-line: rgb(60 60 67 / 14%);
+  --phone-bottom: calc(100px + env(safe-area-inset-bottom));
+  --font-editorial: "Times New Roman", "GPAway Tinos", "Noto Serif SC", "GPAway Noto Serif SC", serif;
+  background: var(--phone-bg);
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#app-shell > main.wrap {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-padding-bottom: var(--phone-bottom);
+  isolation: isolate;
+}
+#app-shell > main.wrap:has(:is(#analysis-page, #courses-page):not([hidden])) { overflow: clip; }
+#app-shell > main.wrap:has(#courses-page:not([hidden])) {
+  padding-top: calc(12px + env(safe-area-inset-top));
+  padding-bottom: 0;
+}
+#app-shell > main.wrap:has(#settings-page:not([hidden])) {
+  padding-top: 0;
+  padding-bottom: var(--phone-bottom);
+}
+#app-shell :is(.page-heading, .mobile-courses-nav, .settings-sub-bar, .mobile-dock) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+#app-shell :is(.page-heading, .settings-sub-bar) { background: var(--phone-bg); }
+#app-shell .page-heading h1 { font-size: 23px; font-weight: 700; }
+#courses-page:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+}
+#courses-page > :is(.page-heading, .mobile-courses-nav, #course-feedback) { flex: none; }
+#courses-page > .page-heading { margin: 0 0 4px; }
+#course-list, #course-search-results {
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  padding: 4px 0 var(--phone-bottom);
+  scroll-padding-bottom: var(--phone-bottom);
+  scrollbar-width: none;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+#app-shell :is(.gp-ai-scroll, .gp-ob-scroll, .gp-ai-overview-view, .gp-ai-hist-list, .gp-ai-stage) {
+  overscroll-behavior: none;
+}
+body:has(dialog:modal) #app-shell :is(main.wrap, #course-list, #course-search-results, .gp-ai-scroll, .gp-ob-scroll) {
+  overflow: hidden;
+}
+#app-shell:has(#analysis-page .sidebar-open) .mobile-dock {
+  visibility: hidden;
+  pointer-events: none;
+}
+#app-shell > main::after {
+  content: "";
+  position: fixed;
+  z-index: 12;
+  inset: auto 0 0;
+  height: var(--phone-bottom);
+  background: linear-gradient(transparent, var(--phone-bg) 94%);
+  pointer-events: none;
+}
+#app-shell > main:has(#analysis-page:not([hidden]))::after { display: none; }
+
+/* Each semester or category has one list. Section labels sit on the page. */
+#app-shell :is(.card, .group-body, .term, .course-button, .registration-list, .mobile-courses-nav) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+#course-list :is(.group, .term, .minor-group, .minor-subgroup, .minor-subgroups, .registration-panel, .group-body) {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+#course-list :is(.group, .term, .minor-group, .minor-subgroup, .registration-panel)::before,
+#course-list :is(.group, .term, .minor-group, .minor-subgroup, .registration-panel)::after { content: none; }
+#course-list :is(.group, .term, .minor-group, .minor-subgroup) > summary {
+  background: transparent;
+  padding: 9px 0;
+  min-height: 42px;
+  font-size: 16px;
+  border: 0;
+  gap: 8px;
+  align-items: baseline;
+}
+#course-list .group-title { font-size: 17px; font-weight: 700; }
+#course-list .group-meta, #course-list .term-meta, #course-list .disclosure-control {
+  font-size: 13px;
+  font-weight: 400;
+  color: #676770;
+}
+#course-list .term-label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  flex: 1;
+  justify-content: space-between;
+  gap: 4px;
+}
+#course-list .term-meta { margin: 0; }
+#course-list .group-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+#course-list[data-system="China"] .group-body { gap: 0; }
+#course-list .registration-list { padding: 0; border: 0; background: #fff; border-radius: 18px; }
+#course-list .registration-header { padding: 10px 0 16px; background: none; border: 0; }
+#course-list .course-button.course-row,
+#course-list[data-system="China"] .course-button.course-row:nth-of-type(n) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  background: #fff;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  position: relative;
+}
+#course-list .course-button.course-row:first-of-type,
+#course-list[data-system="China"] .course-button.course-row:first-of-type {
+  border-top-left-radius: 18px;
+  border-top-right-radius: 18px;
+}
+#course-list .course-button.course-row:last-child,
+#course-list[data-system="China"] .course-button.course-row:last-child {
+  border-bottom-left-radius: 18px;
+  border-bottom-right-radius: 18px;
+}
+#course-list .course-row + .course-row::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 16px;
+  height: 1px;
+  background: var(--phone-line);
+}
+#course-list .course-row > .course-mobile {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) 30px auto 34px;
+  gap: 9px;
+  padding: 9px 16px;
+  min-height: 72px;
+  font-family: var(--font-editorial);
+  font-variant-numeric: tabular-nums;
+}
+#course-list .course-mobile > * { min-width: 0; margin: 0; width: auto; }
+#course-list .course-mobile-main > * {
+  display: block;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: unset;
+}
+#course-list .course-mobile-code { color: #111; }
+#course-list .course-mobile-chinese { margin-top: 1px; color: #727279; }
+#course-list[data-system="China"] .course-mobile { min-height: 56px; }
+#course-list[data-system="China"] .course-mobile-chinese {
+  order: -1;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #111;
+}
+#course-list[data-system="China"] .course-mobile-main:has(.course-mobile-chinese) .course-mobile-code {
+  font-size: 13px;
+  font-weight: 400;
+  color: #727279;
+}
+#course-list .course-mobile-grade { overflow-wrap: anywhere; }
+#course-list .course-row .course-mobile-badge {
+  color: #554f48;
+  background: rgba(140,132,120,.14);
+  box-shadow: none;
+  border: none;
+  margin: 0;
+  width: auto;
+  min-width: 70px;
+  padding: 3px 8px;
+}
+#course-list .course-row .course-mobile-badge::before { background: currentColor; box-shadow: none; }
+#course-list .course-row .course-mobile-badge.complete { color: #47634d; background: rgba(120,145,125,.17); }
+#course-list .course-row .course-mobile-badge.in-progress { color: #425d78; background: rgba(110,135,160,.16); }
+#course-list .course-row .course-mobile-badge.scheduled { color: #8c5236; background: rgba(180,120,85,.16); }
+#course-list .course-mobile:has(.course-mobile-badge:not(.in-progress,.complete,.scheduled)) :is(.course-mobile-code,.course-mobile-chinese,.course-mobile-english,.course-mobile-credits) {
+  color: #76767b;
+}
+@media (max-width: 375px) {
+  #course-list .course-row > .course-mobile { padding-inline: 12px; gap: 6px; grid-template-columns: minmax(0, 1fr) 25px auto 25px; }
+  #course-list .course-row .course-mobile-badge { min-width: 60px; padding: 3px 6px; }
+}
+
+#course-list .course-mobile-note {
+  font-size: 12px;
+  color: #686871;
+  line-height: 1.45;
+  margin-top: 3px;
+}
+#course-list .minor-course { cursor: default; }
+#course-list :is(.minor-credit-heading, .minor-overview, .minor-subgroup) {
+  border: 0;
+  border-radius: 0;
+  padding: 4px 0;
+  box-shadow: none;
+  background: transparent;
+}
+#mobile-courses-nav { background: var(--phone-bg); border: 0; box-shadow: none; }
+#mobile-courses-nav::before, #mobile-courses-nav::after { content: none; }
+#app-shell > .mobile-dock {
+  color: #242428;
+  background: rgba(255,255,255,.72);
+  -webkit-backdrop-filter: blur(2px) saturate(1.6);
+  backdrop-filter: blur(2px) saturate(1.6);
+}
+#mobile-dock .mobile-dock-indicator { background: rgba(255,255,255,.94); }
+#mobile-dock .mobile-dock-tab:not([aria-current]) { color: #595960; }
+#mobile-dock .mobile-dock-tab { padding: 0 4px; }
+
+/* Keep account details readable, and group the actual controls by function. */
+#settings-root-view, #settings-page .settings-subpage { min-width: 0; }
+#settings-root-view {
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#settings-root-view > .page-heading,
+#settings-page .settings-sub-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0;
+  padding: calc(18px + env(safe-area-inset-top)) 0 14px;
+}
+#settings-root-view > .card, #settings-page .settings-sub-stack > .card {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 18px;
+  background: white;
+  box-shadow: none;
+  margin: 0;
+}
+#settings-root-view > .card::before, #settings-root-view > .card::after { content: none; }
+#settings-root-view > .settings-profile-row {
+  gap: 12px;
+  padding: 4px 2px 20px;
+  background: none;
+}
+#settings-root-view .profile-avatar-circle { width: 56px; height: 56px; }
+#settings-root-view .settings-row-copy { min-width: 0; overflow-wrap: anywhere; }
+#settings-root-view #settings-display-name { font-size: 17px; white-space: normal; }
+#settings-root-view [data-repeated-id] { display: none; }
+#settings-root-view .link-meta { flex: none; }
+#settings-root-view .settings-group-row .link-meta { font-size: 0; }
+#settings-root-view .link-meta::after { font-size: 20px; }
+#settings-root-view :is(.settings-major-row, .settings-group-row, .settings-totp-card) {
+  padding: 10px 16px;
+  min-height: 52px;
+  gap: 10px;
+}
+#settings-root-view :is(.settings-group-row, .settings-major-row, .settings-totp-card) strong {
+  font-size: 16px;
+  line-height: 1.35;
+}
+#settings-root-view :is(#subscription-row, #settings-totp-card) {
+  border-radius: 18px 18px 0 0;
+  border-bottom: 1px solid var(--phone-line);
+}
+#settings-root-view #subscription-row { grid-template-columns: minmax(0,1fr) auto; }
+#settings-root-view #subscription-row .settings-row-copy { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+#plan-manage:empty { display: none; }
+#settings-root-view :is(.settings-major-row:not(#subscription-row), #settings-passkey-card) { border-radius: 0 0 18px 18px; }
+#settings-root-view .settings-group-card { margin: 18px 0; }
+#settings-root-view .settings-totp-card { padding-block: 14px 8px; }
+#settings-root-view .gp-totp-head { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 12px; }
+#settings-root-view .gp-totp-head-actions { display: contents; }
+#settings-root-view .gp-totp-switch { grid-area: 1 / 2; align-self: center; }
+#settings-root-view .gp-totp-head-actions .button { grid-row: 2; grid-column: 1 / -1; justify-self: start; }
+#settings-root-view :is(#plan-open, #settings-major-options, .gp-totp-head-actions .button:not(.gp-sec-reset-btn)) {
+  min-height: 40px;
+  height: auto;
+  padding: 4px 0;
+  background: none;
+  color: #175897;
+  border: 0;
+  box-shadow: none;
+  white-space: normal;
+  font-size: 14px;
+}
+#settings-root-view #settings-major-options { justify-content: flex-end; min-width: 42px; }
+#settings-root-view #plan-open { max-width: 36vw; }
+#settings-root-view :is(#settings-major-name, .gp-totp-desc, .settings-row-sub) { color: #65656d; font-size: 13px; }
+#settings-root-view #lock-system { margin-top: 18px; min-height: 52px; }
+#settings-page .settings-sub-stack > .card { padding: 16px; }
+#settings-page .settings-sub-stack { min-width: 0; }
+#settings-page :is(.profile-detail-row, .profile-detail-row > *, .settings-group-row > *) { min-width: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-transparency: reduce) {
+  #app-shell > .mobile-dock { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #mobile-courses-nav *, #mobile-dock * { transition: none; }
+}

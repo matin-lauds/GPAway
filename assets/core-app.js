@@ -1139,6 +1139,14 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   const referenceScoreRules = Core.parseRules(Core.referenceRules.US)
   // 查询页面元素。
   const $ = id => document.getElementById(id)
+  // 移动端只重置当前内容区，切换视图时不滑动整个页面。
+  function resetPageScroll() {
+    if (!phoneLayout.matches) return window.scrollTo(0, 0)
+    const pane = page === 'courses'
+      ? ($('course-list').hidden ? $('course-search-results') : $('course-list'))
+      : document.querySelector('#app-shell > main')
+    if (pane) pane.scrollTop = 0
+  }
   // 读取当前搜索条件。
   const currentSearch = () => $(system === 'China' ? 'china-course-search' : 'course-search')
   // 转义显示文本。
@@ -1510,7 +1518,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     if (page !== 'courses') {
       $('course-navigation').querySelector('[aria-current="page"]')?.removeAttribute('aria-current')
     }
-    window.scrollTo(0, 0)
+    resetPageScroll()
     if (next !== 'analysis') enter($(next + '-page'))
   }
 
@@ -2555,12 +2563,13 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       grade = course.letterGrade ?? (/^\d+(?:\.\d+)?$/.test(raw)
         ? scoreConversion(recordedScore(course), course.system, rules).grade : raw)
     }
-    return `<span class="course-mobile" aria-hidden="true"><span class="course-mobile-main">` +
+    return `<span class="course-mobile"><span class="course-mobile-main">` +
       `<span class="course-mobile-code">${escape(heading)}</span>` +
       (english ? `<span class="course-mobile-english">${escape(english)}</span>` : '') +
       (chinese ? `<span class="course-mobile-chinese">${escape(chinese)}</span>` : '') +
+      (note ? '<span class="course-mobile-note">' + escape(note) + '</span>' : '') +
       `</span><span class="course-mobile-grade">${escape(grade)}</span>` +
-      `<span class="badge course-mobile-badge${badgeClass}">${escape(label)}</span>` +
+      (label ? `<span class="badge course-mobile-badge${badgeClass}">${escape(label)}</span>` : '<span></span>') +
       `<span class="course-mobile-credits">${Number.isFinite(course.credits) ? escape(course.credits) : ''}</span></span>`
   }
 
@@ -3043,7 +3052,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       if (interactive) {
         enter(kean ? $('kean-requirements') : $('minor-requirements'), 0)
         back.focus({ preventScroll: true })
-        window.scrollTo({top:0,behavior:'instant'})
+        resetPageScroll()
       }
       // 返回辅修目录。
       back.onclick = () => {
@@ -3082,7 +3091,9 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       if (!code && !units) return `<div class="minor-rule">${escape(title)}${note ? ' · ' + escape(note) : ''}</div>`
       const status = isKeanCourse(code) ? statuses.get(courseKey(code)) || 0 : null
       const meta = [code, credits(units)].filter(Boolean).join(' · ')
-      return `<div class="course-button minor-course">
+      const detail = [prerequisite && '先修条件：' + prerequisite, note].filter(Boolean).join(' · ')
+      return `<div class="course-button minor-course course-row">
+        ${mobileCourseRow({code, name:title, credits:units, system:'US'}, status == null ? '' : Core.statuses[status], statusClass(status), detail)}
         <div><span class="course-title">${escape(title)}</span>
           ${meta ? `<span class="course-meta">${escape(meta)}</span>` : ''}
           ${prerequisite ? `<span class="course-meta">先修条件：${escape(prerequisite)}</span>` : ''}
@@ -3167,7 +3178,10 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       const outcome = Core.courseResult(record,parseRules(data.US.rules),{...course,minimum:minor.minimum})
       if (outcome.requirementMet) satisfied.add(courseKey(record.courseCode || code))
       const statusText = outcome.needsRetake ? '重修' : record.status === 2 && !outcome.requirementMet ? '未满足' : Core.statuses[record.status]
-      return `<div class="course-button minor-course">
+      const detail = [major && '包含在四年计划里', group.choice && record.status === 0 && '待选择',
+        !course.minorElective && !Number.isFinite(displayedCredits) && '学分待核对', note].filter(Boolean).join(' · ')
+      return `<div class="course-button minor-course course-row">
+        ${mobileCourseRow({...course, ...record, name:title, credits:displayedCredits}, statusText, badge, detail)}
         <div>${courseSummary({ ...course, ...record, name: title, credits: displayedCredits })}
           ${major ? '<span class="course-credit-note minor-plan-note">包含在四年计划里</span>' : ''}
           ${group.choice && record.status === 0 ? '<span class="course-credit-note minor-plan-note">待选择</span>' : ''}
@@ -3320,7 +3334,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       if (page !== 'courses') openPage('courses')
       else {
         renderCourses(true)
-        window.scrollTo(0, 0)
+        resetPageScroll()
       }
     }
     if (b.dataset.retake) openRetake(b.dataset.retake)
@@ -3885,7 +3899,8 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
 
   // 预加载页面。
   function warmPages() {
-    if (!window.__gpawayActiveAccount || warmPending) return
+    // Avoid building hidden catalog and registration views during phone navigation.
+    if (!window.__gpawayActiveAccount || warmPending || phoneLayout.matches) return
     warmPending = true
     const jobs = [
       () => { if (!$('analysis-page').firstElementChild && window.__gpawayActiveAccount?.keyId?.startsWith('cloud-')) renderStudyAnalysis() },
@@ -4140,7 +4155,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       if (page !== 'courses') openPage('courses')
       else {
         renderCourses(true)
-        window.scrollTo(0, 0)
+        resetPageScroll()
       }
     }
     if (action.course) openCourse(action.curriculum, action.course, action.searchMinor, action.attempt)
@@ -4378,7 +4393,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     $('course-navigation').toggleAttribute('data-active', false)
     $('course-navigation').querySelector('[aria-current="page"]')?.removeAttribute('aria-current')
     render()
-    window.scrollTo(0, 0)
+    resetPageScroll()
   }
   // 判断是否为移动端。
   window.__gpawayIsMobile = () => window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 760
@@ -4489,7 +4504,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     if (page !== 'courses') openPage('courses')
     else {
       renderCourses(true)
-      window.scrollTo(0, 0)
+      resetPageScroll()
     }
   }
   // 检索课程目录。
