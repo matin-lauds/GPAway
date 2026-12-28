@@ -17,6 +17,12 @@
       "continue": true
     },
     {
+      "src": "^/assets/(?!admin-|cloud-account-entry[.]js$|core-app[.]js$)[A-Za-z0-9_-]+[.](?:js|css)$",
+      "has": [{"type":"query","key":"v","value":"^[0-9a-f]{12}$"}],
+      "headers": {"Cache-Control":"public, max-age=31536000, immutable"},
+      "continue": true
+    },
+    {
       "src": "/assets/plugin-ui/(.*)",
       "headers": {
         "Cache-Control": "no-cache, no-store, must-revalidate",

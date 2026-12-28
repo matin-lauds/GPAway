@@ -100,3 +100,29 @@ test('enforced headers isolate ordinary pages, extension UI and deletion iframe'
     }
   }
 })
+
+// 只有网址包含构建产物摘要的静态文件可长期复用，应用页面与会话接口仍独立处理。
+test('immutable cache matches fingerprinted static code only and every app asset carries its content digest',()=>{
+  const rule=routes.find(r=>r.has?.some(h=>h.type==='query' && h.key==='v') && r.headers?.['Cache-Control']?.includes('immutable'))
+  assert.ok(rule?.continue)
+  const key=rule.has.find(h=>h.type==='query' && h.key==='v')
+  const cacheable=href=>{
+    const url=new URL(href,'https://gpaway.cn')
+    return new RegExp(rule.src).test(url.pathname) && new RegExp(key.value).test(url.searchParams.get(key.key)||'')
+  }
+  for(const href of ['/','/app','/index.html','/api/account-status','/api/cloud-config','/assets/plugin-ui/popup.js','/assets/admin-ai.js','/assets/cloud-account-entry.js','/assets/core-app.js','/assets/account-cleanup.html'])
+    assert.equal(cacheable(href+'?v=0123456789ab'),false,href)
+  for(const suffix of ['', '?v=latest','?v=1234567890xyz','?v=0123456789abc'])
+    assert.equal(cacheable('/assets/cloud-account.js'+suffix),false)
+  const files=new Set()
+  const page=readFileSync('index.html','utf8')
+  for(const [,href] of page.matchAll(/(?:src|href)="(\/assets\/[\w-]+\.(?:js|css)(?:\?[^"]*)?)"/g)){
+    const url=new URL(href,'https://gpaway.cn')
+    const hash=createHash('sha256').update(readFileSync('.'+url.pathname)).digest('hex').slice(0,12)
+    assert.equal(url.searchParams.get('v'),hash,href)
+    assert.ok(cacheable(href),href)
+    files.add(url.pathname)
+  }
+  for(const path of ['/assets/cloud-account.js','/assets/core-bundle.js','/assets/styles.css'])
+    assert.ok(files.has(path),path)
+})
