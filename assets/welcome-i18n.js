@@ -201,7 +201,7 @@
 
     // Header navigation and controls (full natural English labels, zero abbreviations)
     const hLinks = qsa('header.site-header .header-nav a');
-    const hLabels = ['Lauds', 'Course Guide', 'Minor Plans', 'Course Sync', 'GPA Calculator', 'Cloud Privacy'];
+    const hLabels = ['Matins', 'Course Guide', 'Minor Plans', 'Course Sync', 'GPA Calculator', 'Cloud Privacy'];
     hLinks.forEach((a, i) => { if (hLabels[i]) setText(a, hLabels[i]); });
     setAttr(qs('header.site-header .header-nav'), 'aria-label', 'Primary Navigation');
     setText(qs('header.site-header .header-link'), 'Privacy Portal');
@@ -210,8 +210,8 @@
     // Floating dock (full labels on desktop, compact labels only on narrow mobile viewports)
     const dock = qs('#floating-dock');
     if (dock) setAttr(dock, 'aria-label', 'Quick Navigation');
-    const dockFull = ['Lauds', 'Course Guide', 'Minor Plans', 'Course Sync', 'GPA Calculator', 'Cloud Privacy'];
-    const dockShort = ['Lauds', 'Courses', 'Minors', 'Sync', 'GPA', 'Privacy'];
+    const dockFull = ['Matins', 'Course Guide', 'Minor Plans', 'Course Sync', 'GPA Calculator', 'Cloud Privacy'];
+    const dockShort = ['Matins', 'Courses', 'Minors', 'Sync', 'GPA', 'Privacy'];
     qsa('#floating-dock a[href^="#"]').forEach((a, i) => {
       if (!dockFull[i]) return;
       setAttr(a, 'aria-label', dockFull[i]);
@@ -234,7 +234,7 @@
     // Intro (#features): preserve see-beyond-cn.svg calligraphy untouched
     setHtml(
       qs('#features > p'),
-      'Plan four years of college courses and track your GPA<sup class="fn"><a href="#fn-1" aria-label="Note 1">1</a></sup>. Compare minors, sync courses across campuses, and explore options with your academic assistant Lauds.'
+      'Plan four years of college courses and track your GPA<sup class="fn"><a href="#fn-1" aria-label="Note 1">1</a></sup>. Compare minors, sync courses across campuses, and explore options with your academic assistant Matins.'
     );
     const metrics = qsa('#features .metric');
     if (metrics[0]) {
@@ -401,8 +401,8 @@
     setText(qs('#calculator .calc-foot small'), 'Forecasts never modify official records.');
     setText(qs('#reset-gpa'), 'Reset Sample');
 
-    // Section 01: Lauds (#ai)
-    setAttr(qs('#ai figure'), 'aria-label', 'Lauds sample conversations');
+    // Section 01: Matins (#ai)
+    setAttr(qs('#ai figure'), 'aria-label', 'Matins sample conversations');
     setText(qs('#ai .ai-id-text span'), 'Your personal academic assistant');
     setAttr(qs('#ai .ai-tabs'), 'aria-label', 'Switch AI example scenario');
     const aiTabs = qsa('#ai .ai-tab');
@@ -433,7 +433,7 @@
       if (!p) continue;
       setText(qs('.ai-q .ai-role', p), 'Question');
       setText(qs('.ai-q p', p), d.q);
-      setText(qs('.ai-a .ai-role', p), 'Lauds');
+      setText(qs('.ai-a .ai-role', p), 'Matins');
       setText(qs('.ai-a p', p), d.a);
       qsa('.ai-tag', p).forEach((t, i) => { if (d.tags[i]) setText(t, d.tags[i]); });
     }
@@ -444,8 +444,8 @@
       if (smalls[1]) setText(smalls[1], 'Scoped to your account only');
     }
 
-    setText(qs('#ai .eyebrow'), '01  Lauds');
-    setHtml(qs('#ai .copy-col h2'), 'Lauds,<br>your personal academic assistant');
+    setText(qs('#ai .eyebrow'), '01  Matins');
+    setHtml(qs('#ai .copy-col h2'), 'Matins,<br>your personal academic assistant');
     setHtml(
       qs('#ai .copy-col > p'),
       'Your built-in academic assistant in GPAway, letting you switch freely across DeepSeek, Qwen, Kimi, and GLM with four reasoning levels<sup class="fn"><a href="#fn-3" aria-label="Note 3">3</a></sup>. Grounded in your transcript, degree plan, and course catalog, it calculates GPA, checks major and minor gaps, plans upcoming terms, and maps graduate prerequisites to your campus courses with optional web search<sup class="fn"><a href="#fn-4" aria-label="Note 4">4</a></sup>.'
@@ -478,7 +478,7 @@
     }
     if (tCards[2]) {
       setText(qs('h3', tCards[2]), 'AI Training Boundary');
-      setHtml(qs('p', tCards[2]), 'Lauds is completely optional. Unless you explicitly consent and enable analysis, your academic records and chat data are never used to train AI models<sup class="fn"><a href="#fn-9" aria-label="Note 9">9</a></sup>. When enabled, only necessary academic summaries and authorized attachments are sent.');
+      setHtml(qs('p', tCards[2]), 'Matins is completely optional. Unless you explicitly consent and enable analysis, your academic records and chat data are never used to train AI models<sup class="fn"><a href="#fn-9" aria-label="Note 9">9</a></sup>. When enabled, only necessary academic summaries and authorized attachments are sent.');
     }
     if (tCards[3]) {
       setText(qs('h3', tCards[3]), 'Dedicated Privacy Portal');
@@ -498,13 +498,13 @@
     const fnTexts = [
       'GPAway is independently built and maintained by Wenzhou-Kean University students and is not affiliated with, endorsed by, or sponsored by Wenzhou-Kean University or Kean University. Figures and forecasts are for personal planning only; always confirm official registration, minor declarations, credits, and graduation audits with university systems.',
       'Degree plans, dual-campus minor requirements, 4,553 United States course codes, and 68 Chinese-side courses reflect the currently archived catalog snapshot. Applicable plans by entry year, actual term offerings, prerequisites, and seat availability may change; verify against current official catalogs before registering.',
-      'Lauds supports DeepSeek, Qwen, Kimi, GLM, and other compatible models with four reasoning levels. Available models, web search, and quotas reflect what is shown live in the app and may evolve across releases.',
-      'Course recommendations, major and minor checks, and graduate-program prerequisite mapping in Lauds are continuously evolving and may contain omissions or inaccuracies. Always verify admission prerequisites, deadlines, and policies on official graduate admissions sites.',
+      'Matins supports DeepSeek, Qwen, Kimi, GLM, and other compatible models with four reasoning levels. Available models, web search, and quotas reflect what is shown live in the app and may evolve across releases.',
+      'Course recommendations, major and minor checks, and graduate-program prerequisite mapping in Matins are continuously evolving and may contain omissions or inaccuracies. Always verify admission prerequisites, deadlines, and policies on official graduate admissions sites.',
       'The course sync extension is under continuous refinement and supports desktop Chrome, Edge, and Firefox. Because school portal layouts or endpoints can change periodically, please review each detected item before syncing and keep a JSON backup beforehand.',
       'All courses, credit breakdowns, extension sync states, sample GPAs, and AI conversations on this page are illustrative examples and do not represent real student records.',
       'What-if grades and homepage calculator examples are strictly for simulation and never overwrite official grade records. Default United States 4.0 and Chinese-side GPA scales can be customized in the main app; official transcripts govern special marks, retakes, and transfer credits.',
-      'Cloud sync, Lauds, Passkeys, two-factor authentication, and the Privacy Portal require a signed-in account.',
-      'Lauds is strictly optional; no academic data is sent to any AI provider when disabled. Only after you opt in and submit a question are necessary academic summaries and authorized attachments sent to generate your answer. See our <a href="/legal/privacy">Privacy Policy</a> for details.'
+      'Cloud sync, Matins, Passkeys, two-factor authentication, and the Privacy Portal require a signed-in account.',
+      'Matins is strictly optional; no academic data is sent to any AI provider when disabled. Only after you opt in and submit a question are necessary academic summaries and authorized attachments sent to generate your answer. See our <a href="/legal/privacy">Privacy Policy</a> for details.'
     ];
     fnTexts.forEach((html, i) => {
       const li = qs(`#fn-${i + 1} > span:last-child`);

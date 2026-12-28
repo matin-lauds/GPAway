@@ -469,7 +469,7 @@
       });
       if (res.status === 401) throw new Error('登录已失效，请重新登录。');
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || '无法读取 Lauds 管理数据。');
+      if (!res.ok) throw new Error(data.error || '无法读取 Matins 管理数据。');
       if (seq !== listSeq) return;
       if(!editingLimits && data.limits){
         for(const tier of limitKeys)limitsForm.elements[tier].value=data.limits[tier];

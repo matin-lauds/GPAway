@@ -55,17 +55,26 @@ body.privacy-portal:not([data-privacy-view="policy"]) {
   position: sticky;
   top: 0;
   align-self: start;
-  min-height: 100dvh;
-  padding: 24px 16px;
+  height: 100dvh;
+  box-sizing: border-box;
+  padding: 24px 16px 18px;
   border-inline-end: 1px solid var(--portal-edge);
   background: var(--portal-deep);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
 }
 .privacy-sidebar .terms-logo-link { display: inline-flex; padding: 4px 8px; }
 .privacy-sidebar .terms-logo-img,
 .privacy-boot img,
-#privacy-login-host img:is(.auth-topbar-logo, .mobile-auth-logo) { filter: brightness(0) invert(1); }
+.privacy-public-header img,
+#privacy-login-host img:is(.auth-topbar-logo, .mobile-auth-logo) {
+  filter: brightness(0) invert(1);
+  mix-blend-mode: normal !important;
+  opacity: 0.94;
+}
 .privacy-sidebar .terms-logo-img { height: 24px; }
-.privacy-topbar-actions { display: grid; gap: 14px; margin-top: 24px; }
+.privacy-topbar-actions { display: grid; gap: 16px; margin-top: 24px; align-content: start; flex: 1 0 auto; }
 .privacy-nav-group { display: grid; gap: 4px; }
 .privacy-nav-heading {
   margin: 0 0 2px;
@@ -79,8 +88,9 @@ body.privacy-portal:not([data-privacy-view="policy"]) {
 .privacy-topbar-btn {
   display: flex;
   align-items: center;
+  gap: 9px;
   min-height: 36px;
-  padding: 8px 12px;
+  padding: 7px 12px;
   border: 1px solid transparent;
   border-radius: 8px;
   color: var(--ink-secondary);
@@ -89,12 +99,35 @@ body.privacy-portal:not([data-privacy-view="policy"]) {
   text-align: start;
   text-decoration: none;
   font-size: .875rem;
+  line-height: 1.3;
   cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
-.privacy-topbar-btn:is(:hover, [aria-current="page"]) {
+.privacy-topbar-btn svg { width: 17px; height: 17px; flex: 0 0 17px; }
+.privacy-topbar-btn:hover {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.055);
+  color: var(--ink);
+}
+.privacy-topbar-btn[aria-current="page"] {
   border-color: var(--portal-edge);
   background: var(--portal-raised);
   color: var(--ink);
+  font-weight: 600;
+}
+.privacy-sidebar-foot {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--portal-edge);
+}
+.privacy-sidebar-foot:has(#btn-nav-logout[hidden]) { display: none; }
+#btn-nav-logout {
+  width: 100%;
+  color: #8f8f96;
+}
+#btn-nav-logout:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.055);
 }
 .privacy-workspace { min-width: 0; }
 .privacy-portal:not([data-privacy-view="policy"]) .privacy-workspace { background: var(--portal-bg); }
@@ -124,44 +157,111 @@ body.privacy-portal:not([data-privacy-view="policy"]) {
 .privacy-portal .subpage-row-title { overflow-wrap: anywhere; }
 .privacy-portal .subpage-row-error { color: #ff9d9e; }
 .privacy-portal .subpage-meta-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); }
-.privacy-seg { display: flex; width: fit-content; max-width: 100%; gap: 4px; padding: 4px; margin-bottom: 20px; }
+.privacy-seg {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 38px;
+  box-sizing: border-box;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 20px;
+}
 .privacy-seg-btn {
   appearance: none;
-  min-height: 36px;
-  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 7px;
   background: transparent;
   color: var(--ink-secondary);
+  font-size: 0.85rem;
+  line-height: 1;
   cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
 }
-.privacy-seg-btn:is(:hover, .is-active) { background: var(--portal-raised); color: var(--ink); }
+.privacy-seg-btn:hover { background: rgba(255, 255, 255, 0.055); color: var(--ink); }
+.privacy-seg-btn.is-active { background: var(--portal-raised); color: var(--ink); font-weight: 600; }
 .privacy-portal :is(.subpage-btn-black, .subpage-btn-outline) {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: auto;
-  min-height: 40px;
-  padding: 8px 16px;
-  border: 1px solid var(--portal-edge);
-  border-radius: 8px;
-  box-shadow: none;
-  backdrop-filter: none;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+  scale: 1 !important;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
 }
-.privacy-portal .subpage-btn-outline { background: var(--portal-raised); color: var(--ink); }
-.privacy-portal .subpage-btn-outline:hover:not(:disabled) { background: #333336; }
-.privacy-portal .subpage-btn-black:not(.subpage-btn-danger) { color: var(--ink); background: #2b2b2e; }
-.privacy-portal .subpage-btn-black:not(.subpage-btn-danger):hover:not(:disabled) { background: #37373b; }
+.privacy-portal .subpage-btn-outline {
+  background: var(--portal-raised) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: var(--ink) !important;
+}
+.privacy-portal .subpage-btn-outline:hover:not(:disabled) {
+  background: #2e2e32 !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  color: #ffffff !important;
+}
+.privacy-portal .subpage-btn-black:not(.subpage-btn-danger) {
+  background: #ededed !important;
+  border-color: #ededed !important;
+  color: #141415 !important;
+}
+.privacy-portal .subpage-btn-black:not(.subpage-btn-danger):hover:not(:disabled) {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  color: #141415 !important;
+}
+.privacy-portal .subpage-btn-black:not(.subpage-btn-danger)[data-gp-pending]::after {
+  color: #141415 !important;
+}
 .privacy-portal .subpage-alert-success,
 .privacy-portal .subpage-badge-done { background: #1b2c24; border-color: #32513f; color: #a2d5b6; }
 .privacy-portal .subpage-alert-error,
 .privacy-portal .subpage-badge-fail { background: #332023; border-color: #583036; color: #ffc0c1; }
 .privacy-portal .subpage-badge-pending { background: #302719; border-color: #524127; color: #e8c58c; }
-.privacy-portal .subpage-btn-danger { background: #982b31; }
+.privacy-portal .subpage-btn-danger,
+.privacy-portal #btn-confirm-delete {
+  background: rgba(229, 72, 77, 0.14) !important;
+  border-color: rgba(229, 72, 77, 0.34) !important;
+  color: #fca5a5 !important;
+}
+.privacy-portal .subpage-btn-danger:hover:not(:disabled),
+.privacy-portal #btn-confirm-delete:hover:not(:disabled) {
+  background: rgba(229, 72, 77, 0.22) !important;
+  border-color: rgba(229, 72, 77, 0.52) !important;
+  color: #fecaca !important;
+}
 .privacy-portal .subpage-field :is(input[type="text"], input[type="password"]) {
   min-width: 0;
-  border-color: var(--portal-edge);
+  margin-top: 0;
+  border-color: rgba(255, 255, 255, 0.14);
   border-radius: 8px;
   background: var(--portal-raised);
+  color: var(--ink);
+  box-shadow: none;
 }
-.privacy-portal :is(a, button, input):focus-visible { outline: 2px solid #a6c8ff; outline-offset: 3px; }
+.privacy-portal :is(a, button, input):focus-visible { outline: 2px solid rgba(166, 200, 255, 0.72); outline-offset: 2px; }
 .privacy-boot { position: fixed; inset: 0; z-index: 99; display: grid; place-content: center; justify-items: center; gap: 16px; background: var(--portal-bg); }
 .privacy-boot img { width: auto; height: 32px; }
 .privacy-boot .gp-spinner { width: 24px; height: 24px; color: var(--ink); }
@@ -194,16 +294,65 @@ body.privacy-portal:not([data-privacy-view="policy"]) {
   #privacy-login-host .auth-scenes { display: grid; max-width: 280px; margin-inline: auto; }
 }
 
-#privacy-login-host .auth-card { width: 100%; max-width: 420px; border: 1px solid var(--portal-edge); border-radius: 12px; background: var(--portal-card); box-shadow: none; }
-#privacy-login-host :is(.auth-field input, .auth-step-next, .auth-eye, .auth-submit, .auth-provider-button) {
-  background: var(--portal-raised) !important;
+#privacy-login-host .auth-card { width: 100%; max-width: 420px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; background: var(--portal-card); box-shadow: 0 20px 52px rgba(0, 0, 0, 0.42); }
+#privacy-login-host .auth-input-wrap,
+#privacy-login-host .auth-pass-wrap { margin-top: 6px; }
+#privacy-login-host .auth-field input {
+  margin-top: 0 !important;
+  background: #141415 !important;
   color: var(--ink) !important;
-  border-color: var(--portal-edge) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 10px !important;
   box-shadow: none !important;
 }
-#privacy-login-host :is(.auth-field input:focus, button:hover:not(:disabled)) {
-  background: #2f2f32 !important;
+#privacy-login-host .auth-field input::placeholder { color: #7e7e86 !important; }
+#privacy-login-host .auth-field input:hover:not(:focus):not(:disabled) {
+  background: #1c1c1f !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
 }
+#privacy-login-host .auth-field input:focus {
+  background: #232326 !important;
+  border-color: rgba(255, 255, 255, 0.34) !important;
+  box-shadow: 0 0 0 3px rgba(166, 200, 255, 0.16) !important;
+}
+#privacy-login-host :is(.auth-step-next, .auth-eye) {
+  background: var(--portal-raised) !important;
+  color: var(--ink-secondary) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: none !important;
+}
+#privacy-login-host :is(.auth-step-next, .auth-eye):hover:not(:disabled) {
+  background: #2e2e33 !important;
+  color: var(--ink) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+#privacy-login-host .auth-submit {
+  background: #ededed !important;
+  color: #141415 !important;
+  border: 1px solid #ededed !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+#privacy-login-host .auth-submit:hover:not(:disabled) {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+}
+#privacy-login-host .auth-provider-button {
+  background: var(--portal-raised) !important;
+  color: var(--ink) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+#privacy-login-host .auth-provider-button:hover:not(:disabled) {
+  background: #2c2c30 !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+#privacy-login-host .auth-provider-heading::before,
+#privacy-login-host .auth-provider-heading::after {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+#privacy-login-host .auth-error { color: #fca5a5 !important; }
 #privacy-login-host :is(.auth-card-head p, .auth-footnote, .auth-footnote a, .auth-bottom-disclaimer) {
   color: var(--ink-secondary);
 }
@@ -211,35 +360,25 @@ body.privacy-portal:not([data-privacy-view="policy"]) {
 
 @media (max-width: 760px) {
   .privacy-portal:not([data-privacy-view="policy"]) #privacy-portal-shell { grid-template-columns: minmax(0, 1fr); }
-  .privacy-sidebar { position: static; min-height: 0; padding: 16px; border: 0; border-bottom: 1px solid var(--portal-edge); }
-  .privacy-topbar-actions { display: grid; gap: 10px; margin-top: 12px; }
+  .privacy-sidebar { position: static; height: auto; min-height: 0; padding: 16px; border: 0; border-bottom: 1px solid var(--portal-edge); overflow: visible; }
+  .privacy-topbar-actions { display: grid; gap: 10px; margin-top: 12px; flex: none; }
   .privacy-nav-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .privacy-nav-heading { flex: 0 0 100%; padding: 0 4px; margin-bottom: 2px; }
-  .privacy-topbar-btn { padding: 8px 10px; }
+  .privacy-topbar-btn { padding: 7px 10px; }
+  .privacy-sidebar-foot { margin-top: 12px; padding-top: 10px; }
+  #btn-nav-logout { width: auto; }
   .privacy-portal .privacy-view:not(#view-policy) { padding: 24px 16px 40px; }
 }
 
 #privacy-login-host .auth-field input:-webkit-autofill {
-  -webkit-text-fill-color: var(--ink);
-  box-shadow: 0 0 0 1000px var(--portal-raised) inset !important;
+  -webkit-text-fill-color: var(--ink) !important;
+  box-shadow: 0 0 0 1000px #141415 inset !important;
 }
 
-.privacy-sidebar { display: flex; flex-direction: column; }
-#btn-nav-logout {
-  margin-top: auto;
-  align-self: stretch;
-  border-top-color: var(--portal-edge);
-}
 .privacy-portal .subpage-meta-grid { width: fit-content; max-width: 100%; padding: 12px 16px; }
 .privacy-portal #del-form { max-width: 440px; }
 .privacy-portal #del-form input[type="text"] { max-width: 230px; box-shadow: none; }
-.privacy-portal #btn-confirm-delete {
-  align-self: flex-start;
-  background: #37292b;
-  color: #f2bfc2;
-  border-color: #654044;
-}
-.privacy-portal #btn-confirm-delete:hover:not(:disabled) { background: #4a3033; }
+.privacy-portal #btn-confirm-delete { align-self: flex-start; }
 #privacy-message {
   width: min(calc(100% - 32px), 390px);
   box-sizing: border-box;
@@ -301,12 +440,31 @@ body.privacy-portal:not([data-privacy-view="policy"]) {
 
 .history-record + .history-record { border-top: 1px solid var(--portal-edge); }
 .history-record summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 16px 20px;
   cursor: pointer;
   overflow-wrap: anywhere;
+  transition: background-color 140ms ease;
 }
-.history-record summary > span + span { margin-inline-start: 10px; }
-.history-record summary:focus-visible { outline: 2px solid #a6c8ff; outline-offset: -4px; }
+.history-record summary > span + span { margin-inline-start: 0; }
+.history-record summary::after {
+  content: "";
+  margin-inline-start: auto;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border: solid var(--ink-secondary);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg) translateY(-1px);
+  transition: transform 160ms ease, border-color 140ms ease;
+}
+.history-record[open] > summary::after {
+  transform: rotate(225deg) translateY(-1px);
+  border-color: var(--ink);
+}
+.history-record summary:focus-visible { outline: 2px solid rgba(166, 200, 255, 0.72); outline-offset: -4px; }
 .history-record-content { padding: 0 20px 20px; }
 .portal-fields {
   display: grid;
@@ -343,15 +501,15 @@ body.privacy-portal:not([data-privacy-view="policy"]) {
   align-items: stretch;
   gap: 10px;
 }
-#del-form .delete-code-row { --code-control-height: 48px; }
+#del-form .delete-code-row { --code-control-height: 44px; }
 .privacy-portal #del-form .delete-code-row :is(input[type="text"], #btn-send-code) {
   box-sizing: border-box;
   height: var(--code-control-height);
   min-height: var(--code-control-height);
   margin: 0;
 }
-.privacy-portal #del-form .delete-code-row input[type="text"] { width: 100%; max-width: none; }
-.privacy-portal #del-form .subpage-checkbox { margin: 0; padding: 12px; background: var(--portal-raised); border-radius: 8px; }
+.privacy-portal #del-form .delete-code-row input[type="text"] { width: 100%; max-width: none; padding-inline: 12px; }
+.privacy-portal #del-form .subpage-checkbox { margin: 0; padding: 12px 14px; background: var(--portal-raised); border: 1px solid var(--portal-edge); border-radius: 9px; align-items: center; }
 @media (max-width: 440px) {
   .delete-code-row { grid-template-columns: minmax(0, 1fr); }
   .privacy-portal #btn-confirm-delete { align-self: stretch; }
@@ -380,12 +538,29 @@ body.privacy-portal {
 .privacy-portal #view-policy .terms-nav-btn {
   background: var(--portal-card) !important;
   border: 1px solid var(--portal-edge) !important;
+  border-radius: 10px !important;
   box-shadow: none !important;
-  backdrop-filter: none;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+  color: var(--ink-secondary) !important;
 }
-.privacy-portal #view-policy .terms-nav-btn:is(:hover, .is-active) {
+.privacy-portal #view-policy .terms-nav-btn:hover {
   background: var(--portal-raised) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: var(--ink) !important;
 }
+.privacy-portal #view-policy .terms-nav-btn.is-active {
+  background: var(--portal-raised) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  color: var(--ink) !important;
+}
+.privacy-portal #view-policy .terms-nav-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.privacy-portal #view-policy .terms-toc { border-top-color: var(--portal-edge); }
 .privacy-portal #view-policy .terms-toc a.is-active { color: var(--ink) !important; }
 .privacy-portal #view-policy .terms-doc-header { border-color: var(--portal-edge); }
 .privacy-portal #view-policy .terms-callout {
@@ -844,4 +1019,185 @@ body.privacy-portal {
 @media (max-width: 520px) {
   .portal-recovery-grid { grid-template-columns: minmax(0, 1fr); }
   .portal-code-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ==========================================================================
+   彻底隔绝主站浅色 styles.css / subpages.css / public-terms.css 的高光白闪与对齐冲突
+   ========================================================================== */
+body.privacy-portal :is(button, a.button, summary, .privacy-topbar-btn, .privacy-seg-btn, .subpage-btn-black, .subpage-btn-outline, .terms-nav-btn, .gp-lang-switch, .gp-lang-item) {
+  --hover-light: transparent !important;
+  background-image: none !important;
+}
+body.privacy-portal :is(#privacy-portal-shell, #privacy-login-host, #portal-totp-dialog, #portal-passkey-dialog, #privacy-message, #privacy-confirm-dialog, #gp-login-totp-panel) :is(input:not([type="radio"], [type="checkbox"]), textarea, select) {
+  background-color: var(--portal-raised) !important;
+  background-image: none !important;
+  color: var(--ink) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
+  caret-color: var(--ink);
+  margin-top: 0 !important;
+}
+body.privacy-portal #privacy-login-host :is(input:not([type="radio"], [type="checkbox"]), textarea, select) {
+  background-color: #141415 !important;
+}
+body.privacy-portal :is(#privacy-portal-shell, #privacy-login-host, #portal-totp-dialog, #portal-passkey-dialog, #privacy-message, #privacy-confirm-dialog, #gp-login-totp-panel) :is(input:not([type="radio"], [type="checkbox"]), textarea, select)::placeholder {
+  color: #7e7e86 !important;
+}
+body.privacy-portal :is(#privacy-portal-shell, #privacy-login-host, #portal-totp-dialog, #portal-passkey-dialog, #privacy-message, #privacy-confirm-dialog, #gp-login-totp-panel) :is(input:not([type="radio"], [type="checkbox"]), textarea, select):hover:not(:disabled, :focus, [readonly]) {
+  background-color: #28282c !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow: none !important;
+}
+body.privacy-portal #privacy-login-host :is(input:not([type="radio"], [type="checkbox"]), textarea, select):hover:not(:disabled, :focus, [readonly]) {
+  background-color: #1c1c1f !important;
+}
+body.privacy-portal :is(#privacy-portal-shell, #privacy-login-host, #portal-totp-dialog, #portal-passkey-dialog, #privacy-message, #privacy-confirm-dialog, #gp-login-totp-panel) :is(input:not([type="radio"], [type="checkbox"]), textarea, select):focus {
+  background-color: #26262a !important;
+  border-color: rgba(255, 255, 255, 0.34) !important;
+  box-shadow: 0 0 0 3px rgba(166, 200, 255, 0.16) !important;
+  outline: none !important;
+}
+body.privacy-portal :is(input:not([type="radio"], [type="checkbox"]), textarea, select):-webkit-autofill {
+  -webkit-text-fill-color: var(--ink) !important;
+  box-shadow: 0 0 0 1000px #232325 inset !important;
+}
+body.privacy-portal :focus-visible {
+  outline: 2px solid rgba(166, 200, 255, 0.68) !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
+}
+body.privacy-portal :is(input:not([type="radio"], [type="checkbox"]), textarea, select):focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(166, 200, 255, 0.2) !important;
+}
+
+/* 隐私门户深色复选框（消除浅色浏览器原生白底复选框违和感） */
+body.privacy-portal .subpage-checkbox {
+  align-items: center;
+  gap: 10px;
+}
+body.privacy-portal .subpage-checkbox input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: #141415;
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+body.privacy-portal .subpage-checkbox input[type="checkbox"]:hover {
+  border-color: rgba(255, 255, 255, 0.48);
+}
+body.privacy-portal .subpage-checkbox input[type="checkbox"]:checked {
+  background: #ededed;
+  border-color: #ededed;
+}
+body.privacy-portal .subpage-checkbox input[type="checkbox"]:checked::after {
+  content: "";
+  width: 4px;
+  height: 8px;
+  border: solid #141415;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-0.5px, -1px);
+}
+
+/* 弹窗统一深色 Graphite 质感与内部控件对齐 */
+body.privacy-portal dialog::before,
+body.privacy-portal dialog::after {
+  content: none !important;
+  display: none !important;
+}
+body.privacy-portal :is(#privacy-message, #privacy-confirm-dialog, #portal-totp-dialog, #portal-passkey-dialog) {
+  background: #19191b !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.56) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.privacy-portal :is(#privacy-message, #privacy-confirm-dialog, #portal-totp-dialog, #portal-passkey-dialog)::backdrop {
+  background: rgba(0, 0, 0, 0.64) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.portal-secret-box .subpage-btn-outline {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 11px;
+  font-size: 0.8rem;
+}
+.portal-sec-dialog-body > .subpage-btn-outline {
+  justify-self: start;
+}
+.portal-code-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 10px;
+  align-items: center;
+}
+.portal-code-row button {
+  padding-inline: 14px !important;
+  font-size: 0.85rem;
+}
+
+/* 账号日志空状态 / 加载态与公开政策深色表格细化 */
+#account-log-status:not(:empty) {
+  margin: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--portal-edge);
+  border-radius: 12px;
+  background: var(--portal-card);
+  color: var(--ink-secondary);
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.privacy-portal .privacy-public-enter {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.privacy-portal .privacy-public-enter:hover {
+  background: #2f2f34;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+.privacy-portal #view-policy .terms-table-wrap > .terms-table tr > :is(th, td) + :is(th, td) {
+  border-inline-start-color: var(--portal-edge);
+}
+@container legal-table (max-width: 590px) {
+  .privacy-portal #view-policy .terms-table-wrap > .terms-table tbody tr + tr {
+    border-top-color: var(--portal-edge);
+  }
+  .privacy-portal #view-policy .terms-table-wrap > .terms-table tbody td:first-child {
+    background: var(--portal-raised);
+    color: var(--ink);
+  }
+  .privacy-portal #view-policy .terms-table-wrap > .terms-table tbody td:not(:first-child)::before {
+    color: var(--ink-secondary);
+  }
+}
+
+/* 登录动态验证弹窗深色适配 */
+.privacy-portal #gp-login-totp-panel .gp-reset-choice-tabs .button.is-active {
+  background: #ededed !important;
+  color: #141415 !important;
+  border-color: #ededed !important;
+}
+.privacy-portal #gp-login-totp-panel .gp-recovery-code-item {
+  background: var(--portal-raised);
+  border-color: var(--portal-edge);
+  color: var(--ink);
+}
+.privacy-portal #gp-login-totp-panel .gp-totp-secret-box code {
+  color: var(--ink);
+}
+.privacy-portal #gp-login-totp-panel .gp-totp-qr {
+  border-color: var(--portal-edge);
 }
