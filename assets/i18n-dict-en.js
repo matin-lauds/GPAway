@@ -716,7 +716,7 @@
     '关闭验证码已发送至您的注册邮箱。': 'Disable code sent to your registered email.',
     '验证码已发送至您的注册邮箱。': 'Verification code sent to your registered email.',
     '当前浏览器或设备不支持通行密钥。': 'This browser or device does not support passkeys.',
-    '当前浏览器不支持通行密钥。': 'This browser does not support passkeys.',
+    '当前浏览器不支持通行密钥。': 'This browser or device does not support passkeys.',
     '已取消设置通行密钥。': 'Passkey setup canceled.',
     '验证方式已重置，请保存以下新的恢复码。': 'Verification reset. Download your new recovery codes below.',
     '无法生成二维码。': 'Unable to generate the QR code.',
