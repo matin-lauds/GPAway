@@ -1,18 +1,18 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="dark">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-yiKd3L0Ut6MzIdxHaKjhCjYqT02gZi/I553gsYHxZRM='; script-src-attr 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='"><script defer src="/assets/action-feedback.js?v=ebe286d2e20c"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-gy85q574JN136iLgu9QImvNxq4NvS44qKq4krHXCwvc='; script-src-attr 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='"><script defer src="/assets/action-feedback.js?v=928d04a6aa08"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <script src="/assets/desktop-scale.js?v=7034d7521018"></script>
+  <script src="/assets/desktop-scale.js?v=acd5bdecb985"></script>
   <meta name="robots" content="noindex, nofollow">
   <title>管理员后台 · GPAway</title>
   <link rel="preload" href="/assets/fonts/tinos-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/tinos-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" type="image/png" href="/favicon.png?v=20261204-brand">
-  <link rel="stylesheet" href="/assets/styles.css?v=eda2e6f768df">
-  <link rel="stylesheet" href="/assets/compliance-overrides.css?v=d8994a29c533">
-  <link rel="stylesheet" href="/assets/subpages.css?v=ba21524ab478">
-  <script src="/assets/auth-sketch.js?v=64a2e84f24cf" defer></script>
+  <link rel="stylesheet" href="/assets/styles.css?v=e8574978ed09">
+  <link rel="stylesheet" href="/assets/compliance-overrides.css?v=001642a3a7b6">
+  <link rel="stylesheet" href="/assets/subpages.css?v=1600e4f8ef34">
+  <script src="/assets/auth-sketch.js?v=a7e0f6f26af9" defer></script>
   <style>
     /* =========================================================================
        GPAway 管理员后台（全链路深色 Graphite 主题：启动加载 / 登录 / 工作台）
@@ -49,7 +49,20 @@
       background: #141415;
     }
     .admin-boot[hidden] { display: none !important; }
-    .admin-boot img { height: 32px; width: auto; filter: brightness(0) invert(1); opacity: 0.94; }
+    .admin-boot img { height: 32px; width: auto; filter: brightness(0) invert(1); mix-blend-mode: normal !important; opacity: 0.94; }
+
+    /* 隔绝登录阶段 styles.css 浅色白光遮罩与聚焦白晕 */
+    #admin-auth-section :is(button, a.button, summary) {
+      --hover-light: transparent !important;
+      background-image: none !important;
+    }
+    #admin-auth-section .ai-preset-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
 
     /* 全深色管理员登录页（所有元素严格居中，无玻璃发亮高光，保留原橙色手绘动效） */
     .admin-auth-page {
@@ -73,6 +86,7 @@
     .admin-auth-page .auth-topbar-logo,
     .admin-auth-page .mobile-auth-logo {
       filter: brightness(0) invert(1);
+      mix-blend-mode: normal !important;
       opacity: 0.94;
     }
     .admin-auth-page .auth-stage {
@@ -202,9 +216,15 @@
       transition: background-color 9999s ease-in-out 0s;
     }
     .admin-auth-page .auth-field input::placeholder { color: #6E6E75 !important; }
+    .admin-auth-page .auth-field input:hover:not(:disabled, :focus, [readonly]) {
+      border-color: rgba(255, 255, 255, 0.24) !important;
+      background: #1B1B1E !important;
+      box-shadow: none !important;
+    }
     .admin-auth-page .auth-field input:focus {
       border-color: rgba(255, 255, 255, 0.34) !important;
       background: #232325 !important;
+      box-shadow: 0 0 0 3px rgba(166, 200, 255, 0.16) !important;
       outline: none !important;
     }
     .admin-auth-page .ad-totp-input {
@@ -366,7 +386,7 @@
     #admin-dashboard-section .ad-brand { display: flex; align-items: center; padding: 4px 10px; text-decoration: none; }
     #admin-dashboard-section .ad-brand img { height: 22px; width: auto; display: block; filter: brightness(0) invert(1); opacity: 0.94; }
 
-    #admin-dashboard-section .ad-nav-group { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    #admin-dashboard-section .ad-nav-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
     #admin-dashboard-section .ad-nav-btn {
       appearance: none; width: 100%; height: 36px; padding: 0 10px;
       border: 1px solid transparent !important; border-radius: 8px !important;
@@ -706,7 +726,11 @@
       #admin-dashboard-section .ad-sidebar-foot { display: none; }
       #admin-dashboard-section .ad-brand { padding: 0; }
       .ad-mobile-logout { display: inline-flex !important; }
-      #admin-dashboard-section .ad-nav-group { flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 6px; }
+      #admin-dashboard-section .ad-nav-group {
+        flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 6px; padding-right: 24px;
+        -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+        mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+      }
       #admin-dashboard-section .ad-nav-group::-webkit-scrollbar { display: none; }
       #admin-dashboard-section .ad-nav-btn { width: auto; flex: none; padding: 0 12px; }
       #admin-dashboard-section .ad-main { padding: 20px 16px 56px; }
@@ -717,16 +741,16 @@
       #admin-dashboard-section .ad-record { padding: 14px 16px !important; }
     }
   </style>
-  <link rel="stylesheet" href="/assets/admin-legal.css?v=a8640e3b9339">
-  <script defer src="/assets/admin-legal.js?v=1ec79db7d3bd"></script>
-  <script defer src="/assets/admin-authenticators.js?v=6faf741693a5"></script>
-  <script defer src="/assets/admin-dashboard.js?v=58fd358b8d4f"></script>
-  <script defer src="/assets/admin-passkeys.js?v=eade481d3085"></script>
-  <script defer src="/assets/admin-ai-models.js?v=9af4b3434715"></script>
-  <script defer src="/assets/admin-ai.js?v=0c42976052cb"></script>
-  <script defer src="/assets/admin-ai-db.js?v=088303f892ce"></script>
-  <script defer src="/assets/admin-members.js?v=5ea52473fb14"></script>
-  <script defer src="/assets/admin-security.js?v=51b87cfc2419"></script>
+  <link rel="stylesheet" href="/assets/admin-legal.css?v=86a96493b6f1">
+  <script defer src="/assets/admin-legal.js?v=338ad364791c"></script>
+  <script defer src="/assets/admin-authenticators.js?v=59c33e568c80"></script>
+  <script defer src="/assets/admin-dashboard.js?v=4281a39af056"></script>
+  <script defer src="/assets/admin-passkeys.js?v=81c080538571"></script>
+  <script defer src="/assets/admin-ai-models.js?v=cab8961e8957"></script>
+  <script defer src="/assets/admin-ai.js?v=9421dbaecc58"></script>
+  <script defer src="/assets/admin-ai-db.js?v=80cc12c200ca"></script>
+  <script defer src="/assets/admin-members.js?v=5aa6cec8fc1c"></script>
+  <script defer src="/assets/admin-security.js?v=85a1e91e4ee6"></script>
   <style id="gp-admin-security-style">
     #admin-auth-section.is-minimal-auth .auth-card {
       padding: 36px 28px !important;
@@ -858,8 +882,8 @@
       -webkit-backdrop-filter: none !important;
     }
 
-    /* 统一深色按钮与状态元件（同时覆盖工作台和弹窗） */
-    :is(#admin-dashboard-section, dialog.ad-modal) .ad-btn {
+    /* 统一深色按钮与状态元件（同时覆盖登录、工作台和弹窗） */
+    :is(#admin-dashboard-section, #admin-auth-section, dialog.ad-modal) .ad-btn {
       appearance: none; -webkit-appearance: none;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       height: 34px; padding: 0 14px; box-sizing: border-box;
@@ -872,21 +896,47 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
     }
-    :is(#admin-dashboard-section, dialog.ad-modal) .ad-btn:hover:not(:disabled) {
+    :is(#admin-dashboard-section, #admin-auth-section, dialog.ad-modal) .ad-btn:hover:not(:disabled) {
       background: #2D2D32 !important;
       border-color: rgba(255, 255, 255, 0.26) !important;
     }
-    :is(#admin-dashboard-section, dialog.ad-modal) .ad-btn:disabled {
+    :is(#admin-dashboard-section, #admin-auth-section, dialog.ad-modal) .ad-btn:disabled {
       opacity: 0.45; cursor: not-allowed;
     }
-    :is(#admin-dashboard-section, dialog.ad-modal) .ad-btn-primary {
+    :is(#admin-dashboard-section, #admin-auth-section, dialog.ad-modal) .ad-btn-primary {
       background: #EDEDED !important;
       border-color: #EDEDED !important;
       color: #141415 !important;
     }
-    :is(#admin-dashboard-section, dialog.ad-modal) .ad-btn-primary:hover:not(:disabled) {
+    :is(#admin-dashboard-section, #admin-auth-section, dialog.ad-modal) .ad-btn-primary:hover:not(:disabled) {
       background: #FFFFFF !important;
       border-color: #FFFFFF !important;
+      color: #141415 !important;
+    }
+    :is(#admin-dashboard-section, #admin-auth-section, dialog.ad-modal) .ad-btn-sm {
+      height: 28px; padding: 0 11px; font-size: 12.5px;
+    }
+    /* 深色统一聚焦反馈与白色主按钮加载指示器对比度 */
+    :is(#admin-dashboard-section, #admin-auth-section, dialog.ad-modal) :is(button, a, summary):focus-visible {
+      outline: 2px solid rgba(166, 200, 255, 0.62) !important;
+      outline-offset: 2px !important;
+      box-shadow: none !important;
+    }
+    :is(#admin-dashboard-section, dialog.ad-modal) :is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus-visible {
+      outline: none !important;
+      border-color: rgba(255, 255, 255, 0.36) !important;
+      box-shadow: 0 0 0 3px rgba(166, 200, 255, 0.16) !important;
+    }
+    :is(#admin-dashboard-section, dialog.ad-modal) input[type="number"] {
+      appearance: textfield;
+      -moz-appearance: textfield;
+    }
+    :is(#admin-dashboard-section, dialog.ad-modal) input[type="number"]::-webkit-inner-spin-button,
+    :is(#admin-dashboard-section, dialog.ad-modal) input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    :is(.ad-btn-primary, .ad-modal-btn-primary, .auth-submit)[data-gp-pending]::after {
       color: #141415 !important;
     }
     :is(#admin-dashboard-section, dialog.ad-modal) .ad-btn-danger {
@@ -919,10 +969,10 @@
     :is(#admin-dashboard-section, dialog.ad-modal) .ad-dot-amber { background: #F59E0B; }
     :is(#admin-dashboard-section, dialog.ad-modal) .ad-dot-red { background: #E5484D; }
 
-    /* 全站统一固定尺寸状态 / 套餐小框 */
+    /* 全站统一最小尺寸自适应状态 / 套餐小框（短文本整齐对齐，长文本绝不溢出） */
     :is(#admin-dashboard-section, dialog.ad-modal) .ad-pill-box {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      width: 76px; height: 26px; padding: 0 8px; box-sizing: border-box;
+      min-width: 76px; width: auto; height: 26px; padding: 0 10px; box-sizing: border-box;
       border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.12);
       background: rgba(255, 255, 255, 0.04); color: #A1A1A6;
       font-size: 12px; font-weight: 600; line-height: 1;
@@ -1133,7 +1183,15 @@
     }
     #admin-dashboard-section [data-dash-panel] {
       position: relative;
-      min-height: calc(100dvh - 120px);
+    }
+    #admin-dashboard-section [data-dash-panel].is-panel-loading {
+      min-height: 320px;
+    }
+    #admin-dashboard-section .ad-pager {
+      margin-top: 16px;
+      margin-bottom: 0;
+      justify-content: flex-end;
+      gap: 8px;
     }
     #admin-dashboard-section .ad-panel-loader {
       position: absolute;
@@ -1181,7 +1239,7 @@
       margin-bottom: 24px;
     }
 
-    /* Lauds / 会员管理 / 通行密钥 / 动态验证器 共享布局 */
+    /* Matins / 会员管理 / 通行密钥 / 动态验证器 共享布局 */
     #admin-dashboard-section #panel-ai .ai-status-line,
     #admin-dashboard-section #panel-members .ai-status-line,
     #admin-dashboard-section #panel-passkeys .ai-status-line,
@@ -1196,8 +1254,18 @@
       display: none;
     }
     #admin-dashboard-section #panel-ai .ai-toolbar-right,
-    #admin-dashboard-section #panel-members .ai-toolbar-right {
-      display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+    #admin-dashboard-section #panel-members .ai-toolbar-right,
+    #admin-dashboard-section #panel-ai-db .ai-toolbar-right {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    #admin-dashboard-section #panel-ai-db .ai-toolbar-right :is(.ad-select, .ad-search, .ad-btn-sm) {
+      height: 36px !important;
+      margin: 0 !important;
+      box-sizing: border-box;
+    }
+    #admin-dashboard-section #panel-ai-db .ai-toolbar-right .ad-btn-sm {
+      padding: 0 12px;
+      font-size: 13px;
     }
     #admin-dashboard-section #panel-ai #ai-reload-btn,
     #admin-dashboard-section #panel-members #members-reload-btn {
@@ -1221,8 +1289,29 @@
     }
 
     /* 动态验证器展开行操作按钮对齐 */
+    #admin-dashboard-section #panel-authenticators .authenticator-record:hover {
+      background: transparent;
+    }
     #admin-dashboard-section #panel-authenticators .ad-list-row {
       list-style: none;
+      transition: background-color 140ms ease;
+    }
+    #admin-dashboard-section #panel-authenticators .ad-list-row:hover {
+      background: var(--ad-raised) !important;
+    }
+    #admin-dashboard-section #panel-authenticators .ad-list-row .ad-row-right::after {
+      content: "";
+      width: 6px;
+      height: 6px;
+      margin-left: 4px;
+      border: solid var(--ad-ink-3);
+      border-width: 0 1.5px 1.5px 0;
+      transform: rotate(45deg) translateY(-1px);
+      transition: transform 160ms ease, border-color 140ms ease;
+    }
+    #admin-dashboard-section #panel-authenticators .authenticator-record[open] > .ad-list-row .ad-row-right::after {
+      transform: rotate(225deg) translateY(-1px);
+      border-color: var(--ad-ink);
     }
     #admin-dashboard-section #panel-authenticators .ad-list-row::-webkit-details-marker {
       display: none;
@@ -1352,9 +1441,9 @@
     #ai-quota-dialog .ai-input,
     #member-plan-dialog .ai-input {
       color-scheme: dark;
-      width: 100%; height: 38px; padding: 0 12px; margin-top: 0 !important; box-sizing: border-box;
+      width: 100%; height: 36px; padding: 0 12px; margin-top: 0 !important; box-sizing: border-box;
       background: #141415 !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; border-radius: 8px !important;
-      color: #EDEDED !important; font-size: 14px; outline: none;
+      color: #EDEDED !important; font-size: 13.5px; outline: none;
       font-variant-numeric: tabular-nums;
       transition: border-color 140ms ease;
     }
@@ -1375,9 +1464,9 @@
     }
     #ai-quota-dialog .ai-preset-btn,
     #member-plan-dialog .ai-preset-btn {
-      appearance: none; width: 100%; height: 34px; padding: 0 6px; box-sizing: border-box;
+      appearance: none; width: 100%; height: 36px; padding: 0 6px; box-sizing: border-box;
       display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
-      background: #232325; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 7px;
+      background: #232325; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
       color: #D4D4D8; font-size: 12.5px; cursor: pointer;
       transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
     }
@@ -1688,12 +1777,14 @@
         grid-template-columns: 1fr;
       }
       #admin-dashboard-section #panel-ai .ai-toolbar-right,
-      #admin-dashboard-section #panel-members .ai-toolbar-right {
+      #admin-dashboard-section #panel-members .ai-toolbar-right,
+      #admin-dashboard-section #panel-ai-db .ai-toolbar-right {
         width: 100%;
       }
       #admin-dashboard-section #panel-ai #ai-search-input,
-      #admin-dashboard-section #panel-members #members-search-input {
-        flex: 1; min-width: 0; width: auto !important;
+      #admin-dashboard-section #panel-members #members-search-input,
+      #admin-dashboard-section #panel-ai-db #kb-search {
+        flex: 1 1 160px; min-width: 0; width: auto !important;
       }
       #admin-dashboard-section #panel-ai .ad-list-item,
       #admin-dashboard-section #panel-members .ad-list-item {
@@ -1734,7 +1825,7 @@
   <link rel="preconnect" href="https://gstatic.loli.net" crossorigin>
   <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap"></noscript>
-<link rel="stylesheet" href="/assets/action-feedback.css?v=a8ac1b913774">
+<link rel="stylesheet" href="/assets/action-feedback.css?v=e3ffae3974c4">
 <style>#admin-dashboard-section #inbox-detail-view .ad-detail-head { margin-bottom: 12px; align-items: center; }
 #admin-dashboard-section #inbox-detail-view .ad-detail-head-left { flex-direction: row; align-items: center; flex-wrap: wrap; }
 #inbox-detail-badge { font-size: 13px; color: var(--ad-ink-2); }
@@ -1768,9 +1859,9 @@
 }
 #admin-dashboard-section #inbox-detail-card .ad-record { margin-top: 10px; padding: 12px; border-radius: 8px; background: var(--ad-raised); }
 #admin-dashboard-section #inbox-detail-view .ad-section-title { margin: 16px 0 8px; }
-#admin-dashboard-section #inbox-reply-form .ad-reply-subject-row { padding: 6px 12px; gap: 12px; align-items: baseline; }
+#admin-dashboard-section #inbox-reply-form .ad-reply-subject-row { padding: 6px 12px; gap: 12px; align-items: center; }
 #admin-dashboard-section #inbox-reply-form .ad-reply-subject-row :is(span,input) {
-  font: 400 14px/24px 'Microsoft YaHei', sans-serif !important; appearance: none; box-sizing: border-box; font-size: 14px !important; line-height: 24px !important;
+  appearance: none; box-sizing: border-box; font-size: 14px !important; line-height: 24px !important;
   min-height: 0 !important; height: 24px !important; min-width: 0; padding: 0 !important; margin: 0 !important;
 }
 #inbox-reply-form :is(.ad-template-fixed,.ad-template-brand) { display: none; }
@@ -1853,6 +1944,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       height: 34px;
       min-width: 0;
       padding: 0 10px;
+      line-height: normal;
       border-radius: 8px;
       border: 1px solid rgba(255, 255, 255, 0.14);
       background: #141415;
@@ -2162,11 +2254,11 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         </button>
         <button type="button" class="ad-nav-btn" data-dash-tab="ai">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
-          <span>Lauds 管理</span>
+          <span>Matins 管理</span>
         </button>
         <button type="button" class="ad-nav-btn" data-dash-tab="ai-db">
           <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
-          <span>Lauds 数据库管理</span>
+          <span>Matins 数据库管理</span>
         </button>
         <div class="ad-nav-divider" role="separator"></div>
         <button type="button" class="ad-nav-btn" data-dash-tab="legal">
@@ -2385,11 +2477,11 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         <div id="members-list" class="ad-card"></div>
       </section>
 
-      <!-- 面板：Lauds 管理 -->
+      <!-- 面板：Matins 管理 -->
       <section id="panel-ai" data-dash-panel="ai" hidden>
         <div id="ai-list-view">
           <header class="ad-page-head">
-            <h1>Lauds 管理</h1>
+            <h1>Matins 管理</h1>
           </header>
           <div id="ai-models-config-root"></div>
           <form id="ai-token-limits">
@@ -3725,13 +3817,13 @@ let inboxVersion = 0;
 
       let dashboardPage=0;
       const pager=document.createElement('div');
-      pager.className='ad-toolbar';
+      pager.className='ad-toolbar ad-pager';
       pager.hidden=true;
       dashSection.querySelector('.ad-main').append(pager);
       // 更新分页状态。
       function updatePager(){
         const panel=dashSection.querySelector('[data-dash-panel]:not([hidden])');
-        pager.hidden=!pager.childElementCount || !['overview','users','appeals','exports','inbox'].includes(panel?.dataset.dashPanel) ||
+        pager.hidden=!pager.childElementCount || !['users','appeals','exports','inbox'].includes(panel?.dataset.dashPanel) ||
           (panel.id==='panel-users' && usersListView.hidden) || (panel.id==='panel-inbox' && inboxListView.hidden);
       }
       let inboxLoadSeq = 0;
@@ -3742,7 +3834,7 @@ let inboxVersion = 0;
           const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = step < 0 ? '上一页' : '下一页';
           btn.disabled = step < 0 ? !dashboardPage : !dashData.hasMore;
           // 翻页后重新加载管理面板。
-          btn.onclick = () => { dashboardPage += step; loadDashboard(false); }; btn.className = 'ad-btn ad-btn-ghost ad-btn-sm'; pager.append(btn);
+          btn.onclick = () => { dashboardPage += step; loadDashboard(false); }; btn.className = 'ad-btn ad-btn-sm'; pager.append(btn);
         }
         updatePager();
       }
