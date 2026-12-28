@@ -10,14 +10,30 @@
   padding: 9px 11px;
   color: var(--ad-ink) !important;
   background: var(--ad-bg) !important;
-  border: 1px solid var(--ad-border) !important;
+  border: 1px solid var(--ad-border-strong) !important;
   border-radius: 8px;
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+#admin-dashboard-section #panel-legal input:not([type=checkbox]) {
+  height: 38px;
+  padding: 0 12px;
+  line-height: 1.25;
+  font-size: 13.5px;
+}
+#admin-dashboard-section #panel-legal :is(input:not([type=checkbox]), select):focus,
+#admin-dashboard-section #panel-authenticators textarea:focus {
+  outline: none !important;
+  border-color: rgba(255, 255, 255, 0.34) !important;
+  background: var(--ad-raised) !important;
+  box-shadow: 0 0 0 3px rgba(166, 200, 255, 0.16) !important;
 }
 #admin-dashboard-section #legal-visual-editor {
   white-space: normal;
-  padding: 0 18px;
+  padding: 4px 18px 22px;
   max-height: min(60vh, 700px);
   overflow: auto;
+  box-sizing: border-box;
 }
 #legal-visual-editor section {
   min-height: 2.5em;
@@ -70,9 +86,24 @@
 #admin-dashboard-section #legal-visual-editor :is(h2,h3,strong,li,td,th) { color: var(--ad-ink) !important; }
 #admin-dashboard-section #panel-legal .legal-pickers { align-items: end; }
 #admin-dashboard-section #panel-legal select { height: 42px; margin: 0; box-shadow: none !important; }
-#admin-dashboard-section #legal-visual-editor { background: transparent !important; border: 0 !important; }
+#admin-dashboard-section #legal-visual-editor {
+  background: var(--ad-bg) !important;
+  border: 1px solid var(--ad-border) !important;
+  border-radius: 10px;
+}
 #admin-dashboard-section #panel-legal .ad-card-pad { padding: 20px; }
-#admin-dashboard-section #panel-legal form > div:last-child button { background: var(--ad-raised) !important; color: var(--ad-ink) !important; border: 1px solid var(--ad-border-strong) !important; padding: 9px 16px !important; border-radius: 8px !important; }
+#admin-dashboard-section #panel-legal form > div:last-child button {
+  background: #EDEDED !important;
+  color: #141415 !important;
+  border: 1px solid #EDEDED !important;
+  height: 36px;
+  padding: 0 16px !important;
+  border-radius: 8px !important;
+}
+#admin-dashboard-section #panel-legal form > div:last-child button:hover:not(:disabled) {
+  background: #FFFFFF !important;
+  border-color: #FFFFFF !important;
+}
 #authenticator-list summary { list-style: none; cursor: pointer; }
 #authenticator-list summary::-webkit-details-marker { display: none; }
 #authenticator-prev, #authenticator-next { display: none !important; }
@@ -81,10 +112,16 @@
 #panel-legal .legal-pickers select[hidden] { display: none !important; }
 #panel-legal .legal-picker { position: relative; margin-top: 6px; }
 #panel-legal .legal-picker summary {
-  cursor: pointer; list-style: none; padding: 9px 32px 9px 11px;
+  cursor: pointer; list-style: none; padding: 8px 34px 8px 12px;
   background: var(--ad-bg); color: var(--ad-ink); border-radius: 8px;
-  border: 1px solid var(--ad-border); line-height: 22px;
+  border: 1px solid var(--ad-border-strong); line-height: 22px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+#panel-legal .legal-picker summary:hover,
+#panel-legal .legal-picker[open] summary {
+  background: var(--ad-raised);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 #panel-legal summary::-webkit-details-marker { display: none; }
 
@@ -109,7 +146,7 @@
 #admin-dashboard-section #panel-legal #legal-visual-editor section { padding-inline: 12px; overflow-wrap: anywhere; }
 #admin-dashboard-section #panel-legal #legal-link-title { color: var(--ad-ink) !important; margin-bottom: 12px; }
 #admin-dashboard-section #panel-legal .legal-link-dialog input::placeholder { color: #a1a1a6 !important; opacity: 1; }
-#panel-legal .legal-link-dialog .ad-actions { margin-top: 14px; }
+#panel-legal .legal-link-dialog .ad-actions { margin-top: 16px; justify-content: flex-end; }
 #panel-legal #legal-updated { font-size: 13px; font-variant-numeric: tabular-nums; }
 
 #admin-dashboard-section [data-dash-panel] { animation: none; transition: none; }
@@ -151,16 +188,40 @@
   cursor: pointer;
 }
 #admin-dashboard-section #panel-legal .legal-notice input[type=checkbox] {
-  appearance: auto;
+  appearance: none;
+  -webkit-appearance: none;
   width: 16px;
   height: 16px;
   flex: none;
   margin: 0;
   padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: var(--ad-bg);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+#admin-dashboard-section #panel-legal .legal-notice input[type=checkbox]:hover {
+  border-color: rgba(255, 255, 255, 0.44);
+}
+#admin-dashboard-section #panel-legal .legal-notice input[type=checkbox]:checked {
+  background: #EDEDED;
+  border-color: #EDEDED;
+}
+#admin-dashboard-section #panel-legal .legal-notice input[type=checkbox]:checked::after {
+  content: "";
+  width: 4px;
+  height: 8px;
+  border: solid #141415;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-0.5px, -1px);
 }
 #panel-legal .legal-notice > div:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%,220px),1fr));
+  align-items: end;
   gap: 12px;
   margin-top: 12px;
 }

@@ -175,7 +175,7 @@ async function fetchUserCostMap(env, userId = null) {
   return map;
 }
 
-// 处理Lauds管理请求。
+// 处理Matins管理请求。
 async function handleAdminAi(request, response, env, session, action) {
   // === Dynamic Multi-Model & Provider Configuration ===
   if (request.method === 'GET' && (action === 'ai-models-list' || action === 'ai-models-refresh')) {

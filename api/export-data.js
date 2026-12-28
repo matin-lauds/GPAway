@@ -68,7 +68,7 @@ async function generateExportArchive(env, exportRow, user) {
 
   const bundle = {
     schema: 'gpaway.export.v3',
-    lauds: await require('./_lib/ai-lifecycle').archive(env,user.id),
+    matins: await require('./_lib/ai-lifecycle').archive(env,user.id),
     exportedAt: new Date().toISOString(),
     account: {
       userId: user.id,

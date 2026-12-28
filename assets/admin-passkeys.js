@@ -79,14 +79,17 @@
 
     const items = Array.isArray(row.passkeys) ? row.passkeys : [];
     const cardsHtml = items.length
-      ? items.map(pk => {
+      ? items.map((pk, idx) => {
           const transports = Array.isArray(pk.transports) && pk.transports.length ? pk.transports.join(', ') : '未上报';
+          const headLeft = items.length > 1
+            ? statusPillHtml(pk.enabled)
+            : `<span class="ad-cell-primary">通行密钥凭据 #${idx + 1}</span>`;
           return `
             <div class="pk-item-card">
               <div class="pk-item-head">
-                ${statusPillHtml(pk.enabled)}
+                ${headLeft}
                 <span class="pk-item-actions">
-                  ${pk.enabled ? `<button type="button" class="ad-btn ad-btn-sm" data-pk-op="disable" data-pk-id="${esc(pk.id)}">关闭</button>` : ''}
+                  ${pk.enabled ? `<button type="button" class="ad-btn ad-btn-sm" data-pk-op="disable" data-pk-id="${esc(pk.id)}">停用</button>` : ''}
                   <button type="button" class="ad-btn ad-btn-danger ad-btn-sm" data-pk-op="remove" data-pk-id="${esc(pk.id)}">删除</button>
                 </span>
               </div>
