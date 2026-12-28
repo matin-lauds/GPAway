@@ -193,6 +193,7 @@ html body .tabbar>button[aria-current="page"]{
 <script src="/assets/settings-notice.js?v=5382b6294955" defer></script>
 <link rel="stylesheet" href="/assets/guide.css?v=c792adb66be3"><link rel="stylesheet" href="/assets/ai-workspace.css?v=6d8a74a8e4af">  <link rel="stylesheet" href="/assets/i18n-en.css?v=c27e74fe36b7">
   <link rel="stylesheet" href="/assets/mobile-planner.css" media="(max-width: 760px)">
+  <link rel="stylesheet" href="/assets/course-feedback.css">
 
 
 </head>
@@ -897,7 +898,13 @@ html body .tabbar>button[aria-current="page"]{
     <section id="courses-page" aria-labelledby="courses-title" hidden>
       <header class="page-heading courses-heading">
         <div class="courses-head-row">
-          <h1 id="courses-title">课程</h1>
+          <div class="course-title-line">
+            <h1 id="courses-title">课程</h1>
+            <button type="button" id="course-report-open" class="course-report-link" aria-haspopup="dialog" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17a3 3 0 0 1-2-3V7a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4H10l-5 3v-4Z"/><path d="M12 7v4m0 3h.01"/></svg>
+              <span>反馈</span>
+            </button>
+          </div>
           <div class="course-search" role="search" id="us-search-wrap">
             <button type="button" class="m-search-open" aria-controls="course-search" aria-expanded="false">搜索</button>
             <div class="search-field">
@@ -1774,6 +1781,8 @@ html body .tabbar>button[aria-current="page"]{
   <script src="/assets/ge-catalog.js?v=b50ccf7b2b97" defer></script>
   <script src="/assets/major-plans.js?v=5bdb0b9b4e20" defer></script>
   <script src="/assets/minor-plans.js?v=5271f93ca7a2" defer></script>
+  <script src="/assets/course-corrections.js" defer></script>
+  <script src="/assets/course-feedback.js" defer></script>
   <script src="/assets/guide.js?v=a206ebb758e4" defer></script><script src="/assets/core-bundle.js?v=7c2549acb762" defer></script>
   <script src="/assets/liquid-glass-auth.js?v=f6f2de30e961" defer></script>
   <script src="/assets/compliance-auth-patch.js?v=02232fa0fcd3" defer></script>

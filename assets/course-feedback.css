@@ -1,0 +1,91 @@
+.course-title-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.course-report-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 5px;
+  padding: 6px 4px;
+  min-height: 36px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ink-secondary, #636773);
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.course-report-link:hover, .course-report-link:focus-visible { color: var(--ink-strong); text-decoration: underline; }
+.course-report-link[hidden] { display: none; }
+.course-report-link svg { width: 18px; height: 18px; }
+.cg-dialog .course-report-link { margin-top: 8px; padding-left: 0; }
+#course-report-dialog { max-width: 510px; background: #f8f9fb; }
+#course-report-dialog:modal::backdrop { background: rgb(29 33 43 / 28%); backdrop-filter: none; -webkit-backdrop-filter: none; }
+#course-report-dialog :is(.dialog-head, .dialog-actions) { background: #fff; }
+#course-report-dialog .dialog-head .close { width: 40px; height: 40px; }
+#course-report-dialog .dialog-actions .button { min-height: 44px; width: auto; min-width: 108px; }
+#course-report-dialog .dialog-body > * { flex: none; }
+#course-report-dialog .dialog-body { display: flex; flex-direction: column; overflow-y: auto; min-height: 0; gap: 14px; padding: 18px 24px; overscroll-behavior: contain; }
+#course-report-dialog label { display: grid; gap: 7px; font-size: 15px; font-weight: 600; }
+#course-report-dialog input, #course-report-dialog textarea {
+  display: block;
+  font: inherit;
+  font-weight: 400;
+  font-size: 16px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--separator, #c9c9cf);
+  background: #fff;
+  color: var(--ink-strong);
+  line-height: 1.5;
+  resize: vertical;
+}
+#course-report-dialog textarea { min-height: 105px; }
+#course-report-dialog p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+.cr-context, .cr-count, .cr-reward { font-size: 14px; color: var(--ink-secondary, #555964); }
+.cr-count { margin-top: -10px; align-self: flex-end; font-size: 12px; font-variant-numeric: tabular-nums; }
+.cr-reward { border-top: 1px solid var(--separator); padding-top: 12px; }
+.cr-notice { font-size: 14px; color: #923b29; flex: 1; }
+@media (max-width: 760px) {
+  .course-title-line { flex: 1; justify-content: space-between; gap: 4px; }
+  .courses-head-row:has(.course-search:not([hidden])) .course-title-line { padding-right: 91px; }
+  .course-title-line .course-report-link { min-width: 42px; min-height: 44px; padding: 4px; }
+  .courses-head-row.is-search-open .course-report-link { visibility: hidden; }
+  #course-report-dialog {
+    inset-block: var(--visual-top, 0px) var(--visual-bottom, 0px);
+    --dialog-height: min(92dvh, 700px, calc(var(--visual-height, 100dvh) - 16px));
+  }
+  #course-report-dialog :is(.dialog-head,.dialog-body,.dialog-actions) { padding-inline: 18px; }
+  #course-report-dialog .dialog-body { gap: 11px; padding-block: 14px; }
+  #course-report-dialog .dialog-actions { padding-block: 10px; }
+  #course-report-dialog .dialog-actions .button { flex: 0 0 auto; width: auto; }
+  #app-shell dialog.cg-dialog { --glass-dialog-material: #fafbfd; }
+  #app-shell .cg-dialog .cg-star { border: 0; border-radius: 50%; background: transparent; }
+  #app-shell .cg-dialog .cg-detail dt { overflow-wrap: anywhere; }
+  html:lang(en) #app-shell .cg-dialog .cg-detail dl { grid-template-columns: 6.5em minmax(0,1fr); }
+  html:lang(en) .course-title-line h1 { overflow-wrap: anywhere; }
+}
+@media (max-width: 760px) and (max-height: 630px) {
+  #course-report-dialog .dialog-head { padding-block: 9px; }
+  #course-report-dialog .dialog-body { gap: 8px; padding-block: 10px; }
+  #course-report-dialog label { gap: 4px; }
+  #course-report-dialog textarea { height: 92px; min-height: 88px; }
+  .cr-reward { padding-top: 8px; font-size: 13px; }
+  .cr-count { margin-top: -6px; }
+}
+@media (max-width: 365px) {
+  .course-title-line .course-report-link span { display: none; }
+}
+@media (max-width: 760px) {
+  html:lang(en) .course-title-line .course-report-link span { display: none; }
+  html:lang(en) .courses-head-row:has(.course-search:not([hidden])) .course-title-line { padding-right: 102px; }
+}

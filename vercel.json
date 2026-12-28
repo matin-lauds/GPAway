@@ -75,7 +75,7 @@
       "dest": "/404"
     },
     {
-      "src": "^/(?:login|recovery|overview|appeals|exports|legal|authenticators|passkeys|members|ai(?:/[^/]+)?|ai-db(?:/[^/]+)?|users(?:/[^/]+)?|inbox(?:/[^/]+)?)?/?$",
+      "src": "^/(?:login|recovery|overview|appeals|exports|legal|authenticators|passkeys|members|feedback|course-editor|ai(?:/[^/]+)?|ai-db(?:/[^/]+)?|users(?:/[^/]+)?|inbox(?:/[^/]+)?)?/?$",
       "has": [
         {
           "type": "host",

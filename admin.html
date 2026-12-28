@@ -741,6 +741,8 @@
       #admin-dashboard-section .ad-record { padding: 14px 16px !important; }
     }
   </style>
+  <link rel="stylesheet" href="/assets/admin-courses.css">
+  <script defer src="/assets/admin-courses.js"></script>
   <link rel="stylesheet" href="/assets/admin-legal.css?v=86a96493b6f1">
   <script defer src="/assets/admin-legal.js?v=338ad364791c"></script>
   <script defer src="/assets/admin-authenticators.js?v=59c33e568c80"></script>
@@ -2252,6 +2254,14 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l4.5 4L12 5l4.5 6L21 7l-1.5 11h-15L3 7z"/><path d="M5 21h14"/></svg>
           <span>会员管理中心</span>
         </button>
+        <button type="button" class="ad-nav-btn" data-dash-tab="feedback">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a3 3 0 0 1-2-3V7a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4H10l-5 3v-4Z"/><path d="M12 7v4m0 3h.01"/></svg>
+          <span>课程反馈</span>
+        </button>
+        <button type="button" class="ad-nav-btn" data-dash-tab="course-editor">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a18 18 0 0 0-10-1v15a18 18 0 0 1 10 1 18 18 0 0 1 10-1V4a18 18 0 0 0-10 1Zm0 0v15M5 9h4m-4 4h4m6-4h4m-4 4h4"/></svg>
+          <span>课程资料编辑</span>
+        </button>
         <button type="button" class="ad-nav-btn" data-dash-tab="ai">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
           <span>Matins 管理</span>
@@ -2454,6 +2464,42 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       </section>
 
       <!-- 面板：会员管理中心 -->
+      <section id="panel-feedback" data-dash-panel="feedback" class="course-admin" hidden>
+        <header class="ad-page-head">
+          <h1>课程反馈</h1>
+          <button type="button" id="cf-reload" class="ad-btn ad-btn-sm">刷新</button>
+        </header>
+        <div class="ad-toolbar">
+          <div id="cf-filter" class="ad-seg" aria-label="审核状态">
+            <button type="button" class="ad-filter-btn is-active" data-review="pending" aria-pressed="true">待审核</button>
+            <button type="button" class="ad-filter-btn" data-review="approved" aria-pressed="false">已通过</button>
+            <button type="button" class="ad-filter-btn" data-review="rejected" aria-pressed="false">未通过</button>
+          </div>
+        </div>
+        <p class="ca-hint">通过后，Pro 会员增加 1 天 Pro，其他用户增加 1 天 Plus。每个账号每个自然月最多 7 次，以北京时间为准。修改课程资料请使用单独的编辑入口。</p>
+        <p id="cf-status" class="ca-status" role="status"></p>
+        <div id="cf-items"></div>
+        <nav id="cf-pages" class="ca-page" aria-label="反馈翻页"></nav>
+      </section>
+
+      <section id="panel-course-editor" data-dash-panel="course-editor" class="course-admin" hidden>
+        <header class="ad-page-head"><h1>课程资料编辑</h1></header>
+        <p class="ca-hint">保存后更新主站的课程参考信息。课号用于显示，修改不会重写学生的注册记录、成绩或绩点规则。</p>
+        <form id="cc-search" class="ad-toolbar">
+          <select id="cc-section" aria-label="选择资料类型">
+            <option value="guide">课程导览</option><option value="plan">计划课程</option><option value="minor">辅修要求</option>
+          </select>
+          <input type="search" id="cc-query" class="ad-search" placeholder="搜索课号、名称、专业或要求" aria-label="搜索课程资料" maxlength="180">
+          <label class="ca-check"><input type="checkbox" id="cc-changed"> 仅看已修改</label>
+          <button class="ad-btn ad-btn-sm" type="submit">搜索</button>
+        </form>
+        <p id="cc-status" class="ca-status" role="status"></p>
+        <div class="cc-split">
+          <div><div id="cc-items" class="ad-card"></div><nav id="cc-pages" class="ca-page" aria-label="课程资料翻页"></nav></div>
+          <div id="cc-draft" tabindex="-1" class="ad-card"></div>
+        </div>
+      </section>
+
       <section id="panel-members" data-dash-panel="members" hidden>
         <header class="ad-page-head">
           <h1>会员管理中心</h1>
@@ -2986,6 +3032,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         if (tab === 'overview') window.GPAwayAdminDashboardLoad?.();
         if (tab === 'passkeys') window.GPAwayAdminPasskeysLoad?.();
         if (tab === 'members') window.GPAwayAdminMembersLoad?.();
+        if (tab === 'feedback' || tab === 'course-editor') window.GPAwayAdminCoursesLoad?.(tab);
         if (tab === 'ai') { window.GPAwayAdminAiLoad?.(); window.GPAwayAdminAiModelsLoad?.(); }
         if (tab === 'ai-db') window.GPAwayAdminAiDbLoad?.();
         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -3815,6 +3862,8 @@ let inboxVersion = 0;
         if (path === '/appeals' || hash === 'appeals') switchDashTab('appeals', false, true);
         else if (path === '/exports' || hash === 'exports') switchDashTab('exports', false, true);
         else if (path === '/users' || hash === 'users') switchDashTab('users', false, true);
+        else if (path === '/feedback' || hash === 'feedback') switchDashTab('feedback', false, true);
+        else if (path === '/course-editor' || hash === 'course-editor') switchDashTab('course-editor', false, true);
         else if (path === '/members' || hash === 'members') switchDashTab('members', false, true);
         else if (path === '/passkeys' || hash === 'passkeys') switchDashTab('passkeys', false, true);
         else if (path === '/inbox' || hash === 'inbox') switchDashTab('inbox', false, true);

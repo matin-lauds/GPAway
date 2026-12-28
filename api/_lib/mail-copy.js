@@ -62,6 +62,20 @@ function buildTemplates() {
   });
 
   return {
+    course_feedback_reward: mk(
+      'Course feedback approved',
+      'Thank you for helping us keep course information accurate.',
+      pRow('We approved your feedback and added 1 day of {{reward_tier}} to the account {{email}}.') +
+      pRow('This is reward {{reward_number}} of 7 for this account this calendar month, based on Beijing time.') +
+      btnRow('https://gpaway.cn/app#subscription', 'View membership'),
+      'The GPAway team will never ask for your password or verification code.',
+      '課程回饋已採納',
+      '感謝您協助核對課程資訊，會員獎勵已入帳。',
+      pRow('您的回饋已通過審核，我們已為帳號 {{email}} 增加了 1 天 {{reward_tier}} 會員時長。') +
+      pRow('這是您本月獲得的第 {{reward_number}} 次回饋獎勵。每個帳號每個自然月最多獲得 7 次，以北京時間為準。') +
+      btnRow('https://gpaway.cn/app#subscription', '查看會員權益'),
+      'GPAway 團隊不會向您索取密碼或驗證碼。您可以在設定中查看會員權益。'
+    ),
     password_changed: mk(
       'Password updated',
       'Your GPAway sign-in password has been changed.',

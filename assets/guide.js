@@ -146,6 +146,9 @@ function btn(p,label,fn){
 // 判断是否为非学分课程。
 const nonCredit=x=>x.subject==='ESL'&&/仅为校内学分/.test((x.w||x.u).credit)
 // 选择显示标题。
+function correctedRows(rows,china){
+ return window.GPAwayCorrections?.guide(rows,china,window.GPAwayReports?.patches,norm) || rows
+}
 function displayTitle(r,en){
  return en?(cleanEn(r.en)||r.cn):(loc(r.cn)||r.en)
 }
@@ -221,7 +224,7 @@ function renderCourseTile(li,x,cs,china,en){
  add(card,'strong',displayTitle(r,en))
  if(china&&international.has(x.id))add(card,'span',en?'International':loc('国际学生'),'cg-intl')
  const meta=add(card,'span','','ge-course-meta')
- add(meta,'span',x.id||(en?'Not listed':loc('未收录')),'course-code-block')
+ add(meta,'span',r.code||x.id||(en?'Not listed':loc('未收录')),'course-code-block')
  if(!nonCredit(x))add(meta,'span',r.credit?(en?r.credit+(r.credit==='1'?' credit':' credits'):loc(r.credit+' 学分')):(en?'Credits not listed':loc('学分未收录')))
  return card
 }
@@ -243,7 +246,7 @@ if(starsNav){
   body.textContent=translate('正在加载…','Loading…')
   try{
    await loadStars()
-   const rows=await load()
+   const rows=correctedRows(await load(),false)
    if(request!==generation||starsOwner!==accountKey())return
    function draw(){
     body.replaceChildren()
@@ -279,7 +282,7 @@ function openCourse(x,cs,china){
  dialog.setAttribute('aria-labelledby','cg-course-title')
  const header=add(dialog,'header','','dialog-head cg-heading')
  const label=add(header,'div')
- add(label,'span',x.id||(en?'Code Not Listed':loc('课号未收录')),'kicker')
+ add(label,'span',x[cs[0]].code||x.id||(en?'Code Not Listed':loc('课号未收录')),'kicker')
  const first=x[cs[0]]
  add(label,'h2',displayTitle(first,en)).id='cg-course-title'
  if(!en&&first.cn)add(label,'p',first.en,'muted')
@@ -298,6 +301,7 @@ function openCourse(x,cs,china){
    if(!value)return
    add(dl,'dt',title);add(dl,'dd',value)
   }
+  if((r.code||x.id)!==(first.code||x.id))line(en?'Course code':loc('课程编号'),r.code||x.id)
   if(r.cn!==first.cn||r.en!==first.en)line(en?'Course Title':loc('课程名称'),en?cleanEn(r.en):[loc(r.cn),r.en].filter(Boolean).join(' / '))
   if(china&&international.has(x.id))line(en?'Audience':loc('适用对象'),en?'International students (2022 cohort and later)':loc('国际学生（自 2022 级起）'))
   if(!nonCredit(x))line(en?'Credits':loc('学分'),r.credit?(en?r.credit:loc(r.credit)):(en?'Not listed':loc('未收录')))
@@ -310,6 +314,14 @@ function openCourse(x,cs,china){
   line(en?'Recent Terms':loc('排课学期'),r.terms?(en?r.terms:loc(r.terms)):(en?'Not listed':loc('未收录')))
  }
  if(!china&&x.id)personalCourse(header,x.id,close)
+ if(window.GPAwayReports){
+  const report=btn(body,window.GPAwayReports.feedbackLabel(),()=>window.GPAwayReports.open({
+   section:'guide',code:first.code||x.id||'',
+   context:[china?loc('中方课程'):cs.map(c=>names[c]).join(' / '),displayTitle(first,en)].join(' · ')
+  }))
+  report.className='course-report-link'
+  report.setAttribute('aria-haspopup','dialog')
+ }
  // 处理关闭事件。
  dialog.onclose=()=>dialog.remove()
  // 处理课程指南弹窗点击。
@@ -331,7 +343,7 @@ window.renderCourseGuide=async (list,china=false,query='')=>{
  root.textContent=en?'Loading course guide…':loc('正在载入课程导览…')
  let rows
  if(!china)loadStars().catch(()=>{})
- try{rows=china?chinaRows:await load()}catch{
+ try{rows=correctedRows(china?chinaRows:await load(),china)}catch{
   root.textContent=en?'Failed to load course catalog.':loc('课程资料载入失败。')
   btn(root,en?'Retry':loc('重新载入'),()=>window.renderCourseGuide(list,china,query));return
  }

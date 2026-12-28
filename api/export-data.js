@@ -55,11 +55,12 @@ async function createSignedDownloadUrl(env, item) {
 
 /** 汇总用户账号信息、学业课程状态、申诉与协议同意记录，生成 JSON 归档并上传至私有存储桶。 */
 async function generateExportArchive(env, exportRow, user) {
-  const [stateRes, consentsRes, suspensionsRes, appealsRes] = await Promise.all([
+  const [stateRes, consentsRes, suspensionsRes, appealsRes, courseFeedback] = await Promise.all([
     supabaseRest(env, `/rest/v1/gpaway_account_state?user_id=eq.${encodeURIComponent(user.id)}&limit=1`),
     supabaseRest(env, `/rest/v1/gpaway_agreement_consents?user_id=eq.${encodeURIComponent(user.id)}&order=accepted_at.desc`),
     supabaseRest(env, `/rest/v1/gpaway_account_suspensions?user_id=eq.${encodeURIComponent(user.id)}&order=suspended_at.desc`),
-    supabaseRest(env, `/rest/v1/gpaway_appeals?user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc`)
+    supabaseRest(env, `/rest/v1/gpaway_appeals?user_id=eq.${encodeURIComponent(user.id)}&order=created_at.desc`),
+    require('./_lib/course-feedback').archive(env,user.id)
   ]);
 
   if (![stateRes,consentsRes,suspensionsRes,appealsRes].every(r=>r.ok)) throw Error('Incomplete archive')
@@ -80,6 +81,7 @@ async function generateExportArchive(env, exportRow, user) {
     academicStateRevision: stateRows?.[0]?.revision || null,
     academicStateUpdatedAt: stateRows?.[0]?.updated_at || null,
     agreementConsents: consentRows,
+    courseFeedback,
     suspensions: suspensionRows.map(s => ({
       id: s.id,
       reason: s.reason,

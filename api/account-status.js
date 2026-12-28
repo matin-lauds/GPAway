@@ -118,13 +118,14 @@ async function routeAccount(request, response) {
   if (request.query?.action==='oauth-state')return require('./_lib/access-controls').oauthState(request,response)
   if (request.query?.action==='auth-attempt')return require('./_lib/access-controls').reserveAuth(request,response)
   if (request.query?.action === 'analysis') return require('./_lib/analysis').handle(request,response)
-  if (['course-notes','ai-consent','ai-models','ai-sessions','ai-attachments','ai-plan-apply','ai-risks','ai-shortcuts','ai-memory'].includes(request.query?.action)) {
+  if (['course-feedback','course-corrections','course-notes','ai-consent','ai-models','ai-sessions','ai-attachments','ai-plan-apply','ai-risks','ai-shortcuts','ai-memory'].includes(request.query?.action)) {
     const portalUser = require('./_lib/portal-user')
     if (request.query.action !== 'ai-consent' && !request.headers.authorization?.startsWith('Bearer ')) return response.status(401).json({ error: '请先登录' })
     const auth = await portalUser(request)
     if (auth.error) return response.status(auth.status).json({ error: auth.error })
     if (request.headers['x-gpaway-account'] !== auth.user.id) return response.status(409).json({ error: '请刷新页面后确认当前登录账号。' })
     const a = request.query.action
+    if (a === 'course-feedback' || a === 'course-corrections') return require('./_lib/course-feedback').handle(request,response,auth)
     if (a === 'course-notes') return require('./_lib/course-notes').handle(request,response,auth)
     if (a === 'ai-consent') return require('./_lib/ai-consent').handleConsent(request, response, auth)
     if (a === 'ai-sessions') return require('./_lib/ai-sessions').handleSessions(request, response, auth)

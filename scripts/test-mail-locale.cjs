@@ -31,8 +31,8 @@ test('background lookup is keyed to recipient without storing clear email', asyn
   assert.equal(await recipientLang(env, 'other@example.org'), 'zh');
 });
 
-test('all 39 business templates have full parity in zh-Hant and en with zero dashes or CJK leaks', () => {
-  assert.equal(Object.keys(messages).length, 39);
+test('all 40 business templates have full parity in zh-Hant and en with zero dashes or CJK leaks', () => {
+  assert.equal(Object.keys(messages).length, 40);
   for (const kind of Object.keys(messages)) {
     assert.deepEqual(localized(kind, 'zh'), {});
     for (const locale of ['zh-Hant', 'en']) {

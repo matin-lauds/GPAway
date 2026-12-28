@@ -351,8 +351,11 @@ module.exports = async function adminHandler(request, response) {
       return response.status(401).json({ error: '请先使用通行密钥和动态验证码登录。' });
     }
 
-    if (request.method==='POST' || ['user-detail','inbox-detail'].includes(action))
+    if (request.method==='POST' || ['user-detail','inbox-detail','course-feedback-list'].includes(action))
       await require('./_lib/access-controls').auditAdmin(env,session.admin_id,action,request.method==='POST'?request.body:request.query);
+
+    if (['course-feedback-list','course-feedback-review','course-feedback-mail','course-catalog','course-catalog-save','course-catalog-history'].includes(action))
+      return require('./_lib/admin-courses').handle(request,response,env,session,action);
 
     if (request.method === 'GET' && action === 'me') {
       return response.json({ ok: true, admin: { username: session.username } });

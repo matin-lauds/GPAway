@@ -2503,9 +2503,14 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       results.map(result => result.point).join('、'))
   }
 
-  // 汇总课程信息。
-  function courseSummary(course, showGrade = false, showCodeBlocks = false, note = "") {
+  // 仅覆盖参考资料的显示，保留注册 ID 和已保存的成绩。
+  function referenceIdentity(course) {
     const { name, code } = courseIdentity(course, course)
+    const title = window.GPAwayI18n?.isEn?.() && course.correction?.en || course.correction?.title
+    return { name:title ?? name, code:course.correction?.code ?? code }
+  }
+  function courseSummary(course, showGrade = false, showCodeBlocks = false, note = "") {
+    const { name, code } = referenceIdentity(course)
     const creditNote = courseCreditNote(course)
     const credits = Number.isFinite(course.credits) ? course.credits + ' 学分' : ''
     const codes = course.courseCodes || [code !== name ? code : ''].filter(Boolean)
@@ -2536,7 +2541,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   // academic-planning space layout. Desktop markup below is unchanged.
   // 生成移动端课程行。
   function mobileCourseRow(course, label, badgeClass, note) {
-    const { name, code } = courseIdentity(course, course)
+    const { name, code } = referenceIdentity(course)
     const catalog = catalogByCode.get(courseKey(code)) || []
     // 清理英文名称。
     const cleanEnglish = value => String(value || '')
@@ -2549,6 +2554,11 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     let chinese = catalog[0] || majorCourseByCode.get(courseKey(code)) || ''
     if (!english && !/[㐀-鿿]/.test(name)) english = cleanEnglish(name)
     if (!chinese && /[㐀-鿿]/.test(name)) chinese = name
+    if (course.correction?.title) {
+      if (/[㐀-鿿]/.test(name)) chinese = name
+      else english = name
+    }
+    if (course.correction?.en != null) english = cleanEnglish(course.correction.en)
     const heading = code || name
     if (english === heading || english === chinese) english = ''
     if (chinese === heading) chinese = ''
@@ -2642,10 +2652,11 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   function courseRow(course, readOnly = false, attempt = '') {
     const badge = statusClass(course.status)
     const latest = Retakes.latest(course)
-    const note = attempt ? (attempt === 'original' ? '首次修读' : '重修 · ' + registrationTermLabel(attempt)) :
+    const retakeNote = attempt ? (attempt === 'original' ? '首次修读' : '重修 · ' + registrationTermLabel(attempt)) :
       latest && !readOnly
       ? (course.retakeTerm === latest.term ? '重修' :
         (Retakes.graded(latest) ? '已重修 · ' : '已安排重修 · ') + registrationTermLabel(latest.term)) : ''
+    const note = [retakeNote,course.correction?.note].filter(Boolean).join(' · ')
     const content = courseSummary(course, true, false, note)
     const retry = !readOnly && retakeOptions(course).length
       ? '<button type="button" class="badge retake-action" data-retake="' + escape(course.id) + '">重修</button>' : ''
@@ -2739,7 +2750,9 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   function catalogTemplate(curriculum) {
     if (catalogTemplates.has(curriculum)) return catalogTemplates.get(curriculum)
     const template = document.createElement('template')
-    const courses = courseViews(data, curriculum)
+    const original = courseViews(data, curriculum)
+    const major = data.major || 'finance'
+    const courses = window.GPAwayCorrections?.plan(original,major,GPAwayMajors[major].terms,window.GPAwayReports?.patches) || original
     template.innerHTML = curriculum === 'US' ? plan.years.map((year, index) => {
       const yearly = courses.filter(course => course.year === year)
       const terms = plan.semesters.filter(term => term.year === year).map(term => {
@@ -2919,12 +2932,33 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   }
 
   // 渲染课程页面。
+  function minorReference(campus, source) {
+    return window.GPAwayCorrections?.minor(campus,source,window.GPAwayReports?.patches) || source
+  }
+  window.addEventListener('gpaway:catalog-updated', () => {
+    catalogTemplates.clear()
+    registrationTemplates.clear()
+    if (page !== 'courses') return
+    const selected = $('course-list').dataset.keanIndex
+    rememberGroups()
+    renderCourses()
+    if (selected != null && usView==='minor') {
+      $('course-list').querySelector('[data-campus="kean"][data-minor-index="'+selected+'"]')?.click()
+    }
+  })
   function renderCourses(animated = false) {
     const list = $('course-list')
     list.dataset.system = system
     $('course-search').closest('.course-search').hidden = system !== 'US'
     $('china-course-search').closest('.course-search').hidden = system !== 'China'
     const showingMinor = system === 'US' && usView === 'minor'
+    delete list.dataset.keanIndex
+    const section = system==='China' ? (chinaForecast ? null : chinaGuide ? 'guide' : 'plan')
+      : showingMinor ? 'minor' : usView==='guide' ? 'guide' : usView==='planned' ? 'plan' : null
+    const en = window.GPAwayI18n?.isEn?.()
+    const context = system==='China' ? (en ? 'Chinese curriculum' : '中方课程')
+      : section==='plan' ? GPAwayMajors[data.major || 'finance'].name : (en ? 'US curriculum' : '美方课程')
+    window.GPAwayReports?.section(section,context)
     const navigation = $('course-navigation')
     for (const button of navigation.querySelectorAll('[data-system="China"], [data-usview]')) {
       const active = system === 'China' ? button.dataset.system === system && Boolean(button.dataset.cnGuide) === chinaGuide && Boolean(button.dataset.cnForecast) === chinaForecast : button.dataset.usview === usView
@@ -3009,7 +3043,8 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   // 生成辅修目录内容。
   function minorCatalogMarkup() {
     // 构造卡片列表。
-    const cards = (plans, campus) => plans.map((plan, index) => {
+    const cards = (plans, campus) => plans.map((source, index) => {
+      const plan = minorReference(campus,source)
       const units = campus === 'kean' && plan.credits != null ? plan.credits + ' 学分' : plan.credits
       return `<button type="button" class="ge-entry cg-tile" data-campus="${campus}" data-minor-index="${index}">
         <strong>${escape(plan.name)}</strong>
@@ -3042,7 +3077,11 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     // 打开辅修详情。
     function showMinor(button, interactive) {
       const kean = button.dataset.campus === 'kean'
-      const minor = (kean ? keanMinors : minorPlans)[button.dataset.minorIndex]
+      const minor = minorReference(button.dataset.campus,(kean ? keanMinors : minorPlans)[button.dataset.minorIndex])
+      if (kean) list.dataset.keanIndex = button.dataset.minorIndex
+      const en = window.GPAwayI18n?.isEn?.()
+      const campus = kean ? (en ? 'Kean' : '美肯') : (en ? 'WKU' : '温肯')
+      window.GPAwayReports?.section('minor',campus+' · '+minor.name)
       selectedMinor = kean ? '' : minor.source
       catalog.hidden = true
       heading.hidden = false
@@ -3056,6 +3095,8 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       }
       // 返回辅修目录。
       back.onclick = () => {
+        delete list.dataset.keanIndex
+        window.GPAwayReports?.section('minor', en?'US curriculum':'美方课程')
         selectedMinor = ''
         for (const output of [$('minor-requirements'), $('kean-requirements')]) {
           output.hidden = true
@@ -3087,13 +3128,13 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       if (code && course.status) statuses.set(courseKey(code), course.status)
     }
     // 生成数据行。
-    const row = ([code, title, units, note, prerequisite]) => {
+    const row = ([code, title, units, note, prerequisite, correction]) => {
       if (!code && !units) return `<div class="minor-rule">${escape(title)}${note ? ' · ' + escape(note) : ''}</div>`
       const status = isKeanCourse(code) ? statuses.get(courseKey(code)) || 0 : null
-      const meta = [code, credits(units)].filter(Boolean).join(' · ')
+      const meta = [correction?.code ?? code, credits(units)].filter(Boolean).join(' · ')
       const detail = [prerequisite && '先修条件：' + prerequisite, note].filter(Boolean).join(' · ')
       return `<div class="course-button minor-course course-row">
-        ${mobileCourseRow({code, name:title, credits:units, system:'US'}, status == null ? '' : Core.statuses[status], statusClass(status), detail)}
+        ${mobileCourseRow({code, name:title, credits:units, system:'US', correction}, status == null ? '' : Core.statuses[status], statusClass(status), detail)}
         <div><span class="course-title">${escape(title)}</span>
           ${meta ? `<span class="course-meta">${escape(meta)}</span>` : ''}
           ${prerequisite ? `<span class="course-meta">先修条件：${escape(prerequisite)}</span>` : ''}
@@ -3160,7 +3201,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   // 渲染辅修要求。
   function renderMinorRequirements(animated = false) {
     const container = $('minor-requirements')
-    const minor = minorPlans.find(item => item.source === selectedMinor)
+    const minor = minorReference('wku',minorPlans.find(item => item.source === selectedMinor))
     container.hidden = !minor
     if (!minor) {
       container.replaceChildren()
@@ -3169,11 +3210,11 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     const majorCourses = new Map(courseViews(data, 'US').map(course => [course.id, course]))
     const satisfied=new Set()
     // 渲染辅修课程行。
-    const renderMinorCourseRows = (group, rows) => rows.length ? `<div class="registration-list">${rows.map(([code, title, credits, note]) => {
+    const renderMinorCourseRows = (group, rows) => rows.length ? `<div class="registration-list">${rows.map(([code, title, credits, note, , correction]) => {
       const major = majorCourses.get(code)
       const course = major || plan.minorCourses.get(code) || { id: code, code, system: 'US' }
       const record = getRecord(data, 'US', code)
-      const displayedCredits = course.fixedCredits ? course.credits : record.courseCredits ?? credits ?? course.credits
+      const displayedCredits = correction?.credits ?? (course.fixedCredits ? course.credits : record.courseCredits ?? credits ?? course.credits)
       const badge = statusClass(record.status)
       const outcome = Core.courseResult(record,parseRules(data.US.rules),{...course,minimum:minor.minimum})
       if (outcome.requirementMet) satisfied.add(courseKey(record.courseCode || code))
@@ -3181,8 +3222,8 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       const detail = [major && '包含在四年计划里', group.choice && record.status === 0 && '待选择',
         !course.minorElective && !Number.isFinite(displayedCredits) && '学分待核对', note].filter(Boolean).join(' · ')
       return `<div class="course-button minor-course course-row">
-        ${mobileCourseRow({...course, ...record, name:title, credits:displayedCredits}, statusText, badge, detail)}
-        <div>${courseSummary({ ...course, ...record, name: title, credits: displayedCredits })}
+        ${mobileCourseRow({...course, ...record, name:title, credits:displayedCredits, correction}, statusText, badge, detail)}
+        <div>${courseSummary({ ...course, ...record, name: title, credits: displayedCredits, correction })}
           ${major ? '<span class="course-credit-note minor-plan-note">包含在四年计划里</span>' : ''}
           ${group.choice && record.status === 0 ? '<span class="course-credit-note minor-plan-note">待选择</span>' : ''}
           ${!course.minorElective && !Number.isFinite(displayedCredits) ? '<span class="course-credit-note minor-plan-note">学分待核对</span>' : ''}

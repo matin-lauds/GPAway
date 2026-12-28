@@ -227,6 +227,18 @@ body:has(dialog:modal) #app-shell :is(main.wrap, #course-list, #course-search-re
   box-shadow: none;
   background: transparent;
 }
+#course-list .minor-overview::before, #course-list .minor-overview::after { content: none; }
+html:lang(en) #course-list .minor-credit-title {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+html:lang(en) #course-list .minor-credit-title > strong { font-size: 14px; }
+html:lang(en) #mobile-courses-nav .m-subpills .m-pill {
+  padding-inline: 10px;
+  min-width: max-content;
+  font-size: 12px;
+}
 #mobile-courses-nav { background: var(--phone-bg); border: 0; box-shadow: none; }
 #mobile-courses-nav::before, #mobile-courses-nav::after { content: none; }
 #app-shell > .mobile-dock {

@@ -343,6 +343,19 @@ function renderAdminAuthorizeCodeEmail(email, token) {
 }
 
 const DEFAULT_TEMPLATES = {
+  course_feedback_reward: {
+    display_name: '课程反馈奖励通知',
+    from_address: FROM_NO_REPLY,
+    subject: 'GPAway · 课程反馈已采纳',
+    variables: ['email', 'reward_tier', 'reward_number'],
+    html_body: wrapEmailLayout(
+      '课程反馈已采纳',
+      `<tr><td align="left" style="padding:0 0 18px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">感谢您帮助我们核对课程信息。您的反馈已通过审核，我们已为账号 {{email}} 增加了 1 天 {{reward_tier}} 会员时长。</td></tr>
+      <tr><td align="left" style="padding:0 0 22px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">这是您本月获得的第 {{reward_number}} 次反馈奖励。每个账号每个自然月最多获得 7 次，以北京时间为准。</td></tr>
+      <tr><td align="left" style="padding:0;">${renderEmailButton('https://gpaway.cn/app#subscription', '查看会员权益')}</td></tr>`,
+      { preheader: '感谢您帮助我们核对课程信息，会员奖励已到账。', securityNote: 'GPAway 团队不会向您索取密码或验证码。您可以在设置中查看会员权益。' }
+    )
+  },
   password_changed: {
     display_name: '密码修改通知',
     from_address: FROM_NO_REPLY,
