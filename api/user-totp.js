@@ -661,7 +661,12 @@ module.exports = async function userTotpHandler(request, response) {
 
   const challenge = request.method === 'GET' ? ['status','privacy-status'].includes(request.query?.action || 'status') :
     ['verify-login','verify-login-recovery','prove-auth-session'].includes(request.body?.action)
-  const authResult = await getAuthenticatedUser(request,{challenge,allowSuspended:challenge && action!=='privacy-status'});
+  const portal = require('./_lib/portal-user').isPrivacyPortalRequest(request);
+  const privacyStatus = request.method === 'GET' && action === 'privacy-status' && portal;
+  const privacyExportCode = request.method === 'POST' && action === 'send-code' && request.body?.purpose === 'export' && portal;
+  const authResult = await getAuthenticatedUser(request,{challenge,
+    allowSuspended:(challenge && action!=='privacy-status') || privacyStatus || privacyExportCode,
+    allowHostTicket:challenge && !portal && action!=='privacy-status'});
   if (authResult.error) return response.status(authResult.status).json({ error: authResult.error, code:authResult.code });
   const { user, env } = authResult;
 
@@ -669,9 +674,10 @@ module.exports = async function userTotpHandler(request, response) {
     if (request.method === 'GET' && action === 'privacy-status') {
       const required = !authResult.verified || await privacyVerificationRequired(request, authResult);
       if (required) return response.json({required:true, email:user.email});
-      const consent = await require('./_lib/portal-user').checkAgreement(authResult);
+      const consent = authResult.suspended && privacyStatus ? authResult :
+        await require('./_lib/portal-user').checkAgreement(authResult);
       if (consent.error) return response.status(consent.status).json({code:consent.code, error:consent.error});
-      return response.json({required:false, email:user.email, user:{id:user.id, email:user.email, googleLinked:Boolean(user.identities?.some(row => row.provider === 'google'))}});
+      return response.json({required:false, email:user.email, user:{id:user.id, email:user.email, suspended:authResult.suspended === true, googleLinked:Boolean(user.identities?.some(row => row.provider === 'google'))}});
     }
 
     if (request.method === 'GET' && action === 'status') {
@@ -729,6 +735,8 @@ module.exports = async function userTotpHandler(request, response) {
     }
 
     if (action === 'send-code') {
+      if (authResult.suspended && (!privacyExportCode || request.headers['x-gpaway-account'] !== user.id))
+        return response.status(403).json({error:'请在隐私门户确认当前登录账号。'});
       const purpose = String(request.body?.purpose || '');
       if (!ALLOWED_PURPOSES.has(purpose)) {
         return response.status(400).json({ error: '无效的验证码用途。' });

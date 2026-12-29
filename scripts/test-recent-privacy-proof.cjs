@@ -59,13 +59,18 @@ test('portal refuses unrelated sessions, users and non-TOTP proofs', async t => 
 test('only the verified portal session can request the original proof', async t => {
   const state = fixture(t);
   for (const identity of [auth(session), auth(user, ''), { ...auth(), bearer: 'invalid' },
-    { ...auth(), verified: false }, { ...auth(), suspended: true }]) {
+    { ...auth(), verified: false }]) {
     assert.equal(await privacyVerificationRequired(request, identity), true);
   }
   assert.equal(await privacyVerificationRequired({ headers: { host: 'admin.gpaway.cn' } }, auth()), true);
   state.enabled = false;
   assert.equal(await privacyVerificationRequired(request, auth()), false);
   assert.equal(state.reads, 0);
+  // A freshly authenticated, suspended session may use its own existing TOTP proof;
+  // the session gate has already rejected sessions issued before suspension.
+  state.enabled = true;
+  assert.equal(await privacyVerificationRequired(request, {...auth(),suspended:true}),false);
+  assert.equal(state.reads,1);
 });
 
 // 查询失败或数据畸形时禁止放行。
@@ -84,7 +89,7 @@ test('export, download and deletion still require separate email verification', 
   const portal = require.resolve('../api/_lib/portal-user');
   const keys = require.resolve('../api/_lib/keys');
   require.cache[require.resolve('../api/_lib/admin-auth')] = { loaded: true, exports: {} };
-  require.cache[portal] = { exports: async () => auth() };
+  require.cache[portal] = { exports: {privacyUser: async () => auth()} };
   require.cache[keys] = { exports: () => 'test' };
   t.mock.method(require('../api/_lib/email'), 'mailConfigured', () => true);
   const submit = require('../api/export-data');

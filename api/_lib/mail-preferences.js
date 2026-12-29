@@ -37,7 +37,7 @@ async function handle(req,res) {
 
   if (!['gpaway.cn','privacy.gpaway.cn'].includes(host) ||
       ((req.method==='POST' || origin) && origin!=='https://'+host)) return res.status(403).end()
-  const auth=await require('./portal-user')(req)
+  const auth=await require('./portal-user').privacyUser(req)
   if (auth.error) return res.status(auth.status).json({error:auth.error})
   if (auth.user.id!==req.headers['x-gpaway-account']) return res.status(409).json({error:'请确认当前登录账号。'})
   if (host==='privacy.gpaway.cn' && await require('./privacy-verification').privacyVerificationRequired(req,auth))

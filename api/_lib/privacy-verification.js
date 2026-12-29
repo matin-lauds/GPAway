@@ -31,7 +31,7 @@ function setPrivacyProof(request, response, auth) {
 
 // 仅复用已由服务端核验的同一会话最近一次真实动态口令，不签发新凭证或延长窗口。
 async function hasRecentTotp(auth) {
-  if (auth.verified !== true || auth.suspended) return false;
+  if (auth.verified !== true) return false;
   let claims;
   try { claims = JSON.parse(Buffer.from(auth.bearer.split('.')[1], 'base64url').toString('utf8')); }
   catch { return false; }

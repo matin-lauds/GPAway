@@ -1,4 +1,4 @@
-const getAuthenticatedUser=require('./_lib/portal-user');
+const getAuthenticatedUser=require('./_lib/portal-user').privacyUser;
 /**
  * 账号永久删除接口（POST /api/delete-account）
  * 采用 6 位邮箱验证码 + 主动二次确认机制，先清理存储并删除用户，再尝试撤销对应的 Google 授权，
