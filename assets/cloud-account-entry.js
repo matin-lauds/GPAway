@@ -365,8 +365,8 @@ async function flushSave() {
 /** 调用服务端 RPC 记录用户对当前版本服务条款与隐私政策的同意凭证。 */
 async function recordServerConsent() {
   const { error: rpcError } = await client.rpc('gpaway_record_agreement_consent', {
-    p_terms_version: agreementVersion,
-    p_privacy_version: privacyVersion,
+    p_terms_version: release.confirmation,
+    p_privacy_version: release.confirmation,
     p_user_agent: navigator.userAgent || ''
   });
   if (rpcError) throw rpcError;
@@ -479,10 +479,29 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
     return;
   }
 
+  // Never interrupt an already active session merely because a confirmation round started.
+  // All explicit sign-in methods (including OAuth with a validated bootstrap) carry loginMethod.
+  if (!needsAgreement && loginMethod) {
+    const renewal = await client.from('gpaway_agreement_consents').select('user_id')
+      .eq('user_id',user.id).eq('terms_version',release.confirmation).eq('privacy_version',release.confirmation).limit(1);
+    if (renewal.error) throw renewal.error;
+    needsAgreement = !renewal.data.length;
+  }
   if (needsAgreement) {
     window.__gpawaySetAuthBootLoading?.(false);
     if (!consentBeforeRegistration) window.__gpawayFinishTotpPanel?.();
-    const agreed = consentBeforeRegistration || await window.__gpawayReadCloudAgreement(user.email);
+    let pref=null;
+    if (!consentBeforeRegistration && activeSession?.access_token) {
+      // A failed read is not "never subscribed". Leave the optional switch disabled instead.
+      try {
+        const response=await fetch('/api/account-status?action=mail-preference',{
+          credentials:'same-origin', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(4500),
+          headers:{Authorization:'Bearer '+activeSession.access_token,'X-GPAway-Account':user.id}
+        });
+        if (response.ok) pref=await response.json();
+      } catch {}
+    }
+    const agreed = consentBeforeRegistration || await window.__gpawayReadCloudAgreement(user.email,pref);
     if (window.GPAwayAccountErased?.(user.id)) throw Error('当前账号已注销。');
     if (!agreed) {
       const revokeGoogle = oauthProvider === 'google' && fetch('/api/google-exchange', {
@@ -510,15 +529,15 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
   }
 
   if (needsAgreement || consentBeforeRegistration) {
-    const subscribed = window.__gpawayTakeMailChoice?.(user.email);
-    if (typeof subscribed === 'boolean' && activeSession?.access_token) {
+    const choice = window.__gpawayTakeMailChoice?.(user.email);
+    if (choice && activeSession?.access_token) {
       // Optional preferences never hold up an authenticated login.
       void fetch('/api/account-status?action=mail-preference', {
         method: 'POST', redirect: 'error', credentials: 'same-origin', keepalive: true,
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + activeSession.access_token, 'X-GPAway-Account': user.id },
-        body: JSON.stringify({subscribed}), signal: AbortSignal.timeout(10000)
+        body: JSON.stringify(choice), signal: AbortSignal.timeout(10000)
       }).then(async response => {
-        if (!response.ok || (await response.json()).subscribed !== subscribed) throw Error();
+        if (!response.ok || (await response.json()).subscribed !== choice.subscribed) throw Error();
       }).catch(() => notify('请前往隐私门户确认邮件订阅状态。'));
     }
   }

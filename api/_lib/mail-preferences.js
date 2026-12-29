@@ -37,19 +37,30 @@ async function handle(req,res) {
 
   if (!['gpaway.cn','privacy.gpaway.cn'].includes(host) ||
       ((req.method==='POST' || origin) && origin!=='https://'+host)) return res.status(403).end()
-  const auth=await require('./portal-user')(req)
+  // Read only the authenticated account's preference while the agreement dialog is open.
+  const auth=host==='gpaway.cn' && req.method==='GET'
+    ? await require('./supabase').getAuthenticatedUser(req)
+    : await require('./portal-user')(req)
   if (auth.error) return res.status(auth.status).json({error:auth.error})
   if (auth.user.id!==req.headers['x-gpaway-account']) return res.status(409).json({error:'请确认当前登录账号。'})
   if (host==='privacy.gpaway.cn' && await require('./privacy-verification').privacyVerificationRequired(req,auth))
     return res.status(403).json({code:'totp_required',error:'请先完成动态验证。'})
-  let choice=null
+  let choice=null, source=host==='privacy.gpaway.cn'?'portal':'agreement'
   if (req.method==='POST') {
-    if (typeof req.body?.subscribed!=='boolean' || Object.keys(req.body).length!==1)
-      return res.status(400).json({error:'请确认订阅选择。'})
-    choice=req.body.subscribed
+    const data=req.body, invalid=()=>res.status(400).json({error:'请确认订阅选择。'})
+    if (typeof data?.subscribed!=='boolean') return invalid()
+    if (Object.hasOwn(data,'observed')) {
+      // Applied only if the recipient's decision has not changed since the dialog opened.
+      if (host!=='gpaway.cn' || Object.keys(data).length!==2 ||
+          (data.observed!==null && (typeof data.observed!=='string' ||
+           !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/.test(data.observed)))) return invalid()
+      source='agreement-r1:'+(data.observed || 'new')
+    } else if (Object.keys(data).length!==1) return invalid()
+    choice=data.subscribed
   }
   const result=await rpc(auth.env,'preference',{p_user:auth.user.id,p_address:auth.user.email,p_choice:choice,
-    p_source:host==='privacy.gpaway.cn'?'portal':'agreement'})
+    p_source:source})
+  if (result?.stale===true) return res.status(409).json({error:'邮件偏好已更改，请重新确认。'})
   if (typeof result?.subscribed!=='boolean') return res.status(409).json({error:'请确认邮箱已经验证。'})
   return res.json(result)
 }

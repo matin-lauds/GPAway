@@ -531,6 +531,8 @@
     const agreeForm = document.getElementById('agreement-form');
     const agreeConfirmBtn = document.getElementById('agreement-confirm-btn');
     const mailSwitch = document.getElementById('agreement-mail-optin');
+    const agreementOnly = document.getElementById('agreement-only-btn');
+    let mailObservation=null, submittedMailChoice=null;
     const agreementCheckbox = document.getElementById('agreement-modal-check');
     const agreementConsentRow = document.getElementById('agreement-modal-consent-row');
 
@@ -702,6 +704,10 @@
       if (!agreeConfirmBtn) return;
       if (agreementCheckbox) agreementCheckbox.disabled = !agreementReadDone;
       agreeConfirmBtn.disabled = !agreementReadDone || (agreementCheckbox && !agreementCheckbox.checked);
+      if (agreementOnly) {
+        agreementOnly.hidden = !mailSwitch?.checked || mailSwitch.disabled;
+        agreementOnly.disabled = agreeConfirmBtn.disabled;
+      }
       agreeConfirmBtn.textContent = !agreementReadDone
         ? '请先阅读协议（剩余 ' + agreementSecondsLeft + ' 秒）'
         : agreeConfirmBtn.disabled ? '请先勾选同意框' : mailSwitch?.checked ? '同意协议并订阅邮件' : '同意协议';
@@ -773,6 +779,16 @@
       e.preventDefault();
       if (!agreementReadDone || (agreementCheckbox && !agreementCheckbox.checked)) return;
       agreementConfirmed = true;
+      submittedMailChoice = null;
+      if (mailSwitch && !mailSwitch.disabled && mailObservation) {
+        // A generic form submission/decline is not an affirmative subscription decision.
+        if (e.submitter===agreeConfirmBtn) {
+          if (!mailObservation.decided || mailSwitch.checked!==mailObservation.subscribed)
+            submittedMailChoice = {subscribed:mailSwitch.checked,observed:mailObservation.changedAt};
+        } else if (e.submitter===agreementOnly && !mailObservation.decided) {
+          submittedMailChoice = {subscribed:false,observed:null};
+        }
+      }
       if (agreeCheck) agreeCheck.checked = true;
       showError('');
       if (window.__gpawayCloseDialog) await window.__gpawayCloseDialog(agreeDialog);
@@ -2102,11 +2118,22 @@
     window.__gpawayTakeMailChoice = address => {
       const choice = pendingMailChoice;
       pendingMailChoice = null;
-      return choice && choice.address === address?.trim().toLowerCase() ? choice.subscribed : null;
+      return choice && choice.address === address?.trim().toLowerCase() ? choice.preference : null;
     };
     userInput.addEventListener('input', () => { pendingMailChoice = null; });
-    window.__gpawayReadCloudAgreement = async address => {
+    window.__gpawayReadCloudAgreement = async (address, preference) => {
       pendingMailChoice = null;
+      submittedMailChoice = null;
+      // Only the pre-registration UI can supply the explicit "new" sentinel.
+      const state=preference;
+      mailObservation = state?.decided===false && state?.subscribed===false
+        ? {decided:false,subscribed:false,changedAt:null}
+        : state?.decided===true && typeof state.subscribed==='boolean' && typeof state.changedAt==='string'
+          ? {decided:true,subscribed:state.subscribed,changedAt:state.changedAt} : null;
+      if (mailSwitch) {
+        mailSwitch.disabled = !mailObservation;
+        mailSwitch.checked = !!mailObservation && (!mailObservation.decided || mailObservation.subscribed);
+      }
       await window.GPAwayLegalReady;
       return new Promise(resolve => {
         resetAgreementState();
@@ -2114,7 +2141,7 @@
         agreeDialog.addEventListener('close', () => {
           if (agreementConfirmed) {
             try { sessionStorage.setItem('gpaway.justRegistered', '1'); } catch {}
-            if (address && mailSwitch) pendingMailChoice = {address:address.trim().toLowerCase(), subscribed:mailSwitch.checked};
+            if (address && submittedMailChoice) pendingMailChoice = {address:address.trim().toLowerCase(),preference:submittedMailChoice};
           }
           resolve(agreementConfirmed);
         }, { once: true });
@@ -2141,7 +2168,7 @@
       submitBtn.disabled = true;
       try {
         if (mode === 'register') {
-          if (!await window.__gpawayReadCloudAgreement(userInput.value.trim())) {
+          if (!await window.__gpawayReadCloudAgreement(userInput.value.trim(),{decided:false,subscribed:false})) {
             showError('未同意协议，已取消注册。');
             return;
           }
