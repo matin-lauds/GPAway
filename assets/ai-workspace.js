@@ -340,6 +340,8 @@
         noModels: 'No available models',
         resetDefault: 'Reset to default',
         effortNa: 'Reasoning effort is not adjustable for this model.',
+        effortFreeLocked: 'Free plan is locked to Fast mode.',
+        effortUnlockCta: 'Upgrade to Plus to unlock',
         send: 'Send',
         stop: 'Stop',
         // 提示视觉识别限制。
@@ -599,6 +601,8 @@
       noModels: '暂无可用模型',
       resetDefault: '恢复默认设置',
       effortNa: '当前模型不支持调节推理强度',
+      effortFreeLocked: '免费计划已锁定快速模式',
+      effortUnlockCta: '升级 Plus 解锁全部档位',
       send: '发送',
       stop: '停止生成',
       // 提示视觉识别限制。
@@ -927,7 +931,7 @@
       drafts: new Map(),
       attachments: [],
       shortcuts: Array.isArray(cached?.shortcuts) ? cached.shortcuts : [],
-      shortcutLimit: cached?.shortcutLimit === undefined ? 0 : cached.shortcutLimit,
+      shortcutLimit: cached?.shortcutLimit === undefined ? 0 : cached?.shortcutLimit,
       customizing:false, presets:[],
       editingShortcut: null,
       shortcutError: '',
@@ -989,13 +993,31 @@
       if (btn) btn.setAttribute('aria-expanded', 'false')
     }
 
+    // 清理模型浮层切换中的过渡状态。
+    let modelPopTransitionCleanup = null
+    function clearModelPopTransition(pop) {
+      if (modelPopTransitionCleanup) {
+        modelPopTransitionCleanup()
+        modelPopTransitionCleanup = null
+      }
+      if (!pop) return
+      pop.classList.remove('is-switching')
+      pop.style.height = ''
+      pop.querySelector('.gp-ai-model-main')?.classList.remove('is-enter-from-left')
+      pop.querySelector('.gp-ai-model-versions')?.classList.remove('is-enter-from-right')
+    }
+
     // 关闭模型浮层。
     function closeModelPop() {
       state.modelPopOpen = false
       state.modelView = 'slider'
       const pop = root.querySelector('.gp-ai-model-pop')
       const btn = root.querySelector('[data-model-toggle]')
-      if (pop) pop.hidden = true
+      if (pop) {
+        clearModelPopTransition(pop)
+        delete pop.dataset.placement
+        pop.hidden = true
+      }
       if (btn) btn.setAttribute('aria-expanded', 'false')
       syncModelPopView()
     }
@@ -1008,29 +1030,91 @@
       closeHistMenu()
     }
 
-    // 在输入框上下空间较大的一侧展开，避免窄屏菜单被聊天区裁剪。
-    function placeComposerMenu(menu) {
+    // 在输入框上方稳定展开（仅顶部空间极小时才向下展开），视图切换期间保持同侧不跳动。
+    function placeComposerMenu(menu, { keepSide = false } = {}) {
       if (!menu || menu.hidden) return
       const stage = menu.closest('.gp-ai-stage').getBoundingClientRect()
       const anchor = menu.parentElement.getBoundingClientRect()
-      const above = anchor.top - stage.top - 14
-      const below = stage.bottom - anchor.bottom - 14
-      const down = below > above && above < menu.scrollHeight + 2
+      const above = Math.max(0, anchor.top - stage.top - 14)
+      const below = Math.max(0, stage.bottom - anchor.bottom - 14)
+      const isModelPop = menu.classList.contains('gp-ai-model-pop')
+      let down
+      if (keepSide && menu.dataset.placement) {
+        down = menu.dataset.placement === 'down'
+      } else if (isModelPop) {
+        down = above < 168 && below > above
+      } else {
+        down = below > above && above < menu.scrollHeight + 2
+      }
+      menu.dataset.placement = down ? 'down' : 'up'
       menu.style.top = down ? 'calc(100% + 10px)' : 'auto'
       menu.style.bottom = down ? 'auto' : 'calc(100% + 10px)'
-      menu.style.maxHeight = Math.max(0, down ? below : above) + 'px'
-      menu.style.overflowY = 'auto'
+      menu.style.transformOrigin = down ? 'top right' : 'bottom right'
+      const avail = Math.max(120, Math.floor(down ? below : above))
+      menu.style.maxHeight = avail + 'px'
+      if (isModelPop) {
+        menu.style.overflowY = 'hidden'
+        const listEl = menu.querySelector('.gp-ai-model-list')
+        if (listEl) listEl.style.maxHeight = Math.min(292, Math.max(104, avail - 62)) + 'px'
+      } else {
+        menu.style.overflowY = 'auto'
+      }
     }
 
-    // 同步模型列表状态。
-    function syncModelPopView() {
+    // 同步模型列表状态，并在思考档位与模型列表切换时执行平滑高度与位移过渡。
+    function syncModelPopView({ animate = false } = {}) {
       const mainView = root.querySelector('.gp-ai-model-main')
       const listView = root.querySelector('.gp-ai-model-versions')
       if (!mainView || !listView) return
+      const pop = mainView.parentElement
       const showList = state.modelView === 'list'
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+      if (!animate || !state.modelPopOpen || !pop || pop.hidden || reducedMotion) {
+        clearModelPopTransition(pop)
+        mainView.hidden = showList
+        listView.hidden = !showList
+        if (state.modelPopOpen && pop) {
+          placeComposerMenu(pop, { keepSide: Boolean(pop.dataset.placement) })
+        }
+        return
+      }
+
+      const fromHeight = pop.getBoundingClientRect().height
+      clearModelPopTransition(pop)
       mainView.hidden = showList
       listView.hidden = !showList
-      if (state.modelPopOpen) placeComposerMenu(mainView.parentElement)
+      placeComposerMenu(pop, { keepSide: true })
+
+      const maxH = parseFloat(pop.style.maxHeight)
+      const toHeight = Number.isFinite(maxH) && maxH > 0 ? Math.min(pop.scrollHeight, maxH) : pop.scrollHeight
+
+      const entering = showList ? listView : mainView
+      const enterCls = showList ? 'is-enter-from-right' : 'is-enter-from-left'
+      entering.classList.add(enterCls)
+
+      if (fromHeight > 0 && Math.abs(toHeight - fromHeight) > 1) {
+        pop.style.height = fromHeight + 'px'
+        pop.classList.add('is-switching')
+        void pop.offsetHeight
+        pop.style.height = toHeight + 'px'
+      }
+
+      let done = false
+      const finish = () => {
+        if (done) return
+        done = true
+        pop.removeEventListener('transitionend', onEnd)
+        clearTimeout(timer)
+        pop.classList.remove('is-switching')
+        pop.style.height = ''
+        entering.classList.remove(enterCls)
+        if (modelPopTransitionCleanup === finish) modelPopTransitionCleanup = null
+      }
+      const onEnd = e => { if (e.target === pop && e.propertyName === 'height') finish() }
+      pop.addEventListener('transitionend', onEnd)
+      const timer = setTimeout(finish, 260)
+      modelPopTransitionCleanup = finish
     }
 
     // 获取当前模型。
@@ -1079,10 +1163,13 @@
       const t = tr(isEn())
       const sel = currentModel()
       const exhausted = isQuotaExhausted()
+      const effortLockedByTier = state.tier === 'free'
+      const sliderLocked = exhausted || effortLockedByTier
       const levels = Array.isArray(sel?.capabilities?.reasoning_levels) && sel.capabilities.reasoning_levels.length
         ? sel.capabilities.reasoning_levels
         : ['off']
-      if (!levels.includes(state.effort)) state.effort = levels[0]
+      if (effortLockedByTier) state.effort = levels.includes('off') ? 'off' : levels[0]
+      else if (!levels.includes(state.effort)) state.effort = levels[0]
       const effortIdx = Math.max(0, levels.indexOf(state.effort))
       const effortLabel = t.effort[state.effort] || t.effort.off
 
@@ -1092,6 +1179,8 @@
       const verLabel = root.querySelector('[data-model-versions-open] span')
       if (verLabel) verLabel.textContent = sel?.display_name || t.chooseModel
 
+      const levelHead = root.querySelector('.gp-ai-level-head')
+      if (levelHead) levelHead.classList.toggle('is-muted', sliderLocked)
       const levelStrong = root.querySelector('.gp-ai-level-head strong')
       if (levelStrong) levelStrong.textContent = effortLabel
 
@@ -1099,25 +1188,27 @@
       const slider = root.querySelector('[data-effort-slider]')
       const ticks = root.querySelector('.gp-ai-track-ticks')
       const na = root.querySelector('.gp-ai-effort-na')
+      const lockNote = root.querySelector('.gp-ai-effort-lock-note')
       if (track && slider && na) {
-        if (levels.length > 1 || exhausted) {
+        if (levels.length > 1 || sliderLocked) {
           track.hidden = false
           na.hidden = true
-          track.classList.toggle('is-locked', exhausted)
-          track.style.setProperty('--level', exhausted ? '0' : String(effortIdx))
-          track.style.setProperty('--steps', String(Math.max(1, levels.length - 1)))
-          slider.disabled = exhausted
-          slider.max = String(Math.max(0, levels.length - 1))
-          slider.value = exhausted ? '0' : String(effortIdx)
+          track.classList.toggle('is-locked', sliderLocked)
+          track.style.setProperty('--level', sliderLocked ? '0' : String(effortIdx))
+          track.style.setProperty('--steps', String(Math.max(1, (levels.length > 1 ? levels : ['off', 'low', 'high', 'max']).length - 1)))
+          slider.disabled = sliderLocked
+          slider.max = String(Math.max(0, (levels.length > 1 ? levels : ['off', 'low', 'high', 'max']).length - 1))
+          slider.value = sliderLocked ? '0' : String(effortIdx)
           slider.setAttribute('aria-valuetext', effortLabel)
           if (ticks) ticks.innerHTML = (levels.length > 1 ? levels : ['off', 'low', 'high', 'max']).map(() => '<i></i>').join('')
           const knob = track.querySelector('.gp-ai-thumb-knob')
-          if (knob) knob.innerHTML = exhausted ? ICONS.lock : ''
+          if (knob) knob.innerHTML = sliderLocked ? ICONS.lock : ''
         } else {
           track.hidden = true
           na.hidden = false
         }
       }
+      if (lockNote) lockNote.hidden = !(effortLockedByTier && !exhausted)
 
       root.querySelectorAll('[data-pick-model]').forEach(opt => {
         const active = opt.dataset.pickModel === sel?.slug
@@ -1258,7 +1349,7 @@
       if (!root.isConnected) return
       if (e.key === 'Escape') {
         if(state.customizing){state.customizing=false;state.editingShortcut=null;updateQuickPromptsInPlace()}
-        else if (state.modelPopOpen && state.modelView === 'list') { state.modelView = 'slider'; syncModelPopView() }
+        else if (state.modelPopOpen && state.modelView === 'list') { state.modelView = 'slider'; syncModelPopView({ animate: true }) }
         else if (state.openFeedbackIdx !== null) { state.openFeedbackIdx = null; syncFeedbackBoxInPlace(Number(root.querySelector('[data-feedback-box]')?.dataset.feedbackBox ?? -1)) }
         else closeAllPopovers()
       }
@@ -2419,7 +2510,7 @@
         if (!levels.includes(state.effort)) state.effort = levels[0]
         state.modelView = 'slider'
         syncComposerControlsInPlace()
-        syncModelPopView()
+        syncModelPopView({ animate: true })
       }))
     }
 
@@ -2429,6 +2520,8 @@
       const en = isEn()
       const selected = currentModel()
       const exhausted = isQuotaExhausted()
+      const effortLockedByTier = state.tier === 'free'
+      const sliderLocked = exhausted || effortLockedByTier
       const m = state.meter || {}
       const resetIso = m.monthlyPercent === 0 ? m.monthlyRestoreAt : m.dailyRestoreAt
       const resetStr = formatResetDate(resetIso, en)
@@ -2436,7 +2529,8 @@
       const supportedEfforts = Array.isArray(selected?.capabilities?.reasoning_levels) && selected.capabilities.reasoning_levels.length
         ? selected.capabilities.reasoning_levels
         : ['off']
-      if (!supportedEfforts.includes(state.effort)) state.effort = supportedEfforts[0]
+      if (effortLockedByTier) state.effort = supportedEfforts.includes('off') ? 'off' : supportedEfforts[0]
+      else if (!supportedEfforts.includes(state.effort)) state.effort = supportedEfforts[0]
       const effortIdx = Math.max(0, supportedEfforts.indexOf(state.effort))
       const canImage = ['plus', 'pro'].includes(state.tier)
       const canFile = state.tier === 'pro'
@@ -2485,7 +2579,7 @@
                     <p>${esc(resetStr ? t.quotaModelExhausted(resetStr) : t.quotaModelExhaustedPlain)}</p>
                     <button type="button" class="gp-ai-model-upgrade-btn" data-model-upgrade>${ICONS.sparkle}<span>${esc(t.upgradePlan(m.tier || state.tier))}</span></button>
                   </div>` : ''}
-                  <div class="gp-ai-level-head${exhausted ? ' is-muted' : ''}">
+                  <div class="gp-ai-level-head${sliderLocked ? ' is-muted' : ''}">
                     <strong>${esc(t.effort[state.effort] || t.effort.off)}</strong>
                     <button type="button" class="gp-ai-level-reset" data-effort-reset aria-label="${esc(t.resetDefault)}" title="${esc(t.resetDefault)}">${ICONS.reset}</button>
                   </div>
@@ -2493,12 +2587,16 @@
                     <span>${esc(selected?.display_name || t.chooseModel)}</span>
                     ${ICONS.chevRight}
                   </button>
-                  <div class="gp-ai-track${exhausted ? ' is-locked' : ''}" style="--level:${exhausted ? 0 : effortIdx};--steps:${Math.max(1, trackLevels.length - 1)}" ${supportedEfforts.length > 1 || exhausted ? '' : 'hidden'}>
+                  <div class="gp-ai-track${sliderLocked ? ' is-locked' : ''}" style="--level:${sliderLocked ? 0 : effortIdx};--steps:${Math.max(1, trackLevels.length - 1)}" ${supportedEfforts.length > 1 || sliderLocked ? '' : 'hidden'}>
                     <div class="gp-ai-track-ticks" aria-hidden="true">${trackLevels.map(() => '<i></i>').join('')}</div>
-                    <span class="gp-ai-thumb-knob" aria-hidden="true">${exhausted ? ICONS.lock : ''}</span>
-                    <input type="range" min="0" max="${Math.max(0, trackLevels.length - 1)}" step="1" value="${exhausted ? 0 : effortIdx}" ${exhausted ? 'disabled' : ''} data-effort-slider aria-valuetext="${esc(t.effort[state.effort] || t.effort.off)}">
+                    <span class="gp-ai-thumb-knob" aria-hidden="true">${sliderLocked ? ICONS.lock : ''}</span>
+                    <input type="range" min="0" max="${Math.max(0, trackLevels.length - 1)}" step="1" value="${sliderLocked ? 0 : effortIdx}" ${sliderLocked ? 'disabled' : ''} data-effort-slider aria-valuetext="${esc(t.effort[state.effort] || t.effort.off)}">
                   </div>
-                  <div class="gp-ai-effort-na" ${supportedEfforts.length > 1 || exhausted ? 'hidden' : ''}>${esc(t.effortNa)}</div>
+                  <div class="gp-ai-effort-lock-note" ${effortLockedByTier && !exhausted ? '' : 'hidden'}>
+                    <span>${esc(t.effortFreeLocked)}</span>
+                    <button type="button" class="gp-ai-effort-unlock-link" data-model-upgrade>${esc(t.effortUnlockCta)}</button>
+                  </div>
+                  <div class="gp-ai-effort-na" ${supportedEfforts.length > 1 || sliderLocked ? 'hidden' : ''}>${esc(t.effortNa)}</div>
                 </div>
                 <div class="gp-ai-model-versions" ${state.modelView === 'list' ? '' : 'hidden'}>
                   <button type="button" class="gp-ai-versions-back" data-model-versions-back>${ICONS.chevLeft}<span>${esc(t.chooseModel)}</span></button>
@@ -2989,10 +3087,10 @@
         closeQuotaPop()
         bridge.openSubscription?.()
       }))
-      root.querySelector('[data-model-upgrade]')?.addEventListener('click', () => {
+      root.querySelectorAll('[data-model-upgrade]').forEach(btn => btn.addEventListener('click', () => {
         closeModelPop()
         bridge.openSubscription?.()
-      })
+      }))
       root.querySelector('.gp-ai-hist-list')?.addEventListener('scroll', () => {
         if (state.openHistMenuId) closeHistMenu()
       })
@@ -3063,18 +3161,22 @@
         state.modelPopOpen = !state.modelPopOpen
         if (!state.modelPopOpen) state.modelView = 'slider'
         const pop = root.querySelector('.gp-ai-model-pop')
-        if (pop) pop.hidden = !state.modelPopOpen
+        if (pop) {
+          clearModelPopTransition(pop)
+          delete pop.dataset.placement
+          pop.hidden = !state.modelPopOpen
+        }
         e.currentTarget.setAttribute('aria-expanded', String(state.modelPopOpen))
         syncModelPopView()
       })
       root.querySelector('[data-model-versions-open]')?.addEventListener('click', () => {
         state.modelView = 'list'
-        syncModelPopView()
+        syncModelPopView({ animate: true })
         refreshAvailableModels()
       })
       root.querySelector('[data-model-versions-back]')?.addEventListener('click', () => {
         state.modelView = 'slider'
-        syncModelPopView()
+        syncModelPopView({ animate: true })
       })
       root.querySelector('[data-effort-reset]')?.addEventListener('click', () => {
         if (state.defaultChatSlug && state.models.some(m => m.slug === state.defaultChatSlug)) {
@@ -3092,7 +3194,7 @@
         if (!levels.includes(state.effort)) state.effort = levels[0]
         state.modelView = 'slider'
         syncComposerControlsInPlace()
-        syncModelPopView()
+        syncModelPopView({ animate: true })
       }))
       const range=root.querySelector('[data-effort-slider]')
       if(range){
@@ -3107,7 +3209,6 @@
         range.onpointerdown=e=>{
           if(range.disabled||e.button!==0)return
           e.preventDefault()
-          range.focus({preventScroll:true})
           range.setPointerCapture(e.pointerId)
           track.classList.add('dragging')
           drag(e)
@@ -3119,6 +3220,7 @@
         }
       }
       root.querySelector('[data-effort-slider]')?.addEventListener('input', e => {
+        if (state.tier === 'free') { state.effort = 'off'; syncComposerControlsInPlace(); return }
         const sel = currentModel()
         const levels = sel?.capabilities?.reasoning_levels || ['off']
         state.effort = levels[Number(e.target.value)] || 'off'
