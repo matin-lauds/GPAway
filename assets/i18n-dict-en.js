@@ -106,6 +106,7 @@
     '我愿意通过电子邮件接收 GPAway 新功能介绍、活动邀请和会员优惠，可随时在隐私门户退订。': 'I agree to receive GPAway feature updates, event invitations, and membership offers by email. I can unsubscribe anytime in the Privacy Portal.',
     '产品动态与活动通知': 'Product updates and invitations',
     '通过电子邮件接收 GPAway 新功能介绍、活动邀请及会员优惠信息。可随时在隐私门户退订。': 'Receive GPAway feature updates, event invitations, and membership offers by email. Unsubscribe anytime in the Privacy Portal.',
+    '仅同意协议': 'Agree to Terms Only',
     '同意协议并订阅邮件': 'Agree and Subscribe',
     '同意协议': 'Agree',
     '请前往隐私门户确认邮件订阅状态。': 'Check your email subscription in the Privacy Portal.',
