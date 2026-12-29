@@ -123,7 +123,8 @@ function context({question,history,summaries,academic={}}){
   if(personal){
     out.当前专业=major?.name
     if(typeof academic.term==='string'&&/^[0-9]-[春夏秋冬]季$/.test(academic.term)) out.当前学期=academic.term
-    out.学业进度=summaries.map(s=>({体系:s.system==='US'?'美方':'中方',累计绩点:s.gpa,专业最低绩点:s.minimum,已获学分:s.completed,在修学分:s.inProgress,计划尚缺学分:s.remaining,待核对:s.unmatched}))
+    const pure=require('./advisor-intent').gpaOnly(question)
+    out.学业进度=summaries.map(s=>({体系:s.system==='US'?'美方':'中方',累计绩点:s.gpa,已获学分:s.completed,在修学分:s.inProgress,...(!pure?{专业最低绩点:s.minimum,计划尚缺学分:s.remaining,待核对:s.unmatched}:{})}))
     if(out.当前学期) out.当前年级='大'+'一二三四'[Number(out.当前学期[0])]
     if(joint||/绩点|GPA|学期|成绩|进度|模拟|预设|试算|WHATIF/.test(q)) out.学期绩点=academic.terms
     if(/辅修|MINOR/.test(q)) out.辅修进度=academic.minors

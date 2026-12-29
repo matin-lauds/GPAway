@@ -36,13 +36,14 @@ function focus(q,ctx){
  }else if(/已修|在修/.test(q)&&/课|科目/.test(q)&&!/绩点|GPA|学分|规划|建议|辅修/i.test(q)){
    for(const [side,status,code] of ctx.个人课程||[])
      if(code&&match(side)&&['已修','在修'].includes(status)&&q.includes(status)) rows.push(side+status+'课程 '+code)
- }else if(!/建议|提高|换算|规则|规划|辅修|申请|风险|为什么|分析原因/.test(q)){
+ }else if(!/建议|提高|换算|规则|规划|辅修|申请|风险|为什么|分析原因/.test(q)&&!(require('./advisor-intent').gpaOnly(q)&&/分析|解读|解讀|改善|提升|analy[sz]e/i.test(q))){
    const sim=/试算|模拟|预设|what[ -]?if/i.test(q)
    const gpa=/绩点|GPA/i.test(q)||sim
    for(const s of ctx.学业进度||[]){
      if(!match(s.体系)) continue
      if(gpa&&(!sim||ctx.预设场景?.some(x=>x.体系===s.体系))){
-       if(!/学期/.test(q)||/累计|实际/.test(q)) rows.push(s.体系+'累计 GPA '+show(s.累计绩点))
+       if(/最低|毕业|及格|通过/.test(q)&&s.专业最低绩点!=null)rows.push(s.体系+'专业最低 GPA '+show(s.专业最低绩点))
+       if(!/仅.*最低|只.*最低/.test(q)&&(!/学期/.test(q)||/累计|实际/.test(q))) rows.push(s.体系+'累计 GPA '+show(s.累计绩点))
        if(s.体系==='美方'&&/学期/.test(q)){
          for(const [t,g] of Object.entries(ctx.学期绩点||{}))
            if(!/本学期|当前学期|这学期/.test(q)||t===ctx.当前学期) rows.push('美方大'+'一二三四'[Number(t[0])]+t.slice(2)+' GPA '+show(g))

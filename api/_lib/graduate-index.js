@@ -1,6 +1,7 @@
 'use strict'
 const {brotliDecompressSync} = require('node:zlib')
 const {supabaseRest} = require('./supabase')
+const {comparison}=require('./advisor-intent')
 
 // The first, small directory is scoped to the published version. Do not mix pages across releases.
 async function readPages(env, parts, bundle = null) {
@@ -45,7 +46,8 @@ const names = {
   '苏黎世联邦理工大学':['ETH Zurich','ETH','苏黎世联邦理工学院'], '洛桑联邦理工学院':['EPFL']
 }
 const terms = [
-  ['data science', /数据科学|\b(?:ds|data science)\b/i],
+  ['data science', /数据科学|資料科學|\b(?:ds|data science)\b/i],
+  ['data analytics', /数据分析|資料分析|數據分析|\bdata analytics\b/i],
   ['computer science', /计算机科学|计算机(?!视觉)|電腦科學|电脑科学|\b(?:cs|computer science|mscs|computing)\b/i],
   ['artificial intelligence', /人工智能|人工智慧|\b(?:ai|artificial intelligence)\b/i],
   ['machine learning', /机器学习|\bmachine learning\b/i],
@@ -102,6 +104,19 @@ function schoolMatches(query, records) {
     !q.replace(y.term,'').includes(x.term))).sort((a,b)=>a.position-b.position || b.term.length-a.term.length).slice(0,4)
 }
 
+function explicitProgram(q,row){
+  const name=clean(row[0]),degree=clean(row[1])
+  if(name.length>=10&&wordMatch(q,name))return 3
+  // Official short titles/acronyms such as MSc(FTDA), not generic 'Master'.
+  const acronym=String(row[1]||'').match(/\(([A-Z]{2,12})\)/)?.[1] || (/^[A-Z][A-Za-z]{4,15}$/.test(row[1]||'')&&!/master|doctor|bachelor/i.test(row[1])?row[1]:null)
+  if(acronym && wordMatch(q,clean(acronym)))return 3
+  const bare=name.replace(/^(?:(?:msc|ms|ma|master(?:s)?|phd|science|of|in) )+/,'').replace(/ (?:(?:full|part) time|msc|ms|ma|phd|mphil)$/,'')
+  // A distinctive multi-word subject can identify an exact program even when
+  // the degree prefix is omitted; one generic topic is not an exact match.
+  if(bare.split(' ').filter(w=>!['and','of','in','the','for'].includes(w)).length>=3 && wordMatch(q,bare))return 2
+  if(degree&&degree.length>6&&degree!==name&&wordMatch(q,degree)&&wordMatch(q,bare))return 2
+  return 0
+}
 const level = q => /\b(?:ph ?d|doctor(?:al|ate)?)\b|博士/.test(q) ? 'doctor' :
   /\b(?:master\w*|msc|ma|ms|mba|llm|mfin)\b|硕|研究生/.test(q) ? 'master' : ''
 const generic = /^(?:the|and|of|for|in|at|to|a|i|am|my|is|what|how|when|are|can|do|does|this|programme?s?|ms|ma|msc|master\w*|phd|degree|application|admissions?|apply|entry|fees?|tuition|requirements?|prerequisites?|deadline|gre|gmat|gpa|ielts|toefl|202\d|fall|spring|full|time|university|school|college|department|an|with|from|as|international)$/
@@ -169,7 +184,7 @@ function unpack(page,index,wku,school,fees,q) {
 }
 
 // One directory, selected schools' program lists and only the best matching detail pages.
-async function graduateSearch(env,{query, institution='', program='', limit=3, requiredBundle=null}={}) {
+async function graduateSearch(env,{query, institution='', program='', limit=3, requiredBundle=null,schoolOnly=false,userQuery=query}={}) {
   const empty={programs:[],schools:[],topics:[]}
   if(!env?.serviceKey)return empty
   const directory=(await readPages(env,['schools'],requiredBundle)).get('schools')
@@ -178,8 +193,10 @@ async function graduateSearch(env,{query, institution='', program='', limit=3, r
   const focused=trim(program,160)
   // Do not mistake a WKU course prefix such as MATH 3415 for the target degree.
   const q=clean((focused || trim(query,1200)).replace(/\b[A-Z]{2,6}[* -]?\d{4}(?:\*\w+)?\b/gi,' '))
+  const userQ=clean(trim(userQuery,1200).replace(/\b[A-Z]{2,6}[* -]?\d{4}(?:\*\w+)?\b/gi,' '))
   const topics=topicsFor(q)
-  let matches=schoolMatches(institution||query,records)
+  let matches=schoolMatches(userQuery,records)
+  if(!matches.length)matches=schoolMatches(institution||query,records)
   if (!matches.length && institution) matches=schoolMatches(query,records)
   const region=regions.find(([pattern])=>pattern.test(clean(query)))?.[1]
   if(!matches.length && region && topics.length && !institution && !/大学|大學|university/i.test(query)) {
@@ -187,7 +204,8 @@ async function graduateSearch(env,{query, institution='', program='', limit=3, r
   }
   if(!matches.length) return {...empty,topics}
   const schools=matches.map(({school:s})=>({id:s[0],name:s[2],en:s[3],rank:s[1],country:s[4],count:s[7],domains:s[8]}))
-  const named=matches.reduce((s,m)=>s.replace(m.term,' '),q)
+  if(schoolOnly)return {...empty,schools,topics}
+  const named=matches.reduce((s,m)=>m.term?s.replace(m.term,' '):s,q)
   const words=[...new Set((named.match(/[a-z]{3,}/g)||[]).filter(t=>!generic.test(t)))].slice(0,12)
   const wanted=level(q)
   const summaries=await readPages(env,matches.map(m=>'s-'+m.school[0]),bundle)
@@ -196,12 +214,15 @@ async function graduateSearch(env,{query, institution='', program='', limit=3, r
     const block=summaries.get('s-'+school[0])
     if(!block)continue
     const [list,fees]=block.value
-    const rows=list.map(row=>({school,row,fees,score:scoreProgram(q,row,topics,words,wanted)}))
-      .filter(m=>m.score>0).sort((a,b)=>b.score-a.score)
+    const multi=comparison(userQuery)
+    const rows=list.map(row=>({school,row,fees,exact:explicitProgram(userQ,row)?10+explicitProgram(userQ,row):explicitProgram(q,row),score:scoreProgram(q,row,topics,words,wanted)}))
+      .filter(m=>m.score>0||m.exact).sort((a,b)=>b.exact-a.exact||b.score-a.score)
     if(!rows.length)continue
-    const best=rows[0].score
-    const minScore=best*(/推荐|对比|哪些|比较|list|compare/.test(q)?0.55:0.84)
-    ranked.push(...rows.filter(m=>m.score>=Math.max(1,minScore)).slice(0,matches.length>1?1:4))
+    const best=rows[0]
+    const minScore=best.score*(multi?0.55:0.84)
+    const selected=best.exact&&!multi?rows.filter(m=>m.exact===best.exact).slice(0,1):
+      rows.filter(m=>m.exact||m.score>=Math.max(1,minScore)).slice(0,matches.length>1?1:multi?3:2)
+    ranked.push(...selected)
   }
   const take=Math.max(1,Math.min(4,Number(limit)||3))
   const chosen=ranked.slice(0,take)

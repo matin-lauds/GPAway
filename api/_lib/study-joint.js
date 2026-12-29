@@ -5,7 +5,7 @@ const guide=new Map(require('../../assets/course-data.json').map(c=>[c.id,c.w]))
 const code=/^[A-Z]{2,8} \d{4}[A-Z]?$/
 // 整理固定项。
 const fixed=m=>Object.values(m.terms).flat().filter(([id,,units,group])=>code.test(id)&&units>0&&!group).map(r=>r[0])
-const unknown='站内公开数据未收录，需核对课程大纲/教务确认'
+const unknown='需核对课程大纲或向教务确认'
 // 检查约束条件。
 function check(id,passed,checkCoreqSeparately=false){
  const row=guide.get(id)
@@ -80,13 +80,14 @@ function build(ctx,q,mode){
  const effects=scenario?checked.filter(r=>r.required?.includes(scenario.code)&&!passed.has(r.id)).map(r=>check(r.id,changed)):[]
  const target=checked.filter(r=>mentioned.includes(r.id)&&!scenario)
  const seen=new Set()
- const selected=[...target,...open.slice(0,1),...locked.slice(0,1)].filter(r=>(!passed.has(r.id)||mentioned.includes(r.id))&&!seen.has(r.id)&&seen.add(r.id))
- if(!selected.length&&pending.length) selected.push(pending[0])
- const progress=ctx.学业进度.map(s=>s.体系+'已获 '+s.已获学分+' 学分，尚缺 '+s.计划尚缺学分+' 学分')
- const picks=completed.filter(c=>c.retry||mentioned.includes(c.code)||cross?.同号.includes(c.code)||selected.some(r=>r.required?.includes(c.code)))
- if(!picks.length&&completed.length) picks.push(completed[0])
+ const targeted=mentioned.length>0||mode==='开课核实'||mode==='学分认定'||!!scenario
+ const selected=[...target,...(!targeted?open.slice(0,1):[]),...(!targeted?locked.slice(0,1):[])].filter(r=>(!passed.has(r.id)||mentioned.includes(r.id))&&!seen.has(r.id)&&seen.add(r.id))
+ if(!targeted&&!selected.length&&pending.length) selected.push(pending[0])
+ const progress=!targeted&&/四年|毕业|学分|进度|长期规划/.test(q+' '+mode)?ctx.学业进度.map(s=>s.体系+'已获 '+s.已获学分+' 学分，尚缺 '+s.计划尚缺学分+' 学分'):[]
+ const picks=completed.filter(c=>(!targeted&&c.retry)||mentioned.includes(c.code)||cross?.同号.includes(c.code)||selected.some(r=>r.required?.includes(c.code)))
  const facts=[...picks.slice(0,5).map(c=>c.code+' '+c.grade+(c.retry?'（显示重修，计入 '+c.earned+' 学分）':''))]
- const personal=[facts.length?'已修记录 '+facts.join('、'):'',active.length?'在修 '+active.join('、'):'',...progress].filter(Boolean).join('。')
+ const relevantActive=targeted?active.filter(c=>mentioned.includes(c)||selected.some(r=>r.required?.includes(c))||(scenario&&scenario.code===c)):active
+ const personal=[facts.length?'已修记录 '+facts.join('、'):'',relevantActive.length?'在修 '+relevantActive.join('、'):'',...progress].filter(Boolean).join('。')
  const advice=[]
  if(/辅修/.test(q)&&!cross) advice.push('请确认具体辅修方向，才能核对主辅修重叠')
  if(cross){
@@ -101,9 +102,10 @@ function build(ctx,q,mode){
  }else if(mode==='情景推演') advice.push('无法确定模拟课程或成绩，请补充课号和假设等级')
  if(mode==='开课核实') advice.push('当期开课状态'+unknown)
  if(mode==='学分认定') advice.push('跨校认定结论'+unknown)
- if(mode==='升学选课') advice.push('目标项目的具体先修要求'+unknown)
+ // Graduate preparation is advice by default; actual target-specific evidence
+ // is handled by the program research layer, not an unconditional warning.
  advice.push(...selected.filter(r=>!effects.some(e=>e.id===r.id)).map(describe))
- if(!advice.length) advice.push('进一步的选课条件'+unknown)
+ if(!advice.length) advice.push('优先考虑与当前目标和专业方向相关的课程')
  const edges=checked.filter(r=>r.required&&!passed.has(r.id)||r.required&&mentioned.includes(r.id)).map(r=>[r.id,r.required])
  const user={专业:main.name,年级:ctx.当前年级,进度:ctx.学业进度,学期绩点:ctx.学期绩点,在修:active,
    已修字段:['课号','成绩','重修','满足要求'],已修:(ctx.重修核对||[]).map(c=>[c.code,c.grade,c.retry,c.met]),模拟:scenario}
@@ -113,6 +115,6 @@ function build(ctx,q,mode){
  const constraints=q.match(/暑期不修课|不想延毕|大[一二三四]交换|数学基础弱|实习|交换|压力|平衡|撞课|读研|研究生|升学|留学|申研|计算机|经济学|数据科学|金融|会计|数学|辅修|转专业|重修|在修|毕业|高阶|方向|选修|必修|替代|后面|硕士|跨校|暑校|退课|先修|开课/g)||[]
  return {问题:[mode,...constraints,...mentioned].join(' '),模式:mode,用户状态:user,联合分析:joint,
    ...(ctx.互联网资料?.length?{互联网资料:ctx.互联网资料.slice(0,3).map(r=>({title:r.title,text:r.text.slice(0,350)}))}:{}),
-   核对结论:[personal+'。',advice.join('。')+'。']}
+   核对结论:[personal?personal+'。':'',advice.join('。')+'。']}
 }
 module.exports={build,check,guide,unknown}

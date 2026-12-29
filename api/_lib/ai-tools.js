@@ -3,6 +3,8 @@ const { supabaseRest } = require('./supabase')
 const { loadAcademic } = require('./academic-state')
 const dashboard = require('./dashboard.cjs')
 const { researchForTurn, brief } = require('./ai-research')
+const advisor=require('./advisor-intent')
+const {practicalCourses,meaningful,officialLinks,gpaThreshold}=require('./graduate-guidance')
 const studyPublic = require('./study-public.json')
 const courseData = require('../../assets/course-data.json')
 const keanMinors = require('../../assets/kean-minors.json')
@@ -17,7 +19,7 @@ const TOOL_DEFINITIONS = [
     type: 'function',
     function: {
       name: 'get_student_academic_profile',
-      description: '查询当前登录学生的真实成绩、美方/中方 GPA、已修/在修/剩余学分、注册课程、计划课程及学业风险。',
+      description: '查询当前登录学生的真实成绩、GPA、计入绩点的课程与学分及趋势；只在用户关心学分进度或毕业时扩展相关条件。',
       parameters: { type: 'object', properties: { includeCourses: { type: 'boolean' } } }
     }
   },
@@ -89,7 +91,7 @@ const TOOL_DEFINITIONS = [
     type: 'function',
     function: {
       name: 'analyze_grad_admissions',
-      description: '检索共享知识库中的研究生项目要求，结合学生真实 GPA 和已修课程分析硬性门槛、竞争性建议、已满足/未满足/待核实条件及温肯候选先修课程匹配。',
+      description: '用户询问申研准备、目标项目申请条件或先修建议时，结合真实温肯课程与个人修读记录，给出优先选课建议及实际相关入学条件。一般学校介绍或纯 GPA 分析不调用。',
       parameters: {
         type: 'object',
         properties: {
@@ -190,7 +192,7 @@ function lookupCourseInfo(rawCode) {
     prereq: w?.pre || u?.pre || null,
     coreq: w?.co || u?.co || null,
     offeringStatus: (w?.terms?.length || w?.evidence?.length) ? 'historical_record' : 'unconfirmed',
-    offeringLabel: (w?.terms?.length || w?.evidence?.length) ? '历史排课记录（非当期已确认开课）' : '开课时间待确认',
+    offeringLabel: (w?.terms?.length || w?.evidence?.length) ? '历史开课（当期未确认）' : '当期开课待确认',
     historicalTerms: w?.terms || u?.terms || []
   }
 }
@@ -248,9 +250,10 @@ function computeGpaPoints(rows, system = 'US') {
 // 执行指定学业工具。
 async function executeTool(name, args, { auth, online = false, question = '', emitStep, research }) {
   const safeArgs = args && typeof args === 'object' ? args : {}
+  if(!advisor.allowTool(name,question))return {result:{note:'本轮仅回答用户提出的主题，请直接解答。'},card:null,sources:[]}
 
   if (name === 'get_student_academic_profile') {
-    emitStep?.({ stage: 'academic_profile', label: '正在查询个人成绩、GPA 与学分进度', status: 'running' })
+    emitStep?.({ stage: 'academic_profile', label: '正在分析个人成绩', status: 'running' })
     const snap = await loadAcademic(auth, question || '学业进度 GPA 成绩')
     const majorObj = getMajorObjByName(snap.academic?.major)
     const courses = (snap.academic?.courses || []).map(c => ({
@@ -259,20 +262,22 @@ async function executeTool(name, args, { auth, online = false, question = '', em
     }))
     const rawUs = snap.summaries.find(s => s.system === 'US') || null
     const rawCn = snap.summaries.find(s => s.system === 'China') || null
-    const usSummary = rawUs ? (({ system: _, ...rest }) => ({ track: '美方', ...rest }))(rawUs) : null
-    const cnSummary = rawCn ? (({ system: _, ...rest }) => ({ track: '中方', ...rest }))(rawCn) : null
-    emitStep?.({ stage: 'academic_profile', label: `已读取 ${courses.length} 条课程记录`, status: 'done' })
+    const pure=advisor.gpaOnly(question)
+    const summary=(raw,track,system)=>!raw?null:pure?{track,gpa:raw.gpa,gradedCredits:computeGpaPoints(snap.academic?.courses||[],system).gradedCredits}:
+      (({system:_,...rest})=>({track,...rest}))(raw)
+    const usSummary=summary(rawUs,'美方','US')
+    const cnSummary=summary(rawCn,'中方','China')
+    emitStep?.({ stage: 'academic_profile', label: '已读取个人课程', status: 'done' })
     return {
       result: {
         major: majorObj?.name || snap.academic?.major || '未设置',
         currentTerm: snap.academic?.term || '未设置',
         usSummary, cnSummary, termGpas: snap.academic?.terms || {},
-        retakeChecks: snap.academic?.retake || [],
-        courses: safeArgs.includeCourses === false ? [] : courses.slice(0, 120),
-        courseCount: courses.length
+        ...(!pure?{retakeChecks:snap.academic?.retake||[],courseCount:courses.length}:{}),
+        courses: safeArgs.includeCourses === false ? [] : (pure?courses.filter(c=>c.status==='已修'&&c.countsGpa!==false&&c.grade!=null||c.status==='在修'):courses).slice(0,120)
       },
       card: null,
-      sources: [{ type: 'internal', title: '当前账号学业记录（实时计算）' }]
+      sources: []
     }
   }
 
@@ -309,11 +314,12 @@ async function executeTool(name, args, { auth, online = false, question = '', em
   }
 
   if (name === 'calculate_gpa_scenarios') {
-    emitStep?.({ stage: 'gpa_calc', label: '正在执行确定性 GPA 计算与方案对比', status: 'running' })
+    emitStep?.({ stage: 'gpa_calc', label: '正在分析 GPA', status: 'running' })
     const system = safeArgs.system === 'China' ? 'China' : 'US'
     const snap = await loadAcademic(auth, 'GPA 成绩')
     const base = computeGpaPoints(snap.academic?.courses || [], system)
-    const targetGpa = safeArgs.targetGpa!=null && Number.isFinite(Number(safeArgs.targetGpa)) ? Number(safeArgs.targetGpa) : null
+    const explicitTarget=!advisor.gpaOnly(question)||/(?:目标|目標|达到|達到|提高|提升|target|reach)\s*[^。！？\n]{0,16}\d/i.test(question)
+    const targetGpa = explicitTarget && safeArgs.targetGpa!=null && Number.isFinite(Number(safeArgs.targetGpa)) && Number(safeArgs.targetGpa)>=0 && Number(safeArgs.targetGpa)<=4 ? Number(safeArgs.targetGpa) : null
     const plannedCredits = Number.isFinite(Number(safeArgs.plannedCredits)) && Number(safeArgs.plannedCredits) > 0
       ? Number(safeArgs.plannedCredits) : 15
 
@@ -324,7 +330,7 @@ async function executeTool(name, args, { auth, online = false, question = '', em
       const neededPts = targetGpa * (base.gradedCredits + plannedCredits) - base.qualityPoints
       requiredAvg = Math.max(0,Math.ceil(neededPts / plannedCredits * 1000 - 1e-9)/1000)
       achievable = requiredAvg <= 4.0
-      requiredLetter = requiredAvg <= 0 ? '保持及格即可' : pointToLetter(requiredAvg)
+      requiredLetter = achievable ? (requiredAvg <= 0 ? '无需额外最低绩点' : pointToLetter(requiredAvg)) : null
     }
 
     const comparisons = []
@@ -354,19 +360,20 @@ async function executeTool(name, args, { auth, online = false, question = '', em
 
     const card = {
       type: 'gpa_analysis',
-      title: `${system === 'US' ? '美方' : '中方'} GPA 分析与目标测算`,
+      title: `${system === 'US' ? '美方' : '中方'} GPA ${targetGpa!=null?'分析与目标测算':'分析'}`,
       system,
       currentGpa: base.gpa !== null ? Number(base.gpa.toFixed(2)) : null,
       gradedCredits: base.gradedCredits,
       targetGpa,
       plannedCredits,
+      plannedCreditsAssumed:!(Number.isFinite(Number(safeArgs.plannedCredits))&&Number(safeArgs.plannedCredits)>0),
       requiredAvg,
       requiredLetter,
       achievable,
       comparisons,
       verified: base.gradedCredits>0
     }
-    emitStep?.({ stage: 'gpa_calc', label: `已完成确定性 GPA 计算（当前 ${card.currentGpa ?? '暂无'}）`, status: 'done' })
+    emitStep?.({ stage: 'gpa_calc', label: 'GPA 分析完成', status: 'done' })
     return { result: card, card, sources: [{ type: 'internal', title: 'GPAway 确定性绩点计算引擎' }] }
   }
 
@@ -464,80 +471,70 @@ async function executeTool(name, args, { auth, online = false, question = '', em
       inProgress: inProgress.slice(0, 20),
       unmet: unmet.slice(0, 40),
       electiveNote: '通识选修与自由选修槽位可在「美方课程 → 注册课程」中选择具体课程，未选择仅代表尚未选修。',
-      disclaimer: '毕业审核结果基于站内培养方案与已同步课程生成，不替代校方教务处正式审核。'
+      disclaimer: '正式毕业以学校审核为准。'
     }
     emitStep?.({ stage: 'audit', label: `毕业审核完成：已满足 ${met.length} 门，待完成 ${unmet.length} 门`, status: 'done' })
     return { result: card, card, sources: [{ type: 'catalog', title: `${major?.name || '培养方案'} 结构化要求` }] }
   }
 
-if (name === 'analyze_grad_admissions') {
+  if (name === 'analyze_grad_admissions') {
     const inst=brief(safeArgs.institution,130)
     const program=brief(safeArgs.program,150)
-    const year=/^20\d{2}(?:\/\d{2,4})?$/.test(safeArgs.year) ? String(safeArgs.year) : ''
-    emitStep?.({stage:'admissions',label:'正在比对申请要求和个人课程',status:'running'})
+    const year=/^20\d{2}(?:\/\d{2,4})?$/.test(safeArgs.year)&&question.includes(String(safeArgs.year).slice(0,4))?String(safeArgs.year).slice(0,4):''
+    emitStep?.({stage:'admissions',label:'正在整理申请与准备建议',status:'running'})
     const [snap,found]=await Promise.all([
       loadAcademic(auth,'GPA 成绩 课程').catch(()=>null),
       (research||researchForTurn(auth.env,{question,online,emitStep})).find({
-        query:[inst,program,year,question||'申请要求 GPA 先修课'].filter(Boolean).join(' '),
-        institution:inst,program
+        query:[inst,program,year,question||'申请建议'].filter(Boolean).join(' '),institution:inst,program
       })
     ])
-    const studentGpa=snap?.summaries?.find(s=>s.system==='US')?.gpa??null
-    const studentCourses=new Set((snap?.academic?.courses||[]).filter(c=>c[0]==='美方' &&
-      require('./plan-rules').standing({status:c[1],grade:c[3]})==='passed').map(c=>norm(c[2])))
-    const hardRequirements=[],prereqMappings=[]
-    const seen=new Set()
-    function addCandidate(c){
-      const key=norm(c.wkuCode)+'|'+c.targetRequirement
-      if(!c.wkuCode||seen.has(key))return
-      seen.add(key)
-      prereqMappings.push({...c,taken:snap ? studentCourses.has(norm(c.wkuCode)) : null})
-    }
     const best=found.programs[0]
-    for(const row of found.programs){
-      hardRequirements.push({
-        institution:row.school,program:row.name,year:brief(row.intake,80)||'入学批次待核实',
-        gpaRaw:brief(row.academic,300)||'尚未核实具体学术要求',status:'unverified'
-      })
+    const studentGpa=snap?.summaries?.find(s=>s.system==='US')?.gpa??null
+    const courseStatus=new Map()
+    const statusOrder={passed:5,active:4,planned:3,failed:2,unknown:1,empty:0}
+    for(const c of snap?.academic?.courses||[]){
+      if(c[0]!=='美方')continue
+      const key=norm(c[2]),s=require('./plan-rules').standing({status:c[1],grade:c[3]})
+      if(!courseStatus.has(key)||statusOrder[s]>statusOrder[courseStatus.get(key)])courseStatus.set(key,s)
     }
-    if(best){
-      const candidates=best.candidates.slice().sort((a,b)=>Number(b.highlighted)-Number(a.highlighted)||
-        Number(studentCourses.has(norm(b.code)))-Number(studentCourses.has(norm(a.code))))
-      for(const r of candidates)addCandidate({
-        targetRequirement:brief(r.requirement,110),wkuCode:r.code,wkuCn:r.cn,wkuEn:r.en,
-        credits:r.credits,rationale:brief(r.reason,145),confidenceLabel:brief(r.strength,60)
-      })
-    }
-    for(const r of found.kb.structured.slice(0,6)){
-      if(r.wku_candidate_code){
-        const course=lookupCourseInfo(r.wku_candidate_code)
-        addCandidate({
-          targetRequirement:brief(r.course_code||r.major_field||r.program_name||'先修要求',130),
-          wkuCode:course?.code||r.wku_candidate_code,wkuCn:course?.cn||'',wkuEn:course?.en||'',
-          credits:course?.credit??null,rationale:brief(r.payload?.rationale,145),confidence:r.confidence??null
-        })
-      }else if(r.gpa_requirement_raw||r.gpa_4_scale!=null){
-        const score=Number(r.gpa_4_scale)
-        const threshold=r.gpa_4_scale!=null && Number.isFinite(score) && score>0 && score<=4 && r.gpa_conversion_source ? score : null
-        hardRequirements.push({
-          institution:brief(r.institution)||inst,program:brief(r.program_name)||program||'目标项目',
-          year:brief(r.applicable_year)||'年份待核实',gpaRaw:brief(r.gpa_requirement_raw,260)||'原始 GPA 门槛待核实',
-          gpa4Scale:threshold,status:threshold===null||studentGpa==null?'unverified':Number(studentGpa)>=threshold?'met':'unmet'
-        })
+    const prep=advisor.wantsCourses(question)||/准备|準備|怎么申请|如何申请|怎么规划|如何规划|how to prepare/i.test(question)
+    const academic=prep||/GPA|绩点|績點|学术|學術|门槛|門檻|资格|資格|申请条件|申請條件|入学要求|入學要求|录取要求|錄取要求|能否申请|能不能申请|可以申请|can i apply|eligib/i.test(question)
+    const comparesGpa=/GPA|绩点|績點|能否|能不能|可否|qualif|eligib/i.test(question)
+    const provided=question.match(/(?:GPA|绩点|績點)\s*(?:为|為|是|=|[:：])?\s*([0-4](?:\.\d{1,2})?)(?![\d.])/i)
+    const assumed=provided&&Number(provided[1])<=4?Number(provided[1]):null
+    const compared=comparesGpa?(assumed??studentGpa):null
+    const hardRequirements=[]
+    if(best&&academic){
+      const raw=brief(best.academic,300)
+      const prereq=brief(best.prerequisites,280)
+      const evidenceYear=year || null
+      const eq=gpaThreshold(best,evidenceYear)
+      if(meaningful(raw)&&!/^该项暂无法确认|尚未核实|未查到|待核实/.test(raw)){
+        const threshold=eq?.threshold
+        hardRequirements.push({institution:best.school,program:best.name,gpaRaw:raw,
+          ...(year?{year:brief(best.intake,80)}:{}),
+          ...(threshold!=null?{gpa4Scale:threshold,status:compared==null?null:compared>=threshold?'met':'unmet'}:{status:null})})
       }
+      if(prep&&meaningful(prereq)&&prereq!==raw&&!/^未核实|未列|待核实|见学术条件|项目页未/.test(prereq))
+        hardRequirements.push({program:best.name,gpaRaw:prereq,status:null})
+      if(/\bGRE\b/i.test(question)&&meaningful(best.gre)&&!/^未核实|项目页未核实|未列/.test(best.gre))
+        hardRequirements.push({program:best.name,gpaRaw:brief(best.gre,220),status:null})
     }
-    const title=[best?.school||inst,best?.name||program].filter(Boolean).join(' · ')
-    const card={
-      type:'grad_admissions',title:'研究生申请匹配 · '+title,institution:best?.school||inst,
-      program:best?.name||program,year:year||null,studentGpa,hardRequirements:hardRequirements.slice(0,3),
-      prereqMappings:prereqMappings.slice(0,6),
-      disclaimer:'学术要求须按申请批次核实。候选课程以首个项目为准，已修课程仍需由目标院校确认是否认可。'
-    }
-    emitStep?.({stage:'admissions',label:'已完成项目和个人条件核对',status:'done'})
-    return {
-      result:{...found.context,studentGpa,academicProfileAvailable:!!snap,prereqMappings:card.prereqMappings,hardRequirements:card.hardRequirements},
-      card:hardRequirements.length||prereqMappings.length ? card : null,sources:[]
-    }
+    const prereqMappings=prep?practicalCourses(best,{status:snap?.academic?.courses?.length?courseStatus:null,lookup:lookupCourseInfo,limit:5,sanitize:brief}):[]
+    // Only the preferred exact match feeds the card. Do not append unrelated old
+    // structured records or status placeholders from other schools/programs.
+    const card=best&&(hardRequirements.length||prereqMappings.length)?{
+      type:'grad_admissions',title:[best.school,best.name].filter(Boolean).join(' · '),
+      institution:best.school,institutionEn:best.schoolEn,program:best.name,
+      ...(year?{year}:{}),studentGpa:comparesGpa?compared:null,gpaHypothetical:assumed!==null&&(studentGpa===null||assumed!==studentGpa),
+      hardRequirements,prereqMappings,
+      ...(advisor.wantsSources(question)?{officialLinks:officialLinks(best)}:{})
+    }:null
+    emitStep?.({stage:'admissions',label:'已整理申请与准备建议',status:'done'})
+    return {result:{...found.context,
+      ...(comparesGpa&&compared!=null?{studentGpa:compared,gpaHypothetical:assumed!==null&&(studentGpa===null||assumed!==studentGpa)}:{}),
+      ...(prereqMappings.length?{prereqMappings}:{}),...(hardRequirements.length?{hardRequirements}:{})},
+      card,sources:[]}
   }
 
   if (name === 'generate_study_plan_draft') {
