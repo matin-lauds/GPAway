@@ -115,6 +115,8 @@ async function routeAccount(request, response) {
     response.setHeader('Clear-Site-Data','"cache"')
     return response.json({id})
   }
+  if (['mail-preference','mail-unsubscribe'].includes(request.query?.action))
+    return require('./_lib/mail-preferences').handle(request,response)
   if (request.query?.action==='oauth-state')return require('./_lib/access-controls').oauthState(request,response)
   if (request.query?.action==='auth-attempt')return require('./_lib/access-controls').reserveAuth(request,response)
   if (request.query?.action === 'analysis') return require('./_lib/analysis').handle(request,response)
@@ -159,6 +161,13 @@ async function routeAccount(request, response) {
   }
   const ticket = request.method === 'POST' && request.body?.ticket
   // 恢复仅供主站自身使用，不接受请求体中的凭据、跨站请求或管理员会话。
+  if (ticket === 'portal-renew') {
+    const h = request.headers;
+    if (h.host !== 'privacy.gpaway.cn' || h.origin !== 'https://privacy.gpaway.cn' || h.authorization ||
+        h['x-gpaway-session'] !== '1' || (h['sec-fetch-site'] && h['sec-fetch-site'] !== 'same-origin') ||
+        Object.keys(request.body).length !== 1) return response.status(403).json({ok:false});
+    return require('./_lib/browser-session').resume(request,response,{cookiesOnly:true});
+  }
   if (ticket === 'resume' || ticket === 'probe') {
     const h = request.headers;
     if (h.host !== 'gpaway.cn' || h.origin !== 'https://gpaway.cn' || h.authorization ||
@@ -209,7 +218,7 @@ async function routeAccount(request, response) {
   if (ticket==='password-changed') {
     const changed=Date.parse(user.updated_at)
     if (!(changed>Date.now()-120000) || !request.headers.authorization) return response.status(403).json({ok:false})
-    const limit=await require('./_lib/admin-auth').checkBruteForce(env,'password-notice:'+user.id)
+    const limit=await require('./_lib/login-attempts').checkBruteForce(env,'password-notice:'+user.id)
     if (limit.blocked) return response.status(429).json({ok:false})
     const result=await require('./_lib/email').sendAutomatedEmail(env,{
       lang, eventType:'password_changed',eventKey:'password_changed:'+user.id+':'+changed,to:user.email,variables:{email:user.email}

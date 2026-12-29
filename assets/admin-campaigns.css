@@ -1,0 +1,92 @@
+#panel-campaigns { min-width: 0; font-size: 14px; line-height: 1.55; }
+#panel-campaigns [hidden], #panel-campaigns .mc-alert:empty, #panel-campaigns .mc-pages:empty { display: none !important; }
+#panel-campaigns .mc-note { color: var(--ad-ink-2); font-size: 13px; margin: 0; font-weight: 400; }
+#panel-campaigns .ad-page-head p { margin: 5px 0 0; }
+#panel-campaigns .mc-alert { color: #f3ba72; margin: 0 0 16px; font-size: 13.5px; }
+.mc-layout {
+  display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  align-items: start; gap: clamp(22px, 3vw, 46px); border-top: 1px solid var(--ad-border); padding-top: 24px;
+}
+.mc-line, .mc-actions, .mc-pages { display: flex; align-items: center; gap: 10px; }
+.mc-line { justify-content: space-between; }
+.mc-actions { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.mc-pages { justify-content: center; font-size: 13px; margin-top: 16px; }
+.mc-layout strong, .mc-field > label { flex: none; font-weight: 600; }
+.mc-editor { display: grid; gap: 16px; min-width: 0; margin: 0; border: 0; padding: 0; }
+.mc-radio { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--ad-deep); border: 1px solid var(--ad-border); }
+.mc-radio label { cursor: pointer; position: relative; }
+.mc-radio input { opacity: 0; position: absolute; inset: 0; cursor: pointer; width: 100%; margin: 0; }
+.mc-radio span {
+  display: block; padding: 5px 12px; border-radius: 6px; font-size: 13px; font-variant-numeric: tabular-nums;
+  color: var(--ad-ink-2); text-align: center; white-space: nowrap;
+}
+.mc-radio input:checked + span { background: var(--ad-raised); color: var(--ad-ink); font-weight: 600; }
+.mc-radio input:focus-visible + span { outline: 2px solid var(--ad-ink-2); }
+#panel-campaigns #mc-rule { margin-top: 8px; }
+#mc-specific { padding-top: 10px; }
+#mc-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 104px; overflow: auto; }
+#mc-chips:not(:empty) { margin-bottom: 10px; }
+#admin-dashboard-section #mc-chips .ad-btn { height: auto; padding-block: 4px; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.mc-field label { min-width: 66px; }
+#panel-campaigns .mc-input {
+  border: 1px solid var(--ad-border-strong); display: block; min-width: 0; width: 100%; margin: 0;
+  box-sizing: border-box; border-radius: 8px; padding: 9px 12px; font: inherit;
+  line-height: 1.5; background: var(--ad-deep); color: var(--ad-ink); color-scheme: dark;
+}
+#panel-campaigns .mc-input:focus { outline: none; border-color: #8d8d94; }
+#panel-campaigns .mc-input::placeholder { color: var(--ad-ink-3); }
+#panel-campaigns .mc-body textarea { min-height: 150px; margin-top: 8px; resize: vertical; line-height: 1.7; }
+#mc-link summary { cursor: pointer; font-size: 13.5px; }
+#mc-link .mc-field { margin-top: 12px; }
+.mc-editor .mc-actions { padding-top: 16px; border-top: 1px solid var(--ad-border); }
+#mc-save, #mc-reload, #mc-chosen { margin-right: auto !important; }
+.mc-preview { min-width: 0; position: sticky; top: 24px; }
+.mc-preview .mc-line { margin-bottom: 12px; min-height: 28px; }
+.mc-envelope { padding: 14px 18px; }
+.mc-envelope b, .mc-envelope span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-envelope span { margin-top: 2px; color: var(--ad-ink-2); font-size: 13px; }
+#mc-paper { display: block; width: 100%; height: clamp(380px, 57vh, 640px); border: none; background: #fcf9f2; color-scheme: light; }
+#panel-campaigns .mc-dialog {
+  width: min(480px, calc(100vw - 28px)); padding: 24px; margin: auto; color-scheme: dark;
+  max-height: calc(100dvh - 48px); overflow: auto; overscroll-behavior: contain; box-sizing: border-box;
+  color: var(--ad-ink); background: var(--ad-card); border: 1px solid var(--ad-border-strong); border-radius: 16px;
+  box-shadow: 0 24px 80px #0007;
+}
+#panel-campaigns .mc-dialog::backdrop { background: rgba(0,0,0,.65); }
+#panel-campaigns h2 { margin: 0 0 16px; font-size: 19px; }
+#panel-campaigns .mc-dialog .mc-actions, #mc-result .mc-actions { margin-top: 20px; }
+#mc-contacts { margin: 14px 0; max-height: min(42dvh, 390px); overflow-y: auto; overscroll-behavior: contain; }
+.mc-contact, #mc-attest { display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 10px 4px; }
+.mc-contact + .mc-contact { border-top: 1px solid var(--ad-border); }
+.mc-contact span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mc-contact small { display: block; font-size: 12.5px; color: var(--ad-ink-2); }
+.mc-contact:has(input:disabled) { opacity: .62; cursor: not-allowed; }
+#panel-campaigns .mc-dialog input[type=checkbox] { width: 16px; height: 16px; margin: 0; flex: none; accent-color: #eee; }
+#mc-recap { overflow-wrap: anywhere; }
+#mc-recap ul { padding: 10px 14px; max-height: 24dvh; overflow-y: auto; list-style: none; background: var(--ad-deep); border-radius: 8px; }
+#mc-attest { font-size: 13px; padding-top: 16px; }
+#mc-report progress { width: 100%; height: 8px; accent-color: var(--ad-green); }
+#mc-report dl { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 18px 0; border-bottom: 1px solid var(--ad-border); }
+#mc-report dt { color: var(--ad-ink-2); }
+#mc-report dd { margin: 0; font-variant-numeric: tabular-nums; }
+#panel-campaigns #mc-report .mc-alert { margin-top: 8px; }
+.mc-row { display: grid; grid-template-columns: 1fr auto minmax(120px, auto); align-items: center; gap: 16px; padding: 16px 20px; }
+.mc-row > div:first-child { overflow-wrap: anywhere; }
+.mc-row + .mc-row { border-top: 1px solid var(--ad-border); }
+.mc-row > span { font-size: 13px; color: var(--ad-ink-2); }
+@media (max-width: 1060px) {
+  .mc-layout { grid-template-columns: minmax(0, 1fr); }
+  .mc-preview { position: static; }
+}
+@media (max-width: 620px) {
+  #panel-campaigns .ad-page-head { flex-wrap: wrap; gap: 12px; }
+  .mc-layout { padding-top: 16px; }
+  #panel-campaigns .mc-input { font-size: 16px; }
+  #panel-campaigns .mc-input::placeholder { font-size: 13px; }
+  .mc-editor .mc-line { flex-wrap: wrap; gap: 6px; }
+  .mc-radio span { font-size: 12.5px; padding-inline: 8px; }
+  .mc-row { grid-template-columns: minmax(0,1fr) auto; gap: 10px; padding: 14px; }
+  .mc-row > div:first-child { grid-column: 1/-1; }
+  #panel-campaigns .mc-dialog { padding: 18px; }
+  #admin-dashboard-section #panel-campaigns .ad-btn { font-size: 13px; padding-inline: 10px; }
+}

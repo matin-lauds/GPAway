@@ -207,7 +207,9 @@ test('privacy.html and vercel.json expose categorized sidebar, authenticator, pa
 
   const navBlock = html.slice(html.indexOf('<nav class="privacy-topbar-actions"'), html.indexOf('</nav>', html.indexOf('<nav class="privacy-topbar-actions"')));
   const svgs = navBlock.match(/<svg[^>]*>/g) || [];
-  assert.equal(svgs.length, 7);
+  assert.ok(navBlock.includes('href="/portal/email" id="btn-nav-email"'));
+  assert.ok(html.includes('id="view-email"'));
+  assert.equal(svgs.length, 8);
   for (const tag of svgs) {
     assert.match(tag, /fill="none"/);
     assert.match(tag, /stroke="currentColor"/);

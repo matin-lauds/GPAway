@@ -21,7 +21,7 @@ async function reserveAuth(req,res){
   try{
     const env=getSupabaseEnv()
     const key=require('./keys')('AUTH_LIMIT')
-    const {checkBruteForce}=require('./admin-auth')
+    const {checkBruteForce}=require('./login-attempts')
     // 使用独立用途的摘要，避免共用 IP 下的不同账号互相锁定。
     const tag=value=>createHmac('sha256',key).update(value).digest('hex')
     const address=tag(email.normalize('NFKC').trim().toLowerCase())

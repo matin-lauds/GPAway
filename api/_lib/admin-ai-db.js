@@ -2,7 +2,7 @@
 const { randomUUID } = require('node:crypto')
 const { supabaseRest, formatBeijingTime } = require('./supabase')
 const { processDocumentJob, reindexAllChunks, getKbRules, DOC_TYPES } = require('./kb-pipeline')
-const { ALLOWED_EXTENSIONS, detectFileType } = require('./kb-parser')
+const { ALLOWED_EXTENSIONS, detectFileType, referenceOnly } = require('./kb-parser')
 const path = require('node:path')
 
 const UUID_RE = require('./uuid')
@@ -49,6 +49,7 @@ async function handleAdminAiDb(req, res, env, session, action) {
       ok: true,
       documents: docs.map(d => ({
         ...d,
+        referenceOnly:referenceOnly(d.file_name,d.summary)||d.file_name==='Graduate Apply.md',
         createdAtFormatted: formatBeijingTime(d.created_at),
         updatedAtFormatted: formatBeijingTime(d.updated_at),
         publishedAtFormatted: d.published_at ? formatBeijingTime(d.published_at) : null
@@ -71,7 +72,7 @@ async function handleAdminAiDb(req, res, env, session, action) {
     if (!doc) return res.status(404).json({ error: '资料不存在。' })
     return res.json({
       ok: true,
-      document: doc,
+      document: {...doc,referenceOnly:referenceOnly(doc.file_name,doc.summary)||doc.file_name==='Graduate Apply.md'},
       versions: verRes.ok ? await verRes.json() : [],
       structuredRecords: structRes.ok ? await structRes.json() : [],
       chunks: chunkRes.ok ? await chunkRes.json() : [],
@@ -89,11 +90,34 @@ async function handleAdminAiDb(req, res, env, session, action) {
     return res.status(405).end()
   }
 
+if (action === 'ai-db-lookup') {
+    const {id,query}=req.body||{}
+    if(!UUID_RE.test(id||'')||typeof query!=='string'||!query.trim()||query.length>180)
+      return res.status(400).json({error:'请输入院校和项目名称。'})
+    const dr=await supabaseRest(env,'/rest/v1/gpaway_kb_documents?id=eq.'+id+
+      '&review_status=eq.published&status=eq.indexed&deleted_at=is.null&select=metadata&limit=1')
+    if(!dr.ok)return res.status(503).json({error:'暂时无法核对资料。'})
+    const [doc]=await dr.json()
+    if(doc?.metadata?.format!=='graduate-v1'||!/^[a-f0-9]{64}$/.test(doc.metadata.bundle))
+      return res.status(409).json({error:'此索引尚未发布或版本已变更，请刷新列表。'})
+    const {schools,programs}=await require('./graduate-index').graduateSearch(env,{
+      query:query.trim(),limit:3,requiredBundle:doc.metadata.bundle
+    })
+    return res.json({ok:true,schools:schools.map(s=>s.name),programs:programs.map(p=>({
+      school:p.school,program:p.name,degree:p.degree,intake:p.intake,checked:p.checked,
+      academic:p.academic,prerequisites:p.prerequisites,deadline:p.deadline,fee:p.fee,currency:p.currency,feeBasis:p.feeBasis,
+      gre:p.gre,gmat:p.gmat,ielts:p.ielts,toefl:p.toefl,experience:p.experience,other:p.other,notes:p.notes,
+      supplements:p.supplements.slice(0,6),references:p.references.slice(0,10),
+      candidates:p.candidates.slice(0,16).map(({code,cn,en,credits,reason,strength,requirement})=>({code,cn,en,credits,reason,strength,requirement}))
+    }))})
+  }
+
   if (action === 'ai-db-upload') {
     const { fileName, mimeType, base64, title, sourceUrl, applicableYear, docType, idempotencyKey } = req.body || {}
     if (!fileName || typeof base64 !== 'string' || !base64.length) {
       return res.status(400).json({ error: '请选择有效的文件。' })
     }
+    if(referenceOnly(fileName))return res.status(400).json({error:'这是清单或校验文件。请上传包含申请要求的正文或表格。'})
     const ext = path.extname(String(fileName)).toLowerCase()
     if (!ALLOWED_EXTENSIONS.has(ext)) {
       return res.status(400).json({ error: `不支持的格式 ${ext}，支持 PDF、DOCX、XLSX、CSV、TXT、Markdown、JSON。` })
@@ -221,7 +245,7 @@ async function handleAdminAiDb(req, res, env, session, action) {
     if (!r.ok) return res.status(503).json({ error: '保存修改失败。' })
     if (Array.isArray(structuredRecords)) {
       for (const rec of structuredRecords) {
-        if (!UUID_RE.test(rec.id || '')) continue
+        if (!UUID_RE.test(rec?.id || '')) continue
         await supabaseRest(env, `/rest/v1/gpaway_kb_structured_records?id=eq.${encodeURIComponent(rec.id)}&document_id=eq.${encodeURIComponent(id)}`, {
           method: 'PATCH',
           body: {
@@ -246,9 +270,10 @@ async function handleAdminAiDb(req, res, env, session, action) {
     const curRes = await supabaseRest(env, `/rest/v1/gpaway_kb_documents?id=eq.${encodeURIComponent(id)}&limit=1`)
     const [doc] = curRes.ok ? await curRes.json() : []
     if (!doc) return res.status(404).json({ error: '资料不存在。' })
+    if (doc.metadata?.format==='graduate-v1') return res.status(409).json({error:'请另行导入文档，已校验的项目索引不能用普通文件覆盖。'})
     const nextVer = (Number(doc.current_version) || 1) + 1
     let buffer = null
-    let storagePath = doc.storage_path
+    let storagePath = null
     if (typeof base64 === 'string' && base64.length) {
       buffer = Buffer.from(base64.replace(/^data:[^;]+;base64,/, ''), 'base64')
       const safeName = String(fileName || doc.file_name || 'file').replace(/[^\w.\-\u4e00-\u9fff ]/g, '_').slice(0, 180)
@@ -284,6 +309,7 @@ async function handleAdminAiDb(req, res, env, session, action) {
       const [doc] = dr.ok ? await dr.json() : []
       if (!doc) continue
       const publishFlag = decision === 'publish' || decision === 'approve'
+      if(publishFlag && doc.status!=='indexed')return res.status(409).json({error:'资料尚未成功建立索引，请先检查解析结果。'})
       await supabaseRest(env, `/rest/v1/gpaway_kb_documents?id=eq.${encodeURIComponent(docId)}`, {
         method: 'PATCH',
         body: {
@@ -358,6 +384,7 @@ async function handleAdminAiDb(req, res, env, session, action) {
     const dr = await supabaseRest(env, `/rest/v1/gpaway_kb_documents?id=eq.${encodeURIComponent(id)}&limit=1`)
     const [doc] = dr.ok ? await dr.json() : []
     if (!doc) return res.status(404).json({ error: '资料不存在。' })
+    if(doc.status!=='failed'||doc.metadata?.format==='graduate-v1')return res.status(409).json({error:'仅失败的普通文档可重试。'})
     const jobId = randomUUID()
     await supabaseRest(env, '/rest/v1/gpaway_kb_jobs', {
       method: 'POST',

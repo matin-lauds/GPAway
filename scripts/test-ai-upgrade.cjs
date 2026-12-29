@@ -220,7 +220,7 @@ test('UI Redesign: standalone home nav removed and fused academic overview wired
   assert.ok(!/[✎↺📎⚠\uFFFD]/.test(wsJs), 'must not use rare Unicode symbol glyphs or replacement chars')
 
   // ChatGPT-style sidebar, quota popover, pill-track selector, clean messages & cards
-  assert.ok(wsJs.includes("web: '联网搜索'"), 'web toggle must read 联网搜索')
+  assert.ok(wsJs.includes("web: '按需联网'") && wsJs.includes("webPriority: '优先联网'"), 'describe the two real web lookup modes')
   assert.equal(wsJs.includes('data-hist-search'), false, 'sidebar must not show history search input')
   assert.equal(wsJs.includes('data-toggle-deleted'), false, 'sidebar must not show deleted chats tab')
   assert.ok(wsJs.includes('data-nav-overview'), 'sidebar must include Academic Overview nav replacing right canvas')
@@ -228,7 +228,7 @@ test('UI Redesign: standalone home nav removed and fused academic overview wired
   assert.ok(wsJs.includes('gp-ai-track'), 'must render pill-track reasoning slider')
   assert.equal(wsJs.includes("caps.context_window ? Math.round"), false, 'student model list must not show 131K/Tools metadata')
   assert.equal(wsJs.includes('gp-ai-model-meta'), false, 'completed assistant replies must not show model badge')
-  assert.ok(wsJs.indexOf('metaBarHtml') < wsJs.indexOf('${bodyHtml}'), 'steps and sources must be placed strictly above AI answer')
+  assert.ok(wsJs.indexOf('metaBarHtml') < wsJs.indexOf('${bodyHtml}'), 'steps must be placed strictly above AI answer')
   assert.equal(wsJs.includes('待人工确认'), false, 'graduation audit card must not show 待人工确认 tile')
   assert.equal(wsJs.includes('未完成示例'), false, 'graduation audit card must not show 未完成示例 line')
   assert.ok(wsJs.includes("document.addEventListener('pointerdown'"), 'must close popovers on outside click')
@@ -290,10 +290,10 @@ test('UI Redesign: standalone home nav removed and fused academic overview wired
   assert.ok(adminDb.includes('ad-seg') && adminDb.includes('ad-modal-lg'), 'admin KB must reuse native segmented toolbar & dialog')
   assert.ok(adminHtmlBuilt.includes('id="gp-admin-ai-upgrade-style"'), 'built admin.html must include scoped native upgrade styles')
 
-  // Round-4: perf fixes, monochrome thinking, no streaming cursor, matching references rail, no composer shadow, blue web pill, consent email & Chinese-only wording
+  // Round-4: perf fixes, monochrome thinking, no streaming cursor, hidden references, no composer shadow, blue web pill, consent email & Chinese-only wording
   assert.ok(orchSrc.includes('不要出现“US”“China”') && orchSrc.includes('正文不要附加“来源：…”'), 'orchestrator must require Chinese 美方/中方 and no inline source notes')
   assert.ok(wsJs.includes('function renderMarkdownBlocks('), 'ai-workspace must use block-level incremental markdown renderer')
-  assert.ok(wsJs.includes('gp-ai-sources-rail'), 'references must render in matching vertical hairline rail')
+  assert.ok(!wsJs.includes('gp-ai-sources-rail') && !wsJs.includes('data-toggle-sources'), 'keep source details out of replies and history')
   assert.equal(wsCss.includes('gpAiCursorBlink'), false, 'streaming cursor caret must be removed')
   assert.ok(wsCss.includes('#analysis-page .gp-ai-tool-pill[aria-pressed="true"]'), 'active web search pill must override global styles.css')
   assert.equal(wsCss.includes('box-shadow: var(--rim-sheet'), false, 'composer bottom drop shadow must be removed')

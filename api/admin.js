@@ -354,6 +354,9 @@ module.exports = async function adminHandler(request, response) {
     if (request.method==='POST' || ['user-detail','inbox-detail','course-feedback-list'].includes(action))
       await require('./_lib/access-controls').auditAdmin(env,session.admin_id,action,request.method==='POST'?request.body:request.query);
 
+    if (typeof action==='string' && action.startsWith('campaign-'))
+      return require('./_lib/admin-campaigns').handle(request,response,env,session,action);
+
     if (['course-feedback-list','course-feedback-review','course-feedback-mail','course-catalog','course-catalog-save','course-catalog-history'].includes(action))
       return require('./_lib/admin-courses').handle(request,response,env,session,action);
 

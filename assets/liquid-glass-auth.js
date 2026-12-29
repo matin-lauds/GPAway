@@ -530,6 +530,7 @@
     const agreeDialog = document.getElementById('agreement-dialog');
     const agreeForm = document.getElementById('agreement-form');
     const agreeConfirmBtn = document.getElementById('agreement-confirm-btn');
+    const mailSwitch = document.getElementById('agreement-mail-optin');
     const agreementCheckbox = document.getElementById('agreement-modal-check');
     const agreementConsentRow = document.getElementById('agreement-modal-consent-row');
 
@@ -703,7 +704,7 @@
       agreeConfirmBtn.disabled = !agreementReadDone || (agreementCheckbox && !agreementCheckbox.checked);
       agreeConfirmBtn.textContent = !agreementReadDone
         ? '请先阅读协议（剩余 ' + agreementSecondsLeft + ' 秒）'
-        : agreeConfirmBtn.disabled ? '请先勾选同意框' : '确认同意并继续';
+        : agreeConfirmBtn.disabled ? '请先勾选同意框' : mailSwitch?.checked ? '同意协议并订阅邮件' : '同意协议';
     }
 
     // 打开协议弹窗。
@@ -734,6 +735,7 @@
       else if (agreeDialog && !agreeDialog.open) agreeDialog.showModal();
     }
 
+    mailSwitch?.addEventListener('change', updateAgreementControls);
     agreementCheckbox?.addEventListener('change', updateAgreementControls);
 
     const agreeBox = document.getElementById('auth-agree-box');
@@ -2095,14 +2097,25 @@
       }, exitMs);
     }
 
-    // 读取云端协议状态。
-    window.__gpawayReadCloudAgreement = async () => {
+    // Only consume a choice made at confirmation, for this address and login attempt.
+    let pendingMailChoice = null;
+    window.__gpawayTakeMailChoice = address => {
+      const choice = pendingMailChoice;
+      pendingMailChoice = null;
+      return choice && choice.address === address?.trim().toLowerCase() ? choice.subscribed : null;
+    };
+    userInput.addEventListener('input', () => { pendingMailChoice = null; });
+    window.__gpawayReadCloudAgreement = async address => {
+      pendingMailChoice = null;
       await window.GPAwayLegalReady;
       return new Promise(resolve => {
-      resetAgreementState();
-      openAgreementModal(false);
+        resetAgreementState();
+        openAgreementModal(false);
         agreeDialog.addEventListener('close', () => {
-          if (agreementConfirmed) { try { sessionStorage.setItem('gpaway.justRegistered', '1'); } catch {} }
+          if (agreementConfirmed) {
+            try { sessionStorage.setItem('gpaway.justRegistered', '1'); } catch {}
+            if (address && mailSwitch) pendingMailChoice = {address:address.trim().toLowerCase(), subscribed:mailSwitch.checked};
+          }
           resolve(agreementConfirmed);
         }, { once: true });
       });
@@ -2128,7 +2141,7 @@
       submitBtn.disabled = true;
       try {
         if (mode === 'register') {
-          if (!await window.__gpawayReadCloudAgreement()) {
+          if (!await window.__gpawayReadCloudAgreement(userInput.value.trim())) {
             showError('未同意协议，已取消注册。');
             return;
           }

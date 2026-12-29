@@ -333,8 +333,9 @@
         imgTitleOff: 'Available on Plus and Pro plans',
         fileTitleOn: 'Upload a document for analysis',
         fileTitleOff: 'Available on Pro plan',
-        web: 'Web Search',
-        webTitle: 'Checks internal knowledge base first, then combines public web results',
+        web: 'Auto search',
+        webPriority: 'Prefer web',
+        webTitle: 'Check public academic information when needed. Turn on to prioritize web checks. Your grades and files are excluded from web searches.',
         chooseModel: 'Select model',
         noModels: 'No available models',
         resetDefault: 'Reset to default',
@@ -356,8 +357,6 @@
         stepsLabel: n => `Thinking & steps · ${n}`,
         thinkingLabel: 'Thinking deeply…',
         // 生成来源标签。
-        sourcesLabel: n => `References · ${n}`,
-        officialTag: 'Official · ',
         analyzing: 'Analyzing...',
         stopped: 'Generation stopped.',
         // 提示发送失败。
@@ -591,8 +590,9 @@
       imgTitleOff: '仅 Plus 及 Pro 用户可用',
       fileTitleOn: '上传文档进行解析分析',
       fileTitleOff: '仅 Pro 用户可用',
-      web: '联网搜索',
-      webTitle: '开启后先查询站内知识库，再结合公开网络检索',
+      web: '按需联网',
+      webPriority: '优先联网',
+      webTitle: '资料不足时按需查询公开院校信息，开启后优先联网核对。搜索词不包含个人成绩和附件。',
       chooseModel: '选择模型',
       noModels: '暂无可用模型',
       resetDefault: '恢复默认设置',
@@ -614,8 +614,6 @@
       stepsLabel: n => `思考过程 · ${n} 步`,
       thinkingLabel: '正在深入思考…',
       // 生成来源标签。
-      sourcesLabel: n => `参考资料 · ${n}`,
-      officialTag: '官方 · ',
       analyzing: '正在分析...',
       stopped: '已停止生成。',
       // 提示发送失败。
@@ -922,7 +920,6 @@
       messages: [],
       openSteps: new Set(),
       userToggledSteps: new Map(),
-      openSources: new Set(),
       drafts: new Map(),
       attachments: [],
       shortcuts: Array.isArray(cached?.shortcuts) ? cached.shortcuts : [],
@@ -1818,7 +1815,7 @@
                 }
               }
             }),
-            new Promise(resolve => setTimeout(resolve, 600))
+            new Promise(resolve => { setTimeout(resolve, 600) })
           ])
           const d = await r.json().catch(() => ({}))
           if (!r.ok || d.consentValid!==true || d.record?.allowVisionRawImage!==allowVision) throw new Error(d.error || t.consentErrDefault)
@@ -1831,7 +1828,7 @@
           const stage = root.querySelector('.gp-ob-stage')
           if (stage && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
             stage.classList.add('is-exiting')
-            await new Promise(resolve => setTimeout(resolve, 260))
+            await new Promise(resolve => { setTimeout(resolve, 260) })
           }
           render()
           refreshWorkspace()
@@ -1876,12 +1873,12 @@
           const badgeCls = r.status === 'met' ? 'is-ok' : r.status === 'unmet' ? 'is-miss' : 'is-warn'
           const badgeTxt = r.status === 'met' ? t.metTag : r.status === 'unmet' ? t.unmetTag : t.unknownTag
           return `<div class="gp-ai-plan-course">
-            <span><strong>${esc(r.program)}</strong> · ${esc(r.year)} · ${esc(t.rawReq)}: ${esc(r.gpaRaw)}${r.gpa4Scale != null ? ` · ${esc(t.scale4)} ${r.gpa4Scale}` : ''}</span>
+            <span><strong>${esc(r.program)}</strong> · ${esc(r.year)} · ${esc(t.rawReq)}: ${esc(r.gpaRaw)}${r.gpa4Scale != null ? ` · ${esc(t.scale4)} ${esc(r.gpa4Scale)}` : ''}</span>
             <span class="gp-ai-card-tag ${badgeCls}">${esc(badgeTxt)}</span>
           </div>`
         }).join('')
         const prereqs = (card.prereqMappings || []).map(p => `<div class="gp-ai-plan-course">
-          <span>${esc(p.targetRequirement)} → <strong>${esc(p.wkuCode || '—')}</strong> ${esc(p.wkuCn)} ${p.credits != null ? `· ${p.credits} ${esc(t.creditsShort)}` : ''}${p.confidence != null ? ` · ${Math.round(p.confidence * 100)}%` : ''}</span>
+          <span>${esc(p.targetRequirement)} → <strong>${esc(p.wkuCode || '—')}</strong> ${esc(p.wkuCn)} ${p.credits != null ? `· ${esc(p.credits)} ${esc(t.creditsShort)}` : ''}${p.confidence != null ? ` · ${Math.round(p.confidence * 100)}%` : ''}</span>
           <span class="gp-ai-card-tag ${p.taken ? 'is-ok' : 'is-warn'}">${esc(p.taken ? t.takenTag : t.candTag)}</span>
         </div>`).join('')
         return `<div class="gp-ai-card">
@@ -2002,11 +1999,9 @@
     // 生成消息信息栏。
     function renderMetaBarHtml(m, idx, t) {
       const hasSteps = Boolean(m.streaming || m.steps?.length)
-      const hasSources = Boolean(m.sources?.length)
-      if (!hasSteps && !hasSources) return ''
+      if (!hasSteps) return ''
       const userOverride = state.userToggledSteps.has(idx) ? state.userToggledSteps.get(idx) : null
       const stepsOpen = userOverride !== null ? userOverride : (m.streaming ? true : state.openSteps.has(idx))
-      const sourcesOpen = state.openSources.has(idx)
       const lastStep = m.steps?.length ? m.steps[m.steps.length - 1] : null
       const thinkLabel = m.streaming
         ? (lastStep?.label || t.thinkingLabel)
@@ -2028,29 +2023,10 @@
             <span class="gp-ai-think-label${m.streaming ? ' gp-ai-think-shimmer' : ''}">${esc(thinkLabel)}</span>
             ${ICONS.chevDown}
           </button>` : ''}
-          ${hasSources ? `<button type="button" class="gp-ai-think-toggle" data-toggle-sources="${idx}" aria-expanded="${sourcesOpen}">
-            <span class="gp-ai-think-done-icon" aria-hidden="true">${ICONS.book}</span>
-            <span class="gp-ai-think-label">${esc(t.sourcesLabel(m.sources.length))}</span>
-            ${ICONS.chevDown}
-          </button>` : ''}
         </div>
         ${hasSteps ? `<div class="gp-ai-think-collapse" data-steps-panel="${idx}" data-open="${stepsOpen}">
           <div class="gp-ai-think-collapse-inner">
             ${stepRowsHtml ? `<ul class="gp-ai-think-rail">${stepRowsHtml}</ul>` : ''}
-          </div>
-        </div>` : ''}
-        ${hasSources ? `<div class="gp-ai-sources-collapse" data-sources-panel="${idx}" data-open="${sourcesOpen}">
-          <div class="gp-ai-sources-collapse-inner">
-            <ul class="gp-ai-think-rail gp-ai-sources-rail">${m.sources.map(s => {
-              const href = safeUrl(s.url)
-              const label = `${s.official ? t.officialTag : ''}${s.title}${s.year ? ' · ' + s.year : ''}${s.page ? ' ' + s.page : ''}`
-              return `<li class="gp-ai-step-item">
-                <span class="gp-ai-step-check" aria-hidden="true">${ICONS.book}</span>
-                ${href
-                  ? `<a class="gp-ai-source-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`
-                  : `<span>${esc(label)}</span>`}
-              </li>`
-            }).join('')}</ul>
           </div>
         </div>` : ''}
       </div>`
@@ -2157,15 +2133,6 @@
         b.setAttribute('aria-expanded', String(nextOpen))
         if (panel) panel.dataset.open = String(nextOpen)
       }))
-      scope.querySelectorAll('[data-toggle-sources]').forEach(b => b.addEventListener('click', () => {
-        const idx = Number(b.dataset.toggleSources)
-        const panel = root.querySelector(`[data-sources-panel="${idx}"]`)
-        const nextOpen = !state.openSources.has(idx)
-        if (nextOpen) state.openSources.add(idx)
-        else state.openSources.delete(idx)
-        b.setAttribute('aria-expanded', String(nextOpen))
-        if (panel) panel.dataset.open = String(nextOpen)
-      }))
     }
 
     // 就地刷新信息栏。
@@ -2186,11 +2153,7 @@
         const nextToggle = nextBar.querySelector('.gp-ai-think-toggle')
         const prevCollapse = prevBar.querySelector('.gp-ai-think-collapse')
         const nextCollapse = nextBar.querySelector('.gp-ai-think-collapse')
-        const prevSourcesBtn = prevBar.querySelector('[data-toggle-sources]')
-        const nextSourcesBtn = nextBar.querySelector('[data-toggle-sources]')
-        const prevSourcesCol = prevBar.querySelector('.gp-ai-sources-collapse')
-        const nextSourcesCol = nextBar.querySelector('.gp-ai-sources-collapse')
-        if (prevToggle && nextToggle && Boolean(prevSourcesBtn) === Boolean(nextSourcesBtn)) {
+        if (prevToggle && nextToggle) {
           prevToggle.setAttribute('aria-expanded', nextToggle.getAttribute('aria-expanded') || 'false')
           if (prevToggle.innerHTML !== nextToggle.innerHTML) prevToggle.innerHTML = nextToggle.innerHTML
           if (prevCollapse && nextCollapse) {
@@ -2199,17 +2162,6 @@
               if (prevRail.innerHTML !== nextRail.innerHTML) prevRail.innerHTML = nextRail.innerHTML
             } else if (!prevRail && nextRail) {
               prevCollapse.querySelector('.gp-ai-think-collapse-inner')?.appendChild(nextRail)
-            }
-          }
-          if (prevSourcesBtn && nextSourcesBtn) {
-            prevSourcesBtn.setAttribute('aria-expanded', nextSourcesBtn.getAttribute('aria-expanded') || 'false')
-            const sSpan = prevSourcesBtn.querySelector('.gp-ai-think-label')
-            const nsSpan = nextSourcesBtn.querySelector('.gp-ai-think-label')
-            if (sSpan && nsSpan && sSpan.textContent !== nsSpan.textContent) sSpan.textContent = nsSpan.textContent
-            if (prevSourcesCol && nextSourcesCol) {
-              const pList = prevSourcesCol.querySelector('.gp-ai-sources-rail')
-              const nList = nextSourcesCol.querySelector('.gp-ai-sources-rail')
-              if (pList && nList && pList.innerHTML !== nList.innerHTML) pList.innerHTML = nList.innerHTML
             }
           }
           return
@@ -2503,7 +2455,7 @@
                 </button>
               </div>
             </div>
-            <button type="button" class="gp-ai-tool-pill" data-web-toggle aria-pressed="${state.online}" title="${esc(t.webTitle)}">${ICONS.globe}<span>${esc(t.web)}</span></button>
+            <button type="button" class="gp-ai-tool-pill" data-web-toggle aria-label="${esc(state.online ? t.webPriority : t.web)}" aria-pressed="${state.online}" title="${esc(t.webTitle)}">${ICONS.globe}<span>${esc(state.online ? t.webPriority : t.web)}</span></button>
             <span class="gp-ai-spacer"></span>
             <div class="gp-ai-model-wrap">
               <button type="button" class="gp-ai-tool-pill gp-ai-model-trigger" data-model-toggle aria-expanded="${state.modelPopOpen}">
@@ -2904,7 +2856,6 @@
         state.attachments = []
         state.openSteps.clear()
         state.userToggledSteps.clear()
-        state.openSources.clear()
         state.openFeedbackIdx = null
         state.openHistMenuId = null
         state.editingSessionId = null
@@ -3072,6 +3023,9 @@
       root.querySelector('[data-web-toggle]')?.addEventListener('click', e => {
         state.online = !state.online
         e.currentTarget.setAttribute('aria-pressed', String(state.online))
+        const label=state.online ? t.webPriority : t.web
+        e.currentTarget.setAttribute('aria-label',label)
+        e.currentTarget.querySelector('span').textContent = label
       })
       root.querySelector('[data-plus-toggle]')?.addEventListener('click', e => {
         e.stopPropagation()
@@ -3332,7 +3286,7 @@
       state.abortCtrl = new AbortController()
 
       const userMsg = { role: 'user', content: text, attachments: sentAtts }
-      const assistantMsg = { role: 'assistant', content: '', steps: [], cards: [], sources: [], streaming: true }
+      const assistantMsg = { role: 'assistant', content: '', steps: [], cards: [], streaming: true }
       state.messages.push(userMsg)
       state.messages.push(assistantMsg)
       const assistantIdx = state.messages.length - 1
@@ -3483,7 +3437,6 @@
             } else if (evtName === 'progress') { assistantMsg.steps = data.steps || []; dirty.meta = true; scheduleImmediate() }
             else if (evtName === 'delta') { assistantMsg.content += data.text || ''; dirty.prose = true; scheduleDelta() }
             else if (evtName === 'card' && data.card) { assistantMsg.cards.push(data.card); dirty.cards = true; scheduleImmediate() }
-            else if (evtName === 'sources' && data.sources) { assistantMsg.sources = data.sources; dirty.meta = true; scheduleImmediate() }
             else if (evtName === 'fallback') { assistantMsg.fallbackInfo = data; dirty.fallback = true; scheduleImmediate() }
             else if (evtName === 'done') {
               assistantMsg.id = data.messageId
@@ -3491,7 +3444,6 @@
               assistantMsg.fallbackInfo = data.fallbackInfo || assistantMsg.fallbackInfo
               assistantMsg.steps = data.steps || assistantMsg.steps
               assistantMsg.cards = data.cards?.length ? data.cards : assistantMsg.cards
-              assistantMsg.sources = data.sources?.length ? data.sources : assistantMsg.sources
               if (data.sessionTitle && data.sessionId) {
                 const match = state.sessions.find(s => s.id === data.sessionId)
                 if (match) match.title = data.sessionTitle
@@ -3564,7 +3516,6 @@
         state.attachments = []
         state.openSteps.clear()
         state.userToggledSteps.clear()
-        state.openSources.clear()
         state.openFeedbackIdx = null
         state.openHistMenuId = null
         state.editingSessionId = null

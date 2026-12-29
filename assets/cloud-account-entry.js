@@ -482,7 +482,7 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
   if (needsAgreement) {
     window.__gpawaySetAuthBootLoading?.(false);
     if (!consentBeforeRegistration) window.__gpawayFinishTotpPanel?.();
-    const agreed = consentBeforeRegistration || await window.__gpawayReadCloudAgreement();
+    const agreed = consentBeforeRegistration || await window.__gpawayReadCloudAgreement(user.email);
     if (window.GPAwayAccountErased?.(user.id)) throw Error('当前账号已注销。');
     if (!agreed) {
       const revokeGoogle = oauthProvider === 'google' && fetch('/api/google-exchange', {
@@ -509,11 +509,29 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
     if (refreshed.data?.user) user = refreshed.data.user;
   }
 
+  if (needsAgreement || consentBeforeRegistration) {
+    const subscribed = window.__gpawayTakeMailChoice?.(user.email);
+    if (typeof subscribed === 'boolean' && activeSession?.access_token) {
+      // Optional preferences never hold up an authenticated login.
+      void fetch('/api/account-status?action=mail-preference', {
+        method: 'POST', redirect: 'error', credentials: 'same-origin', keepalive: true,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + activeSession.access_token, 'X-GPAway-Account': user.id },
+        body: JSON.stringify({subscribed}), signal: AbortSignal.timeout(10000)
+      }).then(async response => {
+        if (!response.ok || (await response.json()).subscribed !== subscribed) throw Error();
+      }).catch(() => notify('请前往隐私门户确认邮件订阅状态。'));
+    }
+  }
   const shared = await (issued || syncSessionCookie(activeSession));
   if (window.GPAwayAccountErased?.(user.id)) throw Error('当前账号已注销。');
   if (!shared) notify('登录成功，但暂时无法在其他页面同步登录。');
   if (oauthProvider) {
     recordLoginEvent(user, undefined, activeSession?.access_token, loginMethod || oauthProvider);
+  }
+  const destination = new URLSearchParams(location.search).get('privacyReturn');
+  if (shared && /^\/portal\/(?:export|delete|history|account-log|authenticator|passkeys|ai|email)$/.test(destination)) {
+    location.replace('https://privacy.gpaway.cn' + destination + '?agreementChecked=1');
+    return;
   }
   const keyId = 'cloud-' + user.id;
   const profileKey = 'gpaway.profile.v1:' + keyId;
@@ -594,7 +612,7 @@ function isAllowedReturnTarget(raw) {
   try {
     const parsed = new URL(raw);
     return parsed.origin === 'https://privacy.gpaway.cn' && !parsed.username && !parsed.password &&
-      /^\/(?:portal(?:\/(?:export|delete|history|account-log|authenticator|passkeys|ai))?)?$/.test(parsed.pathname);
+      /^\/(?:portal(?:\/(?:export|delete|history|account-log|authenticator|passkeys|ai|email))?)?$/.test(parsed.pathname);
   } catch {
     return false;
   }

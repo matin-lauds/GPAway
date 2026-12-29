@@ -2,7 +2,7 @@
 const { randomUUID } = require('node:crypto')
 const { supabaseRest } = require('./supabase')
 const { invokeChatModel } = require('./ai-provider')
-const { parseDocumentBuffer, chunkText, detectPrivacySignals } = require('./kb-parser')
+const { parseDocumentBuffer, chunkText, detectPrivacySignals, referenceOnly } = require('./kb-parser')
 const { generateEmbeddings } = require('./kb-embedding')
 
 const DOC_TYPES = [
@@ -162,22 +162,32 @@ async function detectConflictsAndDuplicates(env, docId, meta) {
   return conflicts
 }
 
+// A PostgREST failure still resolves fetch. Never mark a partial version indexed.
+async function writeIndex(env,path,options){
+  const result=await supabaseRest(env,path,options)
+  if(!result.ok)throw Object.assign(Error('Index storage unavailable'),{code:'index_storage'})
+  return result
+}
+
 /**
  * Full persistent ingestion pipeline for one KB document version.
  */
 // 执行文档入库任务。
 async function processDocumentJob(env, { documentId, versionNo, buffer = null, rawTextOverride = null, fileName = '', mimeType = '', storagePath = null, admin = 'admin', jobId = null }) {
+  let doc
   try {
     await updateJob(env, jobId, { status: 'running', progress_pct: 10, stage: 'parsing', stage_message: '正在解析文档内容与表格', started_at: new Date().toISOString() })
-    await supabaseRest(env, `/rest/v1/gpaway_kb_documents?id=eq.${encodeURIComponent(documentId)}`, {
-      method: 'PATCH', body: { status: 'processing', updated_at: new Date().toISOString() }
-    })
+    const path='/rest/v1/gpaway_kb_documents?id=eq.'+encodeURIComponent(documentId)+'&deleted_at=is.null'
+    const docRes=await supabaseRest(env,path+'&limit=1')
+    doc=docRes.ok?(await docRes.json())[0]:null
+    if(!doc||doc.metadata?.format==='graduate-v1'||(doc.status==='indexed'&&versionNo<=doc.current_version))throw Error('Version unavailable')
+    if(doc.status!=='indexed')await writeIndex(env,path,{method:'PATCH',body:{status:'processing',updated_at:new Date().toISOString()}})
 
     let parsed
     if (buffer) {
       parsed = await parseDocumentBuffer(buffer, { fileName, mimeType })
     } else if (rawTextOverride != null) {
-      parsed = { fileType: 'text', ext: '.txt', mimeType: 'text/plain', rawText: String(rawTextOverride).trim(), pages: [{ page: 1, text: String(rawTextOverride).trim() }], tables: [], needsOcr: false, injectionDetected: false, warnings: [] }
+      parsed = await parseDocumentBuffer(Buffer.from(String(rawTextOverride)), { fileName:'manual.txt', mimeType:'text/plain' })
     } else if (storagePath) {
       const dl = await fetch(new URL(`/storage/v1/object/gpaway-ai-kb/${storagePath}`, env.url), {
         redirect: 'error',
@@ -191,9 +201,9 @@ async function processDocumentJob(env, { documentId, versionNo, buffer = null, r
       throw new Error('缺少可解析的文件或文本内容')
     }
 
-    const docRes = await supabaseRest(env, `/rest/v1/gpaway_kb_documents?id=eq.${encodeURIComponent(documentId)}&limit=1`)
-    const [doc] = docRes.ok ? await docRes.json() : []
-    if (!doc) throw new Error('资料记录不存在')
+    if (parsed.referenceOnly || referenceOnly(fileName||doc.file_name,parsed.rawText)) throw Object.assign(Error('Missing content'),{code:'reference_only'})
+    if (!parsed.rawText?.trim()) throw Object.assign(Error('Empty document'),{code:'no_content'})
+    if (/\uFFFD{2,}/.test(parsed.rawText)) throw Object.assign(Error('Invalid encoding'),{code:'invalid_text'})
 
     await updateJob(env, jobId, { progress_pct: 35, stage: 'archiving', stage_message: '正在调用统一 AI 自动识别分类、摘要与结构化字段' })
     const rules = await getKbRules(env)
@@ -231,13 +241,13 @@ async function processDocumentJob(env, { documentId, versionNo, buffer = null, r
     const shouldAutoPublish = Boolean(rules.auto_publish_low_risk && !requireReview && riskLevel === 'low')
 
     // Save version snapshot
-    await supabaseRest(env, '/rest/v1/gpaway_kb_versions', {
+    await writeIndex(env, '/rest/v1/gpaway_kb_versions?on_conflict=document_id,version_no', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates' },
       body: {
         document_id: documentId,
         version_no: versionNo,
-        storage_path: storagePath || doc.storage_path,
+        storage_path: rawTextOverride!=null ? null : storagePath || doc.storage_path,
         raw_text: parsed.rawText,
         parsed_json: { warnings: parsed.warnings, tables: parsed.tables, extracted: meta },
         summary: meta.summary,
@@ -248,7 +258,7 @@ async function processDocumentJob(env, { documentId, versionNo, buffer = null, r
     })
 
     // Save structured records for this version
-    await supabaseRest(env, `/rest/v1/gpaway_kb_structured_records?document_id=eq.${encodeURIComponent(documentId)}&version_no=eq.${versionNo}`, { method: 'DELETE' }).catch(() => {})
+    await writeIndex(env, `/rest/v1/gpaway_kb_structured_records?document_id=eq.${encodeURIComponent(documentId)}&version_no=eq.${versionNo}`, { method: 'DELETE' })
     if (meta.structured_records?.length) {
       const structRows = meta.structured_records.map(sr => ({
         document_id: documentId,
@@ -270,17 +280,17 @@ async function processDocumentJob(env, { documentId, versionNo, buffer = null, r
         payload: sr.payload && typeof sr.payload === 'object' ? sr.payload : {},
         published: shouldAutoPublish
       }))
-      await supabaseRest(env, '/rest/v1/gpaway_kb_structured_records', { method: 'POST', body: structRows })
+      await writeIndex(env, '/rest/v1/gpaway_kb_structured_records', { method: 'POST', body: structRows })
     }
 
     // Chunk & Embed
     await updateJob(env, jobId, { progress_pct: 68, stage: 'embedding', stage_message: '正在切片并生成共享知识库检索向量' })
     const chunks = chunkText(parsed.pages?.length ? parsed.pages : parsed.rawText)
     const embedResult = chunks.length
-      ? await generateEmbeddings(env, chunks.map(c => c.content), { admin })
+      ? await generateEmbeddings(env, chunks.map(c => c.content), { admin }).catch(()=>({vectors:[],model:null,dim:0,unavailable:true,note:'向量服务暂不可用，仍可以按关键词检索。'}))
       : { vectors: [], model: null, dim: 0, unavailable: false }
 
-    await supabaseRest(env, `/rest/v1/gpaway_kb_chunks?document_id=eq.${encodeURIComponent(documentId)}&version_no=eq.${versionNo}`, { method: 'DELETE' }).catch(() => {})
+    await writeIndex(env, `/rest/v1/gpaway_kb_chunks?document_id=eq.${encodeURIComponent(documentId)}&version_no=eq.${versionNo}`, { method: 'DELETE' })
     if (chunks.length) {
       const chunkRows = chunks.map((c, i) => {
         const vec = embedResult.vectors?.[i]
@@ -299,7 +309,7 @@ async function processDocumentJob(env, { documentId, versionNo, buffer = null, r
         }
       })
       for (let i = 0; i < chunkRows.length; i += 25) {
-        await supabaseRest(env, '/rest/v1/gpaway_kb_chunks', { method: 'POST', body: chunkRows.slice(i, i + 25) })
+        await writeIndex(env, '/rest/v1/gpaway_kb_chunks', { method: 'POST', body: chunkRows.slice(i, i + 25) })
       }
       if (embedResult.model && embedResult.dim) {
         await supabaseRest(env, '/rest/v1/gpaway_kb_rules?singleton=eq.true', {
@@ -310,9 +320,11 @@ async function processDocumentJob(env, { documentId, versionNo, buffer = null, r
     }
 
     const nowIso = new Date().toISOString()
-    await supabaseRest(env, `/rest/v1/gpaway_kb_documents?id=eq.${encodeURIComponent(documentId)}`, {
-      method: 'PATCH',
+    const activated=await writeIndex(env,path+'&current_version=eq.'+doc.current_version+'&select=id', {
+      method: 'PATCH', headers:{Prefer:'return=representation'},
       body: {
+        file_name:fileName||doc.file_name, mime_type:mimeType||doc.mime_type,
+        storage_path:buffer?storagePath:(rawTextOverride!=null?null:doc.storage_path),
         title: meta.title,
         doc_type: meta.doc_type,
         category: meta.category,
@@ -328,6 +340,7 @@ async function processDocumentJob(env, { documentId, versionNo, buffer = null, r
         missing_fields: meta.missing_fields,
         metadata: {
           ...(doc.metadata || {}),
+          lastError:null,
           fileType: parsed.fileType,
           chunkCount: chunks.length,
           structuredCount: meta.structured_records?.length || 0,
@@ -341,6 +354,7 @@ async function processDocumentJob(env, { documentId, versionNo, buffer = null, r
       }
     })
 
+    if(!(await activated.json()).length)throw Error('Stale version')
     if (shouldAutoPublish) {
       // Unpublish older versions so only latest version serves answers
       await supabaseRest(env, `/rest/v1/gpaway_kb_chunks?document_id=eq.${encodeURIComponent(documentId)}&version_no=neq.${versionNo}`, {
@@ -361,8 +375,12 @@ async function processDocumentJob(env, { documentId, versionNo, buffer = null, r
     return { ok: true, documentId, versionNo, published: shouldAutoPublish, chunkCount: chunks.length, conflicts }
   } catch (err) {
     // 后台记录固定提示，避免导入文件内容或底层结构进入任务日志。
-    const msg = '文档处理失败，请检查文件格式和大小后重试。'
-    await supabaseRest(env, `/rest/v1/gpaway_kb_documents?id=eq.${encodeURIComponent(documentId)}`, {
+    const msg = err?.code==='index_storage' ? '未能完整保存索引，请检查资料后重试。' :
+      err?.code==='reference_only' ? '这是数据清单、校验报告或导入说明。请上传项目正文或表格。' :
+      err?.code==='no_content' ? '没有可检索的正文，请检查格式或上传含有文字的文件。' :
+      err?.code==='invalid_text' ? '文件编码异常，请转换为 UTF-8 后重新上传。' :
+      '文档处理失败，请检查文件格式和大小后重试。'
+    if(doc && doc.status!=='indexed')await supabaseRest(env,'/rest/v1/gpaway_kb_documents?id=eq.'+encodeURIComponent(documentId)+'&status=neq.indexed', {
       method: 'PATCH',
       body: { status: 'failed', metadata: { lastError: msg }, updated_at: new Date().toISOString() }
     }).catch(() => {})

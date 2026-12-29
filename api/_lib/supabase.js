@@ -140,7 +140,7 @@ async function getAuthenticatedUser(request, {challenge = false, allowSuspended 
       const rows=await check.json()
       if (!Array.isArray(rows)) throw Error('Invalid suspension status')
       suspended=rows.length>0
-      if (suspended && !allowSuspended) return {status:403,error:'账号当前不可用'}
+      if (suspended && !allowSuspended) return {status:403,code:'suspended',error:'账号当前不可用'}
     }
     return { user, env, bearer, verified, suspended };
   } catch {

@@ -75,7 +75,7 @@
       "dest": "/404"
     },
     {
-      "src": "^/(?:login|recovery|overview|appeals|exports|legal|authenticators|passkeys|members|feedback|course-editor|ai(?:/[^/]+)?|ai-db(?:/[^/]+)?|users(?:/[^/]+)?|inbox(?:/[^/]+)?)?/?$",
+      "src": "^/(?:login|recovery|overview|appeals|exports|legal|authenticators|passkeys|members|feedback|course-editor|campaigns|ai(?:/[^/]+)?|ai-db(?:/[^/]+)?|users(?:/[^/]+)?|inbox(?:/[^/]+)?)?/?$",
       "has": [
         {
           "type": "host",
@@ -163,7 +163,7 @@
       }
     },
     {
-      "src": "^/(?:login|portal(?:/(?:export|delete|history|account-log|authenticator|passkeys|ai))?)?$",
+      "src": "^/(?:login|portal(?:/(?:export|delete|history|account-log|authenticator|passkeys|ai|email))?)?$",
       "has": [
         {
           "type": "host",

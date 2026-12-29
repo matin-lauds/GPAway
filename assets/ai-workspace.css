@@ -2043,21 +2043,18 @@
 .gp-ai-meta-toggle[aria-expanded="true"] svg.gp-ai-chev {
   transform: rotate(180deg);
 }
-/* Smooth grid-template-rows accordion for thinking rail & references */
-.gp-ai-think-collapse,
-.gp-ai-sources-collapse {
+/* Smooth grid-template-rows accordion for thinking rail */
+.gp-ai-think-collapse {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
   transition: grid-template-rows 240ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), opacity 200ms ease;
 }
-.gp-ai-think-collapse[data-open="true"],
-.gp-ai-sources-collapse[data-open="true"] {
+.gp-ai-think-collapse[data-open="true"] {
   grid-template-rows: 1fr;
   opacity: 1;
 }
-.gp-ai-think-collapse-inner,
-.gp-ai-sources-collapse-inner {
+.gp-ai-think-collapse-inner {
   overflow: hidden;
   min-height: 0;
 }
@@ -2105,49 +2102,6 @@
   fill: none;
   display: block;
 }
-.gp-ai-source-link {
-  color: inherit;
-  text-decoration: none;
-  transition: color 140ms ease;
-}
-.gp-ai-source-link:hover {
-  color: var(--ink-strong, #22242A);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.gp-ai-sources-panel {
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.60);
-  border: 1px solid rgba(46, 48, 54, 0.08);
-  padding: 10px 12px;
-  margin-bottom: 4px;
-}
-.gp-ai-dot-run {
-  width: 7px; height: 7px; border-radius: 50%; background: rgba(46, 48, 54, 0.62);
-  animation: gpAiPulse 1.1s ease-in-out infinite;
-  flex-shrink: 0;
-}
-.gp-ai-dot-done { width: 7px; height: 7px; border-radius: 50%; background: rgba(46, 48, 54, 0.62); flex-shrink: 0; }
-@keyframes gpAiPulse { 0%,100% { opacity: .3; } 50% { opacity: 1; } }
-.gp-ai-sources-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.gp-ai-source-chip {
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.80);
-  border: 1px solid rgba(46, 48, 54, 0.09);
-  color: var(--ink-strong, #22242A);
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.gp-ai-source-chip:hover { background: #fff; }
-
 /* Rich Markdown Content */
 .gp-ai-prose {
   font-size: 15.5px;
@@ -3156,7 +3110,6 @@
   .gp-ai-actions-in,
   .gp-ai-step-item,
   .gp-ai-think-collapse,
-  .gp-ai-sources-collapse,
 
   .gp-ai-dot-run,
   .gp-ai-spinner,

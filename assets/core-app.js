@@ -1863,7 +1863,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       <div class="study-tools">
         <input type="file" hidden accept=".txt,.md,.csv,image/png,image/jpeg,image/webp">
         <button type="button" class="study-add" aria-label="添加文本或课程成绩图片" title="添加文本或课程成绩图片">＋</button>
-        <button type="button" class="study-web" aria-label="联网搜索" title="搜索公开互联网" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span>联网搜索</span></button>
+        <button type="button" class="study-web" aria-label="优先联网" title="资料不足时按需核对公开院校信息，开启后优先联网。" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span>按需联网</span></button>
         <div class="study-model">
           <button type="button" aria-expanded="false" aria-controls="study-options"><span>DeepSeek Flash · 快速</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
           <div id="study-options" hidden>
@@ -1969,6 +1969,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     // 切换联网选项。
     web.onclick=()=>{
       web.setAttribute('aria-pressed',String(web.getAttribute('aria-pressed')!=='true'))
+      web.querySelector('span').textContent=web.getAttribute('aria-pressed')==='true'?'优先联网':'按需联网'
       sync()
     }
     const input=find('input[type=file]'),add=find('.study-add'),chip=find('.study-file')
@@ -2200,7 +2201,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       try {
         if(local){
           if(/^[美中]方在修课程（|^暂时没有标记|^当前账号的注册课程/.test(local)){
-            await new Promise(resolve=>setTimeout(resolve,720))
+            await new Promise(resolve=>{setTimeout(resolve,720)})
             if(!current()) return
           }
           success=true
@@ -2325,38 +2326,6 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
             reply.append(paragraph)
           })
           studyCardGroup(reply,'',cards)
-          const sources=document.createElement('details')
-          sources.className='study-source-list'
-          const label=document.createElement('summary')
-          label.className='study-sources'
-          sources.append(label)
-          const links=new Set()
-          for(const source of result.sources||[]){
-            if(!source.url&&!source.text) continue
-            if(source.url){
-              if(links.has(source.url)) continue
-              links.add(source.url)
-            }
-            const item=document.createElement(source.url?'a':'details')
-            item.className='study-source'
-            if(source.url){
-              item.href=source.url
-              item.target='_blank'
-              item.rel='noopener noreferrer'
-            }
-            if(source.text){
-              const label=document.createElement('summary')
-              label.textContent=source.title
-              item.append(label,document.createTextNode(source.text))
-            }else item.textContent=source.title
-            if(source.url) item.textContent+=' · '+new URL(source.url).hostname
-            sources.append(item)
-          }
-          const count=sources.childElementCount-1
-          if(count){
-            label.textContent='参考资料 · '+count
-            reply.prepend(sources)
-          }
           if(result.feedbackId){
             const vote=document.createElement('button')
             vote.type='button'

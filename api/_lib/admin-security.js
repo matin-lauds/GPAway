@@ -4,7 +4,6 @@ const { parseCookies, supabaseRest } = require('./supabase');
 const {
   createAdminSession,
   checkBruteForce,
-  recordFailedLogin,
   clearFailedLogin
 } = require('./admin-auth');
 const {
@@ -344,7 +343,6 @@ async function handleAdminSecurity(request, response, env, { action, clientIp, g
     const credId = credential?.rawId || credential?.id || '';
     const storedKey = passkeys.find(k => k.credential_id === credId);
     if (!storedKey) {
-      await recordFailedLogin(env, bfKey, bfIp.row);
       return response.status(401).json({ error: '通行密钥验证失败。' });
     }
 
@@ -352,7 +350,6 @@ async function handleAdminSecurity(request, response, env, { action, clientIp, g
     try {
       verified = verifyAuthenticationResponse({ credential, expectedChallenge: challenge, storedKey });
     } catch {
-      await recordFailedLogin(env, bfKey, bfIp.row);
       return response.status(401).json({ error: '通行密钥验证失败。' });
     }
 
@@ -419,7 +416,6 @@ async function handleAdminSecurity(request, response, env, { action, clientIp, g
     }
 
     if (matchedIndex === -1) {
-      await recordFailedLogin(env, bfKey, bfIp.row);
       const nextFailed = Number(stageRow.payload?.failed || 0) + 1;
       if (nextFailed >= MAX_STAGE_FAILURES) {
         await consumeChallenge(env, stageToken, 'totp_stage', admin.id);
@@ -478,7 +474,6 @@ async function handleAdminSecurity(request, response, env, { action, clientIp, g
 
     const digest = hashRecoveryCode(admin.id, request.body?.code);
     if (!digest) {
-      await recordFailedLogin(env, bfKey, bfIp.row);
       return response.status(400).json({ error: '恢复码格式不正确。' });
     }
 
@@ -494,7 +489,6 @@ async function handleAdminSecurity(request, response, env, { action, clientIp, g
     );
     const usedRows = useRes.ok ? await useRes.json() : [];
     if (!Array.isArray(usedRows) || usedRows.length !== 1) {
-      await recordFailedLogin(env, bfKey, bfIp.row);
       return response.status(401).json({ error: '恢复码无效或已使用。' });
     }
 

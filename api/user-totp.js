@@ -1,5 +1,3 @@
-// 验证当前用户身份。
-const getAuthenticatedUser=(req,...args)=>new URL(req.url,'https://privacy.gpaway.cn').searchParams.get('action')==='privacy-status'||req.query?.action==='privacy-status'?require('./_lib/portal-user')(req,...args):baseAuth(req,...args);
 /**
  * 用户端动态验证器（TOTP 2FA）、通行密钥（Passkey）与恢复码重置接口（GET / POST /api/user-totp）
  * - 设置/重置动态验证器与通行密钥均须先通过 6 位邮箱验证码校验，并发送对应三语自动化通知邮件。
@@ -9,9 +7,9 @@ const getAuthenticatedUser=(req,...args)=>new URL(req.url,'https://privacy.gpawa
 const { createHmac, randomBytes, randomInt, randomUUID } = require('node:crypto');
 const QRCode = require('qrcode');
 const { setPrivacyProof, privacyVerificationRequired } = require('./_lib/privacy-verification');
-const { applyCors, isAllowedOrigin, getSupabaseEnv, getAuthenticatedUser:baseAuth, supabaseRest, formatBeijingTime, getClientIp } = require('./_lib/supabase');
-const { checkBruteForce, recordFailedLogin, clearFailedLogin } = require('./_lib/admin-auth');
-const { sha256Hex } = require('./_lib/admin-passkey');
+const { applyCors, isAllowedOrigin, getSupabaseEnv, getAuthenticatedUser, supabaseRest, formatBeijingTime, getClientIp } = require('./_lib/supabase');
+const { checkBruteForce, clearFailedLogin } = require('./_lib/login-attempts');
+const { sha256Hex } = require('./_lib/webauthn-common');
 const {
   generateTotpSecret,
   encryptTotpSecret,
@@ -271,7 +269,6 @@ module.exports = async function userTotpHandler(request, response) {
         }
         const credId = String(credential?.rawId || credential?.id || '');
         if (!credId) {
-          await recordFailedLogin(env, pkLoginKey, pkLoginBf.row);
           return response.status(401).json({ error: '通行密钥验证失败，请重试或使用恢复码验证。' });
         }
         const keyRes = await supabaseRest(
@@ -280,11 +277,9 @@ module.exports = async function userTotpHandler(request, response) {
         );
         const storedKey = keyRes.ok ? (await keyRes.json())?.[0] : null;
         if (!storedKey) {
-          await recordFailedLogin(env, pkLoginKey, pkLoginBf.row);
           return response.status(401).json({ error: '未找到有效的通行密钥，请使用恢复码验证或联系 support@gpaway.cn。' });
         }
         if (storedKey.enabled !== true) {
-          await recordFailedLogin(env, pkLoginKey, pkLoginBf.row);
           return response.status(401).json({ error: '该账号已关闭通行密钥登录，请使用其他方式登录或开启通行密钥。' });
         }
         let verified;
@@ -297,7 +292,6 @@ module.exports = async function userTotpHandler(request, response) {
             allowedOrigins: ctx.allowedOrigins
           });
         } catch {
-          await recordFailedLogin(env, pkLoginKey, pkLoginBf.row);
           return response.status(401).json({ error: '通行密钥签名校验失败，请重试或使用恢复码验证。' });
         }
 
@@ -341,15 +335,11 @@ module.exports = async function userTotpHandler(request, response) {
         const lookupRows = lookupRes.ok ? await lookupRes.json() : [];
         const target = Array.isArray(lookupRows) ? lookupRows[0] : null;
         if (!target?.id) {
-          await recordFailedLogin(env, recIpKey, recIpBf.row);
-          await recordFailedLogin(env, recKey, recBf.row);
           return response.status(401).json({ error: '邮箱或恢复码不正确，请检查后重试。如无法验证，请发送邮件至 support@gpaway.cn 说明情况。' });
         }
 
         const check = await consumeUserRecoveryCode(env, target.id, recoveryCode);
         if (!check.ok) {
-          await recordFailedLogin(env, recIpKey, recIpBf.row);
-          await recordFailedLogin(env, recKey, recBf.row);
           return response.status(401).json({ error: '邮箱或恢复码不正确，请检查后重试。如无法验证，请发送邮件至 support@gpaway.cn 说明情况。' });
         }
 
@@ -672,12 +662,16 @@ module.exports = async function userTotpHandler(request, response) {
   const challenge = request.method === 'GET' ? ['status','privacy-status'].includes(request.query?.action || 'status') :
     ['verify-login','verify-login-recovery','prove-auth-session'].includes(request.body?.action)
   const authResult = await getAuthenticatedUser(request,{challenge,allowSuspended:challenge && action!=='privacy-status'});
-  if (authResult.error) return response.status(authResult.status).json({ error: authResult.error });
+  if (authResult.error) return response.status(authResult.status).json({ error: authResult.error, code:authResult.code });
   const { user, env } = authResult;
 
   try {
     if (request.method === 'GET' && action === 'privacy-status') {
-      return response.json({ required: !authResult.verified || await privacyVerificationRequired(request, authResult), email: user.email });
+      const required = !authResult.verified || await privacyVerificationRequired(request, authResult);
+      if (required) return response.json({required:true, email:user.email});
+      const consent = await require('./_lib/portal-user').checkAgreement(authResult);
+      if (consent.error) return response.status(consent.status).json({code:consent.code, error:consent.error});
+      return response.json({required:false, email:user.email, user:{id:user.id, email:user.email, googleLinked:Boolean(user.identities?.some(row => row.provider === 'google'))}});
     }
 
     if (request.method === 'GET' && action === 'status') {
@@ -1313,8 +1307,7 @@ module.exports = async function userTotpHandler(request, response) {
       }
       const { matchedIndex, matchedStep } = matchBoundTotpCode(entries, request.body?.code);
       if (matchedIndex < 0) {
-        const fail = await recordFailedLogin(env, bfKey, bf.row);
-        const remain = Math.max(0, 5 - fail.attempts);
+        const remain = Math.max(0, 5 - bf.row.attempts);
         return response.status(401).json({
           error: remain > 0
             ? `动态验证码不正确或已失效，还可尝试 ${remain} 次。`
@@ -1346,7 +1339,6 @@ module.exports = async function userTotpHandler(request, response) {
       }
       const check = await consumeUserRecoveryCode(env, user.id, request.body?.recoveryCode);
       if (!check.ok) {
-        await recordFailedLogin(env, bfKey, bf.row);
         return response.status(401).json({ error: '恢复码不正确或已被使用。如无法验证，请发送邮件至 support@gpaway.cn 说明情况。' });
       }
       await clearFailedLogin(env, bfKey);

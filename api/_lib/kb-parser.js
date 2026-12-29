@@ -18,8 +18,8 @@ function detectFileType(fileName = '', mimeType = '') {
   if (ext === '.pdf' || mime === 'application/pdf') return { kind: 'pdf', ext: '.pdf', mime: 'application/pdf' }
   if (ext === '.docx' || mime.includes('wordprocessingml')) return { kind: 'docx', ext: '.docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }
   if (ext === '.doc' || mime === 'application/msword') return { kind: 'doc', ext: '.doc', mime: 'application/msword' }
-  if (ext === '.xlsx' || ext === '.xls' || mime.includes('spreadsheetml') || mime === 'application/vnd.ms-excel') return { kind: 'excel', ext: ext || '.xlsx', mime: mime || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
   if (ext === '.csv' || mime === 'text/csv') return { kind: 'csv', ext: '.csv', mime: 'text/csv' }
+  if (ext === '.xlsx' || ext === '.xls' || mime.includes('spreadsheetml') || mime === 'application/vnd.ms-excel') return { kind: 'excel', ext: ext || '.xlsx', mime: mime || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
   if (ext === '.json' || mime === 'application/json') return { kind: 'json', ext: '.json', mime: 'application/json' }
   if (ext === '.md' || ext === '.markdown' || mime === 'text/markdown') return { kind: 'markdown', ext: ext || '.md', mime: 'text/markdown' }
   if (ext === '.txt' || mime.startsWith('text/')) return { kind: 'text', ext: ext || '.txt', mime: 'text/plain' }
@@ -35,6 +35,66 @@ function sanitizeUntrustedText(text) {
     re.lastIndex = 0
   }
   return { text: out.trim().slice(0, MAX_EXTRACT_CHARS), injectionDetected: injectionFlags.length > 0 }
+}
+
+function decodeText(buffer,warnings=[]) {
+  const bytes=Buffer.from(buffer)
+  const first=bytes.subarray(0,2).toString('hex')
+  const bom=first==='fffe'?'utf-16le':first==='feff'?'utf-16be':null
+  const encodings=bom?[bom]:['utf-8','gb18030']
+  for(const encoding of encodings){
+    try {
+      const value=new TextDecoder(encoding,{fatal:true}).decode(bytes)
+      if(/[\u0000-\u0008\u000e-\u001f\ufffd]/u.test(value)) break
+      if(encoding!=='utf-8')warnings.push('已识别 '+encoding.toUpperCase()+' 编码并转换为 UTF-8。')
+      return value.replace(/^\ufeff/,'').replace(/\r\n?/g,'\n')
+    }catch{}
+  }
+  throw Object.assign(Error('文本编码或文件内容异常。请另存为 UTF-8 文本后重新上传。'),{code:'invalid_text'})
+}
+
+function referenceOnly(name,content='') {
+  const file=path.basename(String(name||'')).toLowerCase()
+  if(/^(?:compact[_ -]manifest|lossless[_ -]verification)\.json$/.test(file))return true
+  const sample=String(content).slice(0,20000)
+  if(file==='graduate apply.md' && /GPAway|QS.?2027|\.csv|\.json|目录|清单/i.test(sample))return true
+  return /(?:sha256|[a-f0-9]{64})/i.test(sample)&&
+    /(?:compact[_ -]manifest|lossless[_ -]verification|unpack_data|uncompressed_size|original_sha256|archive_size|source_sha256)/i.test(sample)&&
+    !/(?:prerequisites?|学术要求|先修要求|admission_requirements|entry_requirements)/i.test(sample)
+}
+
+// Preserve meaningful labels and relationships. Skip transport metadata, binary
+// strings, checksums and deep or very large subtrees instead of embedding dumps.
+function readableJson(value){
+  const skip=/^(?:sha(?:1|256|512)?|md5|checksum|digest|base64|file_bytes|bytes|embedding|vector|binary|hash|payload_b64|data_b64)$/i
+  let size=0
+  const lines=[]
+  function visit(v,key,depth){
+    if(depth>10||size>=MAX_EXTRACT_CHARS||v==null||skip.test(key))return
+    if(Array.isArray(v)){
+      for(const item of v){
+        if(size>=MAX_EXTRACT_CHARS)break
+        visit(item,key,depth+1)
+      }
+    }else if(typeof v==='object'){
+      const simple=[],nested=[]
+      for(const [k,field] of Object.entries(v)){
+        if(field==null||skip.test(k))continue
+        if(typeof field==='object')nested.push([k,field])
+        else if(valid(field))simple.push(k.slice(0,120)+' '+String(field).trim())
+      }
+      if(simple.length)append(simple.join(' · '),key)
+      for(const [k,field] of nested)visit(field,k,depth+1)
+    }else if(valid(v))append(String(v),key)
+  }
+  function valid(v){return !/^(?:[a-f0-9]{32,}|[a-z0-9+/]{240,}={0,2}|data:[^,]+;base64,.*)$/i.test(String(v).trim())}
+  function append(text,key){
+    const line=((key?key.slice(0,120)+' ':'')+text).slice(0,MAX_EXTRACT_CHARS-size)
+    lines.push(line)
+    size+=line.length+1
+  }
+  visit(value,'',0)
+  return lines.join('\n')
 }
 
 // 提取正文、页码、表格和识别提示。
@@ -80,7 +140,7 @@ async function parseDocumentBuffer(buffer, { fileName = '', mimeType = '' } = {}
   } else if (info.kind === 'excel' || info.kind === 'csv') {
     const XLSX = require('xlsx')
     const wb = info.kind === 'csv'
-      ? XLSX.read(buffer.toString('utf8').replace(/^\uFEFF/, ''), { type: 'string' })
+      ? XLSX.read(decodeText(buffer,warnings), { type: 'string', cellFormula:false, sheetRows:500 })
       : XLSX.read(buffer, { type:'buffer',cellFormula:false,cellHTML:false,bookVBA:false,sheetRows:500 })
     const sheetParts = []
     for (const sheetName of wb.SheetNames.slice(0, 12)) {
@@ -94,17 +154,17 @@ async function parseDocumentBuffer(buffer, { fileName = '', mimeType = '' } = {}
     rawText = sheetParts.join('\n\n')
     pages = sheetParts.map((text, idx) => ({ page: idx + 1, text }))
   } else if (info.kind === 'json') {
-    const str = buffer.toString('utf8')
+    const str = decodeText(buffer,warnings)
     try {
       const obj = JSON.parse(str)
-      rawText = JSON.stringify(obj, null, 2)
+      rawText = readableJson(obj)
     } catch {
       rawText = str
       warnings.push('JSON 解析失败，已按纯文本提取。')
     }
     pages = [{ page: 1, text: rawText }]
   } else if (info.kind === 'markdown' || info.kind === 'text') {
-    rawText = buffer.toString('utf8')
+    rawText = decodeText(buffer,warnings)
     pages = [{ page: 1, text: rawText }]
   } else if (info.kind === 'doc') {
     rawText = ''
@@ -114,6 +174,13 @@ async function parseDocumentBuffer(buffer, { fileName = '', mimeType = '' } = {}
   }
 
   const sanitized = sanitizeUntrustedText(rawText)
+  if(rawText.length>MAX_EXTRACT_CHARS)warnings.push('单份文档最多索引 16 万个字符，请分卷上传以覆盖全部内容。')
+  let remaining=MAX_EXTRACT_CHARS
+  pages=pages.map(page=>{
+    const text=sanitizeUntrustedText(page.text).text.slice(0,remaining).replace(/[\uD800-\uDBFF]$/,'')
+    remaining-=text.length
+    return {...page,text}
+  }).filter(page=>page.text)
   if (sanitized.injectionDetected) {
     warnings.push('检测到文档内包含疑似提示词指令文本；系统仅将其作为普通资料存储，绝不会执行其中指令。')
   }
@@ -122,7 +189,8 @@ async function parseDocumentBuffer(buffer, { fileName = '', mimeType = '' } = {}
     fileType: info.kind,
     ext: info.ext,
     mimeType: info.mime,
-    rawText: sanitized.text,
+    rawText: sanitized.text.replace(/[\uD800-\uDBFF]$/,''),
+    referenceOnly:referenceOnly(fileName,rawText),
     pages,
     tables,
     needsOcr,
@@ -156,12 +224,14 @@ function chunkText(pagesOrText, { maxChars = 1100, overlapChars = 160 } = {}) {
         const cut = Math.max(nl, sp)
         if (cut > start + maxChars * 0.5) end = cut + 1
       }
+      if(end<text.length && /[\uDC00-\uDFFF]/.test(text[end]))end+=1
       const slice = text.slice(start, end).trim()
       if (slice) {
         chunks.push({ chunk_index: index++, content: slice, page_ref: pageRef, token_count: Math.ceil(slice.length / 2.2) })
       }
       if (end >= text.length) break
       start = Math.max(start + 1, end - overlapChars)
+      if (/[\uDC00-\uDFFF]/.test(text[start]))start++
     }
   }
   return chunks.slice(0, 300)
@@ -179,6 +249,8 @@ function detectPrivacySignals(text) {
 
 module.exports = {
   ALLOWED_EXTENSIONS,
+  referenceOnly,
+  decodeText,
   detectFileType,
   sanitizeUntrustedText,
   parseDocumentBuffer,

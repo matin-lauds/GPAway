@@ -58,7 +58,7 @@
       signal: AbortSignal.timeout(90_000)
     })
     const json = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(json.error || `请求失败 (HTTP ${res.status})`)
+    if (!res.ok || json.ok===false) throw new Error(json.error || json.result?.error || `请求失败 (HTTP ${res.status})`)
     return json
   }
 
@@ -200,8 +200,78 @@
   }
 
   // 打开详情弹窗。
+function archiveLabel(doc) {
+    const data=doc.metadata
+    const number=v=>Number.isSafeInteger(v)?v.toLocaleString('zh-CN'):'—'
+    if(data?.format==='graduate-v1')return [number(data.institutions)+' 所院校',number(data.programs)+' 个项目',number(data.course_candidates)+' 条先修课候选对照'].join(' · ')
+    if(doc.referenceOnly)return '归档文件 · 不参与回答'
+    return doc.file_name || '文本录入'
+  }
+
+  function showPreview(dlg,doc) {
+    const host=dlg.querySelector('#kb-preview')
+    if(!host)return
+    if(doc.metadata?.format!=='graduate-v1'||doc.review_status!=='published')return
+    const form=document.createElement('form')
+    form.className='ad-form-grid'
+    form.innerHTML='<label class="ad-field">检索已发布项目<input class="ad-field-input" aria-label="院校和项目" placeholder="例如 UNSW 数据科学硕士" maxlength="180" required></label><button type="submit" class="ad-btn ad-btn-sm">查看申请条件与先修课</button>'
+    const results=document.createElement('div')
+    results.setAttribute('aria-live','polite')
+    results.style.overflowWrap='anywhere'
+    host.append(form,results)
+    function text(parent,tag,content,cls){
+      const el=document.createElement(tag)
+      el.textContent=content
+      if(cls)el.className=cls
+      parent.appendChild(el)
+      return el
+    }
+    form.onsubmit=async e=>{
+      e.preventDefault()
+      const submit=form.querySelector('button')
+      const query=form.querySelector('input').value.trim()
+      if(!query||submit.disabled)return
+      submit.disabled=true
+      results.textContent='正在检索…'
+      try{
+        const data=await api('ai-db-lookup',{method:'POST',body:{id:doc.id,query}})
+        results.replaceChildren()
+        if(!data.programs.length)text(results,'p',data.schools.length?'已匹配 '+data.schools.join('、')+'，请补充项目全名。':'暂未匹配到院校，请核对正式名称。','ad-form-hint')
+        for(const [i,p] of data.programs.entries()){
+          const box=document.createElement('details')
+          box.open=i===0
+          text(box,'summary',p.school+' · '+p.program,'ad-cell-primary')
+          const fields={degree:'学位',intake:'入学批次',checked:'核对日期',academic:'学术要求',prerequisites:'先修要求',deadline:'截止时间',ielts:'雅思',toefl:'托福',gre:'GRE',gmat:'GMAT',experience:'经历',other:'其他要求',notes:'说明'}
+          for(const [k,label] of Object.entries(fields))if(p[k])text(box,'p',label+'　'+p[k],'ad-form-hint')
+          if(p.fee)text(box,'p','学费　'+[p.fee,p.currency,p.feeBasis].filter(Boolean).join(' · '),'ad-form-hint')
+          for(const entry of p.supplements)text(box,'p',[entry.year,entry.fact].filter(Boolean).join(' · '),'ad-form-hint')
+          if(p.candidates.length)text(box,'h4','温肯课程候选对照')
+          for(const c of p.candidates)text(box,'p',[c.code,c.cn,c.en,c.credits?c.credits+' 学分':'',c.requirement,c.strength,c.reason].filter(Boolean).join(' · '),'ad-form-hint')
+          const links=new Set()
+          for(const r of [...p.references,...p.supplements]){
+            let url
+            try{url=new URL(r.url)}catch{continue}
+            if(url.protocol!=='https:'||url.username||url.password||links.has(url.href))continue
+            links.add(url.href)
+            const a=text(box,'a',[r.role,url.hostname].filter(Boolean).join(' · '),'ad-form-hint')
+            a.href=url.href
+            a.target='_blank'
+            a.rel='noopener noreferrer'
+            a.style.display='block'
+          }
+          results.append(box)
+        }
+        if(dlg.open)host.scrollIntoView({block:'start'})
+      }catch(err){results.textContent=err.message}
+      finally{submit.disabled=false}
+    }
+  }
+
   function openDetailModal(detail) {
     const doc = detail.document
+    const graduate=doc.metadata?.format==='graduate-v1'
+    const description=graduate||doc.referenceOnly?archiveLabel(doc):'结构化记录 '+(doc.metadata?.structuredCount??detail.structuredRecords?.length??0)+' 条 · 索引分片 '+(doc.metadata?.chunkCount??detail.chunks?.length??0)+' 个 · 历史版本 '+(detail.versions?.length||0)+' 版'
+    const notes=[doc.metadata?.lastError,...(Array.isArray(doc.metadata?.warnings)?doc.metadata.warnings:[])].filter(Boolean)
     const warnHtml = doc.conflict_flags?.length
       ? `<div class="ad-warn-box"><strong>待审核提示：</strong>${doc.conflict_flags.map(f => esc(f.detail || f.type)).join('；')}</div>`
       : ''
@@ -233,7 +303,9 @@
           <textarea id="kb-d-summary" class="ad-field-textarea" rows="4" placeholder="摘要">${esc(doc.summary || '')}</textarea>
         </label>
         ${warnHtml}
-        <p class="ad-form-hint">结构化记录 ${detail.structuredRecords?.length || 0} 条 · 索引分片 ${detail.chunks?.length || 0} 个 · 历史版本 ${detail.versions?.length || 0} 版</p>
+        <p class="ad-form-hint">${esc(description)}</p>
+        ${notes.length ? '<p class="ad-warn-box">'+esc(notes.join(" · "))+"</p>":""}
+        <div id="kb-preview"></div>
         ${versionsHtml}
       `,
       `
@@ -242,6 +314,9 @@
         <button type="button" class="ad-modal-btn ad-modal-btn-primary" id="kb-d-publish">审核并发布</button>
       `
     )
+    if(graduate)dlg.querySelector('#kb-d-type').disabled=true
+    if(doc.status!=='indexed')dlg.querySelector('#kb-d-publish').disabled=true
+    showPreview(dlg,doc)
     dlg.querySelector('#kb-d-close').addEventListener('click', close)
     dlg.querySelector('#kb-d-save').addEventListener('click', async () => {
       try {
@@ -288,7 +363,7 @@
         <td class="aim-chk-cell"><input type="checkbox" class="ad-check" data-kb-chk="${esc(d.id)}" ${state.selected.has(d.id) ? 'checked' : ''}></td>
         <td>
           <div class="ad-cell-primary">${esc(d.title)} <span class="aim-ver">v${d.current_version || 1}</span></div>
-          <div class="ad-cell-sub">${esc(d.file_name || '文本录入')}${d.applicable_year ? ' · ' + esc(d.applicable_year) : ''}${d.conflict_flags?.length ? ` · <span class="aim-flag">${d.conflict_flags.length} 项待核</span>` : ''}</div>
+          <div class="ad-cell-sub">${esc(archiveLabel(d))}${d.applicable_year ? ' · ' + esc(d.applicable_year) : ''}${d.conflict_flags?.length ? ` · <span class="aim-flag">${d.conflict_flags.length} 项待核</span>` : ''}</div>
         </td>
         <td><span class="ad-pill-box ad-pill-neutral">${esc(DOC_TYPE_LABELS[d.doc_type] || d.doc_type)}</span></td>
         <td class="aim-date-cell">${esc(d.updatedAtFormatted || '—')}</td>
@@ -297,7 +372,7 @@
           <div class="ad-table-actions">
             <button type="button" class="ad-btn ad-btn-sm" data-kb-open="${esc(d.id)}">编辑</button>
             ${d.status === 'failed' ? `<button type="button" class="ad-btn ad-btn-sm" data-kb-retry="${esc(d.id)}">重试</button>` : ''}
-            ${d.review_status !== 'published' ? `<button type="button" class="ad-btn ad-btn-sm ad-btn-primary" data-kb-pub="${esc(d.id)}">发布</button>` : ''}
+            ${d.status === 'indexed' && d.review_status !== 'published' ? `<button type="button" class="ad-btn ad-btn-sm ad-btn-primary" data-kb-pub="${esc(d.id)}">发布</button>` : ''}
             <button type="button" class="ad-btn ad-btn-sm ad-btn-danger" data-kb-del="${esc(d.id)}">删除</button>
           </div>
         </td>
@@ -346,7 +421,7 @@
       const files = [...(e.target.files || [])]
       if (!files.length) return
       state.uploading = true; render()
-      let okCount = 0
+      let okCount = 0, lastFailure = null
       for (const f of files) {
         try {
           const base64 = await new Promise((resolve, reject) => {
@@ -360,11 +435,11 @@
           await api('ai-db-upload', { method: 'POST', body: { fileName: f.name, mimeType: f.type, base64, idempotencyKey: `${f.name}:${f.size}:${f.lastModified}` } })
           okCount++
         } catch (err) {
-          showToast(`${f.name} 失败：${err.message}`, true)
+          lastFailure=f.name+' · '+err.message
         }
       }
       state.uploading = false
-      showToast(`已处理完成 ${okCount}/${files.length} 份文件`)
+      showToast('已处理 '+okCount+'/'+files.length+' 份文件'+(lastFailure?'。'+lastFailure:''),!!lastFailure)
       load()
     })
     panel.querySelector('#kb-text-btn')?.addEventListener('click', openTextModal)

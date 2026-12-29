@@ -1,4 +1,5 @@
 'use strict'
+const {cleanReply}=require('./ai-reply')
 const { supabaseRest } = require('./supabase')
 const { assertAiConsent } = require('./ai-consent')
 
@@ -78,7 +79,11 @@ async function handleSessions(req, res, auth) {
     )
     if(!mr.ok)return res.status(503).json({error:'无法读取对话'})
     const page=await mr.json()
-    messages.push(...page)
+    for (const message of page) {
+      delete message.sources
+      if (message.role==='assistant' && message.content) message.content=cleanReply(message.content)
+      messages.push(message)
+    }
     if(page.length<200)break
     }
     return res.json({ session, messages, tier })

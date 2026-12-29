@@ -57,22 +57,22 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
 @media(max-width:420px){html body .gp-email-pair{gap:6px}html body .gp-email-pair .email-resend{padding-inline:6px!important;font-size:12px}}
 </style>
 <style id="gp-privacy-ai-style">
-    #view-ai-consent,
+    :is(#view-ai-consent, #view-email),
     #privacy-confirm-dialog {
       color-scheme: dark;
     }
-    #view-ai-consent .ai-consent-card {
+    :is(#view-ai-consent, #view-email) .ai-consent-card {
       padding: 20px 24px;
       display: grid;
       gap: 16px;
     }
-    #view-ai-consent .ai-consent-list {
+    :is(#view-ai-consent, #view-email) .ai-consent-list {
       margin: 0;
       display: grid;
       grid-template-columns: 1fr;
       gap: 0;
     }
-    #view-ai-consent .ai-consent-list > div {
+    :is(#view-ai-consent, #view-email) .ai-consent-list > div {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
@@ -81,29 +81,29 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       padding: 12px 0;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
-    #view-ai-consent .ai-consent-list > div:first-child {
+    :is(#view-ai-consent, #view-email) .ai-consent-list > div:first-child {
       padding-top: 0;
     }
-    #view-ai-consent .ai-consent-list > div:last-child {
+    :is(#view-ai-consent, #view-email) .ai-consent-list > div:last-child {
       padding-bottom: 0;
       border-bottom: 0;
     }
-    #view-ai-consent .ai-consent-list dt {
+    :is(#view-ai-consent, #view-email) .ai-consent-list dt {
       font-size: 13.5px;
       color: #a1a1a6;
     }
-    #view-ai-consent .ai-consent-list dd {
+    :is(#view-ai-consent, #view-email) .ai-consent-list dd {
       margin: 0;
       font-size: 14px;
       color: #ededed;
       font-variant-numeric: tabular-nums;
       text-align: right;
     }
-    #view-ai-consent .ai-consent-divider {
+    :is(#view-ai-consent, #view-email) .ai-consent-divider {
       height: 1px;
       background: rgba(255, 255, 255, 0.08);
     }
-    #view-ai-consent .ai-consent-actions {
+    :is(#view-ai-consent, #view-email) .ai-consent-actions {
       display: flex;
       gap: 10px;
       flex-wrap: wrap;
@@ -151,7 +151,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
 </head>
 <body class="terms-center-body privacy-portal" data-privacy-view="policy">
   <script>
-    if (/^\/(?:login|portal(?:\/(?:export|delete|history|account-log|authenticator|passkeys|ai))?)\/?$/.test(location.pathname)) {
+    if (/^\/(?:login|portal(?:\/(?:export|delete|history|account-log|authenticator|passkeys|ai|email))?)\/?$/.test(location.pathname)) {
       document.body.dataset.privacyView = 'checking';
       document.documentElement.dataset.theme = 'dark';
     }
@@ -169,6 +169,12 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
 
   <!-- 身份验证视图（与 GPAway 同款，仅登录 + 隐私门户专属橙色手绘循环） -->
   <div id="privacy-login-host" hidden></div>
+  <main id="portal-retry" class="subpage-main" role="alert" hidden>
+    <h1 class="subpage-title">隐私门户</h1>
+    <p class="subpage-lead"></p>
+    <button type="button" class="subpage-btn-black">重试</button>
+    <a class="subpage-btn-outline" href="https://gpaway.cn/app">返回 GPAway</a>
+  </main>
 
   <!-- 隐私门户主壳（顶部导航 + 政策首页 / 历史请求 / 提交请求） -->
   <div id="privacy-portal-shell">
@@ -186,6 +192,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         <div class="privacy-nav-group" data-nav-group hidden>
           <p class="privacy-nav-heading">隐私与数据</p>
           <a href="/portal/export" id="btn-nav-submit" class="privacy-topbar-btn" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h5l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h1m5 0v5h4M11 10v6m-3-2 3 3 3-3"/></svg><span>导出数据</span></a>
+          <a href="/portal/email" id="btn-nav-email" class="privacy-topbar-btn" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3 6 9 7 9-7"/></svg><span>邮件订阅</span></a>
           <a href="/portal/history" id="btn-nav-history" class="privacy-topbar-btn" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a8 8 0 1 1 2 6m-2-6V6m0 5h5m3-4v5l3 2"/></svg><span>历史记录</span></a>
           <a href="/portal/delete" id="btn-nav-delete" class="privacy-topbar-btn" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6m4-6v6"/></svg><span>删除账号</span></a>
         </div>
@@ -334,6 +341,21 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       <div style="margin-top: 22px; display: flex; gap: 12px; flex-wrap: wrap;">
         <button type="button" id="btn-hist-to-submit" class="subpage-btn-black" style="margin-top:0;">提交新的隐私请求</button>
       </div>
+    </main>
+
+    <main id="view-email" class="subpage-main privacy-view" hidden>
+      <h1 class="subpage-title">邮件订阅</h1>
+      <p class="subpage-lead">通过电子邮件接收 GPAway 新功能介绍、活动邀请及会员优惠信息。可随时在隐私门户退订。</p>
+      <div class="subpage-box ai-consent-card">
+        <dl class="ai-consent-list">
+          <div><dt>产品动态与活动通知</dt><dd id="mail-pref-status" role="status">正在读取…</dd></div>
+          <div id="mail-pref-time-row" hidden><dt>更新时间</dt><dd id="mail-pref-time"></dd></div>
+        </dl>
+        <div class="ai-consent-actions">
+          <button type="button" id="mail-pref-action" class="subpage-btn-black" style="margin-top:0" disabled>正在读取…</button>
+        </div>
+      </div>
+      <p class="subpage-lead" style="margin-top:18px">退订后，你仍会收到必要的服务公告与账号安全通知。</p>
     </main>
 
     <main id="view-ai-consent" class="subpage-main privacy-view" hidden>
@@ -521,13 +543,26 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       // A new origin has separate sessionStorage. Let the server validate the shared session.
       let passwordToken = '', renewalToken = '';
 
-      // 请求隐私门户接口。
-      function portalFetch(path, options = {}) {
+      let renewal;
+      function renewPortal(owner) {
+        if (renewal && renewal.owner === owner) return renewal.promise;
+        const headers = {'Content-Type':'application/json','X-GPAway-Session':'1'};
+        if (owner) headers['X-GPAway-Account'] = owner;
+        const send = () => fetch('/api/account-status', {method:'POST', cache:'no-store', credentials:'same-origin',
+          redirect:'error', headers, body:JSON.stringify({ticket:'portal-renew'}), signal:AbortSignal.timeout(18000)});
+        const promise = (navigator.locks?.request ? navigator.locks.request('gpaway.session.renew', send) : send())
+          .finally(() => { if (renewal?.promise === promise) renewal = null; });
+        renewal = {owner, promise};
+        return promise;
+      }
+      // Reuse an existing verified browser session. Never replay a write or sign in as a different owner.
+      async function portalFetch(path, options = {}) {
         const url = new URL(path, location.origin);
         if (url.origin !== location.origin || !url.pathname.startsWith('/api/')) throw new Error('请求地址无效');
         const headers = new Headers(options.headers);
         const owner = currentUser?.id;
-        if (/^\/api\/(?:delete-account|export-data|account-login-log)$/.test(url.pathname)) {
+        if (/^\/api\/(?:delete-account|export-data|account-login-log)$/.test(url.pathname) ||
+            (url.pathname === '/api/account-status' && url.searchParams.get('action') === 'mail-preference')) {
           if (!owner) throw Error('请重新登录');
           headers.set('X-GPAway-Account',owner);
         } else if (url.pathname === '/api/user-totp' && owner) {
@@ -535,7 +570,14 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         }
         const token = passwordToken;
         if (token) headers.set('Authorization', 'Bearer ' + token);
-        return fetch(path, { ...options, headers, redirect: 'error' });
+        const send = () => fetch(path, { ...options, headers, redirect: 'error' });
+        const response = await send();
+        if (response.status !== 401 || token || (options.method && options.method !== 'GET') ||
+            !/(?:^|;\s*)gpaway_seen=1(?:;|$)/.test(document.cookie)) return response;
+        const result = await renewPortal(owner);
+        if (owner !== currentUser?.id || passwordToken) return response;
+        if (!result.ok) return result.clone();
+        return fetch(path, {...options, headers, redirect:'error', signal:AbortSignal.timeout(15000)});
       }
       // 发送会话请求。
       const sessionRequest = url => portalFetch(url, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(15000) });
@@ -551,11 +593,13 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       const btnNavSubmit = document.getElementById('btn-nav-submit');
       const btnNavDelete = document.getElementById('btn-nav-delete');
       const btnNavLog = document.getElementById('btn-nav-log');
+      const btnNavEmail = document.getElementById('btn-nav-email');
       const btnNavAi = document.getElementById('btn-nav-ai');
       const btnNavAuthenticator = document.getElementById('btn-nav-authenticator');
       const btnNavPasskeys = document.getElementById('btn-nav-passkeys');
       const navGroups = Array.from(document.querySelectorAll('[data-nav-group]'));
       const viewLog = document.getElementById('view-account-log');
+      const viewEmail = document.getElementById('view-email');
       const viewAiConsent = document.getElementById('view-ai-consent');
       const viewAuthenticator = document.getElementById('view-authenticator');
       const viewPasskeys = document.getElementById('view-passkeys');
@@ -663,6 +707,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
 
       // 显示政策内容。
       function showPolicyView(push = true) {
+        document.getElementById('portal-retry').hidden = true;
         navigation++;
         activeView = 'policy';
         setCurrentNavigation('policy');
@@ -673,6 +718,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         viewPolicy.hidden = false;
         viewHistory.hidden = true;
         viewLog.hidden = true;
+        viewEmail.hidden = true;
         viewAiConsent.hidden = true;
         viewAuthenticator.hidden = true;
         viewPasskeys.hidden = true;
@@ -681,6 +727,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         btnNavEnter.hidden = false;
         btnNavHistory.hidden = true;
         btnNavLog.hidden = true;
+        btnNavEmail.hidden = true;
         btnNavAi.hidden = true;
         btnNavAuthenticator.hidden = true;
         btnNavPasskeys.hidden = true;
@@ -700,6 +747,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           'account-log': btnNavLog,
           authenticator: btnNavAuthenticator,
           passkeys: btnNavPasskeys,
+          email: btnNavEmail,
           ai: btnNavAi,
           export: btnNavSubmit,
           delete: btnNavDelete
@@ -712,44 +760,82 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
 
       // 检查会话状态。
       async function checkSession() {
-        const accountReq = sessionRequest('/api/account-status'); accountReq.catch(() => {});
-        const verification = await sessionRequest('/api/user-totp?action=privacy-status');
-        if (verification.status === 403) throw new Error("请先在 GPAway 主站完成注册并同意协议，再使用隐私门户。");
-        if (verification.status === 401) return null;
-        if (!verification.ok) throw new Error('暂时无法检查动态验证，请稍后重试。');
-        const status = await verification.json();
-        if (typeof status.required !== 'boolean') throw new Error('无法确认动态验证状态，请重试。');
-        if (status.required) {
-          if (typeof window.__gpawayPromptTotpChallenge !== 'function') throw new Error('请刷新页面后完成动态验证。');
+        async function verify() {
+          const response = await sessionRequest('/api/user-totp?action=privacy-status');
+          if (response.status === 401) return null;
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            const error = new Error(result.error || '暂时无法确认登录状态，请重试。');
+            error.code = result.code;
+            error.status = response.status;
+            throw error;
+          }
+          if (typeof result.required !== 'boolean') throw Error('无法确认动态验证状态，请重试。');
+          return result;
+        }
+        let status = await verify();
+        if (status?.required) {
+          if (typeof window.__gpawayPromptTotpChallenge !== 'function') throw Error('请刷新页面后完成动态验证。');
           try {
-            const passed = await window.__gpawayPromptTotpChallenge(status.email || '', passwordToken);
-            const confirmed = passed && await sessionRequest('/api/user-totp?action=privacy-status');
-            if (!confirmed?.ok || (await confirmed.json()).required !== false) {
-              throw new Error('尚未完成动态验证，请重试。');
+            if (!await window.__gpawayPromptTotpChallenge(status.email || '', passwordToken)) {
+              throw Error('尚未完成动态验证，请重试。');
             }
+            status = await verify();
+            if (status?.required) throw Error('尚未完成动态验证，请重试。');
           } finally {
-            window.__gpawayFinishTotpPanel();
+            window.__gpawayFinishTotpPanel?.();
           }
         }
-        const res = status.required ? await sessionRequest('/api/account-status') : await accountReq;
+        if (!status) return null;
+        if (status.user?.id) return status.user;
+        // A previous server revision may still return just the challenge result.
+        const res = await sessionRequest('/api/account-status');
         if (res.status === 401) return null;
-        if (!res.ok) throw new Error('暂时无法读取账号，请稍后重试。');
-        const data = await res.json();
-        if (data.user?.id) return data.user;
-        // Account status may omit personal fields. Both authenticated requests must succeed.
-        if (typeof status.required === 'boolean' && typeof data.suspension?.suspended === 'boolean') return { verified: true };
-        throw new Error('无法确认登录状态，请稍后重试。');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.user?.id) return data.user;
+        }
+        throw Error('暂时无法读取账号，请稍后重试。');
+      }
+
+      function portalDestination(view, tab) {
+        const path = view === 'submit' ? tab : view;
+        return '/portal/' + (['export','delete','history','account-log','authenticator','passkeys','ai','email'].includes(path) ? path : 'export');
+      }
+
+      async function handleSessionIssue(error, view, tab, sequence) {
+        if (error.status === 409) { location.reload(); return; }
+        if (error.code === 'agreement_required' && error.status === 403) {
+          const target = portalDestination(view, tab);
+          try {
+            // The server has already verified this session and any required second factor.
+            if (passwordToken) await window.GPAwaySubpageLogin.setSessionCookie(passwordToken, renewalToken);
+            if (sequence !== navigation) return;
+            passwordToken = renewalToken = '';
+            if (!new URLSearchParams(location.search).has('agreementChecked')) {
+              location.replace('https://gpaway.cn/app?privacyReturn=' + encodeURIComponent(target));
+              return;
+            }
+          } catch {
+            error = new Error('登录状态暂时无法同步，请重试。');
+          }
+        }
+        if (sequence !== navigation) return;
+        if (error.status === 401) { openLoginGate(view, tab, false); return; }
+        bootEl.hidden = loginHost.hidden = portalShell.hidden = true;
+        const notice = document.getElementById('portal-retry');
+        notice.hidden = false;
+        notice.querySelector('p').textContent = error.name === 'TimeoutError' ?
+          '验证登录状态超时，请重试。' : error.message;
+        notice.querySelector('button').onclick = () => {
+          notice.hidden = true;
+          void openProtectedView(view, tab, false, !!passwordToken);
+        };
       }
 
       // 打开登录验证。
       function openLoginGate(targetView, targetTab, push = true) {
-        const destPath = targetView === 'history'
-          ? '/portal/history'
-          : targetView === 'ai' ? '/portal/ai'
-          : targetView === 'authenticator' ? '/portal/authenticator'
-          : targetView === 'passkeys' ? '/portal/passkeys'
-          : targetView === 'account-log' ? '/portal/account-log'
-          : ('/portal/' + (targetTab === 'delete' ? 'delete' : 'export'));
+        const destPath = portalDestination(targetView, targetTab);
         const returnUrl = location.origin + destPath;
         passwordToken = renewalToken = ''; activeView = 'login';
         verifiedUntil=0; currentUser=null; historyLoaded=false; logLoaded=false; allLogEntries=[];
@@ -987,6 +1073,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
 
       // 打开受保护页面。
       async function openProtectedView(targetView, targetTab, push = true, justSignedIn = fromAuth && !currentUser) {
+        document.getElementById('portal-retry').hidden = true;
         const sequence=++navigation;
         const entering=portalShell.hidden || activeView==='policy' || activeView==='login';
         if (entering || justSignedIn || !currentUser?.id || Date.now()>=verifiedUntil) {
@@ -1007,11 +1094,11 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
               await Promise.allSettled([historyRequest,logRequest]);
               if(sequence!==navigation) return;
             }
-            if (!currentUser && justSignedIn) throw new Error('登录凭据已失效，请重新登录。'); }
+            if (!currentUser && justSignedIn) throw Object.assign(new Error('登录凭据已失效，请重新登录。'), {status:401});
+          }
           catch (error) {
             if(sequence!==navigation) return;
-            openLoginGate(targetView, targetTab, push);
-            showAlert(null, 'error', error.name === 'TimeoutError' ? '验证登录状态超时，请重试。' : error.message);
+            await handleSessionIssue(error, targetView, targetTab, sequence);
             return;
           }
         }
@@ -1054,10 +1141,12 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         btnNavDelete.hidden = false;
         btnNavLogout.hidden = false;
         btnNavLog.hidden = false;
+        btnNavEmail.hidden = false;
         btnNavAi.hidden = false;
         btnNavAuthenticator.hidden = false;
         btnNavPasskeys.hidden = false;
         viewLog.hidden = targetView !== 'account-log';
+        viewEmail.hidden = targetView !== 'email';
         viewAiConsent.hidden = targetView !== 'ai';
         viewAuthenticator.hidden = targetView !== 'authenticator';
         viewPasskeys.hidden = targetView !== 'passkeys';
@@ -1066,12 +1155,13 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         if (targetView === 'authenticator') loadAuthenticatorPortal();
         if (targetView === 'passkeys') loadPasskeyPortal();
 
-        if (targetView === 'ai') {
+        if (targetView === 'ai' || targetView === 'email') {
           activeView = targetView;
           setCurrentNavigation(activeView);
           viewHistory.hidden = true;
           viewSubmit.hidden = true;
-          syncUrl('/portal/ai', push);
+          syncUrl('/portal/' + targetView, push);
+          if (targetView === 'email') void syncMailPreference();
         } else if (targetView === 'authenticator') {
           activeView = targetView;
           setCurrentNavigation(activeView);
@@ -1124,6 +1214,57 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       btnNavLog.addEventListener('click', window.gpAction(event => {
         event.preventDefault();
         return openProtectedView('account-log', null, true);
+      }));
+      const mailStatus = document.getElementById('mail-pref-status');
+      const mailAction = document.getElementById('mail-pref-action');
+      const mailTimeRow = document.getElementById('mail-pref-time-row');
+      let mailPreference;
+      let mailRequest = 0;
+      async function syncMailPreference(subscribed) {
+        const owner = currentUser?.id;
+        const request = ++mailRequest;
+        const saving = typeof subscribed === 'boolean';
+        const pending = saving ? '正在保存…' : '正在读取…';
+        mailStatus.textContent = pending;
+        mailTimeRow.hidden = true;
+        mailAction.textContent = pending;
+        mailAction.disabled = true;
+        mailAction.classList.remove('subpage-btn-danger');
+        mailPreference = undefined;
+        const stale = () => request !== mailRequest || owner !== currentUser?.id || viewEmail.hidden || portalShell.hidden;
+        try {
+          const response = await portalFetch('/api/account-status?action=mail-preference', {
+            credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(12000),
+            ...(saving ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({subscribed})} : {})
+          });
+          if (stale()) return;
+          if (response.status === 401 || response.status === 403) { openLoginGate('email', null, false); return; }
+          const pref = await response.json();
+          if (stale()) return;
+          if (!response.ok || typeof pref.subscribed !== 'boolean' || (saving && pref.subscribed !== subscribed)) throw Error();
+          mailPreference = pref.subscribed;
+          mailStatus.textContent = mailPreference ? '已订阅' : '未订阅';
+          mailTimeRow.hidden = !pref.changedAt;
+          document.getElementById('mail-pref-time').textContent = pref.changedAt ? new Date(pref.changedAt).toLocaleString() : '';
+          mailAction.textContent = mailPreference ? '撤回授权并退订' : '确认订阅';
+          mailAction.classList.toggle('subpage-btn-danger', mailPreference);
+        } catch {
+          if (stale()) return;
+          mailStatus.textContent = '无法确认订阅状态，请重新加载。';
+          mailAction.textContent = '重新加载';
+        } finally {
+          if (!stale()) mailAction.disabled = false;
+        }
+      }
+      mailAction.addEventListener('click', () => {
+        if (!mailAction.disabled && activeView === 'email') {
+          void syncMailPreference(typeof mailPreference === 'boolean' ? !mailPreference : undefined);
+        }
+      });
+
+      btnNavEmail.addEventListener('click', window.gpAction(event => {
+        event.preventDefault();
+        return openProtectedView('email', null, true);
       }));
       btnNavAi.addEventListener('click', window.gpAction(event => {
         event.preventDefault();
@@ -2182,7 +2323,9 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         const initView = params.get('view');
         const initTab = params.get('tab');
 
-        if (path === '/portal/ai') {
+        if (path === '/portal/email') {
+          await openProtectedView('email', null, false);
+        } else if (path === '/portal/ai') {
           await openProtectedView('ai', null, false);
         } else if (path === '/portal/authenticator') {
           await openProtectedView('authenticator', null, false);
@@ -2198,7 +2341,8 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           await openProtectedView('submit', 'export', false);
         } else if (path === '/login') {
           const destination = params.get('next');
-          if (destination === '/portal/ai') await openProtectedView('ai', null, false);
+          if (destination === '/portal/email') await openProtectedView('email', null, false);
+          else if (destination === '/portal/ai') await openProtectedView('ai', null, false);
           else if (destination === '/portal/authenticator') await openProtectedView('authenticator', null, false);
           else if (destination === '/portal/passkeys') await openProtectedView('passkeys', null, false);
           else if (destination === '/portal/account-log') await openProtectedView('account-log', null, false);
@@ -2217,7 +2361,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         try {
           const [pending,cfg]=await Promise.all([portalReturn,window.GPAwaySubpageLogin.getCloudConfig()]);
           if(!pending)throw Error();
-          if(/^\/portal\/(export|delete|history|account-log|authenticator|passkeys|ai)$/.test(pending.next))next=pending.next;
+          if(/^\/portal\/(export|delete|history|account-log|authenticator|passkeys|ai|email)$/.test(pending.next))next=pending.next;
           if(!pending.code&&!pending.idToken)throw Error();
           // 提交请求。
           const post=async(url,body,headers={})=>{
@@ -2235,13 +2379,13 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           renewalToken=session.refresh_token || '';
           lastPortalLoginMethod=oauthMethod;
         } catch {
-          openLoginGate(next.endsWith('/ai')?'ai':next.endsWith('/authenticator')?'authenticator':next.endsWith('/passkeys')?'passkeys':next.endsWith('history')?'history':next.endsWith('account-log')?'account-log':'submit',next.endsWith('delete')?'delete':'export',false);
+          openLoginGate(next.endsWith('/email')?'email':next.endsWith('/ai')?'ai':next.endsWith('/authenticator')?'authenticator':next.endsWith('/passkeys')?'passkeys':next.endsWith('history')?'history':next.endsWith('account-log')?'account-log':'submit',next.endsWith('delete')?'delete':'export',false);
           const msg=loginHost.querySelector('#sub-login-error');
           msg.textContent='第三方登录未完成，请重试。';
           msg.classList.add('is-visible');
           return;
         }
-        await openProtectedView(next.endsWith('/ai')?'ai':next.endsWith('/authenticator')?'authenticator':next.endsWith('/passkeys')?'passkeys':next.endsWith('history')?'history':next.endsWith('account-log')?'account-log':'submit',next.endsWith('delete')?'delete':'export',false,true);
+        await openProtectedView(next.endsWith('/email')?'email':next.endsWith('/ai')?'ai':next.endsWith('/authenticator')?'authenticator':next.endsWith('/passkeys')?'passkeys':next.endsWith('history')?'history':next.endsWith('account-log')?'account-log':'submit',next.endsWith('delete')?'delete':'export',false,true);
       }else await syncRouteFromLocation();
     });
   </script>

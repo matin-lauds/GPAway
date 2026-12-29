@@ -10,7 +10,7 @@ const ADMIN_APPROVER_EMAIL = process.env.GPAWAY_ADMIN_APPROVER_EMAIL?.trim();
 if (!ADMIN_APPROVER_EMAIL) throw new Error('GPAWAY_ADMIN_APPROVER_EMAIL is required');
 const SESSION_COOKIE = 'gpaway_admin_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 8;
-const MAX_LOGIN_ATTEMPTS = 5;
+const {checkBruteForce,clearFailedLogin} = require('./login-attempts');
 
 /**
  * 计算字符串的 SHA-256 十六进制摘要，用于安全存储会话令牌哈希。
@@ -116,34 +116,6 @@ async function getAdminSession(env, request) {
   return {...session,tokenHash};
 }
 
-/**
- * 检查指定 IP 或账户键当前是否处于暴力破解锁定状态。
- * @param {object} env Supabase 环境配置
- * @param {string} key 限流键（如 totp:IP 或 setup-verify:IP）
- * @returns {Promise<{blocked: boolean, minutes?: number, row?: object}>}
- */
-async function checkBruteForce(env,key) {
-  const result = await supabaseRest(env,'/rest/v1/rpc/gpaway_reserve_attempt',{method:'POST',body:{p_key:key}})
-  if (!result.ok) throw Error('Rate check unavailable')
-  const attempts = await result.json()
-  if (!Number.isInteger(attempts) || attempts < 1) throw Error('Rate check invalid')
-  return {blocked:attempts>MAX_LOGIN_ATTEMPTS,minutes:15,row:{attempts}}
-}
-// Attempts are reserved before verification so concurrent requests cannot share a slot.
-// 记录失败次数并执行锁定策略。
-async function recordFailedLogin(env,key,existingRow) { return existingRow }
-
-/**
- * 验证成功后清空对应限流键的失败计数记录。
- * @param {object} env Supabase 环境配置
- * @param {string} key 限流键
- */
-async function clearFailedLogin(env, key) {
-  await supabaseRest(env, `/rest/v1/gpaway_admin_login_attempts?key=eq.${encodeURIComponent(key)}`, {
-    method: 'DELETE'
-  }).catch(() => {});
-}
-
 module.exports = {
   ADMIN_APPROVER_EMAIL,
   hmacSetupCode,
@@ -153,6 +125,5 @@ module.exports = {
   createAdminSession,
   getAdminSession,
   checkBruteForce,
-  recordFailedLogin,
   clearFailedLogin
 };

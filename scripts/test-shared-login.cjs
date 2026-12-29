@@ -358,3 +358,46 @@ test('callback issues exactly once after fresh identity, gate and consent, with 
     delete u[Object.keys(control)[0]]
   }
 })
+
+test('portal renews cookies after the short ticket expires without disclosing credentials or cloud data',async t=>{
+  const c=upstream(t)
+  const {long,all}=await remembered()
+  const h={host:portal,origin:'https://'+portal,'sec-fetch-site':'same-origin','x-gpaway-account':id}
+  const valid=await call('portal-renew',all,h)
+  assert.deepEqual(valid.data,{ok:true})
+  assert.equal(valid.headers['Set-Cookie'],undefined)
+  for(const changes of [{host},{origin:'https://'+host},{'x-gpaway-session':''},{'sec-fetch-site':'cross-site'},{authorization:'Bearer '+access}]){
+    assert.equal((await call('portal-renew',long,{...h,...changes})).code,403)
+  }
+  assert.equal((await call('portal-renew',long,h,{bootstrap:true})).code,403)
+  assert.equal((await call('portal-renew',long,{...h,'x-gpaway-account':'someone-else'})).code,409)
+  assert.equal(c.refreshRequest,undefined)
+  const r=await call('portal-renew',long,h)
+  assert.deepEqual(r.data,{ok:true})
+  assert.ok(r.headers['Set-Cookie'].some(s=>s.startsWith('gpaway_sso=') && s.includes('HttpOnly')))
+  assert.equal(c.reads,undefined)
+  c.revoked=true
+  assert.equal((await call('portal-renew',long,h)).code,401)
+  assert.equal((await call('portal-renew','',h)).code,401)
+})
+
+test('agreement gate distinguishes a confirmed missing record from a failed or unrelated lookup',async t=>{
+  const {checkAgreement}=require('../api/_lib/portal-user')
+  const auth={user:{id},env:{url:'https://db.invalid',serviceKey:'fixture'}}
+  const release=require('../api/_lib/consent-release.json')
+  let answer=[]
+  t.mock.method(global,'fetch', async url=>{
+    const query=new URL(url).searchParams
+    assert.equal(query.get('user_id'),'eq.'+id)
+    assert.equal(query.get('terms_version'),'eq.'+release.version)
+    assert.equal(query.get('privacy_version'),'eq.'+release.version)
+    return answer===null?new Response(null,{status:503}):Response.json(answer)
+  })
+  assert.equal((await checkAgreement(auth)).code,'agreement_required')
+  for (answer of [null,{},[{user_id:'someone-else'}]]) {
+    assert.equal((await checkAgreement(auth)).code,'agreement_unavailable')
+  }
+  answer=[{user_id:id}]
+  assert.equal(await checkAgreement(auth),auth)
+  assert.deepEqual(await checkAgreement({status:401,error:'no login'}),{status:401,error:'no login'})
+})

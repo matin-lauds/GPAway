@@ -2,7 +2,7 @@
 const { supabaseRest } = require('./supabase')
 const { loadAcademic } = require('./academic-state')
 const dashboard = require('./dashboard.cjs')
-const { searchSharedKnowledge } = require('./kb-search')
+const { researchForTurn, brief } = require('./ai-research')
 const studyPublic = require('./study-public.json')
 const courseData = require('../../assets/course-data.json')
 const keanMinors = require('../../assets/kean-minors.json')
@@ -136,7 +136,7 @@ const TOOL_DEFINITIONS = [
     type: 'function',
     function: {
       name: 'search_knowledge_and_web',
-      description: '检索站内共享知识库；仅在用户开启联网搜索时额外结合外部公开网页检索，优先官方院校域名并标注链接与年份。',
+      description: '检索已发布资料并按需补查公开院校信息。只输入院校、项目和相关学术术语，不提交个人信息。根据实际返回内容答复。',
       parameters: {
         type: 'object',
         properties: {
@@ -246,7 +246,7 @@ function computeGpaPoints(rows, system = 'US') {
  * Execute a single deterministic tool call and return { result, card, sources, stepLabel }.
  */
 // 执行指定学业工具。
-async function executeTool(name, args, { auth, online = false, question = '', emitStep }) {
+async function executeTool(name, args, { auth, online = false, question = '', emitStep, research }) {
   const safeArgs = args && typeof args === 'object' ? args : {}
 
   if (name === 'get_student_academic_profile') {
@@ -470,89 +470,73 @@ async function executeTool(name, args, { auth, online = false, question = '', em
     return { result: card, card, sources: [{ type: 'catalog', title: `${major?.name || '培养方案'} 结构化要求` }] }
   }
 
-  if (name === 'analyze_grad_admissions') {
-    const inst = String(safeArgs.institution || '').trim()
-    emitStep?.({ stage: 'admissions', label: `正在检索「${inst}」研究生申请要求并匹配个人条件`, status: 'running' })
-    const [snap, kb] = await Promise.all([
-      loadAcademic(auth, 'GPA 成绩 课程'),
-      searchSharedKnowledge(auth.env, {
-        query: [inst, safeArgs.program, safeArgs.year, '申请要求 GPA 先修课'].filter(Boolean).join(' '),
-        docTypes: ['grad_program', 'admission_requirement', 'prerequisite_map', 'university_ranking'],
-        institution: inst,
-        limit: 8
+if (name === 'analyze_grad_admissions') {
+    const inst=brief(safeArgs.institution,130)
+    const program=brief(safeArgs.program,150)
+    const year=/^20\d{2}(?:\/\d{2,4})?$/.test(safeArgs.year) ? String(safeArgs.year) : ''
+    emitStep?.({stage:'admissions',label:'正在比对申请要求和个人课程',status:'running'})
+    const [snap,found]=await Promise.all([
+      loadAcademic(auth,'GPA 成绩 课程').catch(()=>null),
+      (research||researchForTurn(auth.env,{question,online,emitStep})).find({
+        query:[inst,program,year,question||'申请要求 GPA 先修课'].filter(Boolean).join(' '),
+        institution:inst,program
       })
     ])
-    const usSummary = snap.summaries.find(s => s.system === 'US') || {}
-    const studentGpa = usSummary.gpa
-    const studentCourses = new Set((snap.academic?.courses || []).filter(c => c[0] === '美方' && require('./plan-rules').standing({status:c[1],grade:c[3]})==='passed').map(c => norm(c[2])))
-
-    const hardRequirements = []
-    const competitiveSuggestions = []
-    const prereqMappings = []
-
-    for (const r of kb.structured) {
-      if (r.record_type === 'prerequisite_map' || r.wku_candidate_code) {
-        const wkuInfo = r.wku_candidate_code ? lookupCourseInfo(r.wku_candidate_code) : null
-        const taken = r.wku_candidate_code ? studentCourses.has(norm(r.wku_candidate_code)) : false
-        prereqMappings.push({
-          targetRequirement: r.course_code || r.major_field || r.program_name || '先修要求',
-          wkuCode: wkuInfo?.code || r.wku_candidate_code || null,
-          wkuCn: wkuInfo?.cn || '',
-          wkuEn: wkuInfo?.en || '',
-          credits: wkuInfo?.credit ?? null,
-          taken,
-          rationale: r.payload?.rationale || '来源于共享知识库先修对照候选记录',
-          confidence: r.confidence ?? null,
-          verificationStatus: r.verification_status || 'pending_review',
-          disclaimer: '仅作候选等价课程参考，不代表已获目标院校正式认可。'
+    const studentGpa=snap?.summaries?.find(s=>s.system==='US')?.gpa??null
+    const studentCourses=new Set((snap?.academic?.courses||[]).filter(c=>c[0]==='美方' &&
+      require('./plan-rules').standing({status:c[1],grade:c[3]})==='passed').map(c=>norm(c[2])))
+    const hardRequirements=[],prereqMappings=[]
+    const seen=new Set()
+    function addCandidate(c){
+      const key=norm(c.wkuCode)+'|'+c.targetRequirement
+      if(!c.wkuCode||seen.has(key))return
+      seen.add(key)
+      prereqMappings.push({...c,taken:snap ? studentCourses.has(norm(c.wkuCode)) : null})
+    }
+    const best=found.programs[0]
+    for(const row of found.programs){
+      hardRequirements.push({
+        institution:row.school,program:row.name,year:brief(row.intake,80)||'入学批次待核实',
+        gpaRaw:brief(row.academic,300)||'尚未核实具体学术要求',status:'unverified'
+      })
+    }
+    if(best){
+      const candidates=best.candidates.slice().sort((a,b)=>Number(b.highlighted)-Number(a.highlighted)||
+        Number(studentCourses.has(norm(b.code)))-Number(studentCourses.has(norm(a.code))))
+      for(const r of candidates)addCandidate({
+        targetRequirement:brief(r.requirement,110),wkuCode:r.code,wkuCn:r.cn,wkuEn:r.en,
+        credits:r.credits,rationale:brief(r.reason,145),confidenceLabel:brief(r.strength,60)
+      })
+    }
+    for(const r of found.kb.structured.slice(0,6)){
+      if(r.wku_candidate_code){
+        const course=lookupCourseInfo(r.wku_candidate_code)
+        addCandidate({
+          targetRequirement:brief(r.course_code||r.major_field||r.program_name||'先修要求',130),
+          wkuCode:course?.code||r.wku_candidate_code,wkuCn:course?.cn||'',wkuEn:course?.en||'',
+          credits:course?.credit??null,rationale:brief(r.payload?.rationale,145),confidence:r.confidence??null
         })
-      } else {
-        const reqGpa = r.gpa_4_scale != null ? Number(r.gpa_4_scale) : null
-        let matchStatus = 'unverified'
-        if (reqGpa !== null && studentGpa !== null) {
-          matchStatus = studentGpa >= reqGpa ? 'met' : 'unmet'
-        }
+      }else if(r.gpa_requirement_raw||r.gpa_4_scale!=null){
+        const score=Number(r.gpa_4_scale)
+        const threshold=r.gpa_4_scale!=null && Number.isFinite(score) && score>0 && score<=4 && r.gpa_conversion_source ? score : null
         hardRequirements.push({
-          institution: r.institution || inst,
-          program: r.program_name || safeArgs.program || '目标项目',
-          year: r.applicable_year || safeArgs.year || '年份待核实',
-          gpaRaw: r.gpa_requirement_raw || '未录入原始 GPA 门槛',
-          gpa4Scale: reqGpa,
-          gpaConversionSource: r.gpa_conversion_source || null,
-          status: matchStatus,
-          verificationStatus: r.verification_status,
-          sourceUrl: r.source_url,
-          pageRef: r.page_ref
+          institution:brief(r.institution)||inst,program:brief(r.program_name)||program||'目标项目',
+          year:brief(r.applicable_year)||'年份待核实',gpaRaw:brief(r.gpa_requirement_raw,260)||'原始 GPA 门槛待核实',
+          gpa4Scale:threshold,status:threshold===null||studentGpa==null?'unverified':Number(studentGpa)>=threshold?'met':'unmet'
         })
       }
     }
-
-    if (!hardRequirements.length) {
-      competitiveSuggestions.push({
-        label: '共享知识库暂无该院校/项目的已发布结构化要求',
-        status: 'unverified',
-        note: online ? '将结合下方外部联网检索结果补充参考，请以院校官网当年招生简章为准。' : '建议开启联网搜索，或在管理员「AI 数据库管理」中导入该项目官方申请资料。'
-      })
+    const title=[best?.school||inst,best?.name||program].filter(Boolean).join(' · ')
+    const card={
+      type:'grad_admissions',title:'研究生申请匹配 · '+title,institution:best?.school||inst,
+      program:best?.name||program,year:year||null,studentGpa,hardRequirements:hardRequirements.slice(0,3),
+      prereqMappings:prereqMappings.slice(0,6),
+      disclaimer:'学术要求须按申请批次核实。候选课程以首个项目为准，已修课程仍需由目标院校确认是否认可。'
     }
-
-    const card = {
-      type: 'grad_admissions',
-      title: `研究生申请匹配 · ${inst}${safeArgs.program ? ' · ' + safeArgs.program : ''}`,
-      institution: inst,
-      program: safeArgs.program || null,
-      year: safeArgs.year || null,
-      studentGpa,
-      hardRequirements,
-      competitiveSuggestions,
-      prereqMappings,
-      kbExcerptCount: kb.chunks.length,
-      disclaimer: '不编造录取概率；所有候选先修课程均须向目标院校招生办正式确认。'
-    }
-    emitStep?.({ stage: 'admissions', label: `已检索 ${kb.structured.length} 条结构化记录与 ${kb.chunks.length} 个知识片段`, status: 'done' })
+    emitStep?.({stage:'admissions',label:'已完成项目和个人条件核对',status:'done'})
     return {
-      result: { ...card, kbExcerpts: kb.chunks.slice(0, 5).map(c => ({ title: c.title, year: c.applicable_year, page: c.page_ref, url: c.source_url, text: c.content.slice(0, 500) })) },
-      card,
-      sources: kb.sources
+      result:{...found.context,studentGpa,academicProfileAvailable:!!snap,prereqMappings:card.prereqMappings,hardRequirements:card.hardRequirements},
+      card:hardRequirements.length||prereqMappings.length ? card : null,sources:[]
     }
   }
 
@@ -638,40 +622,10 @@ async function executeTool(name, args, { auth, online = false, question = '', em
   }
 
   if (name === 'search_knowledge_and_web') {
-    const query = String(safeArgs.query || question || '').trim()
-    emitStep?.({ stage: 'kb_search', label: '正在检索共享知识库与站内资料', status: 'running' })
-    const kb = await searchSharedKnowledge(auth.env, { query, docTypes: safeArgs.docTypes || null, limit: 8 })
-    let webResults = []
-    if (online && process.env.DEEPSEEK_API_KEY) {
-      emitStep?.({ stage: 'web_search', label: '已检索站内知识库，正在补充公开网页检索', status: 'running' })
-      try {
-        const searchRes = await require('./study-search').search({ 问题: question, 最近对话: [], 平台资料: { 课程导览: [] } })
-        webResults = (Array.isArray(searchRes) ? searchRes : []).map(r => ({
-          type: 'web',
-          title: r.title,
-          url: r.url,
-          official: Boolean(r.official),
-          excerpt: String(r.text || '').slice(0, 400)
-        }))
-      } catch {}
-    }
-    const sources = [...kb.sources, ...webResults.map(w => ({ type: 'web', title: w.title, url: w.url, official: w.official, excerpt: w.excerpt.slice(0, 220) }))]
-    emitStep?.({
-      stage: 'kb_search',
-      label: `站内匹配 ${kb.chunks.length + kb.structured.length} 条${online ? ` · 外部检索 ${webResults.length} 条` : ''}`,
-      status: 'done'
-    })
-    return {
-      result: {
-        sharedKbChunks: kb.chunks.map(c => ({ title: c.title, year: c.applicable_year, page: c.page_ref, url: c.source_url, content: c.content.slice(0, 700) })),
-        sharedKbStructured: kb.structured.slice(0, 12),
-        webResults,
-        webEnabled: online,
-        note: '先以站内结构化资料与共享知识库为准；外部网页仅作补充参考，出现冲突时须明确说明。'
-      },
-      card: null,
-      sources
-    }
+    const query=brief(safeArgs.query||question,520)
+    const docTypes=Array.isArray(safeArgs.docTypes) ? safeArgs.docTypes.filter(t=>typeof t==='string'&&/^[a-z_]{1,40}$/.test(t)).slice(0,6) : null
+    const found=await (research||researchForTurn(auth.env,{question,online,emitStep})).find({query,docTypes})
+    return {result:found.context,card:null,sources:[]}
   }
 
   return { result: { error: `未知工具：${name}` }, card: null, sources: [] }

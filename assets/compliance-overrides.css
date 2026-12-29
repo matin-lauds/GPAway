@@ -337,6 +337,18 @@ body {
   border-top: 1px solid rgba(46, 48, 54, 0.08);
 }
 .agreement-modal-consent-row[hidden] { display: none !important; }
+.agreement-modal-check-label + .agreement-modal-check-label { margin-top: 10px; }
+#agreement-form { display: flex; flex-direction: column; }
+#agreement-dialog .agreement-body { min-height: 0; }
+#agreement-modal-consent-row { flex-shrink: 0; }
+@media (max-width: 600px) {
+  #agreement-modal-consent-row { padding: 10px 18px 0; }
+  #agreement-modal-consent-row .agreement-modal-check-label { font-size: 12.5px; }
+}
+@media (max-height: 520px) {
+  #agreement-form { overflow-y: auto; }
+  #agreement-dialog .agreement-body { min-height: 120px; }
+}
 .agreement-modal-check-label {
   display: flex;
   align-items: flex-start;
@@ -346,7 +358,7 @@ body {
   color: var(--ink, #2E3036);
   cursor: pointer;
 }
-.agreement-modal-check-label input { margin-top: 3px; width: 16px; height: 16px; }
+.agreement-modal-check-label input { flex: none; margin: 3px 0 0; width: 16px; height: 16px; }
 
 /* ==================== 用户端动态验证器（TOTP 2FA）极简设置卡片、弹簧弹窗与登录面板 ==================== */
 /* 仅抑制开关滑块在首帧水合时的滑动，不再禁用整个卡片自身的入场动效（避免卡片突兀闪现/重播） */
@@ -676,9 +688,10 @@ body {
   vertical-align: middle;
 }
 
-/* Match the course editor glass while keeping the page text out of focus. */
+/* Keep the policy and both choices legible over the login controls. */
 :root #agreement-dialog {
-  background: var(--glass-dialog-edge) var(--glass-dialog-material);
+  background: #f9fafc !important;
+  isolation: isolate;
 }
 @media (prefers-reduced-transparency: no-preference) {
   :root #agreement-dialog:modal::backdrop {
@@ -1146,10 +1159,6 @@ body {
   }
 }
 
-#agreement-dialog {
-  background: #f9fafc;
-  isolation: isolate;
-}
 #agreement-dialog::before,
 #agreement-dialog::after {
   content: none;

@@ -741,6 +741,9 @@
       #admin-dashboard-section .ad-record { padding: 14px 16px !important; }
     }
   </style>
+  <link rel="stylesheet" href="/assets/admin-campaigns.css">
+  <script defer src="/assets/admin-mail-template.js"></script>
+  <script defer src="/assets/admin-campaigns.js"></script>
   <link rel="stylesheet" href="/assets/admin-courses.css">
   <script defer src="/assets/admin-courses.js"></script>
   <link rel="stylesheet" href="/assets/admin-legal.css?v=86a96493b6f1">
@@ -2036,6 +2039,18 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
     dialog.ad-modal.ad-modal-wide { width: min(540px, calc(100vw - 32px)); }
     dialog.ad-modal.ad-modal-lg { width: min(680px, calc(100vw - 32px)); }
     dialog.ad-modal .ad-form-grid { display: grid; gap: 12px; }
+    dialog.ad-modal[id^="kb-"][open] { display: flex; flex-direction: column; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+    dialog.ad-modal[id^="kb-"] > .ad-modal-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+    dialog.ad-modal[id^="kb-"] > .ad-modal-foot { flex-wrap: wrap; }
+    #kb-preview:empty { display: none; }
+    #kb-preview details { border-top: 1px solid rgba(255,255,255,.1); margin-top: 14px; padding-top: 10px; }
+    #kb-preview details > summary { color: #eee; cursor: pointer; }
+    #kb-preview details > .ad-form-hint { margin-top: 8px; color: #b5b5bb; }
+    #kb-preview h4 { margin: 14px 0 6px; }
+    @media (max-width: 480px) {
+      dialog.ad-modal[id^="kb-"] > .ad-modal-foot { padding: 12px; gap: 6px; }
+      dialog.ad-modal[id^="kb-"] .ad-modal-btn { padding-inline: 10px; font-size: 13px; }
+    }
     dialog.ad-modal .ad-form-hint { margin: 0; font-size: 12.5px; color: #8F8F96; line-height: 1.5; }
     dialog.ad-modal .ad-form-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     dialog.ad-modal .ad-form-row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -2244,6 +2259,10 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         <button type="button" class="ad-nav-btn" data-dash-tab="inbox">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>
           <span>邮件收件箱</span>
+        </button>
+        <button type="button" class="ad-nav-btn" data-dash-tab="campaigns">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 2.6 15 21l-4.2-7.8L3 9l18.4-6.4Zm0 0L10.8 13.2"/></svg>
+          <span>邮件群发</span>
         </button>
         <div class="ad-nav-divider" role="separator"></div>
         <button type="button" class="ad-nav-btn" data-dash-tab="users">
@@ -2595,6 +2614,118 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
 
       <section id="panel-ai-db" data-dash-panel="ai-db" hidden></section>
       <!-- 面板 4：邮件收件箱 -->
+      <section id="panel-campaigns" data-dash-panel="campaigns" hidden>
+        <header class="ad-page-head">
+          <div><h1>邮件群发</h1><p class="mc-note">阿里云邮件推送 · no-reply@gpaway.cn</p></div>
+          <div class="mc-actions">
+            <button class="ad-btn" id="mc-history" type="button">草稿与发送记录</button>
+            <button class="ad-btn" id="mc-refresh" type="button" hidden>刷新</button>
+            <button class="ad-btn ad-btn-primary" id="mc-new" type="button" hidden>写新邮件</button>
+          </div>
+        </header>
+        <p class="mc-alert" id="mc-status" role="status"></p>
+        <div id="mc-list" hidden>
+          <div id="mc-rows" class="ad-card"></div>
+          <div class="mc-pages" id="mc-pages"></div>
+        </div>
+        <div class="mc-layout" id="mc-work" hidden>
+          <div>
+            <form id="mc-compose" autocomplete="off" novalidate>
+              <fieldset class="mc-editor" id="mc-fields">
+                <div class="mc-line">
+                  <strong id="mc-type-label">邮件类型</strong>
+                  <div class="mc-radio" role="group" aria-labelledby="mc-type-label">
+                    <label><input type="radio" name="kind" value="updates" checked><span>产品动态</span></label>
+                    <label><input type="radio" name="kind" value="service"><span>服务公告</span></label>
+                  </div>
+                </div>
+                <div>
+                  <div class="mc-line">
+                    <strong id="mc-scope-label">收件人</strong>
+                    <div class="mc-radio" role="group" aria-labelledby="mc-scope-label">
+                      <label><input type="radio" name="scope" value="all" checked><span id="mc-all">全部用户</span></label>
+                      <label><input type="radio" name="scope" value="selected"><span id="mc-picked">指定用户</span></label>
+                    </div>
+                  </div>
+                  <p class="mc-note" id="mc-rule"></p>
+                  <div id="mc-specific" hidden>
+                    <div id="mc-chips"></div>
+                    <button type="button" class="ad-btn ad-btn-sm" id="mc-choose">选择收件人</button>
+                  </div>
+                </div>
+                <div class="mc-line mc-field">
+                  <label for="mc-subject">邮件主题</label>
+                  <input class="mc-input" id="mc-subject" name="subject" required placeholder="收件箱中显示的主题">
+                </div>
+                <div class="mc-line mc-field">
+                  <label for="mc-title">正文标题</label>
+                  <input class="mc-input" id="mc-title" name="title" placeholder="选填，默认使用邮件主题">
+                </div>
+                <div class="mc-line mc-field">
+                  <label for="mc-summary">预览摘要</label>
+                  <input class="mc-input" id="mc-summary" name="summary" placeholder="选填，显示在收件箱的主题旁">
+                </div>
+                <label class="mc-body" for="mc-body">
+                  <span class="mc-line"><strong>邮件正文</strong><span class="mc-note" id="mc-length"></span></span>
+                  <textarea class="mc-input" name="body" id="mc-body" required rows="8" placeholder="直接输入正文，空一行另起一段。称呼和落款会自动添加。"></textarea>
+                </label>
+                <details id="mc-link">
+                  <summary>添加操作按钮<span class="mc-note">（选填）</span></summary>
+                  <div class="mc-line mc-field">
+                    <label for="mc-button">按钮文字</label>
+                    <input class="mc-input" id="mc-button" name="button" placeholder="例如，了解详情">
+                  </div>
+                  <div class="mc-line mc-field">
+                    <label for="mc-url">跳转链接</label>
+                    <input class="mc-input" id="mc-url" name="url" placeholder="https://" type="url">
+                  </div>
+                </details>
+                <div class="mc-actions">
+                  <button type="button" class="ad-btn ad-btn-ghost" id="mc-save">保存草稿</button>
+                  <button type="button" class="ad-btn" id="mc-test" title="仅发送到管理员验证邮箱">发送测试</button>
+                  <button type="button" class="ad-btn ad-btn-primary" id="mc-review">核对并发送</button>
+                </div>
+              </fieldset>
+            </form>
+            <div id="mc-result" hidden>
+              <div id="mc-report" aria-live="polite"></div>
+              <div class="mc-actions">
+                <button type="button" class="ad-btn" id="mc-reload">刷新状态</button>
+                <button type="button" class="ad-btn ad-btn-danger" id="mc-stop">停止发送</button>
+                <button type="button" class="ad-btn ad-btn-primary" id="mc-continue">继续发送</button>
+              </div>
+            </div>
+          </div>
+          <aside class="mc-preview" aria-label="邮件预览">
+            <div class="mc-line"><strong>邮件预览</strong><span class="mc-note" id="mc-saved"></span></div>
+            <div class="ad-card">
+              <div class="mc-envelope"><b id="mc-preview-subject"></b><span id="mc-preview-summary"></span></div>
+              <iframe id="mc-paper" sandbox="" title="正文预览" referrerpolicy="no-referrer"></iframe>
+            </div>
+          </aside>
+        </div>
+        <dialog id="mc-picker" class="mc-dialog" aria-labelledby="mc-choose-title">
+          <h2 id="mc-choose-title">选择收件人</h2>
+          <input type="search" class="mc-input" id="mc-query" placeholder="搜索姓名或邮箱" aria-label="搜索姓名或邮箱" maxlength="160" autocomplete="off" autofocus>
+          <div id="mc-contacts"></div>
+          <div class="mc-pages" id="mc-contact-pages"></div>
+          <div class="mc-actions">
+            <span id="mc-chosen" class="mc-note" role="status"></span>
+            <button type="button" class="ad-btn" id="mc-cancel">取消</button>
+            <button type="button" class="ad-btn ad-btn-primary" id="mc-apply">确认选择</button>
+          </div>
+        </dialog>
+        <dialog id="mc-confirm" class="mc-dialog" aria-labelledby="mc-confirm-title">
+          <h2 id="mc-confirm-title">核对发送信息</h2>
+          <div id="mc-recap"></div>
+          <label id="mc-attest" hidden><input type="checkbox" id="mc-service-only">我确认这是必要的服务公告，不含活动邀请、会员优惠或产品推广。</label>
+          <div class="mc-actions">
+            <button type="button" class="ad-btn" id="mc-back" autofocus>返回编辑</button>
+            <button type="button" class="ad-btn ad-btn-primary" id="mc-send">确认发送</button>
+          </div>
+        </dialog>
+      </section>
+
       <section id="panel-inbox" data-dash-panel="inbox" hidden>
         <div id="inbox-list-view">
           <header class="ad-page-head">
@@ -3032,6 +3163,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         if (tab === 'overview') window.GPAwayAdminDashboardLoad?.();
         if (tab === 'passkeys') window.GPAwayAdminPasskeysLoad?.();
         if (tab === 'members') window.GPAwayAdminMembersLoad?.();
+        window.GPAwayAdminCampaigns?.switchPanel(tab === 'campaigns');
         if (tab === 'feedback' || tab === 'course-editor') window.GPAwayAdminCoursesLoad?.(tab);
         if (tab === 'ai') { window.GPAwayAdminAiLoad?.(); window.GPAwayAdminAiModelsLoad?.(); }
         if (tab === 'ai-db') window.GPAwayAdminAiDbLoad?.();
@@ -3866,6 +3998,7 @@ let inboxVersion = 0;
         else if (path === '/course-editor' || hash === 'course-editor') switchDashTab('course-editor', false, true);
         else if (path === '/members' || hash === 'members') switchDashTab('members', false, true);
         else if (path === '/passkeys' || hash === 'passkeys') switchDashTab('passkeys', false, true);
+        else if (path === '/campaigns' || hash === 'campaigns') switchDashTab('campaigns', false, true);
         else if (path === '/inbox' || hash === 'inbox') switchDashTab('inbox', false, true);
         else if (path === '/ai' || hash === 'ai') switchDashTab('ai', false, true);
         else if (path === '/ai-db' || hash === 'ai-db') switchDashTab('ai-db', false, true);
@@ -3965,6 +4098,7 @@ let inboxVersion = 0;
       async function showAuthView(push = true) {
         detailVersion++;
         detailRequests.clear();
+        window.GPAwayAdminCampaigns?.reset();
         dashSection.hidden = true;
         authSection.hidden = false;
         if (location.pathname !== '/recovery' && location.hash !== '#recovery') {

@@ -77,7 +77,7 @@ async function bootstrap(auth) {
   return Buffer.byteLength(JSON.stringify(initial)) <= 512 * 1024 ? initial : undefined
 }
 
-async function resume(request, response) {
+async function resume(request, response, {cookiesOnly = false} = {}) {
   const h = request.headers
   const cookies = parseCookies(h.cookie)
   const saved = readRemembered(cookies)
@@ -106,6 +106,8 @@ async function resume(request, response) {
         ...remember(auth,current.refresh)
       ])
     }
+    // The portal receives only HttpOnly cookies and must separately pass its TOTP and agreement checks.
+    if (cookiesOnly || h.host !== 'gpaway.cn') return response.json({ok:true})
     const {id,email,app_metadata,user_metadata,identities} = auth.user
     const initial = request.body?.bootstrap === true ? await bootstrap(auth).catch(()=>undefined) : undefined
     return response.json({access_token:token, expires_at:claims.exp, renewable:Boolean(matches), initial,

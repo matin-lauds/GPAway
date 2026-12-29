@@ -81,6 +81,7 @@ async function generateExportArchive(env, exportRow, user) {
     academicStateRevision: stateRows?.[0]?.revision || null,
     academicStateUpdatedAt: stateRows?.[0]?.updated_at || null,
     agreementConsents: consentRows,
+    emailPreferences: await require('./_lib/mail-preferences').archive(env,user),
     courseFeedback,
     suspensions: suspensionRows.map(s => ({
       id: s.id,

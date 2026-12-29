@@ -116,7 +116,7 @@ function isNoReplyAddress(fromHeader) {
 }
 
 // 提交邮件发送请求。
-async function submitMail({ to, from = FROM_NO_REPLY, replyTo, subject, html, text }) {
+async function submitMail({ to, from = FROM_NO_REPLY, replyTo, subject, html, text, campaign = false, unsubscribeGrant }) {
   const accessKeyId = process.env.GPAWAY_ALIYUN_DM_ACCESS_KEY_ID?.trim() || '';
   const accessKeySecret = process.env.GPAWAY_ALIYUN_DM_ACCESS_KEY_SECRET?.trim() || '';
   if (!accessKeyId || !accessKeySecret) {
@@ -125,7 +125,7 @@ async function submitMail({ to, from = FROM_NO_REPLY, replyTo, subject, html, te
   const region = (process.env.GPAWAY_ALIYUN_DM_REGION || 'cn-hangzhou').trim();
   const endpoint = ALIYUN_DM_ENDPOINTS[region] || ALIYUN_DM_ENDPOINTS['cn-hangzhou'];
   const parsedFrom = parseFromHeader(from);
-  const accountName = (process.env.GPAWAY_ALIYUN_DM_FROM_ADDRESS || parsedFrom.address || 'no-reply@gpaway.cn').trim().toLowerCase();
+  const accountName = campaign ? 'no-reply@gpaway.cn' : (process.env.GPAWAY_ALIYUN_DM_FROM_ADDRESS || parsedFrom.address || 'no-reply@gpaway.cn').trim().toLowerCase();
 
   const params = {
     AccessKeyId: accessKeyId,
@@ -143,6 +143,16 @@ async function submitMail({ to, from = FROM_NO_REPLY, replyTo, subject, html, te
     ToAddress: Array.isArray(to) ? to.join(',') : String(to || ''),
     Version: '2015-11-23'
   };
+  if (campaign) {
+    if (from !== FROM_NO_REPLY || typeof to !== 'string' || !/^[^\s@,;<>]+@[^\s@,;<>]+[.][^\s@,;<>]+$/.test(to)) throw Error('Invalid campaign envelope');
+    params.ClickTrace = '0';
+    if (unsubscribeGrant) {
+      if (!require('./uuid').test(unsubscribeGrant)) throw Error('Invalid unsubscribe grant');
+      const url = 'https://gpaway.cn/api/account-status?action=mail-unsubscribe&grant=' + unsubscribeGrant;
+      params.Headers = JSON.stringify({'List-Unsubscribe':'<' + url + '>', 'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'});
+      params.UnSubscribeFilterLevel = 'mailfrom';
+    }
+  }
   if (html) params.HtmlBody = String(html);
   if (text) params.TextBody = String(text);
   if (typeof replyTo === 'string' && replyTo.includes('@')) {
@@ -738,7 +748,7 @@ async function sendViaAliyunDirectMail(message) {
         ['ServiceUnavailable', 'Throttling', 'Throttling.User'].includes(error.code));
       console.warn('aliyun-dm', mailError(error), error.status || 0, attempt + 1);
       if (!transient || attempt >= 2) throw error;
-      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt) + Math.random() * 300));
+      await new Promise(resolve => { setTimeout(resolve, 500 * (2 ** attempt) + Math.random() * 300) });
     }
   }
 }
