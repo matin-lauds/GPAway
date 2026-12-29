@@ -1,10 +1,9 @@
 /* The same plain-text renderer runs in the sandboxed preview and in the administrator API. */
 ;(function (root) {
   'use strict'
+  const {SERIF_FONT, DEFAULT_SECURITY_NOTE, escapeHtml: html, renderEmailButton, wrapEmailLayout} =
+    typeof module==='object' && module.exports ? require('./mail-layout') : root.GPAwayEmailLayout
   const limits = {subject:120,title:100,summary:150,body:8000,button:32,url:1024}
-  const html = value => String(value).replace(/[&<>"']/g, ch => ({
-    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
-  })[ch])
   const linkStyle='color:#782c26;text-decoration:underline;text-underline-offset:3px'
   function safeUrl(raw) {
     if (!/^https:\/\//i.test(raw) || /[\s\\<>"\u0000-\u001f]/.test(raw)) return ''
@@ -41,24 +40,21 @@
       : 'https://privacy.gpaway.cn/portal/email'
     const reason=updates ? '您已订阅 GPAway 产品动态与活动通知。' : '您收到此邮件是因为您的 GPAway 账号涉及本次服务公告。'
     const greeting='尊敬的 GPAway 用户，您好！'
-    const serif="Georgia,'Times New Roman','Songti SC',SimSun,serif"
-    const sans="Arial,'PingFang SC','Microsoft YaHei',sans-serif"
     const url=safeUrl(m.url)
-    const cta=url && m.button ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 6px"><tr><td bgcolor="#792d27" style="border-radius:6px"><a href="'+html(url)+'" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 23px;font:600 15px/22px '+sans+';text-decoration:none;color:white">'+html(m.button)+'</a></td></tr></table>' : ''
+    const cta=url && m.button
+      ? '<tr><td align="left" style="padding:24px 0 0 0">'+renderEmailButton(url,m.button,{external:true})+'</td></tr>'
+      : ''
+    const copyStyle='font-family:'+SERIF_FONT+'; font-size:16px; line-height:28px; color:#4a3f32; overflow-wrap:anywhere; word-break:break-word; white-space:pre-wrap;'
     const paragraphs=(m.body||'邮件正文将在此处显示。').split(/\n{2,}/)
-      .map(s=>'<p style="margin:0 0 16px;white-space:pre-wrap;word-break:break-word">'+html(s).replaceAll('\n','<br>')+'</p>').join('')
-    const text=[title,greeting,m.body,cta?m.button+' '+url:'',reason,updates?'退订或管理订阅 '+optOut:'','GPAway · support@gpaway.cn'].filter(Boolean).join('\n\n')
-    const output='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>'+html(subject)+'</title></head>'+
-      '<body style="margin:0;padding:0;background:#fcf9f2;color:#30261c"><div style="display:none;opacity:0;max-height:0;overflow:hidden;mso-hide:all">'+html(summary)+'</div>'+
-      '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#fcf9f2"><tr><td align="center" style="padding:34px 24px">'+
-      '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:536px;table-layout:fixed"><tr><td style="overflow-wrap:anywhere;word-wrap:break-word">'+
-      '<div style="font:normal 32px/42px '+serif+';margin-bottom:30px;letter-spacing:-1px">GPAway</div>'+
-      '<h1 style="font:600 25px/1.5 '+serif+';margin:0 0 22px;color:#271f17">'+html(title)+'</h1>'+
-      '<div style="font:normal 16px/1.85 '+serif+';color:#44392e"><p style="margin:0 0 12px">'+greeting+'</p>'+paragraphs+'</div>'+cta+
-      '<div style="font:normal 12px/1.9 '+sans+';margin-top:34px;padding-top:17px;border-top:1px solid #ded7ca;color:#706253">'+reason+
-      (updates?' <a style="'+linkStyle+'" href="'+html(optOut)+'">'+(test?'管理订阅':'退订此类邮件')+'</a>':'')+
-      '<br>GPAway 团队 &nbsp;·&nbsp; <a style="'+linkStyle+'" href="mailto:support@gpaway.cn">support@gpaway.cn</a></div>'+
-      '</td></tr></table></td></tr></table></body></html>'
+      .map((s,i,all)=>'<tr><td align="left" style="padding:0 0 '+(i===all.length-1?'0':'16')+'px 0; '+copyStyle+'">'+html(s).replaceAll('\n','<br>')+'</td></tr>').join('')
+    const subscription=updates?' <a style="'+linkStyle+'" href="'+html(optOut)+'">'+(test?'管理订阅':'退订此类邮件')+'</a>':''
+    const footerStyle='padding:8px 0 0 0; font-family:'+SERIF_FONT+'; font-size:12px; line-height:20px; color:#6f634b;'
+    const footerRowsHtml='<tr><td align="left" style="'+footerStyle+'">'+html(reason)+subscription+'</td></tr>'+
+      '<tr><td align="left" style="'+footerStyle+'">如需帮助，请联系 <a style="'+linkStyle+'" href="mailto:support@gpaway.cn">support@gpaway.cn</a>。</td></tr>'
+    const text=[title,greeting,m.body,cta?m.button+' '+url:'',DEFAULT_SECURITY_NOTE,'GPAway 团队',
+      'GPAway 是由温州肯恩大学学生构建、面向本校学生的独立学业管理工具，与温州肯恩大学及美国肯恩大学无隶属关系，未获校方授权或背书。',
+      '此邮件由系统自动发送（no-reply@gpaway.cn），请勿直接回复。',reason,updates?'退订或管理订阅 '+optOut:'','如需帮助，请联系 support@gpaway.cn。'].filter(Boolean).join('\n\n')
+    const output=wrapEmailLayout(title,paragraphs+cta,{greeting,preheader:summary,documentTitle:subject,footerRowsHtml})
     return {subject,html:output,text,summary}
   }
   const api={normalize,render,limits}
