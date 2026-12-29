@@ -318,7 +318,7 @@ async function handle(req,res) {
     if(req.body.file) return res.status(400).json({error:'为保护隐私，不接收原始附件。请刷新后只提交课号。'})
     const unknown=(!input.extracted&&input.safe.question.match(/[A-Z]{2,8}\s*\d{3,4}[A-Z]?(?!\d)/gi)||[])
       .some(c=>!require('./study').knownCourse(c)&&!/[234]000$/.test(c))
-    if(unknown&&input.layer!=='general') return finish({answer:'暂时无法确认这个课号，请核对课号或课程大纲。',sources:[]},'unknown')
+    if(unknown&&input.layer!=='general') return finish({answer:'暂时无法核实这个课号，请核对课号或课程大纲。',sources:[]},'unknown')
     const research=require('./ai-research').researchForTurn(auth.env,{
       question:input.safe.question,history:input.safe.turns.map(row=>({role:'user',content:row.question})),
       online:req.body.online===true,authorizedProviders:consentCheck.consent?.authorizedProviders||['scnet','deepseek']

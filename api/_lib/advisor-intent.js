@@ -9,7 +9,8 @@ const overviewOnly=q=>{
   (/知道|了解|介绍|介紹|简介|簡介|怎么样|怎麼樣|特色|特点|特點|排名|名气|名氣|优势|優勢|好不好|实力|實力|\b(?:overview|tell me about|know|rank|ranking|what is|how is|strengths?)\b/i.test(text)||text.trim().length<=26)
 }
 const admissions=q=>application.test(str(q)) || (school.test(str(q)) && prep.test(str(q))&&!/温州肯恩|溫州肯恩|温肯|溫肯|美国肯恩|美國肯恩|\bWKU\b/i.test(str(q)))
-const gpaOnly=q=>/\bGPA\b|绩点|績點/i.test(str(q))&&!/毕业|畢業|最低|及格|通过|通過|录取|錄取|申请|申請|申研|研究生|硕士|碩士|博士|留学|留學|门槛|門檻|学分缺口|學分缺口|学分进度|學分進度|警告|资格|資格|辅修|輔修|\b(?:minimum|threshold|graduat\w*|admission\w*|eligib\w*|probation|minor|university)\b/i.test(str(q))
+const gpaConcept=q=>/什么是|什麼是|是什么意思|是什麼意思|是什么|是什麼|怎么算|怎麼算|如何计算|如何計算|概念|定义|定義|\b(?:what is|what does|how is)\b/i.test(str(q))&&!/我的|本人|我现在|我現在|帮我|幫我|\bmy\b/i.test(str(q))
+const gpaOnly=q=>!gpaConcept(q)&&/\bGPA\b|绩点|績點/i.test(str(q))&&!/毕业|畢業|最低|及格|通过|通過|录取|錄取|申请|申請|申研|研究生|硕士|碩士|博士|留学|留學|门槛|門檻|学分缺口|學分缺口|学分进度|學分進度|警告|资格|資格|辅修|輔修|\b(?:minimum|threshold|graduat\w*|admission\w*|eligib\w*|probation|minor|university)\b/i.test(str(q))
 const wantsSources=q=>!/不要.{0,5}(?:链接|連結|来源|來源|出处|出處)|no (?:links|sources)/i.test(str(q))&&/出处|出處|来源|來源|官方链接|官方連結|官网链接|官網連結|给.{0,5}链接|給.{0,5}連結|\b(?:source|citation|official link|references?)\b/i.test(str(q))
 const wantsRank=q=>/排名|排第|名次|\brank(?:ing)?\b|\bQS\b/i.test(str(q))
 const wantsCourses=q=>prep.test(str(q))

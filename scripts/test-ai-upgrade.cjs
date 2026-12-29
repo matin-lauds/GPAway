@@ -291,7 +291,7 @@ test('UI Redesign: standalone home nav removed and fused academic overview wired
   assert.ok(adminHtmlBuilt.includes('id="gp-admin-ai-upgrade-style"'), 'built admin.html must include scoped native upgrade styles')
 
   // Round-4: perf fixes, monochrome thinking, no streaming cursor, hidden references, no composer shadow, blue web pill, consent email & Chinese-only wording
-  assert.ok(orchSrc.includes('不要出现“US”“China”') && orchSrc.includes('正文不要附加“来源：…”'), 'orchestrator must require Chinese 美方/中方 and no inline source notes')
+  assert.ok(orchSrc.includes('不要出现“US”“China”') && orchSrc.includes('默认不列来源') && orchSrc.includes('用户问出处时可给实际官方来源') && orchSrc.includes('禁止在正文、表格、卡片说明中自述内部数据库'), 'orchestrator requires Chinese tracks, no retrieval narration, and verified official sources only on request')
   assert.ok(wsJs.includes('function renderMarkdownBlocks('), 'ai-workspace must use block-level incremental markdown renderer')
   assert.ok(!wsJs.includes('gp-ai-sources-rail') && !wsJs.includes('data-toggle-sources'), 'keep source details out of replies and history')
   assert.equal(wsCss.includes('gpAiCursorBlink'), false, 'streaming cursor caret must be removed')

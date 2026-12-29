@@ -82,7 +82,7 @@ function prepare(ctx,onFallback,layer){
    if(focused.length) return focused.join('。\n')+'。'
    const match=/预设|模拟|试算|what[ -]?if/i.test(q)?/模拟/:/辅修/.test(q)?/辅修/:/绩点|GPA/i.test(q)?/GPA/:/学分|进度/.test(q)?/学分/:/$^/
    const lines=facts.filter(f=>match.test(f)).slice(0,6)
-   return lines.length?lines.join('。\n')+'。':'暂时无法确认你问到的具体信息。'
+   return lines.length?lines.join('。\n')+'。':'暂时无法核实你问到的具体信息。'
  }
  // 核实回答依据。
  return function verify(answer){

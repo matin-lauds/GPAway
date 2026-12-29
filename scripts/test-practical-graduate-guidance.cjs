@@ -109,6 +109,7 @@ test('School overview is not admissions; pure GPA does not export unrelated thre
  assert.doesNotMatch(JSON.stringify(r.context),/274|收录|排名|项目|检索|补查/)
  assert.equal((await tools.executeTool('analyze_grad_admissions',{institution:'HKU'},{auth,question:q})).card,null)
  assert.equal(state.academic,0)
+ assert.equal(intent.gpaOnly('GPA是什么'),false)
  const gpa='分析我自己的 GPA'
  const profile=await tools.executeTool('get_student_academic_profile',{},{auth,question:gpa})
  assert.equal(profile.result.usSummary.gpa,2.7);assert.equal(profile.result.usSummary.gradedCredits,4)
