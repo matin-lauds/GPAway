@@ -70,7 +70,7 @@
       }
     },
     {
-      "src": "^/(?:package(?:-lock)?[.]json|README[.]md|[.]github/.*|assets/core-app[.]js|scripts(?:/.*)?|supabase(?:/.*)?|docs(?:/.*)?|api/_lib(?:/.*)?|assets/(?:cloud-account-entry\\.js|glisse-ui\\.jsx))$",
+      "src": "^/(?:package(?:-lock)?[.]json|(?:README|AGENTS)[.]md|[.]github/.*|assets/core-app[.]js|scripts(?:/.*)?|supabase(?:/.*)?|docs(?:/.*)?|api/_lib(?:/.*)?|assets/(?:cloud-account-entry\\.js|glisse-ui\\.jsx))$",
       "status": 404,
       "dest": "/404"
     },
