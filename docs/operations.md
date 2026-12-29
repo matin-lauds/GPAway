@@ -17,6 +17,7 @@
 ## 容易误判的依赖
 
 - 课程目录、学业资料、PDF、字体、插件源文件以及 `scripts/` 内的压缩数据参与构建或供后续校对。先追踪 [构建入口](../scripts/build.cjs) 和各子脚本。前端搜索不到文件名不足以判定无用。
+- [历史可选清理脚本](../supabase/maintenance/20261218000600_retire_obsolete.sql) 保留原文，已移出自动迁移目录。它会移除旧函数及空表，其中的 `gpaway_support_requests` 仍被 [关联索引迁移](../supabase/migrations/20261228011743_index_account_relations.sql) 引用。不要自动执行这个脚本，也不要把它放回迁移序列。新建测试库时只按版本顺序应用 `supabase/migrations/` 中的 SQL。
 - `public` 中有只经服务端、RPC、视图或触发器使用的表。RLS 已开启却没有客户端策略可能是有意隔离。核对实际授权、调用方、迁移和数据保留要求，禁止为了消除提示而放宽权限。
 - `gpaway-ai-kb` 对应知识库文档和版本，`gpaway-ai-attachments` 对应会话附件，`gpaway-exports` 对应导出请求。三个桶都应保持私有。核对对象时只看必要的元数据与关联计数，保留暂时无法归属的文件。旧版对象键应按历史记录读取。
 - Vercel 现有定时任务按 [vercel.json](../vercel.json) 调用 `/api/export-data`，由 [导出处理器](../api/export-data.js) 和 [AI 生命周期模块](../api/_lib/ai-lifecycle.js) 按期限处理。测试时模拟请求和时间边界。线上只观察原计划运行的结果，不手动触发清理。

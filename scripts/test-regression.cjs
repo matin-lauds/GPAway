@@ -394,9 +394,12 @@ test('Finance uses the common plan data and catalog overrides stay separate',()=
 })
 
 test('Retired objects only removed with empty-table and dependency guards',()=>{
- const sql=migrations()
+ const sql=source('supabase/maintenance/20261218000600_retire_obsolete.sql').toLowerCase()
  for(const name of ['commit_major_change','read_login_log','delete_own_account','suspended_request'])assert.ok(sql.includes('drop function if exists public.gpaway_'+name+'('))
  assert.ok(sql.includes('lock table public.%i in access exclusive mode'))
+ assert.ok(sql.includes('select exists(select 1 from public.%i)'))
+ assert.ok(sql.includes("if not populated then execute format('drop table public.%i restrict'"))
+ assert.doesNotMatch(sql,/\bcascade\b/)
 })
 
 test('Sync only rolls back explicit matching withdrawals, preserves manual edits and other terms',()=>{
