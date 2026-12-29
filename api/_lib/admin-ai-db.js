@@ -7,6 +7,12 @@ const path = require('node:path')
 
 const UUID_RE = require('./uuid')
 
+// 显示名和解析用的文件名保存在资料记录中。对象键仅使用服务端标识和已知扩展名。
+function kbStoragePath(documentId, version, fileName) {
+  const ext = path.extname(fileName).toLowerCase()
+  return `docs/${documentId}/v${version}-${randomUUID()}${ALLOWED_EXTENSIONS.has(ext) ? ext : ''}`
+}
+
 // 将文件写入知识库存储桶。
 async function uploadBufferToKbBucket(env, storagePath, buffer, mimeType) {
   const res = await fetch(new URL(`/storage/v1/object/gpaway-ai-kb/${storagePath}`, env.url), {
@@ -130,7 +136,7 @@ if (action === 'ai-db-lookup') {
     const typeInfo = detectFileType(fileName, mimeType)
     const docId = randomUUID()
     const safeName = String(fileName).replace(/[^\w.\-\u4e00-\u9fff ]/g, '_').slice(0, 180)
-    const storagePath = `docs/${docId}/v1-${safeName}`
+    const storagePath = kbStoragePath(docId, 1, safeName)
 
     await uploadBufferToKbBucket(env, storagePath, buffer, typeInfo.mime)
 
@@ -277,7 +283,7 @@ if (action === 'ai-db-lookup') {
     if (typeof base64 === 'string' && base64.length) {
       buffer = Buffer.from(base64.replace(/^data:[^;]+;base64,/, ''), 'base64')
       const safeName = String(fileName || doc.file_name || 'file').replace(/[^\w.\-\u4e00-\u9fff ]/g, '_').slice(0, 180)
-      storagePath = `docs/${id}/v${nextVer}-${safeName}`
+      storagePath = kbStoragePath(id, nextVer, safeName)
       await uploadBufferToKbBucket(env, storagePath, buffer, detectFileType(safeName, mimeType).mime)
     }
     const jobId = randomUUID()
