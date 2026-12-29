@@ -24,7 +24,7 @@ const cache=new Map(), stubs={
   'api/_lib/user-totp-email':{}, 'api/_lib/user-passkey-email':{}, 'api/_lib/user-passkey':{}
 }
 function load(rel){
-  rel=rel.replace(/\.js$/,'')
+  rel=rel.replaceAll('\\','/').replace(/\.js$/,'')
   if(Object.hasOwn(stubs,rel)) return stubs[rel]
   if(cache.has(rel))return cache.get(rel).exports
   const path=resolve(root,rel+'.js'),mod={exports:{}}

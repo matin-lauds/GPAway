@@ -53,7 +53,7 @@ const stubs={
  'api/_lib/ai-guard':{guardStream:(_system,write)=>({push:write,finish(){}})}
 }
 function load(rel){
- rel=rel.replace(/\.js$/,'');if(Object.hasOwn(stubs,rel))return stubs[rel]
+ rel=rel.replaceAll('\\','/').replace(/\.js$/,'');if(Object.hasOwn(stubs,rel))return stubs[rel]
  if(cache.has(rel))return cache.get(rel).exports
  const path=resolve(root,rel+'.js'),mod={exports:{}};cache.set(rel,mod)
  const req=name=>name.startsWith('node:')?require(name):name.startsWith('.')?load(resolve(dirname(path),name).slice(root.length+1)):require(name)
