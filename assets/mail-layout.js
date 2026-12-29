@@ -77,11 +77,11 @@ function wrapEmailLayout(title, bodyRowsHtml, options = {}) {
             ${escapeHtml(title)}
           </td>
         </tr>
-        <tr>
+        ${options.omitGreeting ? '' : `<tr>
           <td align="left" style="padding:0 0 4px 0; font-family:${SERIF_FONT}; font-size:16px; line-height:28px; color:#4a3f32;">
             ${escapeHtml(greeting)}
           </td>
-        </tr>
+        </tr>`}
         ${innerRows}
         <tr>
           <td align="left" style="padding:36px 0 40px 0; font-family:${SERIF_FONT}; font-size:14px; line-height:26px; color:#5c5040;">
@@ -113,11 +113,11 @@ function wrapEmailLayout(title, bodyRowsHtml, options = {}) {
             ${en ? 'GPAway is an independent academic planning tool built by Wenzhou-Kean University students. It is not affiliated with or endorsed by Wenzhou-Kean University or Kean University.' : tc ? 'GPAway 是由溫州肯恩大學學生開發的獨立學業管理工具，與溫州肯恩大學及美國肯恩大學無隸屬關係，未獲校方授權或背書。' : 'GPAway 是由温州肯恩大学学生构建、面向本校学生的独立学业管理工具，与温州肯恩大学及美国肯恩大学无隶属关系，未获校方授权或背书。'}
           </td>
         </tr>
-        <tr>
+        ${options.omitAutoSenderNote ? '' : `<tr>
           <td align="left" style="padding:8px 0 0 0; font-family:${SERIF_FONT}; font-size:12px; line-height:20px; color:#6f634b;">
             ${en ? 'This automated email was sent by no-reply@gpaway.cn. Please do not reply.' : tc ? '此郵件由系統自動傳送（no-reply@gpaway.cn），請勿直接回覆。' : '此邮件由系统自动发送（no-reply@gpaway.cn），请勿直接回复。'}
           </td>
-        </tr>${options.footerRowsHtml || ''}
+        </tr>`}${options.footerRowsHtml || ''}
       </table>
       <!--[if mso]>
       </td></tr></table>

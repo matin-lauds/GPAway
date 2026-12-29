@@ -2640,6 +2640,16 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
                     <label><input type="radio" name="kind" value="service"><span>服务公告</span></label>
                   </div>
                 </div>
+                <div id="mc-classification-row">
+                  <div class="mc-line mc-field">
+                    <label for="mc-classification">邮件性质</label>
+                    <select class="mc-input" id="mc-classification" name="classification" aria-describedby="mc-classification-note">
+                      <option value="advertising" selected>商业推广（广告）</option>
+                      <option value="notice">产品更新（非商业广告）</option>
+                    </select>
+                  </div>
+                  <p class="mc-note" id="mc-classification-note">非商业广告仅用于客观的功能更新说明，不得包含付费推广、会员优惠、促销或购买引导。</p>
+                </div>
                 <div>
                   <div class="mc-line">
                     <strong id="mc-scope-label">收件人</strong>
@@ -2654,6 +2664,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
                     <button type="button" class="ad-btn ad-btn-sm" id="mc-choose">选择收件人</button>
                   </div>
                 </div>
+                <p class="mc-note" id="mc-version-note" role="status">简体中文为必填版本。未填写的语言使用简体中文邮件。</p>
                 <div class="mc-line mc-field">
                   <label for="mc-subject">邮件主题</label>
                   <input class="mc-input" id="mc-subject" name="subject" required placeholder="收件箱中显示的主题">
@@ -2668,7 +2679,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
                 </div>
                 <label class="mc-body" for="mc-body">
                   <span class="mc-line"><strong>邮件正文</strong><span class="mc-note" id="mc-length"></span></span>
-                  <textarea class="mc-input" name="body" id="mc-body" required rows="8" placeholder="直接输入正文，空一行另起一段。称呼和落款会自动添加。"></textarea>
+                  <textarea class="mc-input" name="body" id="mc-body" required rows="8" placeholder="直接输入正文，空一行另起一段。落款会自动添加。"></textarea>
                 </label>
                 <details id="mc-link">
                   <summary>添加操作按钮<span class="mc-note">（选填）</span></summary>
@@ -2699,6 +2710,15 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           </div>
           <aside class="mc-preview" aria-label="邮件预览">
             <div class="mc-line"><strong>邮件预览</strong><span class="mc-note" id="mc-saved"></span></div>
+            <div class="mc-line mc-field">
+              <label for="mc-language">编辑 / 预览语言</label>
+              <select class="mc-input" id="mc-language" aria-describedby="mc-preview-language">
+                <option value="zh">简体中文</option>
+                <option value="zh-Hant">繁體中文</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <p class="mc-note" id="mc-preview-language" role="status"></p>
             <div class="ad-card">
               <div class="mc-envelope"><b id="mc-preview-subject"></b><span id="mc-preview-summary"></span></div>
               <iframe id="mc-paper" sandbox="" title="正文预览" referrerpolicy="no-referrer"></iframe>

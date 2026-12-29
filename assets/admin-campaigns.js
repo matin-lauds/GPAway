@@ -3,7 +3,7 @@
   const $ = id => document.getElementById('mc-' + id)
   const panel = document.getElementById('panel-campaigns')
   const {showToast, confirmDialog} = window.GPAwayAdminUI
-  const {limits, render, normalize} = window.GPAwayCampaignMail
+  const {limits, render, normalize, languages, localeNames} = window.GPAwayCampaignMail
   const form = $('compose')
   const kind = () => form.elements.kind.value
   const specific = () => form.elements.scope.value === 'selected'
@@ -15,6 +15,7 @@
   const selected = new Map()
   let session = 0, busy = false, dirty = false, running = false, stopping = false
   let job, config, review, draftPick, page = 0, contactsRequest = 0, previewTimer, searchTimer
+  let activeLang = 'zh', versions = {}
 
   function add(parent, tag, text, cls) {
     const el = document.createElement(tag)
@@ -48,7 +49,7 @@
     return data
   }
   function controls() {
-    $('fields').disabled = busy
+    $('fields').disabled = $('language').disabled = busy
     $('history').disabled = $('new').disabled = $('refresh').disabled = busy || stopping
     $('rows').inert = $('pages').inert = busy
     $('test').disabled = !config?.ready || !config.canTest
@@ -84,18 +85,53 @@
     if (!config?.ready) note('阿里云邮件推送暂不可用，仍可编辑和保存草稿。')
   }
   for (const [name, limit] of Object.entries(limits)) $(name).maxLength = limit
+  const fieldsOf = source => Object.fromEntries(Object.keys(limits).map(name => [name, source?.[name] || '']))
+  const fieldsFromForm = () => Object.fromEntries(Object.keys(limits).map(name => [name, $(name).value || '']))
+  function cacheVersion() { versions[activeLang] = fieldsFromForm() }
+  function loadVersion(lang) {
+    activeLang = languages.includes(lang) ? lang : 'zh'
+    $('language').value = activeLang
+    const fields = fieldsOf(versions[activeLang])
+    for (const name of Object.keys(limits)) $(name).value = fields[name]
+    $('link').open = !!(fields.url || fields.button)
+  }
+  function restoreVersions(content,lang='zh') {
+    versions = {zh:fieldsOf(content)}
+    for (const other of ['zh-Hant','en']) versions[other] = fieldsOf(content?.translations?.[other])
+    loadVersion(lang)
+  }
+  $('language').onchange = event => {
+    cacheVersion()
+    loadVersion(event.target.value)
+    preview()
+  }
   function input() {
-    return {kind:kind(), ...Object.fromEntries(Object.keys(limits).map(name => [name, $(name).value]))}
+    cacheVersion()
+    return {kind:kind(), ...(kind()==='updates' ? {classification:$('classification').value} : {}),
+      ...fieldsOf(versions.zh), translations:Object.fromEntries(['zh-Hant','en'].map(lang=>[lang,fieldsOf(versions[lang])]))}
   }
   function preview() {
     clearTimeout(previewTimer)
     const value = input()
+    const current = fieldsFromForm()
     let sample
-    try { sample = render(value, {preview:true}) }
+    try { sample = render(value, {preview:true,lang:activeLang}) }
     catch {
-      try { sample = render({...value, url:''}, {preview:true}) } catch { return }
+      const withoutUrl={...value,url:'',translations:Object.fromEntries(
+        Object.entries(value.translations).map(([lang,fields])=>[lang,{...fields,url:''}]))}
+      try { sample = render(withoutUrl, {preview:true,lang:activeLang}) } catch { return }
     }
-    $('length').textContent = value.body.length + ' / ' + limits.body
+    $('length').textContent = current.body.length + ' / ' + limits.body
+    const incomplete = !current.subject.trim() || !current.body.trim() || !!current.button.trim()!==!!current.url.trim()
+    const empty = !Object.values(current).some(text=>text.trim())
+    $('version-note').textContent = activeLang==='zh'
+      ? '简体中文为必填版本。未编辑的选填语言将使用简体中文邮件。'
+      : (empty ? localeNames[activeLang]+'尚未编辑，发送时将使用完整简体中文版本。'
+        : incomplete || sample.language!==activeLang ? localeNames[activeLang]+'尚未填写完整，将使用简体中文整版；补齐主题、正文与成对按钮后才发送对应语言。链接格式错误仍需修正。'
+          : '已填写 '+localeNames[activeLang]+'，对应语言的收件人将收到此版本。')
+    $('preview-language').textContent = sample.language===activeLang
+      ? '当前显示 '+localeNames[sample.language]
+      : localeNames[activeLang]+'未完成，当前显示简体中文回退版本'
     $('preview-subject').textContent = sample.subject
     $('preview-summary').textContent = sample.summary
     $('paper').srcdoc = sample.html.replace('</head>', '<style>a{pointer-events:none}</style></head>')
@@ -110,8 +146,10 @@
     const all = config?.counts[kind()] ?? 0
     $('all').textContent = '全部用户 · ' + all
     $('picked').textContent = '指定用户' + (specific() ? ' · ' + selected.size : '')
+    $('classification-row').hidden = kind() !== 'updates'
     $('rule').textContent = kind() === 'updates'
-      ? '仅发送给已订阅用户，主题自动添加 [AD] 标识。'
+      ? ($('classification').value === 'notice' ? '仅发送给已订阅用户；非商业功能更新不添加广告标识。'
+        : '仅发送给已订阅用户；商业推广主题自动添加【广告】。')
       : '仅用于必要的服务通知，收件人可包含未订阅用户。'
     $('specific').hidden = !specific()
     $('chips').replaceChildren()
@@ -133,9 +171,9 @@
     form.reset()
     const content = item?.content || {kind:'updates'}
     form.elements.kind.value = content.kind
+    $('classification').value = content.classification === 'notice' ? 'notice' : 'advertising'
     form.elements.scope.value = item?.selected_only ? 'selected' : 'all'
-    for (const name of Object.keys(limits)) $(name).value = content[name] || ''
-    $('link').open = !!(content.url || content.button)
+    restoreVersions(content)
     $('saved').textContent = item?.started_at ? stamp(item.started_at) : item ? '草稿已保存' : ''
     preview()
     if (item?.started_at) {
@@ -151,6 +189,7 @@
   form.onsubmit = event => event.preventDefault()
   form.oninput = markDirty
   form.onchange = event => {
+    if (event.target.name === 'classification') { markDirty(); recipients(); return }
     if (!['kind','scope'].includes(event.target.name)) return
     for (const [id, member] of selected) if (!eligible(member)) selected.delete(id)
     recipients()
@@ -241,6 +280,7 @@
       throw Error('草稿已变更，请重新打开邮件记录。')
     }
     job = data.job
+    restoreVersions(job.content,activeLang)
     dirty = false
     if (selection === null) config.counts[content.kind] = data.audience.count
     $('saved').textContent = '草稿已保存'
@@ -253,10 +293,10 @@
     showToast('已保存草稿')
   })
   $('test').onclick = () => run(async () => {
-    normalize(input())
-    if (!await confirmDialog('发送测试邮件', '仅发送一封预览至管理员验证邮箱，不会发送给所选用户。', '发送测试', false)) return
+    const sample=render(normalize(input()),{preview:true,lang:activeLang})
+    if (!await confirmDialog('发送测试邮件', '仅发送一封'+localeNames[sample.language]+'预览至管理员验证邮箱，不会发送给所选用户。', '发送测试', false)) return
     await save(true)
-    await api('test', ref(job))
+    await api('test', {...ref(job),lang:activeLang})
     showToast('阿里云已受理，请查看管理员验证邮箱。')
   })
   $('review').onclick = () => run(async () => {
@@ -272,6 +312,13 @@
     const box = $('recap')
     box.replaceChildren()
     add(box, 'b', render(item.content, {preview:true}).subject)
+    for (const lang of languages) {
+      const sample=render(item.content,{preview:true,lang})
+      add(box,'p',localeNames[lang]+'：'+(sample.language===lang ? sample.subject : '未填写完整，将使用简体中文版本'), 'mc-note')
+    }
+    if (!service) add(box, 'p', item.content.classification === 'notice'
+      ? '产品更新（非商业广告）：仅可发送客观的功能更新，不得包含商业推广。'
+      : '商业推广（广告）', 'mc-note')
     add(box, 'p', typeName(item.content.kind) + ' · ' +
       (item.selected_only ? '指定用户' : service ? '全部符合条件的用户' : '全部已订阅用户') + ' · ' + audience.count + ' 人')
     if (item.selected_only) {
@@ -312,6 +359,7 @@
     const active = running && (item.pending || !item.started_at) && !item.stopped_at
     const headline = active ? '正在发送' : label(item)
     add(box, 'h2', headline)
+    if (item.started_at) add(box, 'p', '历史预览由已保存的邮件内容及当前模板生成，并非当时发送的邮件原件。', 'mc-note')
     add(box, 'p', typeName(item.content.kind) + ' · ' + (item.selected_only ? '指定用户' : '全部用户') + ' · ' + item.audience_size + ' 人')
     const progress = add(box, 'progress')
     progress.setAttribute('aria-label', '发送进度')
@@ -458,9 +506,10 @@
     page = 0
     selected.clear()
     form.reset()
+    activeLang='zh'; versions={}; $('language').value='zh'
     $('paper').removeAttribute('srcdoc')
     for (const id of ['contacts','contact-pages','recap','rows','pages','report','status','chips',
-      'preview-subject','preview-summary','saved','chosen']) $(id).replaceChildren()
+      'preview-subject','preview-summary','preview-language','version-note','saved','chosen']) $(id).replaceChildren()
     $('work').hidden = $('list').hidden = true
   }
   window.GPAwayAdminCampaigns = Object.freeze({switchPanel, reset})

@@ -29,10 +29,10 @@ async function remember(env,user,language) {
 }
 
 // 确定收件人语言。
-async function recipientLang(env,email) {
+async function recipientLang(env,email,userId) {
   if (!env || !email) return 'zh';
   try {
-    const res = await supabaseRest(env,table+'?select=language&recipient_hash=eq.'+hash(email)+'&order=updated_at.desc&limit=1');
+    const res = await supabaseRest(env,table+'?select=language&recipient_hash=eq.'+hash(email)+(userId?'&user_id=eq.'+encodeURIComponent(userId):'')+'&order=updated_at.desc&limit=1');
     if (res.ok) return normalizeLang((await res.json())[0]?.language) || 'zh';
   } catch { /* Missing preference must not block security notifications. */ }
   return 'zh';
