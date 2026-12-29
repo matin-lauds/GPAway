@@ -462,7 +462,7 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
   let suspended = rpcSuspended;
   if (suspensionError || typeof suspended !== 'boolean') {
     if (!activeSession?.access_token) throw new Error('缺少登录会话');
-    const result = await fetch('/api/account-status', {
+    const result = await fetch('/api/account-status?view=suspension', {
       headers: { Authorization: 'Bearer ' + activeSession.access_token },
       credentials: 'same-origin',
       signal: AbortSignal.timeout(8000)

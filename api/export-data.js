@@ -1,4 +1,4 @@
-const getAuthenticatedUser=require('./_lib/portal-user');
+const getAuthenticatedUser=require('./_lib/portal-user').privacyUser;
 const { privacyVerificationRequired } = require('./_lib/privacy-verification');
 const { applyCors, getSupabaseEnv, supabaseRest, formatBeijingTime } = require('./_lib/supabase');
 const { sendAutomatedEmail } = require('./_lib/email');

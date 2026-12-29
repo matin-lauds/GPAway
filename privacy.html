@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="dark">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-9TaaoMU7XIdH03gtdEBbZv+hL1CDdGE58adI6uBIPNc=' 'sha256-aK28vmmXV/CMllBeffA58Aco3MLnLYUUmkhQFa3x0JA='; script-src-attr 'none'"><script src="/assets/oauth-request.js?v=2c00be4b299d" defer></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-X29VuoO18HbWG9U5pHvvLxm7yCN8tq2RLk/tXBjyxrk=' 'sha256-sgpQkqsBvv9fPUUBip4LCm7nrfE7eKX28rCzWEmL6R4='; script-src-attr 'none'"><script src="/assets/oauth-request.js?v=2c00be4b299d" defer></script>
   <script src="/assets/i18n-core.js?v=af72b3aedaff"></script>
   <script src="/assets/i18n-zh-hant.js?v=87a0ea2a353f"></script>
   <script defer src="/assets/action-feedback.js?v=928d04a6aa08"></script>
@@ -1143,8 +1143,14 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         btnNavLog.hidden = false;
         btnNavEmail.hidden = false;
         btnNavAi.hidden = false;
-        btnNavAuthenticator.hidden = false;
-        btnNavPasskeys.hidden = false;
+        // During suspension the portal remains available for privacy rights,
+        // not for changing sign-in authenticators or passkeys.
+        btnNavAuthenticator.hidden = user.suspended === true;
+        btnNavPasskeys.hidden = user.suspended === true;
+        if (user.suspended && ['authenticator','passkeys'].includes(targetView)) {
+          targetView = 'submit'; targetTab = 'export';
+          showAlert(null,'error','暂停期间无法修改登录安全凭据，您仍可申请导出或删除数据。');
+        }
         viewLog.hidden = targetView !== 'account-log';
         viewEmail.hidden = targetView !== 'email';
         viewAiConsent.hidden = targetView !== 'ai';
@@ -2055,6 +2061,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
             divider.hidden = false;
             visionWrap.hidden = false;
             visionCheck.checked = data.record?.allowVisionRawImage === true;
+            visionCheck.disabled = currentUser?.suspended === true && !visionCheck.checked;
             withdrawBtn.hidden = false;
           } else if (data.record?.status === 'withdrawn') {
             statusEl.textContent = '已撤回';
@@ -2093,7 +2100,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           field.checked=!requested;
           showAlert(null, 'error', '更新失败，请重试。');
           await loadAiConsentPortal();
-        } finally { field.disabled=false; }
+        } finally { field.disabled=currentUser?.suspended === true && !field.checked; }
       });
       const confirmDlg = document.getElementById('privacy-confirm-dialog');
       const confirmCancel = document.getElementById('privacy-confirm-cancel');

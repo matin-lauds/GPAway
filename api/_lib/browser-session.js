@@ -34,7 +34,7 @@ function readRemembered(cookies) {
 }
 
 // 续期只使用服务端封装的刷新令牌，同一账号、同一会话均须匹配。
-async function renew(request, saved) {
+async function renew(request, saved, privacyOnly = false) {
   const env = getSupabaseEnv()
   if (!env) return {status:503}
   const result = await fetch(new URL('/auth/v1/token?grant_type=refresh_token', env.url), {
@@ -48,9 +48,9 @@ async function renew(request, saved) {
   if (!claims || claims.sub !== saved.uid || claims.session_id !== saved.sid ||
       data.user?.id !== saved.uid || !data.refresh_token) return {status:401}
   const headers = {...request.headers, authorization:'Bearer ' + data.access_token}
-  const auth = await getAuthenticatedUser({method:'POST',headers})
+  const auth = await getAuthenticatedUser({method:'POST',headers},{allowSuspended:privacyOnly,allowHostTicket:false})
   if (auth.error) return {status:auth.status}
-  if (auth.user.id !== saved.uid || !auth.verified || auth.suspended) return {status:403}
+  if (auth.user.id !== saved.uid || !auth.verified || (auth.suspended && !privacyOnly)) return {status:403}
   return {auth, refresh:data.refresh_token}
 }
 
@@ -79,6 +79,8 @@ async function bootstrap(auth) {
 
 async function resume(request, response, {cookiesOnly = false} = {}) {
   const h = request.headers
+  if (cookiesOnly && !require('./portal-user').isPrivacyPortalRequest(request))
+    return response.status(403).json({ok:false})
   const cookies = parseCookies(h.cookie)
   const saved = readRemembered(cookies)
   const prior = claimsOf(cookies.gpaway_sso && ticket.openSso(cookies.gpaway_sso))
@@ -87,7 +89,7 @@ async function resume(request, response, {cookiesOnly = false} = {}) {
   const shouldRenew = matches && (!prior || prior.exp * 1000 < Date.now() + 120000)
   if (shouldRenew && expected && saved.uid !== expected) return response.status(409).json({ok:false})
   try {
-    const current = shouldRenew ? await renew(request, saved) : {auth:await getAuthenticatedUser(request)}
+    const current = shouldRenew ? await renew(request, saved, cookiesOnly) : {auth:await getAuthenticatedUser(request,{allowSuspended:cookiesOnly,allowHostTicket:false})}
     const auth = current.auth
     if (!auth || auth.error) {
       const status = current.status || auth?.status || 503

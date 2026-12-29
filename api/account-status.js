@@ -123,10 +123,18 @@ async function routeAccount(request, response) {
   if (['course-feedback','course-corrections','course-notes','ai-consent','ai-models','ai-sessions','ai-attachments','ai-plan-apply','ai-risks','ai-shortcuts','ai-memory'].includes(request.query?.action)) {
     const portalUser = require('./_lib/portal-user')
     if (request.query.action !== 'ai-consent' && !request.headers.authorization?.startsWith('Bearer ')) return response.status(401).json({ error: '请先登录' })
-    const auth = await portalUser(request)
+    const a = request.query.action
+    const privacyConsent = a === 'ai-consent' && portalUser.isPrivacyPortalRequest(request)
+    const auth = privacyConsent ? await portalUser.privacyUser(request) : await portalUser(request)
     if (auth.error) return response.status(auth.status).json({ error: auth.error })
     if (request.headers['x-gpaway-account'] !== auth.user.id) return response.status(409).json({ error: '请刷新页面后确认当前登录账号。' })
-    const a = request.query.action
+    if (privacyConsent && auth.suspended) {
+      const allowed = request.method === 'GET' || (request.method === 'POST' &&
+        (request.body?.op === 'withdraw' || (request.body?.op === 'update-privacy' && request.body?.allowVisionRawImage === false)))
+      if (!allowed) return response.status(403).json({error:'暂停期间仅可查看或减少 AI 授权。'})
+      if (await require('./_lib/privacy-verification').privacyVerificationRequired(request,auth))
+        return response.status(403).json({code:'totp_required',error:'请先完成动态验证。'})
+    }
     if (a === 'course-feedback' || a === 'course-corrections') return require('./_lib/course-feedback').handle(request,response,auth)
     if (a === 'course-notes') return require('./_lib/course-notes').handle(request,response,auth)
     if (a === 'ai-consent') return require('./_lib/ai-consent').handleConsent(request, response, auth)
@@ -183,7 +191,7 @@ async function routeAccount(request, response) {
     // 隐私门户没有主站 SDK，主动退出时撤销同一会话，防止旧标签页再将它恢复。
     if (request.headers.host === 'privacy.gpaway.cn' && request.body.forgetOAuth === true && !request.headers.authorization &&
         require('./_lib/supabase').parseCookies(request.headers.cookie).gpaway_sso) {
-      const auth = await getAuthenticatedUser(request);
+      const auth = await getAuthenticatedUser(request,{allowSuspended:require('./_lib/portal-user').isPrivacyPortalRequest(request),allowHostTicket:false});
       if (auth.status === 503 || auth.status === 409) return response.status(auth.status).json({ok:false});
       if (auth.user) {
         const result = await fetch(new URL('/auth/v1/logout?scope=local',auth.env.url), {
@@ -202,7 +210,33 @@ async function routeAccount(request, response) {
     ])
     return response.json({ok:true})
   }
-  const authResult = await getAuthenticatedUser(request,{allowSuspended:ticket === 'issue' || (request.method==='GET' && request.query?.view==='suspension')});
+  // Upgrade a still-live suspension-page session left by an older deployment.
+  // The same-origin POST cannot switch to a stale account or issue a refresh credential.
+  if (ticket === 'privacy-handoff') {
+    const h = request.headers;
+    if (h.host !== 'gpaway.cn' || h.origin !== 'https://gpaway.cn' || h['x-gpaway-session'] !== '1' ||
+        !h['x-gpaway-account'] || (h['sec-fetch-site'] && h['sec-fetch-site'] !== 'same-origin') ||
+        Object.keys(request.body).length !== 1) return response.status(403).json({ok:false});
+    const cookies = require('./_lib/supabase').parseCookies(h.cookie);
+    const headers = {...h};
+    // A fallback token from the current tab must never displace an existing shared identity.
+    if (cookies.gpaway_sso || cookies['__Host-gpaway']) delete headers.authorization;
+    const auth = await getAuthenticatedUser({method:'POST',headers},{allowSuspended:true});
+    if (auth.error || !auth.suspended || !auth.verified) return response.status(auth.status || 403).json({ok:false});
+    const shared = require('./_lib/ticket').issueSso(auth.bearer.slice(7));
+    if (shared.length > 4000) return response.status(413).json({ok:false});
+    response.setHeader('Set-Cookie',[
+      '__Host-gpaway=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
+      ...require('./_lib/browser-session').remember(auth),
+      'gpaway_sso='+shared+'; Path=/; Domain=.gpaway.cn; HttpOnly; Secure; SameSite=Lax; Max-Age=3600'
+    ]);
+    return response.json({ok:true});
+  }
+  const portalStatus = request.method === 'GET' && !request.query?.action &&
+    require('./_lib/portal-user').isPrivacyPortalRequest(request);
+  const legacySuspension = request.method==='GET' && request.query?.view==='suspension';
+  const authResult = await getAuthenticatedUser(request,{allowSuspended:ticket==='issue' || legacySuspension || portalStatus,
+    allowHostTicket:ticket==='issue' || legacySuspension});
   if (authResult.error) return response.status(authResult.status).json({ error: authResult.error });
   if (ticket === 'subscription') return require('./_lib/subscriptions').handle(request,response,authResult);
   const { user, env } = authResult;
@@ -249,7 +283,7 @@ async function routeAccount(request, response) {
       // Do not issue any cookies until the current agreements are confirmed.
       if (!initial) return response.json({ok:true, userId:user.id, initial, issued:false});
     }
-    if (!authResult.suspended && authResult.verified === true && ['gpaway.cn','privacy.gpaway.cn'].includes(request.headers.host)) {
+    if (authResult.verified === true && ['gpaway.cn','privacy.gpaway.cn'].includes(request.headers.host)) {
       const shared = ticketLib.issueSso(authResult.bearer.slice(7));
       if (shared.length > 4000) return response.status(413).json({ok:false});
       cookies.push('__Host-gpaway=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');

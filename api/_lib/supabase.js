@@ -84,7 +84,7 @@ function getSupabaseEnv() {
  * @param {object} request HTTP 请求对象
  * @returns {Promise<{user?: object, env?: object, bearer?: string, error?: string, status?: number}>}
  */
-async function getAuthenticatedUser(request, {challenge = false, allowSuspended = false} = {}) {
+async function getAuthenticatedUser(request, {challenge = false, allowSuspended = false, allowHostTicket = allowSuspended} = {}) {
   if (!['GET','HEAD'].includes(request.method) && !isAllowedOrigin(request.headers.origin)) return {status:403,error:'来源无效'}
   const env = getSupabaseEnv();
   if (!env) return { error: '服务配置暂不可用。', status: 503 };
@@ -98,7 +98,7 @@ async function getAuthenticatedUser(request, {challenge = false, allowSuspended 
     const shared = ['gpaway.cn','privacy.gpaway.cn'].includes(request.headers.host);
     const ticket = shared && cookies['gpaway_sso']
       ? ticketLib.openSso(cookies['gpaway_sso'])
-      : (!shared || allowSuspended) && cookies['__Host-gpaway'] && ticketLib.open(cookies['__Host-gpaway'],request.headers.host);
+      : (!shared || allowHostTicket) && cookies['__Host-gpaway'] && ticketLib.open(cookies['__Host-gpaway'],request.headers.host);
     if (ticket) bearer = 'Bearer ' + ticket;
   }
   if (!bearer?.startsWith('Bearer ')) {
@@ -113,7 +113,7 @@ async function getAuthenticatedUser(request, {challenge = false, allowSuspended 
     if (res.status >= 500 || res.status === 429) throw Error('Auth unavailable');
     if (!res.ok) return { error: '登录会话已失效，请重新登录。', status: 401 };
     const user = await res.json();
-    if (!user?.id || !user?.email) {
+    if (!user?.id || !user?.email || user.is_anonymous === true || user.deleted_at) {
       return { error: '无法验证当前账号身份。', status: 401 };
     }
     const expected = request.headers['x-gpaway-account']

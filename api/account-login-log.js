@@ -1,4 +1,4 @@
-const getAuthenticatedUser = require('./_lib/portal-user');
+const getAuthenticatedUser = require('./_lib/portal-user').privacyUser;
 const { applyCors, supabaseRest } = require('./_lib/supabase');
 const { privacyVerificationRequired } = require('./_lib/privacy-verification');
 const { formatActivityEntry } = require('./_lib/account-activity');

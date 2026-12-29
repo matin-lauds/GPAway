@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="light">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-j4YEU2xlasLD+I2Xak5xu810/s+0erIx6tZ/cdY3v8I='; script-src-attr 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='"><script src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-I6XdppVXpfonczKTn8OvPeF+h+fflqZYDgDn/GqwI9s='; script-src-attr 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='"><script src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
   <script src="/assets/i18n-zh-hant.js?v=6117431a468e"></script>
   <script defer src="/assets/action-feedback.js?v=ebe286d2e20c"></script>
   <meta charset="utf-8">
@@ -136,6 +136,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       const content = document.getElementById('subpage-content-wrap');
       const statusUrl = '/api/account-status?view=suspension';
       try {
+        let fallbackToken;
         let res = await fetch(statusUrl, { credentials: 'same-origin', signal: AbortSignal.timeout(12000) });
         if (res.status === 401) {
           const configResponse = await fetch('/api/cloud-config', { signal: AbortSignal.timeout(5000) });
@@ -149,9 +150,10 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
             document.getElementById('suspended-back').hidden = false;
             throw new Error('登录会话已失效');
           }
+          fallbackToken = session.access_token;
           res = await fetch(statusUrl, {
             credentials: 'same-origin',
-            headers: { Authorization: 'Bearer ' + session.access_token },
+            headers: { Authorization: 'Bearer ' + fallbackToken },
             signal: AbortSignal.timeout(12000)
           });
         }
@@ -163,6 +165,14 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           return;
         }
         if (data?.suspension?.suspended !== true) throw new Error('账号状态无效');
+        // Convert a live pre-fix host-only cookie to the encrypted cross-subdomain
+        // session before the user follows the privacy link. Never pass credentials in URLs.
+        if (data.user?.id) {
+          await fetch('/api/account-status', {method:'POST',credentials:'same-origin',redirect:'error',
+            headers:{'Content-Type':'application/json','X-GPAway-Session':'1','X-GPAway-Account':data.user.id,
+              ...(fallbackToken ? {Authorization:'Bearer '+fallbackToken} : {})},
+            body:JSON.stringify({ticket:'privacy-handoff'}),signal:AbortSignal.timeout(8000)}).catch(()=>null);
+        }
         const susp = data.suspension;
         const timeStr = susp.suspendedAtFormatted || susp.suspendedAt;
 

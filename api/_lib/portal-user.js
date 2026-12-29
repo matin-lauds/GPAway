@@ -20,4 +20,25 @@ async function checkAgreement(auth) {
 module.exports = async function portalUser(request, options) {
   return checkAgreement(await getAuthenticatedUser(request, options))
 }
+// Only the exact privacy origin may opt in to suspended-account access. A normal
+// same-origin GET does not carry Origin; unsafe methods always require it.
+function isPrivacyPortalRequest(request) {
+  const {host,origin,'sec-fetch-site':site} = request.headers || {}
+  return host === 'privacy.gpaway.cn' && (!site || site === 'same-origin') &&
+    ((!origin && ['GET','HEAD'].includes(request.method)) || origin === 'https://privacy.gpaway.cn')
+}
+// Privacy rights cannot be made conditional on reaccepting terms in a suspended app.
+// This exception is ONLY for explicit, authenticated privacy operations. Do not use it for app APIs.
+async function privacyUser(request) {
+  const privacy = isPrivacyPortalRequest(request)
+  const auth = await getAuthenticatedUser(request,{allowSuspended:privacy,allowHostTicket:false})
+  if (privacy && auth.suspended && auth.user) {
+    if (request.headers['x-gpaway-account'] !== auth.user.id)
+      return {status:409,error:'请刷新页面后确认当前登录账号。'}
+    return auth
+  }
+  return checkAgreement(auth)
+}
 module.exports.checkAgreement = checkAgreement
+module.exports.isPrivacyPortalRequest = isPrivacyPortalRequest
+module.exports.privacyUser = privacyUser

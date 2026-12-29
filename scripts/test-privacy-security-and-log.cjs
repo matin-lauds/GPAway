@@ -77,12 +77,12 @@ test('account-login-log merges activity logs and legacy records, deduplicates, a
 
   try {
     require.cache[portalUserPath] = {
-      exports: async () => ({
+      exports: { privacyUser: async () => ({
         user: { id: 'u-1', email: 'u@example.invalid' },
         env: { url: 'https://db.invalid', serviceKey: 'svc' },
         bearer: 'Bearer tok',
         verified: true
-      })
+      }) }
     };
     let requireVerify = false;
     t.mock.method(supabaseMod, 'applyCors', () => {});
