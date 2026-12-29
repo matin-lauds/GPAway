@@ -3131,7 +3131,8 @@
       if (e.source !== window || e.origin !== location.origin || !e.data) return;
       const { type, reqId } = e.data;
       if (type !== 'GPAWAY_AUTH_STATUS_REQ' && type !== 'GPAWAY_AUTO_SYNC_REQ') return;
-      if (typeof reqId !== 'string' || !/^gp_[\da-f-]{36}$/i.test(reqId)) return;
+      // 3.1.0 和 3.1.1 用随机串与时间戳，3.1.2 起用 UUID。编号仅用于配对回执。
+      if (typeof reqId !== 'string' || !/^gp_(?:[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|[a-z\d]{1,16}_\d{13})$/i.test(reqId)) return;
       const shell = document.getElementById('app-shell');
       const account = window.__gpawayActiveAccount;
       const loggedIn = Boolean(account?.keyId && shell && !shell.hidden);

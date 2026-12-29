@@ -46,7 +46,7 @@ function app() {
     await receive({origin,source:window,...from,data:{type,reqId,payload:data}})
     return replies.get(reqId)
   }
-  state.scan = () => request('GPAWAY_AUTH_STATUS_REQ')
+  state.scan = id => request('GPAWAY_AUTH_STATUS_REQ',undefined,{},id)
   state.sync = (data=payload, from, id) => request('GPAWAY_AUTO_SYNC_REQ',data,from,id)
   return state
 }
@@ -66,6 +66,17 @@ test('the selected 11 courses save once without a second confirmation in the bac
   assert.deepEqual(a.shown.map(r=>r.code),courses.map(r=>r.code))
   await a.sync({...payload,courses},{},result.reqId)
   assert.equal(a.writes.length,11)
+})
+
+test('3.1.0 and 3.1.1 message IDs still work with the same scan and account checks',async()=>{
+  const a=app()
+  const legacyId=n=>'gp_a2bk1ofq5mh_'+(Date.now()+n)
+  assert.equal(await a.scan('gp_invalid'),undefined)
+  assert.equal((await a.scan(legacyId(0))).targetAccount,'one')
+  assert.equal((await a.sync({...payload,targetAccount:'other'},{},legacyId(1))).error,'account_changed')
+  assert.equal((await a.sync(payload,{},legacyId(2))).imported,1)
+  assert.equal(a.dialogs,0)
+  assert.equal(a.writes.length,1)
 })
 
 test('only the scanned account in the same visible app shell can accept an import',async()=>{
