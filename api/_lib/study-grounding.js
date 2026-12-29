@@ -10,6 +10,7 @@ const term=t=>t?'大'+'一二三四'[Number(t[0])]+t.slice(2):''
 // 准备回答依据。
 function prepare(ctx,onFallback,layer){
  const q=ctx.问题
+ const pureGpa=require('./advisor-intent').gpaOnly(q)
  if(ctx.互联网资料) ctx.互联网资料=ctx.互联网资料.map(({title,text})=>({title,text}))
  // Facts and privacy mode use keywords. Only the routed advice path can restore redacted prose.
  // 判断提问意图。
@@ -49,8 +50,8 @@ function prepare(ctx,onFallback,layer){
  for(const s of planning?[]:ctx.学业进度||[]){
    if(s.累计绩点==null) facts.push(s.体系+'暂无累计 GPA')
    else facts.push(s.体系+'累计 GPA '+s.累计绩点.toFixed(2))
-   if(s.专业最低绩点!=null) facts.push(s.体系+'专业最低 GPA '+s.专业最低绩点.toFixed(2))
-   facts.push(s.体系+'已获 '+s.已获学分+' 学分，在修 '+s.在修学分+' 学分，按培养计划尚缺 '+s.计划尚缺学分+' 学分')
+   if(!pureGpa&&s.专业最低绩点!=null) facts.push(s.体系+'专业最低 GPA '+s.专业最低绩点.toFixed(2))
+   if(!pureGpa)facts.push(s.体系+'已获 '+s.已获学分+' 学分，在修 '+s.在修学分+' 学分，按培养计划尚缺 '+s.计划尚缺学分+' 学分')
  }
  for(const [t,g] of Object.entries(ctx.学期绩点||{})) facts.push('美方'+term(t)+' GPA '+g.toFixed(2))
  for(const m of ctx.辅修进度||[]) facts.push(m.方向+'辅修达到最低成绩要求的课程有 '+m.达到最低成绩门数+' 门')
@@ -81,7 +82,7 @@ function prepare(ctx,onFallback,layer){
    if(focused.length) return focused.join('。\n')+'。'
    const match=/预设|模拟|试算|what[ -]?if/i.test(q)?/模拟/:/辅修/.test(q)?/辅修/:/绩点|GPA/i.test(q)?/GPA/:/学分|进度/.test(q)?/学分/:/$^/
    const lines=facts.filter(f=>match.test(f)).slice(0,6)
-   return lines.length?lines.join('。\n')+'。':'站内没有足够信息确认这个问题。请补充具体课程或项目。'
+   return lines.length?lines.join('。\n')+'。':'暂时无法核实你问到的具体信息。'
  }
  // 核实回答依据。
  return function verify(answer){

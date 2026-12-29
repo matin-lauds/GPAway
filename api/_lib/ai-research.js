@@ -3,6 +3,8 @@ const {graduateSearch, looksLikeApplication, clean, topicsFor} = require('./grad
 const {searchSharedKnowledge} = require('./kb-search')
 const {searchQuery} = require('./study-search')
 const {sanitizeUntrustedText} = require('./kb-parser')
+const intent=require('./advisor-intent')
+const {practicalCourses,meaningful,officialLinks}=require('./graduate-guidance')
 
 const trim = (value, n) => String(value || '').trim().slice(0,n)
 const fields = [
@@ -35,44 +37,48 @@ const publicName = value => String(value||'').normalize('NFKC')
 
 function conciseProgram(p, query, count) {
   const wants = new Set(requestedFields(query).map(([key])=>key))
-  const detailed = wants.has('prerequisites') || /匹配|选课|对照|温肯|WKU|[A-Z]{2,5}[\s*]*\d{4}/i.test(query)
-  const full = wants.size === 0 || /申请条件|入学要求|录取要求|申请要求|如何申请|全面|全面介绍|分析|admission requirements/i.test(query)
-  const info = {
-    院校:p.school, 项目:p.name, 学位:p.degree, 排名版本:'QS 2027', 排名:p.rank,
-    入学批次:brief(p.intake,100), 学制:brief(p.duration,100), 授课方式:brief(p.mode,80), 数据核对日:p.checked,
-    学术门槛:brief(p.academic,440), 先修要求:brief(p.prerequisites,450),
-    要求补充:p.supplements.map(s=>[s.year,brief(s.fact,370)]),
-    核验范围:brief(p.quality,110), 说明:brief(p.notes,250), 申请状态:brief(p.status,95)
+  const detailed=intent.wantsCourses(query)
+  const full=/申请条件|入学要求|录取要求|申请要求|如何申请|全面介绍|admission requirements/i.test(query)
+  const academic=full||detailed||wants.has('academic')||/可否申请|能否申请|能申请|适合申请|can i apply|eligible/i.test(query)
+  const info={院校:brief(p.school,140),项目:brief(p.name,180),学位:brief(p.degree,80)}
+  const put=(label,value,n,explicit=false)=>{
+    const t=brief(value,n)
+    if(meaningful(t)&&(!unknown(t)||explicit))info[label]=t
+    else if(explicit)info[label]='该项暂无法确认'
   }
-  for (const [key,label] of Object.entries({gre:'GRE',gmat:'GMAT',ielts:'IELTS',toefl:'TOEFL',experience:'工作经验',other:'其他要求',deadline:'截止日期'})) {
-    if (full || wants.has(key) || key==='other') info[label]=brief(p[key],wants.has(key)?850:key==='deadline'?500:240) || '未注明'
+  if(intent.wantsRank(query)&&p.rank) {info.排名版本='QS 2027';info.排名=p.rank}
+  if(wants.has('intake')||wants.has('deadline')||wants.has('fee'))put('入学批次',p.intake,100,wants.has('intake'))
+  if(full||wants.has('duration')){put('学制',p.duration,100,wants.has('duration'));put('授课方式',p.mode,80)}
+  if(academic){
+    put('学术门槛',p.academic,440,wants.has('academic'))
+    if(p.prerequisites!==p.academic)put('先修要求',p.prerequisites,450,wants.has('prerequisites')&&!detailed)
+    const extras=(p.supplements||[]).map(s=>[s.year,brief(s.fact,370)]).filter(s=>s[1])
+    if(extras.length)info.具体要求补充=extras
   }
-  if (full || wants.has('fee')) {
-    info.学费={原始值:brief(p.fee,180),金额:p.amountKind==='unknown'?null:p.amount,币种:p.currency,计价口径:brief(p.feeBasis),核对日:p.feeChecked}
-    if(p.feeReferences.length && (unknown(p.fee) || wants.has('fee'))) {
-      info.地区参考费用非项目报价=p.feeReferences.slice(0,3).map(r=>[r.category,r.amount,r.currency,r.basis,r.year,r.admission,r.exam,brief(r.limitations,90)])
-    }
+  for(const [key,label] of Object.entries({gre:'GRE',gmat:'GMAT',ielts:'IELTS',toefl:'TOEFL',experience:'工作经验',other:'其他要求',deadline:'截止日期'})){
+    if(full||wants.has(key)||(key==='other'&&wants.has('materials')))
+      put(label,p[key],wants.has(key)?850:240,wants.has(key))
   }
-  if(detailed || full) {
-    const max=detailed ? (count>1?4:9) : (count>1?2:4)
-    const used=new Set()
-    const sorted=p.candidates.slice().sort((a,b)=>Number(b.highlighted)-Number(a.highlighted) ||
-      Number(/^高|strong|high/i.test(b.strength))-Number(/^高|strong|high/i.test(a.strength)))
-    const primary=[],more=[]
-    for(const item of sorted){
-      if(used.has(item.requirement))more.push(item)
-      else {used.add(item.requirement);primary.push(item)}
-    }
-    info.原文对照条件=p.requirements.slice(0,8).map(t=>brief(t,120))
-    info.温肯候选仅供核对非正式等价=[...primary,...more].sort((a,b)=>Number(b.highlighted)-Number(a.highlighted))
-      .slice(0,max).map(r=>[r.code,r.cn,r.en,r.credits,brief(r.requirement,120),brief(r.strength,70),brief(r.reason,115)])
+  if(wants.has('deadline')&&meaningful(p.status)&&!unknown(p.status))put('申请状态',p.status,95)
+  if(full||wants.has('fee')){
+    if(p.amountKind!=='unknown'&&meaningful(p.fee))info.学费={金额:p.amount||brief(p.fee,180),币种:p.currency,计价口径:brief(p.feeBasis),核对日:p.feeChecked}
+    else if(wants.has('fee'))info.学费='该项目对应学费暂无法确认'
+    if(p.feeReferences?.length&&wants.has('fee')&&p.amountKind==='unknown')
+      info.地区参考费用非项目报价=p.feeReferences.slice(0,2).map(r=>[r.category,r.amount,r.currency,r.basis,r.year,brief(r.limitations,90)])
+  }
+  if(detailed||full){
+    const courses=practicalCourses(p,{limit:count>1?3:5,sanitize:brief})
+    if(courses.length)info.建议准备课程=courses.map(r=>[r.wkuCode,r.wkuCn,r.wkuEn,r.credits,r.reason.zh,r.targetRequirement||null])
   }
   return info
 }
 
 function requiresSupplement(q, grad, kb, online) {
+  if(intent.overviewOnly(q))return online
   if(online || /最新|今年|目前|本年|是否开放|仍可申请|最新政策|官网|current|latest/i.test(q))return true
   const needed=requestedFields(q)
+  const prepOnly=intent.wantsCourses(q)&&!/(?:硬性|必须|必修|官方|官网|明确要求|mandatory|required|official|exact)/i.test(q)&&needed.every(([k])=>['prerequisites','academic'].includes(k))
+  if(prepOnly&&grad.programs.some(p=>p.candidates?.length))return false
   if(!grad.programs.length) {
     if(needed.length===1 && needed[0][0]==='rank' && grad.schools.length && (!currentYear(q)||currentYear(q)==='2027'))return false
     return !kb.chunks.length && !kb.structured.length || Boolean(grad.schools.length)
@@ -115,14 +121,14 @@ function webRequest(q, grad) {
     if(domain&&!domains.includes(domain))domains.unshift(domain)
     const site=domain
     const keyword=program ? publicName(program.name+' '+program.degree) : topicsFor(q).slice(0,2).join(' ')
-    const query=[site?'site:'+site:'',publicName(school.en),keyword,year,
-      wants.length?wants.slice(0,4).join(' '):'graduate admission requirements'].filter(Boolean).join(' ')
+    const query=[site?'site:'+site:'',publicName(school.en),intent.overviewOnly(q)?'university overview':keyword,year,
+      wants.length?wants.slice(0,4).join(' '):intent.overviewOnly(q)?'university academic strengths':'graduate admission requirements'].filter(Boolean).join(' ')
     return {query,domains,program:program?.name,school:school.en,year}
   }
   const target=publicSchool(q)
   const topic=topicsFor(q).slice(0,2).join(" ")
   if(target){
-    const query=[target,topic,year,...wants.slice(0,4),/博士|PhD/i.test(q)?'PhD admissions':'graduate admissions'].filter(Boolean).join(' ')
+    const query=[target,intent.overviewOnly(q)?'university overview':topic,year,...wants.slice(0,4),intent.overviewOnly(q)?'':/博士|PhD/i.test(q)?'PhD admissions':'graduate admissions'].filter(Boolean).join(' ')
     return {query,domains:[],year,requiredSchool:target,program:topic}
   }
   const campus=/温肯|温州肯恩|WKU|本校|校历|教务|校车|图书馆/i.test(q)
@@ -176,39 +182,40 @@ async function lookupWeb(plan, signal) {
 }
 
 function shouldResearch(query) {
+  if(intent.gpaOnly(query))return false
   if (/不(?:想|考虑|准备|打算|再|会)?(?:读研|留学|考研|申请研究生|申研)/.test(query) && !/大学|费用|截止|招生|奖学金/.test(query))return false
   return looksLikeApplication(query) || /教务|校历|开学|寒假|暑假|交换生|招生|转学|专业介绍|课程大纲|注册时间|奖学金|招生办|官网|大学排名|专业排名|学籍政策|知识库|资料库|学校规定|收费|校车|图书馆|scholarship|academic calendar|application deadline/i.test(query)
 }
 function contextQuery(question, history) {
+  if(intent.gpaOnly(question)||intent.overviewOnly(question))return question
   const prior=history.filter(m=>m.role==='user' && typeof m.content==='string').slice(-2).reverse()
   if(!prior.length || /大学|大學|university|学院|school of|港大|港中文|新国立|格拉斯哥|新南威|牛津|剑桥|[A-Z]{2,6}\b/.test(question.replace(/\b(?:GPA|GRE|GMAT|IELTS|TOEFL|QS|WKU)\b/g,'')))return question
-  if(!/这|那|它|该|刚才|上述|这个|先修|多少|费用|截止|要求|雅思|换算|学费|几年|奖学金|这个项目|(?:how |what )?about|what else|tuition|deadline|prerequi/i.test(question))return question
+  if(!/这|那|它|该|刚才|上述|这个|先修|多少|费用|截止|要求|雅思|换算|学费|几年|奖学金|这个项目|来源|來源|出处|出處|官网链接|官網連結|(?:how |what )?about|what else|tuition|deadline|prerequi/i.test(question))return question
   const last=prior.find(m=>looksLikeApplication(m.content)&&!/^(?:那|这|它|该|what about|how about)/i.test(m.content))||prior.find(m=>looksLikeApplication(m.content))
   return last ? trim(last.content,340)+' '+question : question
 }
 
 function privateContext(data) {
   const {programs,schools,web,kb,query}=data
-  const rows=programs.map(p=>conciseProgram(p,query,programs.length))
-  const packet={
-    院校:schools.map(r=>[r.name,r.en,'QS 2027',r.rank,r.count+' 个收录项目']),
-    项目:rows,
-    已发布资料:kb.chunks.slice(0,3).map(c=>[brief(c.applicable_year,70),brief(c.content,600)]).filter(row=>row[1]),
-    其他匹配:kb.structured.slice(0,5).map(v=>[brief(v.institution,90),brief(v.program_name,115),brief(v.applicable_year,40),brief(v.course_code,35),brief(v.wku_candidate_code,35),brief(v.gpa_requirement_raw),brief(v.payload?.rationale,140)]),
-    官网补查:web,
-    补查状态:data.webStatus
+  const overview=intent.overviewOnly(query)
+  const rows=overview?[]:programs.map(p=>conciseProgram(p,query,programs.length))
+  const packet={}
+  if(schools.length)packet.院校=schools.map(r=>intent.wantsRank(query)?[brief(r.name,100),brief(r.en,140),r.country,'QS 2027',r.rank]:[brief(r.name,100),brief(r.en,140),r.country])
+  if(rows.length)packet.项目=rows
+  // Project pages already carry scoped evidence. Never mix old/general chunks
+  // and other schools into a named program, and never report search counts.
+  if(!overview&&!rows.length&&!schools.length){
+    const docs=kb.chunks.slice(0,3).map(c=>[brief(c.applicable_year,70),brief(c.content,600)]).filter(row=>row[1])
+    if(docs.length)packet.相关事实=docs
+    const matches=kb.structured.slice(0,5).map(v=>[brief(v.institution,90),brief(v.program_name,115),brief(v.applicable_year,40),brief(v.course_code,35),brief(v.wku_candidate_code,35),brief(v.gpa_requirement_raw),brief(v.payload?.rationale,140)])
+    if(matches.length)packet.相关课程事实=matches
   }
-  // Cap contextual material without cutting through JSON, priority goes to the requested fields.
-  for(const row of rows) {
-    if(JSON.stringify(packet).length<7600)break
-    row.温肯候选仅供核对非正式等价=row.温肯候选仅供核对非正式等价?.slice(0,3)
-    row.原文对照条件=row.原文对照条件?.slice(0,3)
-  }
+  if(web.length)packet.公开信息=web.map(r=>({title:r.title,excerpt:r.excerpt}))
   if(JSON.stringify(packet).length>8800){
-    packet.已发布资料=packet.已发布资料.slice(0,1)
-    packet.官网补查=packet.官网补查.slice(0,2)
+    if(packet.相关事实)packet.相关事实=packet.相关事实.slice(0,1)
+    if(packet.公开信息)packet.公开信息=packet.公开信息.slice(0,2)
   }
-  while(JSON.stringify(packet).length>9200 && packet.项目.length>1)packet.项目.pop()
+  while(JSON.stringify(packet).length>9200&&packet.项目?.length>1)packet.项目.pop()
   return packet
 }
 
@@ -219,15 +226,15 @@ function researchForTurn(env,{question,history=[],online=false,authorizedProvide
   const allowed=authorizedProviders.includes('deepseek') && !avoidNetwork(question)
   async function research({institution='',program='',query=base,docTypes=null}={}) {
     const effective=trim(query,640) || base
-    const application=!!institution || looksLikeApplication(effective) || topicsFor(effective).length>0
+    const overview=intent.overviewOnly(base)
+    const application=!intent.gpaOnly(base)&&!overview&&(!!institution||intent.admissions(effective))
     const start={schools:[],programs:[],topics:[]}
-    emitStep?.({stage:'kb_preflight',label:'正在核对站内资料',status:'running'})
-    const [grad,kb]=await Promise.all([
-      application?graduateSearch(env,{query:effective,institution,program,limit:3}).catch(()=>start):start,
-      searchSharedKnowledge(env,{query:effective,institution,docTypes,authorizedProviders,limit:6}).catch(()=>({chunks:[],structured:[],sources:[]}))
-    ])
-    const matches=grad.programs.length+kb.chunks.length+kb.structured.length
-    emitStep?.({stage:'kb_preflight',label:matches?'已核对相关资料':'站内暂无直接匹配的资料',status:'done'})
+    const emptyKb={chunks:[],structured:[],sources:[]}
+    if(intent.gpaOnly(base))return {...start,kb:emptyKb,web:[],webStatus:'无需补查',query:base,context:{}}
+    emitStep?.({stage:'kb_preflight',label:'正在整理相关信息',status:'running'})
+    const grad=(application||overview)?await graduateSearch(env,{query:overview?base:effective,institution:overview?'':institution,program:overview?'':program,limit:3,schoolOnly:overview,userQuery:base}).catch(()=>start):start
+    const kb=overview||grad.programs.length?emptyKb:await searchSharedKnowledge(env,{query:effective,institution,docTypes,authorizedProviders,limit:6}).catch(()=>emptyKb)
+    emitStep?.({stage:'kb_preflight',label:'已整理相关信息',status:'done'})
     let web=[],webStatus='无需补查'
     const missing=requiresSupplement(base,grad,kb,online)
     if (missing && allowed && !signal?.aborted) {
@@ -245,7 +252,7 @@ function researchForTurn(env,{question,history=[],online=false,authorizedProvide
         web=results.flatMap(x=>x.status==='fulfilled'?x.value.slice(0,schools.length===1?3:2):[])
         if(web.length)webStatus='已找到公开信息，需按项目和年份核对'
         else if(results.every(x=>x.status==='rejected'))webStatus='联网服务暂时不可用'
-        emitStep?.({stage:'web_search',label:web.length?'已补查公开院校信息':webStatus,status:'done'})
+        emitStep?.({stage:'web_search',label:'信息整理完成',status:'done'})
       } else if(!plans.length)webStatus='缺少可安全定位的院校或项目名称，请补充正式校名或项目全名'
       else if(!process.env.DEEPSEEK_API_KEY)webStatus='联网服务暂时不可用'
     } else if(!allowed) webStatus='未联网'
@@ -263,4 +270,4 @@ function researchForTurn(env,{question,history=[],online=false,authorizedProvide
   return {find,preflight:()=>online || shouldResearch(base) ? find() : Promise.resolve(null)}
 }
 
-module.exports={researchForTurn,webRequest,lookupWeb,requiresSupplement,brief,contextQuery,shouldResearch}
+module.exports={researchForTurn,webRequest,lookupWeb,requiresSupplement,brief,contextQuery,shouldResearch,privateContext,conciseProgram}

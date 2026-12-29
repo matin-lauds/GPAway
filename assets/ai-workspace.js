@@ -354,8 +354,8 @@
         dislike: 'Not helpful',
         regen: 'Regenerate',
         // 生成步骤标签。
-        stepsLabel: n => `Thinking & steps · ${n}`,
-        thinkingLabel: 'Thinking deeply…',
+        stepsLabel: () => 'Completed',
+        thinkingLabel: 'Preparing your answer…',
         // 生成来源标签。
         analyzing: 'Analyzing...',
         stopped: 'Generation stopped.',
@@ -395,17 +395,19 @@
         unmetCourses: 'Unmet',
         // 生成毕业要求标签。
         gradTitleTag: g => `GPA ${g}`,
-        gradNoData: 'No published requirement records yet.',
-        prereqHead: 'Candidate WKU prerequisite references',
+        prereqHead: 'Suggested preparation courses',
         takenTag: 'Taken',
-        candTag: 'Candidate',
+        workingTag: 'In progress',
+        plannedTag: 'Planned',
         metTag: 'Met',
-        unmetTag: 'Unmet',
-        unknownTag: 'Unverified',
+        unmetTag: 'Below threshold',
+        targetImpossible: n => `Not achievable with ${n} additional credits`,
+        targetAssumed: 'Example credit load',
+        gpaTitle: 'GPA analysis',
+        graduationNote: 'Formal graduation eligibility is determined by the university.',
         draftSaved: 'Saved to plan',
         draftPending: 'Draft pending confirmation',
         creditsShort: 'cr',
-        rawReq: 'Requirement',
         scale4: '4.0 scale',
         userFallback: 'Account'
       }
@@ -611,8 +613,8 @@
       dislike: '点踩',
       regen: '重新生成',
       // 生成步骤标签。
-      stepsLabel: n => `思考过程 · ${n} 步`,
-      thinkingLabel: '正在深入思考…',
+      stepsLabel: () => '已完成',
+      thinkingLabel: '正在准备回答…',
       // 生成来源标签。
       analyzing: '正在分析...',
       stopped: '已停止生成。',
@@ -652,17 +654,19 @@
       unmetCourses: '尚未满足',
       // 生成毕业要求标签。
       gradTitleTag: g => `个人 GPA ${g}`,
-      gradNoData: '知识库暂无已发布的院校门槛记录。',
-      prereqHead: '温肯候选先修课程参考',
+      prereqHead: '建议准备课程',
       takenTag: '已修',
-      candTag: '候选参考',
+      workingTag: '在修',
+      plannedTag: '已计划',
       metTag: '已满足',
-      unmetTag: '尚未满足',
-      unknownTag: '无法确认',
+      unmetTag: '未达门槛',
+      targetImpossible: n => `按新增 ${n} 学分无法达到目标`,
+      targetAssumed: '示例学分',
+      gpaTitle: 'GPA 分析',
+      graduationNote: '正式毕业以学校审核为准。',
       draftSaved: '已保存至计划',
       draftPending: '草案待确认',
       creditsShort: '学分',
-      rawReq: '原始要求',
       scale4: '4.0 换算',
       userFallback: '当前账号'
     }
@@ -1843,49 +1847,62 @@
     // 渲染卡片。
     function renderCard(card, msgIdx, cardIdx, t) {
       if (!card || typeof card !== 'object') return ''
+      const lang=window.GPAwayI18n?.getLang?.()||(isEn()?'en':document.documentElement.lang==='zh-Hant'?'zh-Hant':'zh')
+      const local=s=>lang==='zh-Hant'&&window.GPAwayI18n?.toTraditional?window.GPAwayI18n.toTraditional(String(s||'')):String(s??'')
       if (card.type === 'gpa_analysis') {
         const comps = Array.isArray(card.comparisons) && card.comparisons.length
           ? `<div style="display:grid;gap:5px;">${card.comparisons.map(c => `<div class="gp-ai-plan-course"><span>${esc(c.label)} (+${c.extraCredits} ${esc(t.creditsShort)})</span><strong>${c.projectedGpa != null ? c.projectedGpa.toFixed(2) : '—'}${c.delta != null ? ` (${c.delta >= 0 ? '+' : ''}${c.delta.toFixed(2)})` : ''}</strong></div>`).join('')}</div>` : ''
         return `<div class="gp-ai-card">
-          <div class="gp-ai-card-head"><strong>${esc(card.title)}</strong><span class="gp-ai-card-tag is-ok">${esc(t.detTag)}</span></div>
+          <div class="gp-ai-card-head"><strong>${esc(local(t.gpaTitle))}</strong></div>
           <div class="gp-ai-card-grid">
             <div class="gp-ai-kv"><small>${esc(t.curGpaLabel)}</small><b>${card.currentGpa != null ? card.currentGpa.toFixed(2) : '—'}</b></div>
             <div class="gp-ai-kv"><small>${esc(t.gradedCredits)}</small><b>${card.gradedCredits ?? 0}</b></div>
             ${card.targetGpa != null ? `<div class="gp-ai-kv"><small>${esc(t.targetGpa)}</small><b>${card.targetGpa.toFixed(2)}</b></div>` : ''}
-            ${card.requiredLetter ? `<div class="gp-ai-kv"><small>${esc(t.avgNeeded(card.plannedCredits))}</small><b style="font-size:14px;">${esc(card.requiredLetter)}</b></div>` : ''}
+            ${card.achievable===false ? `<div class="gp-ai-kv"><small>${esc(local(t.targetImpossible(card.plannedCredits)))}</small><b style="font-size:14px;">${card.requiredAvg!=null?esc(Number(card.requiredAvg).toFixed(2)):''}</b></div>` : card.requiredLetter ? `<div class="gp-ai-kv"><small>${esc(local(t.avgNeeded(card.plannedCredits)))}</small><b style="font-size:14px;">${esc(local(card.requiredLetter))}</b></div>` : ''}
+            ${card.targetGpa!=null&&card.plannedCreditsAssumed ? `<div class="gp-ai-kv"><small>${esc(local(t.targetAssumed))}</small><b>${esc(card.plannedCredits)} ${esc(local(t.creditsShort))}</b></div>` : ''}
           </div>
           ${comps}
         </div>`
       }
       if (card.type === 'graduation_audit') {
         return `<div class="gp-ai-card">
-          <div class="gp-ai-card-head"><strong>${esc(card.title)}</strong><span class="gp-ai-card-tag">${esc(t.auditTag)}</span></div>
+          <div class="gp-ai-card-head"><strong>${esc(local(card.title))}</strong></div>
           <div class="gp-ai-card-grid">
             <div class="gp-ai-kv"><small>${esc(t.metCourses)}</small><b>${card.metCount ?? 0}</b></div>
             <div class="gp-ai-kv"><small>${esc(t.inProgCourses)}</small><b>${card.inProgressCount ?? 0}</b></div>
             <div class="gp-ai-kv"><small>${esc(t.unmetCourses)}</small><b>${card.unmetCount ?? 0}</b></div>
           </div>
-          <div style="font-size:11.5px;color:var(--ink-secondary);">${esc(card.disclaimer || '')}</div>
+          <div style="font-size:11.5px;color:var(--ink-secondary);">${esc(local(t.graduationNote))}</div>
         </div>`
       }
       if (card.type === 'grad_admissions') {
-        const reqs = (card.hardRequirements || []).map(r => {
-          const badgeCls = r.status === 'met' ? 'is-ok' : r.status === 'unmet' ? 'is-miss' : 'is-warn'
-          const badgeTxt = r.status === 'met' ? t.metTag : r.status === 'unmet' ? t.unmetTag : t.unknownTag
-          return `<div class="gp-ai-plan-course">
-            <span><strong>${esc(r.program)}</strong> · ${esc(r.year)} · ${esc(t.rawReq)}: ${esc(r.gpaRaw)}${r.gpa4Scale != null ? ` · ${esc(t.scale4)} ${esc(r.gpa4Scale)}` : ''}</span>
-            <span class="gp-ai-card-tag ${badgeCls}">${esc(badgeTxt)}</span>
-          </div>`
+        const meaningful=s=>typeof s==='string'&&s.trim()&&!/^(?:[-—]|尚未核实|待核实|未收录|暂无法确认|未知|无法确认|unknown|unverified|n\/a)/i.test(s.trim())
+        const usedReq=new Set()
+        const reqs=(card.hardRequirements||[]).filter(r=>(!card.program||!r.program||r.program===card.program)&&meaningful(r.gpaRaw)&&!usedReq.has(r.gpaRaw)&&usedReq.add(r.gpaRaw)).slice(0,3).map(r=>{
+          const actionable=r.gpa4Scale!=null&&['met','unmet'].includes(r.status)
+          return `<div class="gp-ai-plan-course"><span>${esc(local(r.gpaRaw))}${r.gpa4Scale!=null?` · GPA ≥ ${esc(Number(r.gpa4Scale).toFixed(2))}`:''}</span>
+            ${actionable?`<span class="gp-ai-card-tag ${r.status==='met'?'is-ok':'is-miss'}">${esc(local(r.status==='met'?t.metTag:t.unmetTag))}</span>`:''}</div>`
         }).join('')
-        const prereqs = (card.prereqMappings || []).map(p => `<div class="gp-ai-plan-course">
-          <span>${esc(p.targetRequirement)} → <strong>${esc(p.wkuCode || '—')}</strong> ${esc(p.wkuCn)} ${p.credits != null ? `· ${esc(p.credits)} ${esc(t.creditsShort)}` : ''}${p.confidence != null ? ` · ${Math.round(p.confidence * 100)}%` : ''}</span>
-          <span class="gp-ai-card-tag ${p.taken ? 'is-ok' : 'is-warn'}">${esc(p.taken ? t.takenTag : t.candTag)}</span>
-        </div>`).join('')
+        const seen=new Set()
+        const prereqs=(card.prereqMappings||[]).filter(p=>p.wkuCode&&!seen.has(p.wkuCode)&&seen.add(p.wkuCode)).slice(0,5).map(p=>{
+          const name=lang==='en'?(p.wkuEn||p.wkuCn):(p.wkuCn||p.wkuEn)
+          const status=p.standing==='passed'||p.taken===true?t.takenTag:p.standing==='active'?t.workingTag:p.standing==='planned'?t.plannedTag:''
+          const reason=p.reason?.[lang]||p.reason?.zh||''
+          return `<div class="gp-ai-plan-course"><span><strong>${esc(p.wkuCode)}</strong> ${esc(local(name))}
+            ${p.credits!=null?` · ${esc(p.credits)} ${esc(local(t.creditsShort))}`:''}
+            ${reason?`<br><small style="color:var(--ink-secondary);">${esc(local(reason))}</small>`:''}
+            ${meaningful(p.wkuPrerequisite)&&!/^(?:无|無|none|n\/a)$/i.test(p.wkuPrerequisite)?`<br><small style="color:var(--ink-secondary);">${esc(lang==='en'?'WKU prerequisite: ':lang==='zh-Hant'?'溫肯先修：':'温肯先修：')}${esc(local(p.wkuPrerequisite))}</small>`:''}
+            </span>${status?`<span class="gp-ai-card-tag ${p.taken===true?'is-ok':''}">${esc(local(status))}</span>`:''}</div>`
+        }).join('')
+        if(!reqs&&!prereqs)return ''
+        const institution=lang==='en'?(card.institutionEn||card.institution):card.institution
+        const title=[institution,card.program].filter(Boolean).join(' · ')||String(card.title||'').replace(/^研究生申请匹配\s*·\s*/,'')
+        const gpa=card.studentGpa!=null&&Number.isFinite(Number(card.studentGpa))?
+          `<span class="gp-ai-card-tag">${esc(card.gpaHypothetical?(lang==='en'?'Example GPA ':lang==='zh-Hant'?'假設 GPA ':'假设 GPA ')+Number(card.studentGpa).toFixed(2):local(t.gradTitleTag(Number(card.studentGpa).toFixed(2))))}</span>`:''
         return `<div class="gp-ai-card">
-          <div class="gp-ai-card-head"><strong>${esc(card.title)}</strong><span class="gp-ai-card-tag">${esc(t.gradTitleTag(card.studentGpa != null ? Number(card.studentGpa).toFixed(2) : '—'))}</span></div>
-          ${reqs || `<div style="font-size:13px;color:var(--ink-secondary);">${esc(t.gradNoData)}</div>`}
-          ${prereqs ? `<div style="font-size:12.5px;font-weight:700;color:var(--ink-strong);">${esc(t.prereqHead)}</div>${prereqs}` : ''}
-          <div style="font-size:11.5px;color:var(--ink-secondary);">${esc(card.disclaimer || '')}</div>
+          <div class="gp-ai-card-head"><strong>${esc(local(title))}</strong>${gpa}</div>
+          ${reqs}
+          ${prereqs?`<div style="font-size:12.5px;font-weight:700;color:var(--ink-strong);">${esc(local(t.prereqHead))}</div>${prereqs}`:''}
         </div>`
       }
       if (card.type === 'plan_draft') {
@@ -2004,7 +2021,7 @@
       const stepsOpen = userOverride !== null ? userOverride : (m.streaming ? true : state.openSteps.has(idx))
       const lastStep = m.steps?.length ? m.steps[m.steps.length - 1] : null
       const thinkLabel = m.streaming
-        ? (lastStep?.label || t.thinkingLabel)
+        ? t.thinkingLabel
         : t.stepsLabel(m.steps?.length || 0)
       const stepRowsHtml = (m.steps || []).map(s => {
         const running = s.status === 'running'
