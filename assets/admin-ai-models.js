@@ -137,7 +137,12 @@
               type: dlg.querySelector('#aim-f-usecase').value === 'embedding' ? 'embedding' : 'chat',
               vision: dlg.querySelector('#aim-f-vision').checked,
               tools: dlg.querySelector('#aim-f-tools').checked,
-              streaming: true
+              streaming: true,
+              ...(dlg.querySelector('#aim-f-usecase').value === 'embedding' ? {} : {
+                reasoning_levels: Array.isArray(editing?.capabilities?.reasoning_levels) && editing.capabilities.reasoning_levels.length
+                  ? editing.capabilities.reasoning_levels
+                  : ['off', 'low', 'high', 'max']
+              })
             }
           }
         })
