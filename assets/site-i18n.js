@@ -322,6 +322,52 @@
     }
   }
 
+  // 将浏览器原生提示转为应用内对话框并同步多语言文案。
+  function showFallbackInAppAlert(text) {
+    if (typeof window.__gpawayDialog?.alert === 'function') {
+      void window.__gpawayDialog.alert(text);
+      return true;
+    }
+    if (typeof document === 'undefined' || !document.body) return false;
+    const translated = (isEn() || isZhHant()) ? translateText(text) : text;
+    const existing = document.getElementById('privacy-message');
+    if (existing && typeof existing.showModal === 'function') {
+      const titleEl = document.getElementById('privacy-message-title');
+      const bodyEl = document.getElementById('privacy-message-body');
+      if (titleEl) titleEl.textContent = translateText('操作提示');
+      if (bodyEl) bodyEl.textContent = translated;
+      if (!existing.open) existing.showModal();
+      return true;
+    }
+    let dialog = document.getElementById('gp-i18n-alert-dialog');
+    if (!dialog) {
+      dialog = document.createElement('dialog');
+      dialog.id = 'gp-i18n-alert-dialog';
+      dialog.className = 'subpage-dialog';
+      const h2 = document.createElement('h2');
+      const p = document.createElement('p');
+      const form = document.createElement('form');
+      form.method = 'dialog';
+      const btn = document.createElement('button');
+      btn.type = 'submit';
+      btn.className = 'subpage-btn-outline';
+      form.append(btn);
+      dialog.append(h2, p, form);
+      dialog.addEventListener('click', e => {
+        if (e.target !== dialog) return;
+        const b = dialog.getBoundingClientRect();
+        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) dialog.close();
+      });
+      document.body.append(dialog);
+    }
+    if (typeof dialog.showModal !== 'function') return false;
+    dialog.querySelector('h2').textContent = translateText('操作提示');
+    dialog.querySelector('p').textContent = translated;
+    dialog.querySelector('button').textContent = translateText('确定');
+    if (!dialog.open) dialog.showModal();
+    return true;
+  }
+
   // 包装原生对话框。
   function wrapNativeDialogs() {
     if (window.__gpawayI18nDialogsWrapped) return;
@@ -331,8 +377,12 @@
     const origPrompt = window.prompt?.bind(window);
     if (origPrompt) /* 本地化输入提示 */ window.prompt = (msg, ...args) => origPrompt(translateText(String(msg ?? '')), ...args);
     if (origAlert) {
-      // 本地化提醒。
-      window.alert = msg => origAlert((isEn() || isZhHant()) ? translateText(String(msg ?? '')) : msg);
+      // 使用应用内弹窗替代浏览器原生提醒。
+      window.alert = msg => {
+        const text = String(msg ?? '');
+        if (showFallbackInAppAlert(text)) return;
+        origAlert((isEn() || isZhHant()) ? translateText(text) : text);
+      };
     }
     if (origConfirm) {
       // 本地化确认提示。
@@ -727,10 +777,10 @@
 
     // Ensure inline blue hyperlink spacing runs even in Simplified Chinese
     normalizeInlineLinkSpacing(document.body);
+    wrapNativeDialogs();
 
     if (!isEn() && !isZhHant()) return;
 
-    wrapNativeDialogs();
     wrapAnalysisFetch();
     translateTitle();
     processElement(document.body);

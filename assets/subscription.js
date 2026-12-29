@@ -37,7 +37,7 @@
   const words = {
     heading:['订阅','訂閱','Subscription'],
     title:['升级订阅','升級訂閱','Upgrade plan'],
-    intro:['加入等待名单免费，订阅上线时会通过账号邮箱通知你，不会自动扣费。价格以上线时为准。部分权益仍在开发中，正式上线时以页面实际提供的功能为准。','加入等候名單免費，訂閱上線時會透過帳號信箱通知你，不會自動扣款。價格以上線時為準。部分權益仍在開發中，正式上線時以頁面實際提供的功能为准。'.replace('为准','為準'),'Join for free. We’ll email you at launch. You won’t be charged automatically. Prices may change. Some features are still in development. See this page at launch for final availability.'],
+    intro:['加入等待名单免费，订阅上线时会通过账号邮箱通知你，不会自动扣费。价格以上线时为准。部分权益仍在开发中，正式上线时以页面实际提供的功能为准。','加入等候名單免費，訂閱上線時會透過帳號信箱通知你，不會自動扣款。價格以上線時為準。部分權益仍在開發中，正式上線時以頁面實際提供的功能為準。','Join for free. We’ll email you at launch. You won’t be charged automatically. Prices may change. Some features are still in development. See this page at launch for final availability.'],
     monthly:['月付','月付','Monthly'], semester:['学期','學期','Semester'],annual:['年付','年付','Annual'],
     units:[['月','学期','年'],['月','學期','年'],['month','semester','year']],
     popular:['最受欢迎','最受歡迎','Most popular'],

@@ -71,10 +71,53 @@
     try { sessionStorage.removeItem('gpaway_tab_alive'); sessionStorage.removeItem('portal.pkce'); } catch {}
   }
 
+  // 在子页面内显示统一风格提示对话框，不使用浏览器原生弹窗。
+  function showSubpageAlert(title, message) {
+    const tr = text => window.GPAwayI18n?.translateText?.(text) ?? text;
+    const existing = document.getElementById('privacy-message');
+    if (existing && typeof existing.showModal === 'function') {
+      const titleEl = document.getElementById('privacy-message-title');
+      const bodyEl = document.getElementById('privacy-message-body');
+      if (titleEl) titleEl.textContent = tr(title);
+      if (bodyEl) bodyEl.textContent = tr(message);
+      if (!existing.open) existing.showModal();
+      return;
+    }
+    let dialog = document.getElementById('subpage-alert-dialog');
+    if (!dialog) {
+      dialog = document.createElement('dialog');
+      dialog.id = 'subpage-alert-dialog';
+      dialog.className = 'subpage-dialog';
+      dialog.setAttribute('aria-labelledby', 'subpage-alert-title');
+      dialog.setAttribute('aria-describedby', 'subpage-alert-body');
+      const h2 = document.createElement('h2');
+      h2.id = 'subpage-alert-title';
+      const p = document.createElement('p');
+      p.id = 'subpage-alert-body';
+      const form = document.createElement('form');
+      form.method = 'dialog';
+      const btn = document.createElement('button');
+      btn.className = 'subpage-btn-outline';
+      btn.type = 'submit';
+      form.append(btn);
+      dialog.append(h2, p, form);
+      dialog.addEventListener('click', e => {
+        if (e.target !== dialog) return;
+        const b = dialog.getBoundingClientRect();
+        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) dialog.close();
+      });
+      document.body.append(dialog);
+    }
+    dialog.querySelector('#subpage-alert-title').textContent = tr(title);
+    dialog.querySelector('#subpage-alert-body').textContent = tr(message);
+    dialog.querySelector('button').textContent = tr('确定');
+    if (!dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
+  }
+
   // 退出登录。
   async function logout(redirectUrl, owner) {
     try { await clearSessionCookies(owner); }
-    catch { window.alert('退出未完成，请检查网络后重试。'); return; }
+    catch { showSubpageAlert('操作未完成', '退出未完成，请检查网络后重试。'); return; }
     try {
       for (const store of [localStorage, sessionStorage]) {
         for (let i = store.length - 1; i >= 0; i--) {
