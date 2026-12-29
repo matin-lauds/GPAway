@@ -232,18 +232,101 @@ function clearLocalAccount(account) {
 // 处理同步冲突。
 function resolveConflict(account) {
   account.conflict=true;
-  if (!confirm('云端已有更新。下载本机备份并重新载入云端版本？取消将保留本机数据并暂停同步。')) return;
-  const raw=localStorage.getItem(account.storageKey);
-  if (!raw) return;
-  const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
-  link.download='gpaway-backup.json';
-  link.click();
-  if (!confirm('请确认备份已保存。继续后将载入云端记录。')) return;
-  if (account!==active || localStorage.getItem(account.storageKey)!==raw) return;
-  localStorage.removeItem(account.storageKey);
-  localStorage.removeItem(account.syncKey);
-  location.reload();
+  if (conflictDialogOpen) return;
+  conflictDialogOpen=true;
+  (async () => {
+    try {
+      const ok = await confirmInApp({
+        kicker: '云端同步',
+        title: '检测到云端更新',
+        message: '云端已有更新。下载本机备份并重新载入云端版本？取消将保留本机数据并暂停同步。',
+        confirmText: '下载备份并继续',
+        cancelText: '保留本机数据'
+      });
+      if (!ok) return;
+      const raw=localStorage.getItem(account.storageKey);
+      if (!raw) return;
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+      link.download='gpaway-backup.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      const saved = await confirmInApp({
+        kicker: '云端同步',
+        title: '确认备份已保存',
+        message: '请确认备份已保存。继续后将载入云端记录。',
+        confirmText: '载入云端记录',
+        cancelText: '暂不载入'
+      });
+      if (!saved) return;
+      if (account!==active || localStorage.getItem(account.storageKey)!==raw) return;
+      localStorage.removeItem(account.storageKey);
+      localStorage.removeItem(account.syncKey);
+      location.reload();
+    } finally {
+      conflictDialogOpen=false;
+    }
+  })();
+}
+let conflictDialogOpen = false;
+// 在应用内显示确认对话框，不使用浏览器原生弹窗。
+function confirmInApp(options) {
+  if (typeof window !== 'undefined' && typeof window.__gpawayDialog?.confirm === 'function') {
+    return window.__gpawayDialog.confirm(options);
+  }
+  if (typeof document === 'undefined') return Promise.resolve(false);
+  const tr = text => window.GPAwayI18n?.translateText?.(String(text ?? '')) ?? String(text ?? '');
+  return new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'gp-app-dialog';
+    const head = document.createElement('header');
+    head.className = 'dialog-head';
+    const h2 = document.createElement('h2');
+    h2.textContent = tr(options.title || '确认操作');
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'close';
+    closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', tr('关闭弹窗'));
+    head.append(h2, closeBtn);
+    const body = document.createElement('div');
+    body.className = 'dialog-body';
+    const p = document.createElement('p');
+    p.className = 'gp-app-dialog-msg';
+    p.textContent = tr(options.message || '');
+    body.append(p);
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions';
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'button secondary';
+    cancelBtn.textContent = tr(options.cancelText || '取消');
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = options.danger ? 'button remove-label' : 'button primary';
+    okBtn.textContent = tr(options.confirmText || '确认');
+    actions.append(cancelBtn, okBtn);
+    dialog.append(head, body, actions);
+    let settled = false;
+    const finish = result => {
+      if (settled) return;
+      settled = true;
+      try { if (dialog.open) dialog.close(); } catch {}
+      dialog.remove();
+      resolve(Boolean(result));
+    };
+    cancelBtn.addEventListener('click', () => finish(false));
+    closeBtn.addEventListener('click', () => finish(false));
+    okBtn.addEventListener('click', () => finish(true));
+    dialog.addEventListener('cancel', e => { e.preventDefault(); finish(false); });
+    dialog.addEventListener('click', e => {
+      if (e.target !== dialog) return;
+      const b = dialog.getBoundingClientRect();
+      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) finish(false);
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
 }
 // 提交待保存数据。
 async function flushSave() {
@@ -1109,7 +1192,15 @@ async function initialize() {
       await flushSave();
       const account=active;
       if (account && (account.conflict || (localStorage.getItem(account.storageKey) && localStorage.getItem(account.storageKey)!==account.synced))) {
-        if (!confirm('仍有未同步的数据。继续退出会清除本机记录，请先备份。确定退出？')) throw Error('Cancelled');
+        const ok = await confirmInApp({
+          kicker: '账号安全',
+          title: '仍有未同步的数据',
+          message: '仍有未同步的数据。继续退出会清除本机记录，请先备份。确定退出？',
+          confirmText: '确认退出',
+          cancelText: '取消',
+          danger: true
+        });
+        if (!ok) throw Error('Cancelled');
       }
       window.__gpawayClearUserTotpCache?.();
       if (!await clearSharedCookie('gpaway_at',true)) throw Error('会话清理失败');
