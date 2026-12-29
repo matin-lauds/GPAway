@@ -172,8 +172,50 @@ async function starRequest(op,fields={}){
  if(owner!==accountKey())throw Error()
  return data
 }
-function showStarError(e){
- window.alert(e.message==='membership'?translate('课程收藏需要 Plus 或 Pro 会员。','Course favorites require Plus or Pro.'):translate('无法读取或更新收藏，请重试。','Could not update favorites. Try again.'))
+function openPlansDialog(){
+ const btn=document.getElementById('plan-open')
+ if(btn)btn.click()
+}
+function renderFavoritesNotice(container,opts){
+ container.replaceChildren()
+ const card=add(container,'section','','card cg-favorites-gate')
+ const icon=add(card,'span','','cg-favorites-gate-icon')
+ icon.setAttribute('aria-hidden','true')
+ if(starsNav?.querySelector('svg'))icon.innerHTML=starsNav.querySelector('svg').outerHTML
+ const copy=add(card,'div','','cg-favorites-gate-copy')
+ add(copy,'h2',opts.title)
+ add(copy,'p',opts.description,'muted')
+ if(opts.actionLabel&&opts.onAction){
+  const actions=add(copy,'div','','cg-favorites-gate-actions')
+  const action=btn(actions,opts.actionLabel,opts.onAction)
+  action.className=opts.primary?'button primary':'button secondary'
+ }
+}
+function showCourseStarNotice(body,membership,dismiss){
+ if(!membership){
+  const msg=translate('无法读取或更新收藏，请重试。','Could not update favorites. Try again.')
+  if(typeof window.__gpawayAnnounce==='function')window.__gpawayAnnounce(msg)
+  return
+ }
+ let notice=body.querySelector('.cg-star-gate')
+ if(!notice){
+  notice=document.createElement('div')
+  notice.className='cg-star-gate'
+  notice.setAttribute('role','status')
+  body.prepend(notice)
+ }
+ notice.replaceChildren()
+ const cloud=Boolean(accountKey()?.startsWith('cloud-'))
+ add(notice,'span',cloud
+  ?translate('课程收藏需要 Plus 或 Pro 会员。','Course favorites require Plus or Pro.')
+  :translate('请登录云端账号并升级至 Plus 或 Pro 后收藏课程。','Sign in with a cloud account and upgrade to Plus or Pro to save courses.'))
+ if(cloud&&document.getElementById('plan-open')){
+  const link=btn(notice,translate('查看会员方案','View plans'),async()=>{
+   await dismiss()
+   openPlansDialog()
+  })
+  link.className='cg-star-gate-link'
+ }
 }
 function paintStars(){
  document.querySelectorAll('[data-star-code]').forEach(el=>{
@@ -193,7 +235,7 @@ async function loadStars(){
  loaded=true
  paintStars()
 }
-function personalCourse(header,code,close){
+function personalCourse(header,code,close,body,dismiss){
  const star=btn(header,'',async()=>{
   star.disabled=true
   try{
@@ -202,9 +244,10 @@ function personalCourse(header,code,close){
    await starRequest('save',{code,favorite})
    if(favorite)stars.add(code)
    else stars.delete(code)
+   body.querySelector('.cg-star-gate')?.remove()
    paintStars()
    document.querySelector('[data-stars-list]')?.dispatchEvent(new Event('refresh'))
-  }catch(e){showStarError(e)}finally{star.disabled=false}
+  }catch(e){showCourseStarNotice(body,e.message==='membership',dismiss)}finally{star.disabled=false}
  })
  star.className='cg-star'
  star.dataset.starCode=code
@@ -268,9 +311,26 @@ if(starsNav){
    draw()
   }catch(e){
    if(request!==generation)return
-   body.textContent=translate('暂无内容','No content yet')
-   if(e.message==='membership')showStarError(e)
-   else btn(body,translate('重试','Retry'),window.renderCourseFavorites)
+   if(e.message==='membership'){
+    const cloud=Boolean(accountKey()?.startsWith('cloud-'))
+    renderFavoritesNotice(body,{
+     title:translate('课程收藏需要 Plus 或 Pro 会员','Course favorites require Plus or Pro'),
+     description:cloud
+      ?translate('升级至 Plus 或 Pro 后，可在课程导览中收藏感兴趣的课程，并在此集中查看与管理。','Upgrade to Plus or Pro to bookmark courses from the guide and view them here anytime.')
+      :translate('登录云端账号并升级至 Plus 或 Pro 后，即可收藏课程并跨设备同步查看。','Sign in with a cloud account and upgrade to Plus or Pro to save courses and sync them across devices.'),
+     actionLabel:cloud&&document.getElementById('plan-open')?translate('查看会员方案','View plans'):'',
+     onAction:openPlansDialog,
+     primary:true
+    })
+   }else{
+    renderFavoritesNotice(body,{
+     title:translate('暂时无法加载课程收藏','Could not load course favorites'),
+     description:translate('请检查网络连接后重试。','Check your connection and try again.'),
+     actionLabel:translate('重试','Retry'),
+     onAction:window.renderCourseFavorites,
+     primary:false
+    })
+   }
   }
  }
  body.addEventListener('refresh',()=>body.onrefresh?.())
@@ -313,7 +373,7 @@ function openCourse(x,cs,china){
   }
   line(en?'Recent Terms':loc('排课学期'),r.terms?(en?r.terms:loc(r.terms)):(en?'Not listed':loc('未收录')))
  }
- if(!china&&x.id)personalCourse(header,x.id,close)
+ if(!china&&x.id)personalCourse(header,x.id,close,body,dismiss)
  if(window.GPAwayReports){
   const report=btn(body,window.GPAwayReports.feedbackLabel(),()=>window.GPAwayReports.open({
    section:'guide',code:first.code||x.id||'',
