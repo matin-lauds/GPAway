@@ -1,6 +1,7 @@
 const { randomBytes, randomUUID } = require('node:crypto');
 const QRCode = require('qrcode');
-const { parseCookies, supabaseRest } = require('./supabase');
+const { parseCookies, supabaseRest, formatBeijingTime } = require('./supabase');
+const { safeEqualStr } = require('./webauthn-common');
 const {
   createAdminSession,
   checkBruteForce,
@@ -27,6 +28,9 @@ const SESSION_COOKIE = 'gpaway_admin_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 8;
 const STAGE_COOKIE = 'gpaway_admin_stage';
 const STAGE_TTL_SECONDS = 120;
+const PK_ADD_STAGE_COOKIE = 'gpaway_admin_pk_add';
+const PK_ADD_STAGE_TTL_SECONDS = 180;
+const MAX_ADMIN_PASSKEYS = 10;
 const RECOVERY_COOKIE = 'gpaway_admin_recovery';
 const RECOVERY_TTL_SECONDS = 600;
 const CHALLENGE_TTL_MS = 3 * 60 * 1000;
@@ -45,6 +49,11 @@ function setCookies(response, list) {
 // 清除分阶段认证凭据。
 function clearStageCookieHeader() {
   return buildCookie(STAGE_COOKIE, '', 0);
+}
+
+// 清除新增通行密钥阶段凭据。
+function clearPkAddStageCookieHeader() {
+  return buildCookie(PK_ADD_STAGE_COOKIE, '', 0);
 }
 
 // 清除恢复会话凭据。
@@ -283,7 +292,7 @@ async function handleAdminSecurity(request, response, env, { action, clientIp, g
       passkeys = await listActivePasskeys(env, admin.id).catch(() => []);
     }
     const stage = await peekChallenge(env, cookies[STAGE_COOKIE], 'totp_stage');
-    const hasStage = Boolean(stage && admin && stage.admin_id === admin.id && Number(stage.payload?.auth_revision) === Number(admin.auth_revision));
+    const hasStage = Boolean(stage && !stage.payload?.purpose && admin && stage.admin_id === admin.id && Number(stage.payload?.auth_revision) === Number(admin.auth_revision));
     return response.json({
       ok: true,
       authMode: 'locked',
@@ -335,7 +344,7 @@ async function handleAdminSecurity(request, response, env, { action, clientIp, g
     if (!admin) return response.status(401).json({ error: '验证失败。' });
 
     const chRow = await consumeChallenge(env, challenge, 'passkey_auth', admin.id);
-    if (!chRow || Number(chRow.payload?.auth_revision) !== Number(admin.auth_revision)) {
+    if (!chRow || chRow.payload?.purpose || Number(chRow.payload?.auth_revision) !== Number(admin.auth_revision)) {
       return response.status(401).json({ error: '验证已过期，请重试。' });
     }
 
@@ -387,6 +396,7 @@ async function handleAdminSecurity(request, response, env, { action, clientIp, g
     const admin = await getPrimaryAdmin(env);
     if (
       !stageRow ||
+      stageRow.payload?.purpose ||
       !admin ||
       stageRow.admin_id !== admin.id ||
       Number(stageRow.payload?.auth_revision) !== Number(admin.auth_revision)
@@ -584,10 +594,314 @@ async function handleAdminSecurity(request, response, env, { action, clientIp, g
   return response.status(403).json({ error: '已锁定，请使用离线恢复码重置。' });
 }
 
+// 查询指定管理员记录。
+async function getAdminById(env, adminId) {
+  const res = await supabaseRest(env, `/rest/v1/gpaway_admins?id=eq.${encodeURIComponent(adminId)}&limit=1`);
+  if (!res.ok) throw new Error('Administrator lookup failed');
+  const rows = await res.json();
+  return Array.isArray(rows) ? rows[0] || null : null;
+}
+
+// 后台新增管理员通行密钥（必须先完成已有通行密钥验证 + 动态验证器双重验证）。
+async function handleAdminPasskeyEnrollment(request, response, env, { action, clientIp, session, getAdminTotpEntries }) {
+  if (!session?.admin_id || !session?.tokenHash) {
+    return response.status(401).json({ error: '请先登录管理员后台。' });
+  }
+  const cookies = parseCookies(request.headers.cookie);
+  const admin = await getAdminById(env, session.admin_id);
+  if (!admin) return response.status(401).json({ error: '管理员账号不可用。' });
+
+  // 1. 列出当前管理员已绑定的通行密钥（不暴露公钥或原始凭据标识）。
+  if (request.method === 'GET' && action === 'admin-passkeys-list') {
+    const passkeys = await listActivePasskeys(env, admin.id);
+    return response.json({
+      ok: true,
+      maxPasskeys: MAX_ADMIN_PASSKEYS,
+      passkeys: passkeys.map(k => ({
+        id: k.id,
+        algorithm: k.algorithm,
+        transports: Array.isArray(k.transports) ? k.transports : [],
+        createdAt: k.created_at,
+        createdAtFormatted: formatBeijingTime(k.created_at),
+        lastUsedAt: k.last_used_at || null,
+        lastUsedAtFormatted: k.last_used_at ? formatBeijingTime(k.last_used_at) : null
+      }))
+    });
+  }
+
+  // 2. 第一步：签发已有通行密钥的认证挑战。
+  if (request.method === 'POST' && action === 'admin-passkey-add-auth-options') {
+    const bf = await checkBruteForce(env, `admin-pk-add-opts:${clientIp}`);
+    if (bf.blocked) return response.status(429).json({ error: '请求过于频繁，请稍后再试。' });
+
+    const entries = getAdminTotpEntries(admin);
+    if (!admin.totp_enabled || !entries.length) {
+      return response.status(403).json({ error: '未启用动态验证器，无法新增通行密钥。' });
+    }
+    const passkeys = await listActivePasskeys(env, admin.id);
+    if (!passkeys.length) {
+      return response.status(403).json({ error: '请先具备已验证的管理员通行密钥。' });
+    }
+    if (passkeys.length >= MAX_ADMIN_PASSKEYS) {
+      return response.status(400).json({ error: `最多仅支持绑定 ${MAX_ADMIN_PASSKEYS} 个管理员通行密钥。` });
+    }
+
+    const challenge = await issueChallenge(env, admin.id, 'passkey_auth', CHALLENGE_TTL_MS, {
+      purpose: 'add_passkey_step1',
+      auth_revision: Number(admin.auth_revision || 0),
+      session_hash: session.tokenHash
+    });
+    return response.json({
+      ok: true,
+      publicKey: {
+        challenge,
+        rpId: RP_ID,
+        timeout: CHALLENGE_TTL_MS,
+        userVerification: 'required',
+        allowCredentials: passkeys.map(k => ({
+          id: k.credential_id,
+          type: 'public-key',
+          ...(Array.isArray(k.transports) && k.transports.length ? { transports: k.transports } : {})
+        }))
+      }
+    });
+  }
+
+  // 3. 第一步校验：校验已有通行密钥断言，签发第二步动态验证器阶段 Cookie。
+  if (request.method === 'POST' && action === 'admin-passkey-add-auth-verify') {
+    const bfKey = `admin-pk-add-auth:${clientIp}`;
+    const [bfIp, bfAcc] = await Promise.all([
+      checkBruteForce(env, bfKey),
+      checkBruteForce(env, 'admin-account:pk-add-auth')
+    ]);
+    if (bfIp.blocked || bfAcc.blocked) return response.status(429).json({ error: '验证失败次数过多，请稍后再试。' });
+
+    const { challenge, credential } = request.body || {};
+    const chRow = await consumeChallenge(env, challenge, 'passkey_auth', admin.id);
+    if (
+      !chRow ||
+      chRow.payload?.purpose !== 'add_passkey_step1' ||
+      Number(chRow.payload?.auth_revision) !== Number(admin.auth_revision) ||
+      !safeEqualStr(chRow.payload?.session_hash || '', session.tokenHash)
+    ) {
+      return response.status(401).json({ error: '验证已过期，请重新验证已有通行密钥。' });
+    }
+
+    const passkeys = await listActivePasskeys(env, admin.id);
+    const credId = credential?.rawId || credential?.id || '';
+    const storedKey = passkeys.find(k => k.credential_id === credId);
+    if (!storedKey) {
+      return response.status(401).json({ error: '已有通行密钥验证失败。' });
+    }
+
+    let verified;
+    try {
+      verified = verifyAuthenticationResponse({ credential, expectedChallenge: challenge, storedKey });
+    } catch {
+      return response.status(401).json({ error: '已有通行密钥验证失败。' });
+    }
+
+    await clearFailedLogin(env, bfKey);
+    await clearFailedLogin(env, 'admin-account:pk-add-auth');
+
+    const touched = await supabaseRest(
+      env,
+      `/rest/v1/gpaway_admin_passkeys?id=eq.${encodeURIComponent(storedKey.id)}&admin_id=eq.${encodeURIComponent(admin.id)}&revoked_at=is.null&sign_count=eq.${Number(storedKey.sign_count)}`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: {
+          sign_count: verified.signCount,
+          last_used_at: new Date().toISOString()
+        }
+      }
+    );
+    if (!touched.ok || (await touched.json()).length !== 1) {
+      return response.status(409).json({ error: '通行密钥状态已变化，请重试。' });
+    }
+
+    const stageToken = await issueChallenge(env, admin.id, 'totp_stage', PK_ADD_STAGE_TTL_SECONDS * 1000, {
+      purpose: 'add_passkey_step2',
+      auth_revision: Number(admin.auth_revision || 0),
+      session_hash: session.tokenHash,
+      verified_passkey_id: storedKey.id,
+      failed: 0
+    });
+    setCookies(response, [buildCookie(PK_ADD_STAGE_COOKIE, stageToken, PK_ADD_STAGE_TTL_SECONDS)]);
+    return response.json({ ok: true, step: 'totp' });
+  }
+
+  // 4. 第二步校验：校验动态验证码，通过后签发一次性新通行密钥注册选项。
+  if (request.method === 'POST' && action === 'admin-passkey-add-totp-verify') {
+    const bfKey = `admin-pk-add-totp:${clientIp}`;
+    const [bfIp, bfAcc] = await Promise.all([
+      checkBruteForce(env, bfKey),
+      checkBruteForce(env, 'admin-account:pk-add-totp')
+    ]);
+    if (bfIp.blocked || bfAcc.blocked) return response.status(429).json({ error: '验证失败次数过多，请稍后再试。' });
+
+    const stageToken = cookies[PK_ADD_STAGE_COOKIE];
+    const stageRow = await peekChallenge(env, stageToken, 'totp_stage');
+    if (
+      !stageRow ||
+      stageRow.admin_id !== admin.id ||
+      stageRow.payload?.purpose !== 'add_passkey_step2' ||
+      Number(stageRow.payload?.auth_revision) !== Number(admin.auth_revision) ||
+      !safeEqualStr(stageRow.payload?.session_hash || '', session.tokenHash)
+    ) {
+      setCookies(response, [clearPkAddStageCookieHeader()]);
+      return response.status(401).json({ error: '验证已过期，请先重新验证已有通行密钥。', restart: true });
+    }
+
+    const entries = getAdminTotpEntries(admin);
+    if (!admin.totp_enabled || !entries.length) {
+      setCookies(response, [clearPkAddStageCookieHeader()]);
+      return response.status(403).json({ error: '动态验证器不可用。' });
+    }
+
+    const { code } = request.body || {};
+    let matchedIndex = -1;
+    let matchedStep = null;
+    for (let i = 0; i < entries.length; i++) {
+      const plain = decryptTotpSecret(entries[i].secret);
+      if (!plain) continue;
+      const check = verifyTotpCode(plain, code, entries[i].last_step, 1);
+      if (check.valid) {
+        matchedIndex = i;
+        matchedStep = check.step;
+        break;
+      }
+    }
+
+    if (matchedIndex === -1) {
+      const nextFailed = Number(stageRow.payload?.failed || 0) + 1;
+      if (nextFailed >= MAX_STAGE_FAILURES) {
+        await consumeChallenge(env, stageToken, 'totp_stage', admin.id);
+        setCookies(response, [clearPkAddStageCookieHeader()]);
+        return response.status(401).json({ error: '动态验证码错误次数过多，请重新验证已有通行密钥。', restart: true });
+      }
+      await updateChallengePayload(env, stageRow.id, { ...stageRow.payload, failed: nextFailed });
+      return response.status(401).json({ error: '动态验证码不正确。' });
+    }
+
+    const consumed = await consumeChallenge(env, stageToken, 'totp_stage', admin.id);
+    if (!consumed) {
+      setCookies(response, [clearPkAddStageCookieHeader()]);
+      return response.status(401).json({ error: '验证已过期，请重新验证已有通行密钥。', restart: true });
+    }
+
+    entries[matchedIndex] = { ...entries[matchedIndex], last_step: matchedStep };
+    await clearFailedLogin(env, bfKey);
+    await clearFailedLogin(env, 'admin-account:pk-add-totp');
+
+    const used = await supabaseRest(
+      env,
+      `/rest/v1/gpaway_admins?id=eq.${encodeURIComponent(admin.id)}&auth_revision=eq.${admin.auth_revision}`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: {
+          totp_secrets: entries,
+          totp_last_step: matchedStep
+        }
+      }
+    );
+    if (!used.ok || (await used.json()).length !== 1) {
+      setCookies(response, [clearPkAddStageCookieHeader()]);
+      return response.status(409).json({ error: '验证器状态已变化，请重试。', restart: true });
+    }
+
+    const passkeys = await listActivePasskeys(env, admin.id);
+    if (passkeys.length >= MAX_ADMIN_PASSKEYS) {
+      setCookies(response, [clearPkAddStageCookieHeader()]);
+      return response.status(400).json({ error: `最多仅支持绑定 ${MAX_ADMIN_PASSKEYS} 个管理员通行密钥。` });
+    }
+
+    const regChallenge = await issueChallenge(env, admin.id, 'passkey_reg', CHALLENGE_TTL_MS, {
+      purpose: 'add_passkey_reg',
+      auth_revision: Number(admin.auth_revision || 0),
+      session_hash: session.tokenHash,
+      verified_passkey_id: stageRow.payload.verified_passkey_id,
+      totp_verified: true
+    });
+    setCookies(response, [clearPkAddStageCookieHeader()]);
+    return response.json({
+      ok: true,
+      step: 'register',
+      publicKey: buildCreationOptions(admin, regChallenge, passkeys)
+    });
+  }
+
+  // 5. 第三步完成：校验并保存新增的管理员通行密钥（保留原有密钥）。
+  if (request.method === 'POST' && action === 'admin-passkey-add-complete') {
+    const { challenge, credential } = request.body || {};
+    const chRow = await consumeChallenge(env, challenge, 'passkey_reg', admin.id);
+    if (
+      !chRow ||
+      chRow.payload?.purpose !== 'add_passkey_reg' ||
+      chRow.payload?.totp_verified !== true ||
+      !chRow.payload?.verified_passkey_id ||
+      Number(chRow.payload?.auth_revision) !== Number(admin.auth_revision) ||
+      !safeEqualStr(chRow.payload?.session_hash || '', session.tokenHash)
+    ) {
+      return response.status(401).json({ error: '新增通行密钥授权已过期，请重新完成双重验证。' });
+    }
+
+    let verified;
+    try {
+      verified = verifyRegistrationResponse({ credential, expectedChallenge: challenge });
+    } catch {
+      return response.status(400).json({ error: '新通行密钥验证失败，请重试。' });
+    }
+
+    const existing = await listActivePasskeys(env, admin.id);
+    if (existing.length >= MAX_ADMIN_PASSKEYS) {
+      return response.status(400).json({ error: `最多仅支持绑定 ${MAX_ADMIN_PASSKEYS} 个管理员通行密钥。` });
+    }
+    if (existing.some(k => k.credential_id === verified.credentialId)) {
+      return response.status(409).json({ error: '该通行密钥已绑定，无需重复添加。' });
+    }
+
+    const insRes = await supabaseRest(env, '/rest/v1/gpaway_admin_passkeys', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: {
+        admin_id: admin.id,
+        credential_id: verified.credentialId,
+        public_key_spki: verified.publicKeySpki,
+        algorithm: verified.algorithm,
+        sign_count: verified.signCount || 0,
+        transports: verified.transports || []
+      }
+    });
+    if (!insRes.ok) {
+      return response.status(409).json({ error: '无法保存该通行密钥，可能已被绑定。' });
+    }
+    const [inserted] = await insRes.json();
+    return response.json({
+      ok: true,
+      passkey: {
+        id: inserted?.id || null,
+        algorithm: inserted?.algorithm ?? verified.algorithm,
+        transports: Array.isArray(inserted?.transports) ? inserted.transports : (verified.transports || []),
+        createdAt: inserted?.created_at || new Date().toISOString(),
+        createdAtFormatted: formatBeijingTime(inserted?.created_at || new Date().toISOString()),
+        lastUsedAt: null,
+        lastUsedAtFormatted: null
+      }
+    });
+  }
+
+  return response.status(404).json({ error: '不支持的安全操作。' });
+}
+
 module.exports = {
   STAGE_COOKIE,
+  PK_ADD_STAGE_COOKIE,
   RECOVERY_COOKIE,
   clearStageCookieHeader,
+  clearPkAddStageCookieHeader,
   clearRecoveryCookieHeader,
-  handleAdminSecurity
+  handleAdminSecurity,
+  handleAdminPasskeyEnrollment
 };
