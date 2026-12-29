@@ -3135,12 +3135,13 @@
       if (typeof reqId !== 'string' || !/^gp_(?:[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|[a-z\d]{1,16}_\d{13})$/i.test(reqId)) return;
       const shell = document.getElementById('app-shell');
       const account = window.__gpawayActiveAccount;
-      const loggedIn = Boolean(account?.keyId && shell && !shell.hidden);
+      const loggedIn = Boolean(!transitioning && account?.keyId && shell && !shell.hidden);
       const activeLabel = resolveActiveAccountLabel();
       if (type === 'GPAWAY_AUTH_STATUS_REQ') {
         const boot = document.getElementById('auth-boot-overlay');
         scannedAccount = loggedIn ? account : null;
-        const bootPending = Boolean(boot && !boot.hidden);
+        // 会话恢复后遮罩先消失，课程数据要等切页完成后才可读，通知插件稍后再查询。
+        const bootPending = transitioning || Boolean(boot && !boot.hidden);
         const enrollmentYear = loggedIn ? window.__gpawayGetEnrollmentYear?.() || null : undefined;
         const currentTerm = loggedIn ? window.__gpawayGetCurrentTerm?.() || null : undefined;
         const existingCourses = loggedIn ? window.__gpawayGetExistingSummary?.() : undefined;
@@ -3232,7 +3233,7 @@
           try { window.__gpawayKeepUnmatched?.(pending, { notify: false }); } catch {}
         }
         const saved = imported && account.cloud ? await flushPluginImport() : null;
-        if (window.__gpawayActiveAccount !== account || account.keyId !== payload.targetAccount || shell.hidden) return fail('account_changed');
+        if (transitioning || window.__gpawayActiveAccount !== account || account.keyId !== payload.targetAccount || shell.hidden) return fail('account_changed');
         const serverSynced = saved?.synced === true;
         reply({ ok: true, imported, serverSynced, revision: saved?.revision ?? null, matchedCount: matched.length,
           skippedCount: pending.length, account: activeLabel, existingCourses: window.__gpawayGetExistingSummary?.() });

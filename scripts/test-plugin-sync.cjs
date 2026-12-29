@@ -36,6 +36,7 @@ function app() {
   }
   state.window = window
   vm.runInNewContext(validation + '\n' + bridge, {
+    get transitioning() { return !!state.transitioning },
     location:{origin}, window, document:{documentElement:{dataset:{lang:'zh'}},getElementById:id=>id==='app-shell'?shell:null},
     resolveActiveAccountLabel:()=>window.__gpawayActiveAccount?.keyId,
     showSyncCompleteDialog:items=>state.shown.push(...items),
@@ -77,6 +78,22 @@ test('3.1.0 and 3.1.1 message IDs still work with the same scan and account chec
   assert.equal((await a.sync(payload,{},legacyId(2))).imported,1)
   assert.equal(a.dialogs,0)
   assert.equal(a.writes.length,1)
+})
+
+test('a newly opened background tab reports pending until the account and course data are ready',async()=>{
+  const a=app()
+  a.transitioning=true
+  a.shell.hidden=true
+  const starting=await a.scan()
+  assert.equal(starting.loggedIn,false)
+  assert.equal(starting.bootPending,true)
+  assert.equal(starting.existingCourses,undefined)
+  a.shell.hidden=false
+  a.transitioning=false
+  assert.equal((await a.scan()).loggedIn,true)
+  a.transitioning=true
+  assert.equal((await a.sync()).error,'not_logged_in')
+  assert.equal(a.writes.length,0)
 })
 
 test('only the scanned account in the same visible app shell can accept an import',async()=>{
