@@ -531,7 +531,6 @@
     const agreeForm = document.getElementById('agreement-form');
     const agreeConfirmBtn = document.getElementById('agreement-confirm-btn');
     const mailSwitch = document.getElementById('agreement-mail-optin');
-    const agreementOnly = document.getElementById('agreement-only-btn');
     let mailObservation=null, submittedMailChoice=null;
     const agreementCheckbox = document.getElementById('agreement-modal-check');
     const agreementConsentRow = document.getElementById('agreement-modal-consent-row');
@@ -704,13 +703,9 @@
       if (!agreeConfirmBtn) return;
       if (agreementCheckbox) agreementCheckbox.disabled = !agreementReadDone;
       agreeConfirmBtn.disabled = !agreementReadDone || (agreementCheckbox && !agreementCheckbox.checked);
-      if (agreementOnly) {
-        agreementOnly.hidden = !mailSwitch?.checked || mailSwitch.disabled;
-        agreementOnly.disabled = agreeConfirmBtn.disabled;
-      }
       agreeConfirmBtn.textContent = !agreementReadDone
         ? '请先阅读协议（剩余 ' + agreementSecondsLeft + ' 秒）'
-        : agreeConfirmBtn.disabled ? '请先勾选同意框' : mailSwitch?.checked ? '同意协议并订阅邮件' : '同意协议';
+        : agreeConfirmBtn.disabled ? '请先勾选同意框' : mailSwitch?.checked && !mailSwitch.disabled ? '同意协议并订阅邮件' : '同意协议';
     }
 
     // 打开协议弹窗。
@@ -785,8 +780,6 @@
         if (e.submitter===agreeConfirmBtn) {
           if (!mailObservation.decided || mailSwitch.checked!==mailObservation.subscribed)
             submittedMailChoice = {subscribed:mailSwitch.checked,observed:mailObservation.changedAt};
-        } else if (e.submitter===agreementOnly && !mailObservation.decided) {
-          submittedMailChoice = {subscribed:false,observed:null};
         }
       }
       if (agreeCheck) agreeCheck.checked = true;
