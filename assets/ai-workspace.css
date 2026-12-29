@@ -2601,8 +2601,27 @@
   animation: gpAiPopIn 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 .gp-ai-model-pop[hidden] { display: none !important; }
+.gp-ai-model-pop.is-switching {
+  overflow: hidden !important;
+  transition: height 220ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+  will-change: height;
+}
 .gp-ai-model-main[hidden],
 .gp-ai-model-versions[hidden] { display: none !important; }
+.gp-ai-model-versions.is-enter-from-right {
+  animation: gpAiViewFromRight 220ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+.gp-ai-model-main.is-enter-from-left {
+  animation: gpAiViewFromLeft 220ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+@keyframes gpAiViewFromRight {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes gpAiViewFromLeft {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
 
 .gp-ai-model-exhausted {
   display: grid;
@@ -2802,10 +2821,33 @@
   cursor: pointer;
 }
 .gp-ai-track.is-locked input[type="range"] { cursor: not-allowed; }
-.gp-ai-track:focus-within {
+.gp-ai-track:has(input:focus-visible) {
   outline: 2px solid #94c4ff;
   outline-offset: 2px;
 }
+.gp-ai-effort-lock-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 8px;
+  padding: 0 4px;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #6b7686;
+}
+.gp-ai-effort-lock-note[hidden] { display: none !important; }
+.gp-ai-effort-unlock-link {
+  appearance: none;
+  border: 0;
+  padding: 1px 4px;
+  background: transparent;
+  color: #1478ec;
+  font: 600 11.5px/1.4 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+.gp-ai-effort-unlock-link:hover { text-decoration: underline; }
 .gp-ai-effort-na {
   text-align: center;
   font-size: 11.5px;
@@ -3101,6 +3143,8 @@
   .gp-ai-track,
   .gp-ai-plus-menu,
   .gp-ai-model-pop,
+  .gp-ai-model-main,
+  .gp-ai-model-versions,
   .gp-ai-quota-pop,
   .gp-ai-quota-preview,
   .gp-ai-hist-menu,
@@ -3142,6 +3186,8 @@
   .gp-ai-circle-btn,
   .gp-ai-plus-menu,
   .gp-ai-model-pop,
+  .gp-ai-model-main,
+  .gp-ai-model-versions,
   .gp-ai-quota-pop,
 
 }
@@ -3150,7 +3196,7 @@
 .gp-ai-track input[type=range]{touch-action:none}
 .gp-ai-track .gp-ai-thumb-knob{top:50%;margin-top:-15px;width:30px;height:30px;left:0;box-shadow:0 1px 5px #0003,inset 0 0 0 1px #0000000c}
 .gp-ai-track.dragging .gp-ai-thumb-knob{box-shadow:0 2px 8px #0004}
-.gp-ai-track-ticks i{width:3px;height:3px;background:#fff9}
+.gp-ai-track-ticks i{width:3px;height:3px;background:rgba(148,163,184,.58)}
 .gp-ai-stage[data-readonly=true] .gp-ai-log button:not([data-copy]):not([aria-expanded]){display:none}
 .gp-ai-hist-menu [hidden]{display:none}
 

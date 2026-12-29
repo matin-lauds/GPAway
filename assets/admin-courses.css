@@ -1,56 +1,91 @@
-#admin-dashboard-section .course-admin { min-width: 0; font-size: 14px; }
+#admin-dashboard-section .course-admin { min-width: 0; font-size: 13.5px; font-family: var(--ad-font-sans); }
 .course-admin .ca-hint, .course-admin .ca-status, .course-admin .cf-meta > span {
-  color: var(--ad-ink-2); line-height: 1.55; font-size: 13px; margin: 0 0 14px;
+  color: var(--ad-ink-3); line-height: 1.55; font-size: 13px; margin: 0 0 14px; font-variant-numeric: tabular-nums;
 }
 .course-admin .ca-status:empty, .course-admin .ca-error:empty { display: none; }
-.course-admin .ca-error { color: #ffb972; font-size: 13px; }
+.course-admin .ca-error { color: #FCD34D; font-size: 13px; line-height: 1.5; }
 .course-admin .ca-page, .course-admin .cf-meta, .course-admin .ca-buttons {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
 }
-.course-admin .ca-page { margin: 18px 0; justify-content: center; color: var(--ad-ink-2); }
+.course-admin .ca-page { margin: 16px 0 0; justify-content: flex-end; color: var(--ad-ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
 .course-admin .cf-meta { justify-content: space-between; margin-bottom: 4px; }
+.course-admin .cf-meta > strong { font-size: 14.5px; font-weight: 600; color: var(--ad-ink); }
 .course-admin .cf-meta > span { margin: 0; }
 .course-admin .ca-buttons { margin-top: 14px; justify-content: flex-end; }
 .course-admin .cf-entry .ca-buttons > :first-child { margin-right: auto; }
-.course-admin .cf-message { white-space: pre-wrap; margin: 14px 0; }
+.course-admin .cf-message { white-space: pre-wrap; margin: 12px 0; line-height: 1.65; color: var(--ad-ink); }
 #admin-dashboard-section .course-admin .cf-entry, #admin-dashboard-section #cc-draft {
-  padding: 18px 20px; margin: 0 0 14px; overflow-wrap: anywhere;
+  padding: 20px 24px; margin: 0 0 16px; overflow-wrap: anywhere;
 }
 #admin-dashboard-section .course-admin :is(.cc-form input,textarea,select) {
-  display: block; min-width: 0; box-sizing: border-box; font: inherit; font-size: 14px;
-  line-height: 1.45; height: auto; width: 100%; resize: vertical; padding: 9px 11px;
-  background: var(--ad-deep); color: var(--ad-ink);
+  display: block; min-width: 0; box-sizing: border-box; font: inherit; font-size: 13.5px;
+  line-height: 1.5; height: auto; width: 100%; resize: vertical; padding: 8px 12px;
+  background-color: var(--ad-bg); color: var(--ad-ink);
   border: 1px solid var(--ad-border-strong); border-radius: 8px;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
-#admin-dashboard-section #cc-search #cc-section { height: 36px; padding-block: 0; width: auto; }
-#admin-dashboard-section #cc-query { flex: 1 1 220px; min-width: 140px; }
-#admin-dashboard-section #cc-search { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; }
-.ca-check { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ad-ink-2); }
-#admin-dashboard-section .ca-check input { width: 16px; height: 16px; }
-.cc-split { display: grid; grid-template-columns: minmax(240px, .88fr) minmax(320px, 1.12fr); gap: 20px; align-items: start; }
+#admin-dashboard-section .course-admin .cc-form :is(input, select) { height: 38px; padding: 0 12px; }
+#admin-dashboard-section #cc-search {
+  display: flex; flex-direction: row; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 10px;
+}
+#admin-dashboard-section #cc-search #cc-section {
+  flex: 0 0 auto; display: inline-block; height: 36px; min-width: 128px; padding: 0 34px 0 12px; width: auto;
+  background-color: var(--ad-card); font-size: 13px; white-space: nowrap;
+}
+#admin-dashboard-section #cc-query { flex: 1 1 240px; min-width: 160px; width: auto !important; }
+#admin-dashboard-section #cc-search .ad-btn-sm { height: 36px; padding: 0 16px; font-size: 13px; }
+.ca-check {
+  display: inline-flex; gap: 8px; align-items: center; height: 36px; padding: 0 4px;
+  font-size: 13px; color: var(--ad-ink-2); cursor: pointer; user-select: none;
+}
+#admin-dashboard-section .ca-check input {
+  appearance: none; -webkit-appearance: none; width: 16px; height: 16px; margin: 0; padding: 0; flex: none;
+  border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.24) !important; background: var(--ad-bg) !important;
+  display: inline-grid; place-content: center; cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease;
+}
+#admin-dashboard-section .ca-check input:checked { background: #EDEDED !important; border-color: #EDEDED !important; }
+#admin-dashboard-section .ca-check input:checked::after {
+  content: ""; width: 4px; height: 8px; border: solid #141415; border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-0.5px, -1px);
+}
+.cc-split { display: grid; grid-template-columns: minmax(240px, .88fr) minmax(320px, 1.12fr); gap: 16px; align-items: start; }
 .cc-split > * { min-width: 0; }
 #admin-dashboard-section #cc-items { display: grid; padding: 0; overflow: hidden; }
 #admin-dashboard-section #cc-items:empty { display: none; }
 #admin-dashboard-section #cc-items .cc-hit {
-  display: grid; min-width: 0; gap: 4px; height: auto; padding: 14px 16px;
+  display: grid; min-width: 0; gap: 4px; height: auto; padding: 14px 18px;
   border: 0; border-radius: 0; border-bottom: 1px solid var(--ad-border);
-  background: transparent; color: var(--ad-ink); text-align: left; line-height: 1.55;
-  font-size: 14px; overflow-wrap: anywhere; white-space: normal; cursor: pointer;
+  background: transparent; color: var(--ad-ink); text-align: left; line-height: 1.5;
+  font-size: 13.5px; overflow-wrap: anywhere; white-space: normal; cursor: pointer;
+  transition: background-color 140ms ease;
 }
-#cc-items .cc-hit > span { font-size: 12px; color: var(--ad-ink-2); }
+#admin-dashboard-section #cc-items .cc-hit:last-child { border-bottom: 0; }
+#cc-items .cc-hit > span { font-size: 12px; color: var(--ad-ink-3); }
 #admin-dashboard-section #cc-items .cc-hit:is(:hover,[aria-pressed=true]) { background: var(--ad-raised); }
 #admin-dashboard-section #cc-items .cc-hit[aria-pressed=true] { box-shadow: inset 3px 0 var(--ad-green); }
-.cc-heading { font-size: 18px; margin: 0 0 4px; }
+.cc-heading { font-size: 17px; font-weight: 700; margin: 0 0 4px; color: var(--ad-ink); }
 #cc-draft { scroll-margin-top: 18px; outline: none; }
-#cc-draft .cc-form { display: grid; gap: 13px; }
-#cc-draft .cc-form label { display: grid; min-width: 0; gap: 6px; font-size: 14px; }
-#cc-draft .cc-form small { margin: 0; }
-.cc-history { margin-top: 18px; border-top: 1px solid var(--ad-border); padding-top: 12px; }
-.cc-history summary { cursor: pointer; }
+#cc-draft .cc-form { display: grid; gap: 14px; }
+#cc-draft .cc-form label { display: grid; min-width: 0; gap: 6px; font-size: 13px; color: var(--ad-ink-2); font-weight: 500; }
+#cc-draft .cc-form small { margin: 0; font-weight: 400; }
+.cc-history { margin-top: 18px; border-top: 1px solid var(--ad-border); padding-top: 14px; }
+.cc-history summary {
+  display: inline-flex; align-items: center; gap: 8px; list-style: none;
+  cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ad-ink-2);
+}
+.cc-history summary::-webkit-details-marker { display: none; }
+.cc-history summary::before {
+  content: ''; width: 6px; height: 6px; flex: none;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg); transition: transform 150ms ease;
+}
+.cc-history[open] > summary::before { transform: rotate(45deg); }
+.cc-history summary:hover { color: var(--ad-ink); }
 .cc-history > div > div { border-top: 1px solid var(--ad-border); padding-block: 12px; }
-.cc-history p { margin: 3px 0; }
+.cc-history p { margin: 3px 0; font-size: 13px; }
 @media (max-width: 960px) {
   .cc-split { grid-template-columns: minmax(0, 1fr); }
   #admin-dashboard-section #cc-items { max-height: 40dvh; overflow-y: auto; }
-  #admin-dashboard-section #cc-draft, #admin-dashboard-section .course-admin .cf-entry { padding: 14px; }
+  #admin-dashboard-section #cc-draft, #admin-dashboard-section .course-admin .cf-entry { padding: 16px; }
+  .course-admin .ca-page { justify-content: center; }
 }
