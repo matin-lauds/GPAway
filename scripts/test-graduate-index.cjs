@@ -154,14 +154,15 @@ test('Citations are hidden in streamed and historical replies, including split U
   }
 })
 
-test('Chat passes readable graduate context to the provider, saves the same filtered text and settles once',async t=>{
+for(const fallbackInfo of [null,{fromModel:'first-choice',reason:'unavailable'}])
+test('Chat passes readable graduate context to the provider, saves the same filtered text and settles once' + (fallbackInfo?' after model fallback':''),async t=>{
   const base='../api/_lib/'
   const orch=require.resolve(base+'ai-orchestrator')
   const old=require.cache[orch]
   delete require.cache[orch]
   t.after(()=>{if(old)require.cache[orch]=old;else delete require.cache[orch]})
   const uid=randomUUID(),sid=randomUUID()
-  const calls=[],charges=[],events=[],stored=[]
+  const calls=[],charges=[],events=[],stored=[],quality=[]
   t.mock.method(require(base+'ai-consent'),'assertAiConsent',async()=>({ok:true,consent:{authorizedProviders:['scnet']}}))
   t.mock.method(require(base+'ai-sessions'),'getUserTier',async()=>'free')
   t.mock.method(require(base+'ai-memory'),'getUserMemory',async()=>null)
@@ -172,12 +173,13 @@ test('Chat passes readable graduate context to the provider, saves the same filt
     if(calls.length===1)return {...result,toolCalls:[{id:'tool-1',type:'function',function:{name:'search_knowledge_and_web',arguments:JSON.stringify({query:'UNSW 数据科学硕士先修课'})}}]}
     const parts=['多变量微积分可对照 MATH 3415','，仍需学校确认。[1]\n## 参考','资料\nhttps://example.invalid/file']
     for(const delta of parts)args.onDelta(delta)
-    return {...result,content:parts.join(''),toolCalls:[]}
+    return {...result,content:parts.join(''),toolCalls:[],fallbackInfo}
   })
   t.mock.method(global,'fetch',async(url,opts)=>{
     const path=new URL(url).pathname
     if(path.endsWith('/gpaway_graduate_pages'))return fixtureResponse(JSON.parse(opts.body))
     if(path.endsWith('/gpaway_ai_sessions')&&opts.method==='POST')return Response.json([{id:sid}])
+    if(path.endsWith('/gpaway_ai_quality')&&opts.method==='POST')quality.push(JSON.parse(opts.body))
     if(path.endsWith('/gpaway_ai_messages')&&opts.method==='POST'){
       stored.push(JSON.parse(opts.body))
       return Response.json([{id:randomUUID()}])
@@ -196,6 +198,11 @@ test('Chat passes readable graduate context to the provider, saves the same filt
     assert.doesNotMatch(call,/https?:\/\/www\.unsw|[a-f0-9]{64}/i)
   }
   assert.deepEqual(charges,[['reserve',undefined],['finish',114]])
+  assert.equal(quality.length,1)
+  assert.equal(quality[0].rule,'model')
+  assert.equal(quality[0].fallback,Boolean(fallbackInfo))
+  assert.equal(quality[0].fallback_from,fallbackInfo?.fromModel||null)
+  assert.equal(quality[0].id,events.at(-1)[1].feedbackId)
   const visible=events.filter(e=>e[0]==='delta').map(e=>e[1].text).join('')
   assert.equal(stored.at(-1).content,visible)
   assert.doesNotMatch(visible,/https?:|\[1\]|参考资料/)

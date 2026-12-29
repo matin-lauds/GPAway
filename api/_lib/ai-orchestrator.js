@@ -469,7 +469,8 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
         provider: finalProvider || 'scnet',
         model: finalModel || 'unknown',
         kind: toolCallsAudit.includes('analyze_grad_admissions') ? 'planning' : toolCallsAudit.includes('calculate_gpa_scenarios') ? 'progress' : online ? 'web' : 'course',
-        rule: finalFallback ? 'fallback' : 'model',
+        // 切换模型后仍是模型回答，回退信息由独立字段记录。
+        rule: 'model',
         fallback: Boolean(finalFallback),
         fallback_from: finalFallback?.fromModel || null,
         tools_used: toolCallsAudit,

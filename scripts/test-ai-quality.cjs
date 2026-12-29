@@ -22,6 +22,15 @@ test('No web results and disabled search are distinct',()=>{
  assert.match(web.present('建议核实',true,{},[]),/未找到/)
  assert.doesNotMatch(web.present('我已经搜索到了',false,{},[]),/搜索/)
 })
+test('a rewrite timeout uses the database timeout rule and keeps the fallback flag',async t=>{
+ let row
+ t.mock.method(global,'fetch',async(_,opts)=>{row=JSON.parse(opts.body);return Response.json({})})
+ const {record}=require('../api/_lib/ai-quality')
+ await record({url:'https://db.invalid'},{kind:'planning',called:true,model:'fixture',fallback:'rewrite_timeout',rewrites:1,start:Date.now()},{})
+ assert.equal(row.rule,'timeout')
+ assert.equal(row.fallback,true)
+ assert.equal(row.failed,true)
+})
 test('quality writes only allowlisted metadata; votes never send free text',async()=>{
  const old=global.fetch
  try{

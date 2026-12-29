@@ -7,6 +7,17 @@ const { readdirSync, readFileSync } = require('node:fs')
 const { parseDocument, DomUtils } = require('htmlparser2')
 const { routes } = require('../vercel.json')
 
+test('repository instructions and maintenance notes stay out of the public site', () => {
+  const filesystem = routes.findIndex(r => r.handle === 'filesystem')
+  assert.ok(filesystem > 0)
+  for (const path of ['/AGENTS.md', '/README.md', '/docs/operations.md']) {
+    const route = routes.slice(0, filesystem).find(r =>
+      !r.has && !r.continue && r.src && new RegExp(r.src).test(path)
+    )
+    assert.equal(route?.status, 404, path)
+  }
+})
+
 // 按指令分组，避免把其他指令中的摘要误认成当前策略的一部分。
 function directives(value) {
   const rules = new Map()

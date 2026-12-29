@@ -47,6 +47,31 @@ test('privacy export includes AI rows without disclosing paths or foreign rows',
   assert.equal(out.attachments[0].storage_path,undefined)
   await assert.rejects(archive({},uid,async()=>Response.json([{user_id:'foreign'}])))
 })
+test('scheduled cleanup sends bounded PostgREST filters and never purges snapshots on account cleanup',async()=>{
+  const deleted=[]
+  const read=async(_env,path,options={})=>{
+    const url=new URL(path,auth.env.url)
+    if(options.method==='DELETE'){
+      deleted.push(url)
+      return new Response(null,{status:204})
+    }
+    assert.equal(url.pathname,'/rest/v1/gpaway_ai_attachments')
+    return Response.json([])
+  }
+  const noStorage=async()=>assert.fail('No objects matched')
+  await cleanup(auth.env,uid,read,noStorage)
+  assert.equal(deleted.length,0)
+  const before=Date.now()
+  await cleanup(auth.env,null,read,noStorage)
+  assert.deepEqual(deleted.map(url=>url.pathname),['/rest/v1/gpaway_ai_sessions','/rest/v1/gpaway_ai_plan_snapshots'])
+  const params=deleted[1].searchParams
+  assert.deepEqual([...params.keys()],['created_at'])
+  const filter=params.get('created_at')
+  assert.match(filter,/^lte\.\d{4}-\d\d-\d\dT/)
+  const boundary=Date.parse(filter.slice(4))+7*86400000
+  assert.ok(boundary>=before && boundary<=Date.now())
+  assert.ok(deleted[0].searchParams.get('or').endsWith(',deleted_at.'+filter+')'))
+})
 test('storage failures preserve cleanup metadata for retry and prevent cross-owner deletion',async()=>{
   const id=crypto.randomUUID()
   const row={id,user_id:uid,storage_path:uid+'/'+id}
