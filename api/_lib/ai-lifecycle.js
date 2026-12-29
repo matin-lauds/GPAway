@@ -35,7 +35,7 @@ async function cleanup(env,uid=null,read=supabaseRest,remove=fetch){
     if(!rows.length){
       if(!uid){
         const old=encodeURIComponent(new Date(Date.now()-7*86400000).toISOString())
-        for(const target of ['sessions?or=(expires_at.lte.'+cutoff+',deleted_at.lte.'+old+')','plan_snapshots?created_at.lte.'+old]){
+        for(const target of ['sessions?or=(expires_at.lte.'+cutoff+',deleted_at.lte.'+old+')','plan_snapshots?created_at=lte.'+old]){
           if(!(await read(env,base+target,{method:'DELETE'})).ok)throw Error('AI cleanup failed')
         }
       }
