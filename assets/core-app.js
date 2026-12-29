@@ -4653,7 +4653,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     const china = {}
     for (const [id, rec] of Object.entries(data.US?.records || {})) {
       if (rec && (rec.status > 0 || rec.grade || rec.confirmed)) {
-        us[String(id).toUpperCase().replace(/\s+/g, ' ').trim()] = { status: rec.status || 0, grade: rec.grade || '' }
+        us[String(id).toUpperCase().replace(/\s+/g, ' ').trim()] = { status: rec.status || 0, grade: rec.grade || '', score: rec.gradeMode === 'score' ? rec.score : undefined }
       }
     }
     for (const ids of Object.values(data.registrations || {})) {
@@ -4665,7 +4665,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     }
     for (const [id, rec] of Object.entries(data.China?.records || {})) {
       if (rec && (rec.status > 0 || rec.grade || rec.confirmed)) {
-        china[id] = { status: rec.status || 0, grade: rec.grade || '', courseCode: rec.courseCode || '', courseName: rec.courseName || '', notes: rec.notes || '' }
+        china[id] = { status: rec.status || 0, grade: rec.grade || '', score: rec.gradeMode === 'score' ? rec.score : undefined, courseCode: rec.courseCode || '', courseName: rec.courseName || '', notes: rec.notes || '' }
       }
     }
     return { us, china }
@@ -4682,20 +4682,31 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     return true
   }
   // 保留未匹配课程。
-  window.__gpawayKeepUnmatched = rows => {
+  window.__gpawayKeepUnmatched = (rows, { notify = true } = {}) => {
     const owner=window.__gpawayActiveAccount?.keyId
     if(!owner || !rows.length) return
     const key='gpaway.unmatched:'+owner
     const saved=JSON.parse(localStorage.getItem(key)||'[]')
     localStorage.setItem(key,JSON.stringify([...new Map([...saved,...rows].map(row=>[JSON.stringify(row),row])).values()]))
-    alert('以下课程未自动写入，已暂存至本机，请在退出前核对并手动录入。\n'+rows.map(r=>[r.code,r.term,r.grade].filter(Boolean).join(' ')).join('\n'))
+    if (notify) alert('以下课程未自动写入，已暂存至本机，请在退出前核对并手动录入。\n'+rows.map(r=>[r.code,r.term,r.grade].filter(Boolean).join(' ')).join('\n'))
   }
   // 同步教务系统课程。
-  window.__gpawaySyncKeanwise = (items, cohortYear = null, detectedCurrentTerm = null) => {
+  window.__gpawaySyncKeanwise = (items, cohortYear = null, detectedCurrentTerm = null, pending = null) => {
     if (!Array.isArray(items) || !items.length) return 0
+    const next = JSON.parse(JSON.stringify(data))
+    const deferred = pending || []
+    const { count, term } = applyKeanwise(next, items, cohortYear, detectedCurrentTerm, deferred)
+    if (!pending && deferred.length) window.__gpawayKeepUnmatched(deferred)
+    if (!count) return 0
+    saveData(next)
+    if (term) registrationTerm = term
+    render()
+    return count
+  }
+  // 先在副本中合并，避免未写入或保存失败的课程残留在当前页面。
+  function applyKeanwise(data, items, cohortYear, detectedCurrentTerm, deferred) {
     if (!data.registrations || typeof data.registrations !== 'object') data.registrations = {}
 
-    const deferred=[]
     const parsedTerms = items.map(it => parseKeanwiseTerm(it.term))
     const validAcadYears = parsedTerms.filter(Boolean).map(t => t.acadYear)
     if (typeof cohortYear === 'number' && Number.isFinite(cohortYear) && cohortYear >= 2018 && cohortYear <= 2035) {
@@ -4788,11 +4799,13 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
         }
 
         const ord = termKeyOrder(targetKey)
-        if (ord >= latestTermOrd) {
+        // 尚未开课的注册和计划不能把当前学期推进到未来，否则下次扫描会把它们全部改成在读。
+        const started = item.state !== 'REGISTERED_NOT_STARTED' && item.state !== 'PLANNED'
+        if (started && ord >= latestTermOrd) {
           latestTermOrd = ord
           latestTermKey = targetKey
         }
-        if (!hasFinal && item.state !== 'REGISTERED_NOT_STARTED' && item.state !== 'PLANNED' && ord >= latestInProgressOrd) {
+        if (started && !hasFinal && ord >= latestInProgressOrd) {
           latestInProgressOrd = ord
           latestInProgressKey = targetKey
         }
@@ -4805,20 +4818,9 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       const cpt = parseKeanwiseTerm(detectedCurrentTerm)
       if (cpt) explicitCurrentKey = Math.max(0, Math.min(3, cpt.acadYear - data.enrollmentYear)) + '-' + cpt.season
     }
-    if (explicitCurrentKey) {
-      if (!data.currentTerm) data.currentTerm = explicitCurrentKey
-      registrationTerm = explicitCurrentKey
-    } else if (latestInProgressKey) {
-      if (!data.currentTerm) data.currentTerm = latestInProgressKey
-      registrationTerm = latestInProgressKey
-    } else if (latestTermKey) {
-      if (!data.currentTerm) data.currentTerm = latestTermKey
-      registrationTerm = latestTermKey
-    }
-    if(deferred.length) window.__gpawayKeepUnmatched(deferred)
-    saveData(data)
-    render()
-    return count
+    const term = explicitCurrentKey || latestInProgressKey || latestTermKey
+    if (!Core.currentTermKey(data) && term) data.currentTerm = term
+    return { count, term }
   }
 
   render()

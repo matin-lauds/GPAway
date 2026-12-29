@@ -3060,12 +3060,14 @@
       return '';
     }
     // 打开同步完成提示。
-    function showSyncCompleteDialog(syncedItems, mode) {
+    function showSyncCompleteDialog(syncedItems, mode, serverSynced) {
       const dlg = document.getElementById('sync-complete-dialog');
       const titleEl = document.getElementById('sync-complete-title');
       const listEl = document.getElementById('sync-complete-list');
       if (!dlg || !listEl || !Array.isArray(syncedItems) || !syncedItems.length) return;
-      if (titleEl) titleEl.textContent = '已同步 ' + syncedItems.length + ' 门' + (mode === 'CHINA' ? '中方' : '美方') + '课程';
+      if (titleEl) titleEl.textContent = serverSynced
+        ? '已同步 ' + syncedItems.length + ' 门' + (mode === 'CHINA' ? '中方' : '美方') + '课程'
+        : '已保存在本机，云端尚未同步';
       listEl.innerHTML = '';
       for (const item of syncedItems) {
         const row = document.createElement('div');
@@ -3105,109 +3107,142 @@
       if (window.__gpawayOpenDialog) window.__gpawayOpenDialog(dlg);
       else dlg.showModal();
     }
+
+    // 插件已在弹窗中确认选课。后台标签页只核对本次扫描的账号和数据，不再弹出原生确认框。
+    let scannedAccount = null;
+    let importInFlight = false;
+    let lastImportId = null;
+    const syncStates = new Set(['COMPLETED', 'IN_PROGRESS', 'REGISTERED_NOT_STARTED', 'PLANNED', 'dropped']);
+    async function flushPluginImport() {
+      // 插件桥在 15 秒后关闭，慢请求继续在后台保存，及时告知插件本机写入结果。
+      let timer;
+      try {
+        return await Promise.race([
+          window.__gpawayCloud?.flushNow?.(),
+          new Promise(resolve => { timer = setTimeout(() => resolve(null), 9000); })
+        ]);
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
     window.addEventListener('message', async (e) => {
-      if (e.source !== window || e.origin !== location.origin || !e.data || !e.data.type) return;
-      if (e.data.type === 'GPAWAY_AUTH_STATUS_REQ') {
-        const shell = document.getElementById('app-shell');
+      if (e.source !== window || e.origin !== location.origin || !e.data) return;
+      const { type, reqId } = e.data;
+      if (type !== 'GPAWAY_AUTH_STATUS_REQ' && type !== 'GPAWAY_AUTO_SYNC_REQ') return;
+      if (typeof reqId !== 'string' || !/^gp_[\da-f-]{36}$/i.test(reqId)) return;
+      const shell = document.getElementById('app-shell');
+      const account = window.__gpawayActiveAccount;
+      const loggedIn = Boolean(account?.keyId && shell && !shell.hidden);
+      const activeLabel = resolveActiveAccountLabel();
+      if (type === 'GPAWAY_AUTH_STATUS_REQ') {
         const boot = document.getElementById('auth-boot-overlay');
-        const activeLabel = resolveActiveAccountLabel();
-        const loggedIn = Boolean(window.__gpawayActiveAccount && shell && !shell.hidden);
+        scannedAccount = loggedIn ? account : null;
         const bootPending = Boolean(boot && !boot.hidden);
-        const enrollmentYear = window.__gpawayGetEnrollmentYear?.() || null;
-        const currentTerm = window.__gpawayGetCurrentTerm?.() || null;
-        const existingCourses = window.__gpawayGetExistingSummary?.() || { us: {}, china: {} };
-        window.postMessage({ type: 'GPAWAY_AUTH_STATUS_RES', reqId: e.data.reqId, ok: true, loggedIn, targetAccount:window.__gpawayActiveAccount?.keyId, account: activeLabel, enrollmentYear, currentTerm, existingCourses, language:document.documentElement.dataset.lang, bootPending }, location.origin);
+        const enrollmentYear = loggedIn ? window.__gpawayGetEnrollmentYear?.() || null : undefined;
+        const currentTerm = loggedIn ? window.__gpawayGetCurrentTerm?.() || null : undefined;
+        const existingCourses = loggedIn ? window.__gpawayGetExistingSummary?.() : undefined;
+        window.postMessage({ type: 'GPAWAY_AUTH_STATUS_RES', reqId, ok: true, loggedIn, targetAccount:scannedAccount?.keyId, account: loggedIn ? activeLabel : '', enrollmentYear, currentTerm, existingCourses, language:document.documentElement.dataset.lang, bootPending }, location.origin);
         return;
       }
-      if (e.data.type === 'GPAWAY_AUTO_SYNC_REQ') {
-        const reqId = e.data.reqId;
-        const shell = document.getElementById('app-shell');
-        const activeLabel = resolveActiveAccountLabel();
-        if (!window.__gpawayActiveAccount || !shell || shell.hidden) {
-          window.postMessage({ type: 'GPAWAY_AUTO_SYNC_RES', reqId, ok: false, error: 'not_logged_in' }, location.origin);
-          return;
+      let replied = false;
+      function reply(result) {
+        if (replied) return;
+        window.postMessage({ type: 'GPAWAY_AUTO_SYNC_RES', reqId, ...result }, location.origin);
+        replied = true;
+      }
+      const fail = error => reply({ ok: false, error });
+      const payload = e.data.payload || {};
+      if (!loggedIn) return fail('not_logged_in');
+      if (scannedAccount !== account || payload.targetAccount !== account.keyId) return fail('account_changed');
+      if (importInFlight || lastImportId === reqId) return fail('sync_in_progress');
+      const { mode, courses: rawCourses } = payload;
+      if ((mode !== 'US' && mode !== 'CHINA') || !Array.isArray(rawCourses) || !rawCourses.length ||
+          rawCourses.some(item => !item || typeof item.code !== 'string' || !item.code.trim() ||
+            !syncStates.has(item.state) || (item.term != null && typeof item.term !== 'string') ||
+            (item.title != null && typeof item.title !== 'string') || (item.grade != null && typeof item.grade !== 'string'))) {
+        return fail('invalid_courses');
+      }
+      const invalid = rawCourses.find(item => item.grade && !validSyncGrade(item.grade));
+      if (invalid) return reply({ ok: false, error: 'invalid_grade', code: invalid.code });
+      if (typeof window.__gpawaySyncKeanwise !== 'function') return fail('app_not_ready');
+      importInFlight = true;
+      lastImportId = reqId;
+      try {
+        const cohort = Number(payload.cohort) || window.__gpawayGetEnrollmentYear?.() || null;
+        const currentTerm = typeof payload.currentTerm === 'string' ? payload.currentTerm : null;
+        const existing = window.__gpawayGetExistingSummary?.() || { us: {}, china: {} };
+        const matched = [];
+        const skipped = [];
+        const seen = new Set();
+        const usedIds = new Set();
+        const occupiedSlots = new Set();
+        for (const slot of ['pe1', 'pe2', 'pe3', 'pe4', 'art1', 'art2']) {
+          if (existing.china && existing.china[slot]) occupiedSlots.add(slot);
         }
-        try {
-          const payload = e.data.payload || {};
-          if (!payload.targetAccount || payload.targetAccount!==window.__gpawayActiveAccount.keyId) throw Error('登录账号已变更，请重新扫描');
-          const mode = payload.mode === 'CHINA' ? 'CHINA' : 'US';
-          const cohort = Number(payload.cohort) || window.__gpawayGetEnrollmentYear?.() || null;
-          const currentTerm = payload.currentTerm || null;
-          const rawCourses = Array.isArray(payload.courses) ? payload.courses : [];
-          if (rawCourses.some(item=>item.grade && !validSyncGrade(item.grade)) ||
-              !window.confirm('确认将 ' + rawCourses.length + ' 门课程同步到 ' + activeLabel + '？')) {
-            window.postMessage({type:'GPAWAY_AUTO_SYNC_RES',reqId,ok:false,error:'cancelled'},location.origin)
-            return
-          }
-          const existing = window.__gpawayGetExistingSummary?.() || { us: {}, china: {} };
-          const matched = [];
-          const skipped = [];
-          const seen = new Set();
-          const usedIds = new Set();
-          const occupiedSlots = new Set();
-          for (const slot of ['pe1', 'pe2', 'pe3', 'pe4', 'art1', 'art2']) {
-            if (existing.china && existing.china[slot]) occupiedSlots.add(slot);
-          }
-          for (const item of rawCourses) {
-            if (!item || !item.code) continue;
-            if (mode === 'CHINA') {
-              const normCode = String(item.code || '').toUpperCase().replace(/\s+/g, ' ').trim();
-              const identity=normCode.replace(/\s/g,'');
-              if (seen.has(identity)) continue;
-              seen.add(identity);
-              const query = (normCode + ' ' + String(item.title || '')).trim();
-              let matchedSlot = null;
-              for (const slot of ['pe1', 'pe2', 'pe3', 'pe4', 'art1', 'art2']) {
-                const rec = existing.china?.[slot];
-                if (!rec) continue;
-                const rc = String(rec.courseCode || '').toUpperCase().replace(/\s+/g, ' ').trim();
-                const rn = String(rec.notes || '').toUpperCase().replace(/\s+/g, ' ');
-                if (normCode && (rc.replace(/\s/g,'') === identity || rn.includes(normCode))) { matchedSlot = slot; break; }
-              }
-              let hit = null;
-              if (matchedSlot) {
-                hit = { system: 'China', id: matchedSlot, code: normCode, name: existing.china[matchedSlot].courseName || normCode };
-                usedIds.add(matchedSlot);
-              } else {
-                const lookupUsed = new Set([...usedIds, ...occupiedSlots]);
-                hit = window.__gpawayChinaLookup?.(query, lookupUsed);
-                if (hit) hit = {...hit,code:normCode};
-                if (hit) usedIds.add(hit.id);
-              }
-              if (hit) {
-                matched.push({ ...hit, grade: item.grade || '', term: item.term || '', state: item.state || 'IN_PROGRESS', isUpdate: Boolean(item.isUpdate) });
-              } else {
-                skipped.push(item.code);
-              }
+        for (const item of rawCourses) {
+          if (mode === 'CHINA') {
+            const normCode = String(item.code || '').toUpperCase().replace(/\s+/g, ' ').trim();
+            const identity=normCode.replace(/\s/g,'');
+            if (seen.has(identity)) continue;
+            seen.add(identity);
+            const query = (normCode + ' ' + String(item.title || '')).trim();
+            let matchedSlot = null;
+            for (const slot of ['pe1', 'pe2', 'pe3', 'pe4', 'art1', 'art2']) {
+              const rec = existing.china?.[slot];
+              if (!rec) continue;
+              const rc = String(rec.courseCode || '').toUpperCase().replace(/\s+/g, ' ').trim();
+              const rn = String(rec.notes || '').toUpperCase().replace(/\s+/g, ' ');
+              if (normCode && (rc.replace(/\s/g,'') === identity || rn.includes(normCode))) { matchedSlot = slot; break; }
+            }
+            let hit = null;
+            if (matchedSlot) {
+              hit = { system: 'China', id: matchedSlot, code: normCode, name: existing.china[matchedSlot].courseName || normCode };
+              usedIds.add(matchedSlot);
             } else {
-              const code = String(item.code).toUpperCase().replace(/\s+/g, ' ').trim();
-              const hit = window.__gpawayCatalogLookup?.(code);
-              const uniq = (item.term || '') + '|' + (hit ? (hit.system + ':' + hit.id) : code);
-              if (hit && !seen.has(uniq)) {
-                seen.add(uniq);
-                matched.push({ ...item, code, ...hit });
-              } else if (!hit) {
-                skipped.push(code);
-              }
+              const lookupUsed = new Set([...usedIds, ...occupiedSlots]);
+              hit = window.__gpawayChinaLookup?.(query, lookupUsed);
+              if (hit) hit = {...hit,code:normCode};
+              if (hit) usedIds.add(hit.id);
+            }
+            if (hit) {
+              matched.push({ ...hit, grade: item.grade || '', term: item.term || '', state: item.state || 'IN_PROGRESS', isUpdate: Boolean(item.isUpdate) });
+            } else {
+              skipped.push(item);
+            }
+          } else {
+            const code = String(item.code).toUpperCase().replace(/\s+/g, ' ').trim();
+            const hit = window.__gpawayCatalogLookup?.(code);
+            const uniq = (item.term || '') + '|' + (hit ? (hit.system + ':' + hit.id) : code);
+            if (hit && !seen.has(uniq)) {
+              seen.add(uniq);
+              matched.push({ ...hit, code, grade: item.grade || '', term: item.term || '', state: item.state, isUpdate: item.isUpdate === true });
+            } else if (!hit) {
+              skipped.push(item);
             }
           }
-          if(skipped.length) window.__gpawayKeepUnmatched?.(rawCourses.filter(item=>skipped.includes(item.code)))
-          const imported = matched.length ? (window.__gpawaySyncKeanwise?.(matched, cohort, currentTerm) || 0) : 0;
-          let serverSynced = true;
-          let revision = null;
-          if (imported > 0 && window.__gpawayActiveAccount?.cloud && typeof window.__gpawayCloud?.flushNow === 'function') {
-            const cloudRes = await window.__gpawayCloud.flushNow();
-            serverSynced = Boolean(cloudRes && cloudRes.synced);
-            revision = cloudRes ? cloudRes.revision : null;
-          }
-          if (imported > 0) {
-            window.__gpawayAnnounce?.(!serverSynced ? '已保存在本机，云端尚未同步' : '已实时同步 ' + imported + ' 门' + (mode === 'CHINA' ? '中方' : '美方') + '课程至云端');
-            showSyncCompleteDialog(matched, mode);
-          }
-          window.postMessage({ type: 'GPAWAY_AUTO_SYNC_RES', reqId, ok: true, imported, serverSynced, revision, matchedCount: matched.length, skippedCount: skipped.length, account: activeLabel }, location.origin);
-        } catch (err) {
-          window.postMessage({ type: 'GPAWAY_AUTO_SYNC_RES', reqId, ok: false, error: String(err?.message || err) }, location.origin);
         }
+        const deferred = [];
+        const imported = window.__gpawaySyncKeanwise(matched, cohort, currentTerm, deferred);
+        const pending = skipped.concat(deferred);
+        if (pending.length) {
+          // 保留手动粘贴时的原生提示，插件则直接在选课窗口显示未导入数量。
+          try { window.__gpawayKeepUnmatched?.(pending, { notify: false }); } catch {}
+        }
+        const saved = imported && account.cloud ? await flushPluginImport() : null;
+        if (window.__gpawayActiveAccount !== account || account.keyId !== payload.targetAccount || shell.hidden) return fail('account_changed');
+        const serverSynced = saved?.synced === true;
+        reply({ ok: true, imported, serverSynced, revision: saved?.revision ?? null, matchedCount: matched.length,
+          skippedCount: pending.length, account: activeLabel, existingCourses: window.__gpawayGetExistingSummary?.() });
+        if (imported) {
+          window.__gpawayAnnounce?.(!serverSynced ? '已保存在本机，云端尚未同步' : '已实时同步 ' + imported + ' 门' + (mode === 'CHINA' ? '中方' : '美方') + '课程至云端');
+          showSyncCompleteDialog(matched.filter(item => !deferred.includes(item)), mode, serverSynced);
+        }
+      } catch (err) {
+        fail(err?.name === 'MajorChangedError' ? 'app_not_ready' : 'sync_failed');
+      } finally {
+        importInFlight = false;
       }
     });
 

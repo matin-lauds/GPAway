@@ -4,6 +4,12 @@
   let lang = /^zh/i.test(navigator.language) ? (/TW|HK|MO|Hant/i.test(navigator.language)?'zh-Hant':'zh') : 'en'
   const english = {
     '正在验证平台端登录状态…':'Checking your GPAway sign-in…','请先完成平台端登录':'Sign in to GPAway first.',
+    '登录账号已变更，请核对 GPAway 账号后重新打开插件。':'Account changed. Check your GPAway account and reopen the extension.',
+    '请刷新已打开的 GPAway 页面，再回到教务页面重新打开插件。':'Refresh open GPAway tabs, then reopen the extension on the course page.',
+    ' 的成绩格式不支持，可取消勾选后导入其他课程。':' has an unsupported grade. Deselect it to import the other courses.',
+    '导入结果尚未确认，请先在 GPAway 核对课程，再重新打开插件。':'Import pending. Check your courses in GPAway before reopening the extension.',
+    '未能确认导入结果，请核对 GPAway 课程并重新扫描。':'Import unconfirmed. Check your GPAway courses and scan again.',
+    '没有可导入的课程，请核对课程和学期。':'No courses imported. Check the courses and terms.',
     '正在识别新增与状态变更的课程…':'Checking for new or updated courses…',
     '确认导入':'Import selected','取消全选':'Deselect all','全选':'Select all','已登录':'Signed in',
     '中方课程':'Chinese-side courses','其他学期':'Other terms',
@@ -26,7 +32,7 @@
       .replace(/^已选 (\d+) \/ (\d+) 门$/,'$1 of $2 selected')
       .replace(/^已写入本机 (\d+) 门，云端待确认$/,'Saved $1 locally. Cloud sync pending.')
       .replace(/^导入完成 · 已实时同步 (\d+) 门课程至云端$/,'Synced $1 courses to the cloud.')
-      .replace(/^同步失败：.*/,'Sync failed. Refresh and try again.')
+      .replace(/^(\d+) 门未导入，请核对课程和学期$/,'$1 not imported. Check the courses and terms.')
       .replace('更新 · ','Update · ').replace('成绩 ','Grade ').replace('已注册未开课','Registered').replace('计划中','Planned').replace('在读','In progress')
       .replace('秋季','Fall').replace('冬季','Winter').replace('春季','Spring').replace('夏季','Summer').replace('学期','Semester')
   }
@@ -136,7 +142,8 @@
 
       const prevGrade = String(prev.grade || '').toUpperCase().trim();
       const prevStatus = Number(prev.status || 0);
-      const gradeChanged = Boolean(targetGrade && targetGrade !== prevGrade);
+      const sameScore = /^\d+(?:\.\d+)?$/.test(targetGrade) && prev.score != null && prev.score !== '' && Number(targetGrade) === Number(prev.score);
+      const gradeChanged = Boolean(targetGrade && targetGrade !== prevGrade && !sameScore);
       const statusChanged = targetStatus !== prevStatus && !(prevStatus === 2 && prevGrade && !targetGrade);
 
       if (gradeChanged || statusChanged) {
@@ -289,6 +296,8 @@
   // 更新选择界面。
   function updateSelectionUI() {
     const boxes = Array.from(checklistEl.querySelectorAll('input[type="checkbox"]'));
+    for (const box of boxes) box.disabled = importing;
+    selectAllBtn.disabled = importing;
     const checked = boxes.filter((b) => b.checked);
     selectedCountEl.textContent = tr(`已选 ${checked.length} / ${boxes.length} 门`);
     selectAllBtn.textContent = tr(checked.length === boxes.length ? '取消全选' : '全选');
@@ -302,7 +311,7 @@
   }
 
   // 渲染待同步清单。
-  function renderChecklist(data) {
+  function renderChecklist(data, selectAll = true) {
     extractedData = data;
     const rawCourses = Array.isArray(data?.courses) ? [...data.courses] : [];
     const calibrated = applyCalibration(rawCourses, calibratedTerm);
@@ -339,7 +348,7 @@
         row.className = 'course-check-row';
         const cb = document.createElement('input');
         cb.type = 'checkbox';
-        cb.checked = true;
+        cb.checked = selectAll;
         cb.dataset.idx = String(idx);
         cb.addEventListener('change', () => {
           showResult('');
@@ -430,27 +439,41 @@
         courses: selected
       });
 
-      if (!syncRes || !syncRes.ok) {
-        if (syncRes && syncRes.error === 'not_logged_in') {
-          showUnauth('请先完成平台端登录');
-          return;
+      if (!syncRes?.ok) {
+        const error = syncRes?.error;
+        if (error === 'not_logged_in') return showUnauth('请先完成平台端登录');
+        if (error === 'account_changed' || error === '登录账号已变更，请重新扫描') {
+          return showUnauth('登录账号已变更，请核对 GPAway 账号后重新打开插件。');
         }
-        throw new Error(syncRes?.error || '服务器同步失败');
+        if (error === 'cancelled' || error === 'app_not_ready') {
+          return showResult('请刷新已打开的 GPAway 页面，再回到教务页面重新打开插件。', true);
+        }
+        if (error === 'invalid_grade') {
+          return showResult(String(syncRes.code || '') + tr(' 的成绩格式不支持，可取消勾选后导入其他课程。'), true);
+        }
+        if (error === 'timeout' || error === 'sync_in_progress') {
+          return showUnauth('导入结果尚未确认，请先在 GPAway 核对课程，再重新打开插件。');
+        }
+        return showResult('未能确认导入结果，请核对 GPAway 课程并重新扫描。', true);
       }
 
-      if (syncRes.serverSynced === false) {
-        showResult(`已写入本机 ${syncRes.imported} 门，云端待确认`, true);
-        return;
+      // 新版主站直接返回写入后的摘要，旧页面仍可通过状态查询刷新。
+      const latest = syncRes.existingCourses || (await rpc('CHECK_AUTH')).existingCourses;
+      if (latest) {
+        existingSummary = latest;
+        renderChecklist(extractedData, false);
       }
-
-      const refreshedAuth = await rpc('CHECK_AUTH');
-      if (refreshedAuth && refreshedAuth.existingCourses) {
-        existingSummary = refreshedAuth.existingCourses;
+      const skipped = Number(syncRes.skippedCount) || 0;
+      const messages = [];
+      if (syncRes.imported > 0) {
+        messages.push(syncRes.serverSynced
+          ? tr('导入完成 · 已实时同步 ' + syncRes.imported + ' 门课程至云端')
+          : tr('已写入本机 ' + syncRes.imported + ' 门，云端待确认'));
       }
-      renderChecklist(extractedData);
-      showResult(`导入完成 · 已实时同步 ${syncRes.imported} 门课程至云端`);
-    } catch (err) {
-      showResult('同步失败：' + String(err?.message || '请重试'), true);
+      if (skipped) messages.push(tr(skipped + ' 门未导入，请核对课程和学期'));
+      showResult(messages.join(' · ') || tr('没有可导入的课程，请核对课程和学期。'), !syncRes.serverSynced || skipped > 0 || !syncRes.imported);
+    } catch {
+      showResult('未能确认导入结果，请核对 GPAway 课程并重新扫描。', true);
     } finally {
       importing = false;
       updateSelectionUI();
@@ -466,7 +489,9 @@
   });
 
   checklistEl.addEventListener('scroll', updateScrollFade, { passive: true });
-  btnConfirm.addEventListener('click', () => confirmImport());
+  btnConfirm.addEventListener('click', event => {
+    if (event.isTrusted && !viewMain.hidden && !btnConfirm.hidden && !btnConfirm.disabled) confirmImport();
+  });
 
   new ResizeObserver(notifyHeight).observe(shellEl);
 
