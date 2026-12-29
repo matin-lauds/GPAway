@@ -178,7 +178,7 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
 
   let settling=false
   try {
-    if(tier==='free' && ['high','max'].includes(effort))throw Object.assign(Error('此推理档位需要 Plus'),{status:403})
+    if(tier==='free' && effort!=='off')throw Object.assign(Error('当前免费计划仅支持快速模式，升级 Plus 可解锁全部思考档位。'),{status:403})
     if(sessionId){
       const own=await supabaseRest(auth.env,'/rest/v1/gpaway_ai_sessions?select=id&id=eq.'+sessionId+'&user_id=eq.'+encodeURIComponent(auth.user.id)+'&archived=eq.false&deleted_at=is.null&or=(expires_at.is.null,expires_at.gt.'+encodeURIComponent(new Date().toISOString())+')')
       if(!own.ok||!(await own.json()).length)throw Object.assign(Error('会话不存在或已过期'),{status:404})

@@ -62,7 +62,7 @@ function inferCapabilitiesFromModel(raw, provider) {
   if (Array.isArray(meta.reasoning_levels) && meta.reasoning_levels.length) {
     reasoningLevels = meta.reasoning_levels
   } else if (/\b(deepseek-r1|deepseek-reasoner|qwq|o1|o3|o4|thinking)\b/i.test(lower)) {
-    reasoningLevels = ['low', 'high']
+    reasoningLevels = ['low', 'high', 'max']
   } else if (/\b(deepseek-v4|deepseek-flash|deepseek-v3|qwen3|qwen4|glm-4\.5|glm-5|kimi-k2|kimi-k3|claude-sonnet|claude-opus|claude-fable|gemini-2|gemini-3|gpt-5)\b/i.test(lower)) {
     reasoningLevels = ['off', 'low', 'high', 'max']
   } else if (provider === 'deepseek') {

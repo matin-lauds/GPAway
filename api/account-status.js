@@ -155,9 +155,7 @@ async function routeAccount(request, response) {
       const tier = await require('./_lib/ai-sessions').getUserTier(auth.env, auth.user.id)
       const consent = await require('./_lib/ai-consent').getConsentStatus(auth.env, auth.user.id)
       return response.json({
-        models: reg.models.filter(m => m.capabilities?.type === 'chat' && m.effective_enabled).map(m=>tier!=='free'?m:{
-          ...m,capabilities:{...m.capabilities,reasoning_levels:(m.capabilities.reasoning_levels||['off']).filter(x=>['off','low'].includes(x))}
-        }),
+        models: reg.models.filter(m => m.capabilities?.type === 'chat' && m.effective_enabled),
         defaults: reg.defaults,
         discovery: {scnetSource:reg.discovery?.scnetSource,scnetCount:reg.discovery?.scnetCount},
         tier,
