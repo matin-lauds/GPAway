@@ -2,7 +2,8 @@
 const uuid=require('./uuid')
 const {rpc,read}=require('./mail-preferences')
 const {sendViaAliyunDirectMail,FROM_NO_REPLY,mailConfigured}=require('./email')
-const {normalize,render}=require('../../assets/admin-mail-template')
+const {normalize,render,languages}=require('../../assets/admin-mail-template')
+const {recipientLang}=require('./mail-locale')
 const idOK=id=>typeof id==='string' && uuid.test(id)
 const fail=(res,code,error)=>res.status(code).json({error})
 const exact=(body,keys)=>body && typeof body==='object' && !Array.isArray(body) &&
@@ -34,13 +35,15 @@ async function detail(env,job) {
 
 function content(input,draft=false) {
   const value=normalize(input,draft)
-  const sample=render(value,{preview:true})
-  if (Buffer.byteLength(sample.html)>75000 || Buffer.byteLength(sample.text)>75000)
-    throw Error('邮件内容过长，请减少段落或缩短正文。')
+  for (const lang of languages) {
+    const sample=render(value,{preview:true,lang})
+    if (Buffer.byteLength(sample.html)>75000 || Buffer.byteLength(sample.text)>75000)
+      throw Error('邮件语言版本内容过长，请减少段落或缩短正文。')
+  }
   return value
 }
-async function sendOne(m,to,grant,test=false) {
-  const message=render(m,{grant,test})
+async function sendOne(m,to,grant,test=false,lang='zh') {
+  const message=render(m,{grant,test,lang})
   return sendViaAliyunDirectMail({campaign:true,from:FROM_NO_REPLY,to,subject:message.subject,html:message.html,
     text:message.text,unsubscribeGrant:!test && m.kind==='updates' ? grant : undefined})
 }
@@ -55,7 +58,8 @@ async function drain(env,admin,id,m) {
     if (!idOK(claim.user) || !idOK(claim.attempt) || !claim.to) throw Error('Invalid mail claim')
     let result
     try {
-      const accepted=await sendOne(m,claim.to,claim.grant)
+      const lang=m.translations ? await recipientLang(env,claim.to,claim.user) : 'zh'
+      const accepted=await sendOne(m,claim.to,claim.grant,false,lang)
       result={state:'accepted',provider_id:accepted.id}
       errors=0
     } catch (error) {
@@ -116,7 +120,10 @@ async function handle(req,res,env,session,action) {
     }
     const job=await getJob(env,admin,id)
     if (!job || job.revision!==revision) return fail(res,409,changed)
-    if (action!=='campaign-start' && !exact(body,['id','revision'])) return fail(res,400,'参数无效。')
+    const testLang=action==='campaign-test' && Object.hasOwn(body,'lang') ? body.lang : 'zh'
+    if (action==='campaign-test' && !languages.includes(testLang)) return fail(res,400,'邮件语言无效。')
+    if (action!=='campaign-start' && !(action==='campaign-test' && exact(body,['id','revision','lang'])) &&
+        !exact(body,['id','revision'])) return fail(res,400,'参数无效。')
     const filter=root(admin,id)+'&revision=eq.'+revision
     if (action==='campaign-delete') {
       if (job.started_at) return fail(res,409,'已经发送的邮件不能删除。')
@@ -140,7 +147,7 @@ async function handle(req,res,env,session,action) {
       const reserved=await mutate(env,filter+'&started_at=is.null&or=(test_at.is.null,test_at.lt.'+cutoff+')',{test_at:new Date().toISOString()})
       if (!reserved.length) return fail(res,429,'同一封邮件请间隔一分钟再测试。')
       try {
-        await sendOne(mail,approver(),null,true)
+        await sendOne(mail,approver(),null,true,testLang)
         return res.json({ok:true})
       } catch { return fail(res,502,'测试邮件未确认受理，请先检查管理员邮箱。') }
     }

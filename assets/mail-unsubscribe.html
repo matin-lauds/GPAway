@@ -8,25 +8,26 @@
   <title>邮件订阅 · GPAway</title>
   <style>
     html { background: #fcf9f2; color: #30261c; }
-    body { max-width: 31rem; padding: 12vh 24px 32px; margin: auto; font: 16px/1.8 Georgia,"Songti SC",SimSun,serif; }
-    header { font-size: 32px; letter-spacing: -1px; margin-bottom: 2.5rem; }
-    h1 { font-size: 24px; line-height: 1.45; margin: 0; }
+    body { max-width: 31rem; padding: 12vh 24px 32px; margin: auto; font: 16px/1.8 "Times New Roman","Songti SC",SimSun,STSong,"Noto Serif SC","Noto Serif CJK SC",serif; }
+    header { margin-bottom: 2.5rem; }
+    header img { display: block; width: 151px; max-width: 100%; height: auto; }
+    h1 { font: inherit; font-size: 24px; line-height: 1.45; margin: 0; }
     p { color: #55493f; }
-    button { background: #792d27; color: #fff; border: none; border-radius: 6px; padding: 11px 22px; cursor: pointer; font: 600 15px/1.5 sans-serif; }
+    button { background: #792d27; color: #fff; border: none; border-radius: 6px; padding: 11px 22px; cursor: pointer; font: inherit; font-size: 15px; line-height: 1.5; }
     button:disabled { opacity: .6; cursor: progress; }
-    footer { border-top: 1px solid #ded7ca; margin-top: 38px; padding-top: 18px; font: 14px/1.7 sans-serif; }
+    footer { border-top: 1px solid #ded7ca; margin-top: 38px; padding-top: 18px; font: inherit; font-size: 14px; line-height: 1.7; }
     a { color: #782c26; text-underline-offset: 3px; }
   </style>
   <script src="/assets/mail-unsubscribe.js" defer></script>
 </head>
 <body>
-  <header>GPAway</header>
+  <header><img src="/assets/gpaway-logo.svg" width="151" height="38" alt="GPAway"></header>
   <main>
     <h1>退订产品动态与活动通知</h1>
     <p id="status" role="status">退订后，你将不再收到新功能介绍、活动邀请及会员优惠信息。必要的服务公告与账号安全通知仍会正常发送。</p>
     <button type="button" disabled>确认退订</button>
     <noscript>请启用 JavaScript 或前往隐私门户管理订阅。</noscript>
   </main>
-  <footer><a href="https://privacy.gpaway.cn/portal/email">在隐私门户管理邮件订阅</a></footer>
+  <footer><a id="manage" href="https://privacy.gpaway.cn/portal/email">在隐私门户管理邮件订阅</a></footer>
 </body>
 </html>
