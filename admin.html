@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="dark">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-gy85q574JN136iLgu9QImvNxq4NvS44qKq4krHXCwvc='; script-src-attr 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='"><script defer src="/assets/action-feedback.js?v=928d04a6aa08"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-kxmMTzqFcXCoS/ATmTCmzi30Dmp8hGBNFaYmZlAao1A='; script-src-attr 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='"><script defer src="/assets/action-feedback.js?v=928d04a6aa08"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <script src="/assets/desktop-scale.js?v=acd5bdecb985"></script>
@@ -32,6 +32,10 @@
       --ad-amber: #F59E0B;
       --ad-red: #E5484D;
       --ad-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --ad-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --ad-font-serif: "GPAway Tinos", "Noto Serif SC", Georgia, serif;
+      --ad-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --ad-ctrl-h: 36px;
     }
 
     html, body {
@@ -366,7 +370,9 @@
       color: var(--ad-ink);
       display: grid;
       grid-template-columns: 236px minmax(0, 1fr);
-      line-height: 1.6;
+      line-height: 1.55;
+      font-family: var(--ad-font-sans);
+      -webkit-font-smoothing: antialiased;
     }
     #admin-dashboard-section .ad-main > .ad-toolbar[hidden], #admin-dashboard-section[hidden] { display: none !important; }
     #admin-dashboard-section button,
@@ -386,12 +392,23 @@
     #admin-dashboard-section .ad-brand { display: flex; align-items: center; padding: 4px 10px; text-decoration: none; }
     #admin-dashboard-section .ad-brand img { height: 22px; width: auto; display: block; filter: brightness(0) invert(1); opacity: 0.94; }
 
-    #admin-dashboard-section .ad-nav-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+    #admin-dashboard-section .ad-nav-group { display: flex; flex-direction: column; gap: 3px; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+    #admin-dashboard-section .ad-nav-section-label {
+      padding: 10px 10px 4px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--ad-ink-3);
+      user-select: none;
+      flex-shrink: 0;
+    }
+    #admin-dashboard-section .ad-nav-section-label:first-child { padding-top: 0; }
     #admin-dashboard-section .ad-nav-btn {
-      appearance: none; width: 100%; height: 36px; padding: 0 10px;
+      appearance: none; width: 100%; height: 35px; padding: 0 10px;
       border: 1px solid transparent !important; border-radius: 8px !important;
       background: transparent !important; color: var(--ad-ink-2) !important;
-      font-size: 14px; font-weight: 400; display: flex; align-items: center; gap: 10px;
+      font-family: var(--ad-font-sans);
+      font-size: 13.5px; font-weight: 500; display: flex; align-items: center; gap: 10px;
       cursor: pointer; text-align: left;
       transition: background-color 140ms var(--ad-ease), color 140ms var(--ad-ease), border-color 140ms var(--ad-ease);
     }
@@ -418,12 +435,16 @@
 
     /* 主工作区 */
     #admin-dashboard-section .ad-main {
-      min-width: 0; width: 100%; max-width: 1240px; margin: 0 auto;
-      padding: 32px 40px 72px; box-sizing: border-box;
+      min-width: 0; width: 100%; max-width: 1200px; margin: 0 auto;
+      padding: 28px 36px 72px; box-sizing: border-box;
     }
-    #admin-dashboard-section .ad-page-head { margin-bottom: 20px; }
+    #admin-dashboard-section .ad-page-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 14px 16px; flex-wrap: wrap; min-height: 36px; margin-bottom: 20px;
+    }
     #admin-dashboard-section .ad-page-head h1 {
-      margin: 0; font-size: 24px; line-height: 1.25; font-weight: 700; color: var(--ad-ink);
+      margin: 0; font-size: 22px; line-height: 1.3; font-weight: 700;
+      letter-spacing: -0.015em; color: var(--ad-ink); font-family: var(--ad-font-sans);
     }
 
     /* 卡片 */
@@ -597,9 +618,9 @@
     #admin-dashboard-section .ad-detail-head-left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
     #admin-dashboard-section .ad-detail-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     #admin-dashboard-section .ad-detail-title {
-      margin: 0; font-size: 24px; font-weight: 700; color: var(--ad-ink); line-height: 1.25; word-break: break-all;
+      margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.015em; color: var(--ad-ink); line-height: 1.3; word-break: break-all;
     }
-    #admin-dashboard-section .ad-section-title { margin: 26px 0 12px; font-size: 15px; font-weight: 700; color: var(--ad-ink); }
+    #admin-dashboard-section .ad-section-title { margin: 24px 0 12px; font-size: 14.5px; font-weight: 600; color: var(--ad-ink); letter-spacing: -0.005em; }
 
     #admin-dashboard-section .ad-stat-grid {
       display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px;
@@ -673,28 +694,37 @@
     #admin-dashboard-section .ad-template-body-input:focus { outline: none !important; border-color: rgba(255, 255, 255, 0.30) !important; background: var(--ad-raised) !important; }
     #admin-dashboard-section .ad-template-fixed { font-size: 13px; color: var(--ad-ink-3); line-height: 1.7; }
 
-    #admin-dashboard-section .ad-empty { padding: 32px 24px; color: var(--ad-ink-3); font-size: 14px; }
+    #admin-dashboard-section .ad-empty {
+      margin: 0; padding: 36px 24px; color: var(--ad-ink-3); font-size: 13.5px; text-align: center;
+    }
 
-    /* 深色网站自有确认弹窗 */
+    /* 深色网站自有确认弹窗（全站统一规范） */
     dialog.ad-modal {
-      width: min(400px, calc(100vw - 32px)); padding: 0 !important;
+      width: min(420px, calc(100vw - 32px)); padding: 0 !important;
       border: 1px solid rgba(255, 255, 255, 0.12) !important; border-radius: 14px !important;
       background: #19191B !important; color: #EDEDED !important;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55) !important; overflow: hidden;
+      font-family: var(--ad-font-sans);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58) !important; overflow: hidden;
     }
-    dialog.ad-modal::backdrop { background: rgba(0, 0, 0, 0.64); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
-    dialog.ad-modal button { box-shadow: none !important; }
-    .ad-modal-head { padding: 20px 24px 0; }
-    .ad-modal-head h2 { margin: 0; font-size: 17px; font-weight: 700; color: #EDEDED; line-height: 1.35; }
-    .ad-modal-body { padding: 10px 24px 20px; font-size: 14px; line-height: 1.7; color: #A1A1A6; word-break: break-word; }
+    dialog.ad-modal::backdrop { background: rgba(0, 0, 0, 0.72); }
+    dialog.ad-modal button { box-shadow: none !important; font-family: var(--ad-font-sans); }
+    .ad-modal-head {
+      padding: 18px 24px 14px;
+      border-bottom: 1px solid var(--ad-border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .ad-modal-head h2 { margin: 0; font-size: 16.5px; font-weight: 700; color: #EDEDED; line-height: 1.35; }
+    .ad-modal-body { padding: 18px 24px 20px; font-size: 13.5px; line-height: 1.65; color: #A1A1A6; word-break: break-word; }
     .ad-modal-foot {
-      padding: 14px 24px; background: #141415; border-top: 1px solid rgba(255, 255, 255, 0.08);
-      display: flex; justify-content: flex-end; gap: 8px;
+      padding: 14px 24px; background: var(--ad-deep); border-top: 1px solid var(--ad-border);
+      display: flex; justify-content: flex-end; align-items: center; gap: 10px;
     }
     .ad-modal-btn {
-      appearance: none; height: 34px; padding: 0 14px; border-radius: 8px;
+      appearance: none; height: 36px; min-width: 80px; padding: 0 16px; box-sizing: border-box;
+      display: inline-flex; align-items: center; justify-content: center; border-radius: 8px;
       border: 1px solid rgba(255, 255, 255, 0.14); background: #232325; color: #EDEDED;
-      font-size: 13.5px; font-weight: 600; cursor: pointer;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
     }
     .ad-modal-btn:hover { background: #2D2D32; }
     .ad-modal-btn-primary { background: #EDEDED; border-color: #EDEDED; color: #141415; }
@@ -732,6 +762,7 @@
         mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
       }
       #admin-dashboard-section .ad-nav-group::-webkit-scrollbar { display: none; }
+      #admin-dashboard-section .ad-nav-section-label { display: none; }
       #admin-dashboard-section .ad-nav-btn { width: auto; flex: none; padding: 0 12px; }
       #admin-dashboard-section .ad-main { padding: 20px 16px 56px; }
       #admin-dashboard-section .ad-home-grid { grid-template-columns: 1fr; gap: 12px; }
@@ -741,20 +772,20 @@
       #admin-dashboard-section .ad-record { padding: 14px 16px !important; }
     }
   </style>
-  <link rel="stylesheet" href="/assets/admin-campaigns.css">
+  <link rel="stylesheet" href="/assets/admin-campaigns.css?v=f7b2e86e4a1e">
   <script defer src="/assets/mail-layout.js"></script>
   <script defer src="/assets/admin-mail-template.js"></script>
   <script defer src="/assets/admin-campaigns.js"></script>
-  <link rel="stylesheet" href="/assets/admin-courses.css">
+  <link rel="stylesheet" href="/assets/admin-courses.css?v=92217dda965f">
   <script defer src="/assets/admin-courses.js"></script>
-  <link rel="stylesheet" href="/assets/admin-legal.css?v=86a96493b6f1">
+  <link rel="stylesheet" href="/assets/admin-legal.css?v=d3d39fa30536">
   <script defer src="/assets/admin-legal.js?v=338ad364791c"></script>
   <script defer src="/assets/admin-authenticators.js?v=59c33e568c80"></script>
   <script defer src="/assets/admin-dashboard.js?v=4281a39af056"></script>
-  <script defer src="/assets/admin-passkeys.js?v=81c080538571"></script>
-  <script defer src="/assets/admin-ai-models.js?v=cab8961e8957"></script>
+  <script defer src="/assets/admin-passkeys.js?v=83a0ea0a5ab4"></script>
+  <script defer src="/assets/admin-ai-models.js?v=d631a6b24276"></script>
   <script defer src="/assets/admin-ai.js?v=9421dbaecc58"></script>
-  <script defer src="/assets/admin-ai-db.js?v=80cc12c200ca"></script>
+  <script defer src="/assets/admin-ai-db.js?v=4e9123f3f8be"></script>
   <script defer src="/assets/admin-members.js?v=5aa6cec8fc1c"></script>
   <script defer src="/assets/admin-security.js?v=85a1e91e4ee6"></script>
   <style id="gp-admin-security-style">
@@ -871,6 +902,49 @@
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
     }
+    dialog.ad-modal select,
+    #admin-dashboard-section select {
+      appearance: none !important;
+      -webkit-appearance: none !important;
+      color-scheme: dark;
+      padding-right: 34px !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%23A1A1A6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+      background-repeat: no-repeat !important;
+      background-position: right 11px center !important;
+      background-size: 14px 14px !important;
+      cursor: pointer;
+    }
+    dialog.ad-modal select::picker(select),
+    #admin-dashboard-section select::picker(select) {
+      appearance: auto !important;
+    }
+    dialog.ad-modal select::picker-icon,
+    #admin-dashboard-section select::picker-icon {
+      display: none !important;
+      content: none !important;
+    }
+    dialog.ad-modal select:hover:not(:disabled),
+    #admin-dashboard-section select:hover:not(:disabled) {
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    #kb-preview details > summary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      list-style: none;
+    }
+    #kb-preview details > summary::-webkit-details-marker { display: none; }
+    #kb-preview details > summary::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      flex: none;
+      border: solid var(--ad-ink-2);
+      border-width: 0 1.5px 1.5px 0;
+      transform: rotate(-45deg);
+      transition: transform 150ms ease;
+    }
+    #kb-preview details[open] > summary::before { transform: rotate(45deg); }
     dialog.ad-modal::before,
     dialog.ad-modal::after {
       display: none !important;
@@ -1048,13 +1122,29 @@
     }
     #admin-dashboard-section .ad-page-head {
       display: flex; align-items: center; justify-content: space-between;
-      gap: 16px; min-height: 36px; margin-bottom: 18px;
+      gap: 14px 16px; flex-wrap: wrap; min-height: 36px; margin-bottom: 20px;
     }
     #admin-dashboard-section .ad-page-head-left {
-      display: flex; align-items: baseline; gap: 12px; min-width: 0; flex-wrap: wrap;
+      display: flex; align-items: baseline; gap: 10px; min-width: 0; flex-wrap: wrap;
     }
     #admin-dashboard-section .ad-page-head .ad-btn-sm {
       height: 34px; padding: 0 14px; font-size: 13px; flex-shrink: 0;
+    }
+    #admin-dashboard-section .ad-section-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; margin: 0 0 12px;
+    }
+    #admin-dashboard-section .ad-section-bar-left {
+      display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+    }
+    #admin-dashboard-section .ad-section-bar h2 {
+      margin: 0; font-size: 14.5px; font-weight: 600; color: var(--ad-ink);
+    }
+    #admin-dashboard-section .ad-section-meta {
+      font-size: 12.5px; color: var(--ad-ink-3); font-variant-numeric: tabular-nums;
+    }
+    #admin-dashboard-section #admin-own-passkeys-section {
+      margin-bottom: 24px;
     }
     #admin-dashboard-section .ad-toolbar {
       display: flex; align-items: center; justify-content: space-between;
@@ -1286,7 +1376,7 @@
     }
     #admin-dashboard-section #panel-ai .ad-table th,
     #admin-dashboard-section #panel-ai .ad-table td {
-      padding: 12px 16px; font-variant-numeric: tabular-nums;
+      padding: 13px 20px; font-variant-numeric: tabular-nums;
     }
     #admin-dashboard-section #panel-ai .ad-table th:first-child,
     #admin-dashboard-section #panel-ai .ad-table td:first-child,
@@ -1429,15 +1519,15 @@
     #panel-authenticators dialog .ai-field-label {
       font-size: 13px; color: #EAEAEB; font-weight: 500;
     }
-    #ai-token-limits {background:#1a1a1c;border:1px solid #ffffff14;border-radius:12px;padding:16px;margin-bottom:18px;container-type:inline-size}
+    #ai-token-limits {background:var(--ad-card);border:1px solid var(--ad-border);border-radius:12px;padding:20px 24px;margin-bottom:16px;container-type:inline-size}
     #ai-token-limits .limits-head,#ai-token-limits strong {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-    #ai-token-limits strong {font-size:15px;margin-right:auto}
-    #ai-token-limits output {font-size:12px;color:#aaa}
-    #ai-token-limits .limits-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:14px}
+    #ai-token-limits strong {font-size:14.5px;font-weight:600;margin-right:auto}
+    #ai-token-limits output {font-size:12.5px;color:var(--ad-ink-3);font-variant-numeric:tabular-nums}
+    #ai-token-limits .limits-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:14px}
     #ai-token-limits fieldset {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;margin:0;padding:0;border:0}
-    #ai-token-limits legend {padding:0;margin-bottom:6px;font-size:14px;font-weight:600}
-    #ai-token-limits label {display:grid;gap:6px;color:#a1a1a6;font-size:12px;min-width:0}
-    #ai-token-limits input.ai-input {min-width:0;height:34px;font:14px system-ui;padding-inline:9px}
+    #ai-token-limits legend {padding:0;margin-bottom:8px;font-size:13.5px;font-weight:600;color:var(--ad-ink)}
+    #ai-token-limits label {display:grid;gap:6px;color:var(--ad-ink-2);font-size:12px;min-width:0}
+    #ai-token-limits input.ai-input {min-width:0;height:36px;font:13.5px var(--ad-font-sans);padding-inline:10px;font-variant-numeric:tabular-nums}
     #ai-token-limits input:focus {outline:1px solid #85858b}
     @container (max-width:680px){
       #ai-token-limits .limits-grid {grid-template-columns:1fr;gap:12px}
@@ -1748,8 +1838,107 @@
       font-size: 12px;
     }
     #admin-dashboard-section #passkey-pager {
-      justify-content: flex-start; gap: 8px; margin-top: 12px;
+      justify-content: flex-end; gap: 8px; margin-top: 16px;
     }
+    /* 新增管理员通行密钥三步弹窗 */
+    #admin-passkey-add-dialog {
+      width: min(468px, calc(100vw - 32px));
+    }
+    #admin-passkey-add-dialog .ad-modal-body {
+      display: grid;
+      gap: 16px;
+      color: var(--ad-ink);
+    }
+    .ad-stepper {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+    .ad-step-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--ad-border);
+      background: var(--ad-bg);
+      color: var(--ad-ink-3);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.3;
+    }
+    .ad-step-num {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      flex: none;
+      display: inline-grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ad-ink-2);
+    }
+    .ad-step-item.is-active {
+      border-color: rgba(255, 255, 255, 0.24);
+      background: var(--ad-raised);
+      color: var(--ad-ink);
+      font-weight: 600;
+    }
+    .ad-step-item.is-active .ad-step-num {
+      background: #EDEDED;
+      color: #141415;
+    }
+    .ad-step-item.is-done {
+      border-color: rgba(76, 195, 138, 0.28);
+      background: rgba(76, 195, 138, 0.08);
+      color: #6EE7B7;
+    }
+    .ad-step-item.is-done .ad-step-num {
+      background: #4CC38A;
+      color: #0F0F10;
+    }
+    .ad-pk-step-panel {
+      display: grid;
+      gap: 14px;
+    }
+    .ad-pk-step-panel[hidden] { display: none !important; }
+    .ad-pk-step-desc {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: var(--ad-ink-2);
+    }
+    #pk-add-totp-code {
+      width: 100%;
+      height: 46px;
+      box-sizing: border-box;
+      border-radius: 8px;
+      border: 1px solid var(--ad-border-strong) !important;
+      background: var(--ad-bg) !important;
+      color: var(--ad-ink) !important;
+      text-align: center;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.34em;
+      padding-left: calc(12px + 0.34em);
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+    #pk-add-error {
+      font-size: 13px;
+      color: #FCA5A5;
+      background: rgba(229, 72, 77, 0.12);
+      border: 1px solid rgba(229, 72, 77, 0.28);
+      border-radius: 8px;
+      padding: 8px 12px;
+      line-height: 1.45;
+    }
+    #pk-add-error:empty { display: none; }
     .pk-item-card {
       background: #141415; border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 10px; padding: 14px 16px; display: grid; gap: 12px;
@@ -1901,11 +2090,11 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
 </style>
 <style id="gp-admin-ai-upgrade-style">
     #admin-dashboard-section .aim-box {
-      background: #1a1a1c;
-      border: 1px solid #ffffff14;
+      background: var(--ad-card);
+      border: 1px solid var(--ad-border);
       border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 14px;
+      padding: 20px 24px;
+      margin-bottom: 16px;
       container-type: inline-size;
     }
     #admin-dashboard-section .aim-head {
@@ -1918,13 +2107,14 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      font-size: 15px;
+      font-size: 14.5px;
+      font-weight: 600;
       color: var(--ad-ink);
       margin-right: auto;
     }
     #admin-dashboard-section .aim-head output {
-      font-size: 12px;
-      color: #a1a1a6;
+      font-size: 12.5px;
+      color: var(--ad-ink-3);
       font-variant-numeric: tabular-nums;
     }
     #admin-dashboard-section .aim-head output:empty { display: none; }
@@ -1940,35 +2130,34 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
     #admin-dashboard-section .aim-field {
       display: grid;
       gap: 6px;
-      color: #a1a1a6;
+      color: var(--ad-ink-2);
       font-size: 12px;
       min-width: 0;
     }
     #admin-dashboard-section .aim-select,
     #admin-dashboard-section .ad-select {
       color-scheme: dark;
-      height: 34px;
+      height: 36px;
       min-width: 0;
-      padding: 0 10px;
+      padding: 0 34px 0 12px;
       line-height: normal;
       border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: #141415;
-      color: #EDEDED;
+      border: 1px solid var(--ad-border-strong);
+      background-color: var(--ad-bg);
+      color: var(--ad-ink);
       font-size: 13px;
       outline: none;
       box-sizing: border-box;
+      font-family: var(--ad-font-sans);
     }
     #admin-dashboard-section .ad-select {
-      height: 36px;
-      background: var(--ad-card);
-      border-color: var(--ad-border-strong);
+      background-color: var(--ad-card);
     }
     #admin-dashboard-section .aim-select:focus,
     #admin-dashboard-section .ad-select:focus {
-      border-color: rgba(255, 255, 255, 0.32);
+      border-color: rgba(255, 255, 255, 0.34);
     }
-    #admin-dashboard-section .aim-table-card { margin-bottom: 18px; }
+    #admin-dashboard-section .aim-table-card { margin-bottom: 16px; }
     #admin-dashboard-section .aim-cap-cell { font-size: 12.5px; color: var(--ad-ink-2); }
     #admin-dashboard-section .aim-date-cell { font-size: 12.5px; color: var(--ad-ink-2); white-space: nowrap; }
     #admin-dashboard-section .aim-act-cell { white-space: nowrap; }
@@ -1990,10 +2179,10 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       margin-bottom: 20px;
     }
     #admin-dashboard-section .ad-head-sub {
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 400;
       color: var(--ad-ink-3);
-      margin-left: 10px;
+      font-variant-numeric: tabular-nums;
     }
     #admin-dashboard-section .ad-head-actions {
       display: inline-flex;
@@ -2245,6 +2434,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       </div>
 
       <nav class="ad-nav-group" aria-label="管理员导航">
+        <div class="ad-nav-section-label">运营与工单</div>
         <button type="button" class="ad-nav-btn" data-dash-tab="overview" aria-current="page">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
           <span>首页</span>
@@ -2266,6 +2456,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           <span>邮件群发</span>
         </button>
         <div class="ad-nav-divider" role="separator"></div>
+        <div class="ad-nav-section-label">用户与内容</div>
         <button type="button" class="ad-nav-btn" data-dash-tab="users">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           <span>账号管理</span>
@@ -2291,6 +2482,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           <span>Matins 数据库管理</span>
         </button>
         <div class="ad-nav-divider" role="separator"></div>
+        <div class="ad-nav-section-label">系统与安全</div>
         <button type="button" class="ad-nav-btn" data-dash-tab="legal">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
           <span>协议设置</span>
@@ -2351,8 +2543,24 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       <section id="panel-passkeys" data-dash-panel="passkeys" hidden>
         <header class="ad-page-head">
           <h1>通行密钥</h1>
-          <button type="button" class="ad-btn ad-btn-sm" id="passkey-reload">刷新</button>
+          <div class="ad-head-actions">
+            <button type="button" class="ad-btn ad-btn-sm ad-btn-primary" id="btn-admin-add-passkey">添加管理员通行密钥</button>
+            <button type="button" class="ad-btn ad-btn-sm" id="passkey-reload">刷新</button>
+          </div>
         </header>
+        <div id="admin-own-passkeys-section">
+          <div class="ad-section-bar">
+            <div class="ad-section-bar-left">
+              <h2>管理员通行密钥</h2>
+              <span id="admin-own-passkeys-count" class="ad-section-meta"></span>
+            </div>
+            <span class="ad-section-meta">添加新密钥前需依次验证已有通行密钥与动态验证器</span>
+          </div>
+          <div id="admin-own-passkeys-list" class="ad-card"></div>
+        </div>
+        <div class="ad-section-bar">
+          <h2>用户通行密钥</h2>
+        </div>
         <p id="passkey-status" class="ai-status-line" role="status"></p>
         <div id="passkey-list" class="ad-card"></div>
         <div id="passkey-pager" class="ad-toolbar" hidden>
@@ -2942,6 +3150,39 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         <button type="submit" id="member-modal-save" class="ad-modal-btn ad-modal-btn-primary">保存套餐</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- 新增管理员通行密钥三步双重验证弹窗 -->
+  <dialog id="admin-passkey-add-dialog" class="ad-modal" aria-labelledby="admin-pk-add-title">
+    <div class="ad-modal-head">
+      <div class="ad-modal-head-col">
+        <h2 id="admin-pk-add-title">添加管理员通行密钥</h2>
+      </div>
+    </div>
+    <div class="ad-modal-body">
+      <ol class="ad-stepper" aria-label="绑定步骤">
+        <li class="ad-step-item is-active" data-pk-add-step="passkey"><span class="ad-step-num">1</span><span>已有密钥</span></li>
+        <li class="ad-step-item" data-pk-add-step="totp"><span class="ad-step-num">2</span><span>动态验证</span></li>
+        <li class="ad-step-item" data-pk-add-step="register"><span class="ad-step-num">3</span><span>添加新密钥</span></li>
+      </ol>
+      <div class="ad-pk-step-panel" data-pk-add-panel="passkey">
+        <p class="ad-pk-step-desc">为保障后台安全，添加新的管理员通行密钥前，请先使用当前已验证的通行密钥确认身份。</p>
+        <button type="button" id="btn-pk-add-verify-existing" class="ad-btn ad-btn-primary">验证已有通行密钥</button>
+      </div>
+      <form id="pk-add-totp-form" class="ad-pk-step-panel" data-pk-add-panel="totp" hidden novalidate autocomplete="off">
+        <p class="ad-pk-step-desc">已有通行密钥验证已通过，请输入管理员动态验证器中的 6 位验证码。</p>
+        <input id="pk-add-totp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 位数字" aria-label="6 位动态验证码" required>
+        <button type="submit" id="btn-pk-add-verify-totp" class="ad-btn ad-btn-primary">验证动态口令</button>
+      </form>
+      <div class="ad-pk-step-panel" data-pk-add-panel="register" hidden>
+        <p class="ad-pk-step-desc">双重验证已通过。点击下方按钮并在新设备或安全密钥上完成通行密钥创建，原有通行密钥将继续保留。</p>
+        <button type="button" id="btn-pk-add-create-new" class="ad-btn ad-btn-primary">创建并绑定新通行密钥</button>
+      </div>
+      <div id="pk-add-error" role="alert"></div>
+    </div>
+    <div class="ad-modal-foot">
+      <button type="button" id="btn-pk-add-cancel" class="ad-modal-btn">取消</button>
+    </div>
   </dialog>
 
   <!-- 网站自有深色确认弹窗 -->
