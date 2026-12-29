@@ -29,11 +29,14 @@ for(const [name,handler,request] of [
       if(path===identity)return mode==='revoked'?new Response(null,{status:401}):Response.json({id:owner,email:'qa@example.invalid'})
       if(path===gate)return mode==='offline'?new Response(null,{status:503}):Response.json(mode!=='pending')
       if(path===suspension)return Response.json([{id:'fixture'}])
+      if(path==='/rest/v1/gpaway_user_totp' && handler===exportData && mode==='suspended')
+        return Response.json([{enabled:true}]) // no fresh portal proof for this synthetic token
       throw Error('Unexpected business request')
     })
     for(const [scenario,status,expected] of [
       ['revoked',401,[identity]],['pending',403,[identity,gate]],
-      ['offline',503,[identity,gate]],['suspended',403,[identity,gate,suspension]]
+      ['offline',503,[identity,gate]],['suspended',403,[identity,gate,suspension,
+        ...(handler===exportData?['/rest/v1/gpaway_user_totp']:[])]]
     ]){
       mode=scenario
       paths.length=0
@@ -48,7 +51,17 @@ for(const [name,handler,request] of [
       await handler({...request,headers},res)
       assert.deepEqual(paths,expected,mode)
       assert.equal(res.code,status,mode)
-      assert.deepEqual(Object.keys(res.body),['error'],mode)
+      if(handler===exportData && mode==='suspended') {
+        assert.equal(res.body.code,'totp_required')
+        assert.deepEqual(Object.keys(res.body).sort(),['code','error'])
+        // The same suspended identity cannot use the privacy exception on the main origin.
+        const denied={setHeader(){},status(code){this.code=code;return this},json(body){this.body=body}}
+        paths.length=0
+        await handler({...request,headers:{...headers,host:'gpaway.cn',origin:'https://gpaway.cn'}},denied)
+        assert.equal(denied.code,403)
+        assert.deepEqual(paths,[identity,gate,suspension])
+        assert.deepEqual(Object.keys(denied.body),['error'])
+      } else assert.deepEqual(Object.keys(res.body),['error'],mode)
     }
   })
 }

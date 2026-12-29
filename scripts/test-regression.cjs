@@ -433,8 +433,11 @@ test('Local serif assets, scoped legal styling and release consent fingerprint',
 
 test('Suspended portal can establish a ticket but business actions remain gated, old plugin prompts update',()=>{
  const handler=source('api/account-status.js')
- assert.ok(handler.includes("allowSuspended:ticket === 'issue' || (request.method==='GET' && request.query?.view==='suspension')"))
- assert.ok(handler.includes('!authResult.suspended && authResult.verified === true'))
+ assert.ok(handler.includes("allowSuspended:ticket==='issue' || legacySuspension || portalStatus"))
+ assert.ok(handler.includes("authResult.verified === true && ['gpaway.cn','privacy.gpaway.cn'].includes(request.headers.host)"))
+ assert.ok(handler.includes("ticket === 'privacy-handoff'"))
+ assert.ok(source('api/_lib/supabase.js').includes('if (suspended && !allowSuspended)'))
+ assert.ok(source('api/_lib/browser-session.js').includes('allowSuspended:cookiesOnly'))
  assert.ok(!handler.includes("challenge:ticket === 'issue'"))
  assert.ok(source('assets/plugin-ui/popup.js').includes('请重新下载'))
  assert.ok(source('vercel.json').includes('package'))
