@@ -691,3 +691,27 @@ test('Memory feature, pin/archive menu icons, unified 快捷指令 wording, and 
   assert.ok(guideJs.includes("add(wrap,'ul','','ge-grid')"))
   assert.equal(guideCss.includes('minmax(min(100%,235px)'), false)
 })
+
+test('Matins preserves 4 thinking levels, locks Free tier to Fast mode with explanation, and keeps model popover anchored with transition', () => {
+  const fs = require('node:fs')
+  const { inferCapabilitiesFromModel } = require('../api/_lib/ai-models')
+  const acctSrc = fs.readFileSync('api/account-status.js', 'utf8')
+  const orchSrc = fs.readFileSync('api/_lib/ai-orchestrator.js', 'utf8')
+  const wsJs = fs.readFileSync('assets/ai-workspace.js', 'utf8')
+  const wsCss = fs.readFileSync('assets/ai-workspace.css', 'utf8')
+
+  // Models always keep full 4 reasoning_levels (never silently stripped to 2); Free is explicitly locked to Fast mode ('off') with clear UI note
+  assert.equal(acctSrc.includes("filter(x=>['off','low'].includes(x))"), false, 'account-status must not strip reasoning_levels down to 2 levels')
+  assert.ok(orchSrc.includes("tier==='free' && effort!=='off'"), 'orchestrator must lock free tier to Fast mode (off)')
+  assert.ok(wsJs.includes('effortFreeLocked') && wsJs.includes('gp-ai-effort-lock-note'), 'UI must explain why Free tier is locked to Fast mode')
+  assert.deepEqual(inferCapabilitiesFromModel({ id: 'DeepSeek-V4.1-Flash-1017' }, 'scnet').reasoning_levels, ['off', 'low', 'high', 'max'])
+  assert.ok(inferCapabilitiesFromModel({ id: 'DeepSeek-R1' }, 'scnet').reasoning_levels.length >= 3)
+
+  // Popover locks placement side while open, animates slider <-> model list transitions, and avoids mouse focus ring
+  assert.ok(wsJs.includes('keepSide'), 'placeComposerMenu must preserve side when switching views')
+  assert.ok(wsJs.includes("syncModelPopView({ animate: true })"), 'model list toggle must animate transitions')
+  assert.ok(wsCss.includes('.gp-ai-model-pop.is-switching'), 'CSS must animate popover height transitions')
+  assert.ok(wsCss.includes('gpAiViewFromRight') && wsCss.includes('gpAiViewFromLeft'), 'CSS must define directional view transitions')
+  assert.ok(wsCss.includes('.gp-ai-track:has(input:focus-visible)'), 'slider focus ring must be keyboard-only')
+  assert.equal(wsCss.includes('.gp-ai-track:focus-within'), false, 'slider must not show blue focus halo on mouse click')
+})

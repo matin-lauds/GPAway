@@ -341,7 +341,8 @@ module.exports = async function adminHandler(request, response) {
       }
       response.setHeader('Set-Cookie', [
         'gpaway_admin_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
-        require('./_lib/admin-security').clearStageCookieHeader()
+        require('./_lib/admin-security').clearStageCookieHeader(),
+        require('./_lib/admin-security').clearPkAddStageCookieHeader()
       ]);
       return response.json({ ok: true });
     }
@@ -359,6 +360,12 @@ module.exports = async function adminHandler(request, response) {
 
     if (['course-feedback-list','course-feedback-review','course-feedback-mail','course-catalog','course-catalog-save','course-catalog-history'].includes(action))
       return require('./_lib/admin-courses').handle(request,response,env,session,action);
+
+    if (['admin-passkeys-list', 'admin-passkey-add-auth-options', 'admin-passkey-add-auth-verify', 'admin-passkey-add-totp-verify', 'admin-passkey-add-complete'].includes(action)) {
+      return require('./_lib/admin-security').handleAdminPasskeyEnrollment(request, response, env, {
+        action, clientIp, session, getAdminTotpEntries
+      });
+    }
 
     if (request.method === 'GET' && action === 'me') {
       return response.json({ ok: true, admin: { username: session.username } });
