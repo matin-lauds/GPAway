@@ -1,6 +1,6 @@
 # GPAway 维护索引
 
-开工先读根目录的 [AGENTS.md](../AGENTS.md)。这个索引用于定位代码、核实依赖和验证发布。资源是否在用，以当前代码、平台状态和调用记录共同判断。
+开工先读根目录的 [AGENTS.md](../AGENTS.md)。查找一次操作经过的页面、接口、数据库和对应测试，请直接看[运行指南](architecture.md)。本页用于盘点平台、验证发布和恢复。资源是否在用，以当前代码、平台状态和调用记录共同判断。
 
 ## 线上链路
 
@@ -12,7 +12,7 @@
 | 隐私门户 `privacy.gpaway.cn` | `privacy.html`、`assets/subpage-auth.js`、`api/export-data.js`、`api/delete-account.js` | 检查门户登录、导出、历史和安全入口。敏感操作仅在隔离环境用合成数据测试。 |
 | 管理后台 `admin.gpaway.cn` | `admin.html`、`api/admin.js`、`api/admin-authenticators.js`、`api/_lib/admin-*.js` | 未登录须停在登录界面。知识库、成员、申诉、邮件功能用隔离测试覆盖，避免真实写入。 |
 | Supabase `GPAway` | [迁移](../supabase/migrations/)、[边缘函数](../supabase/functions/)、[邮件模板](../supabase/templates/) | 查项目健康、RLS、授权、函数、触发器、存储引用及错误汇总。版本号和历史迁移名有差异，禁止按文件数直接补跑。 |
-| Resend `gpaway.cn` | [邮件路由](../api/_lib/email.js)、[管理收件与回复](../api/admin.js)、[注销验证码](../supabase/functions/send-account-deletion-code/) | 分开核对域名收发能力、投递指标、收件 API 和应用内模板。Resend 模板或广播为空，不能据此停用服务。 |
+| Resend `gpaway.cn` | [邮件路由](../api/_lib/email.js)、[管理收件与回复](../api/admin.js)、[注销验证码和完成通知](../api/delete-account.js) | 分开核对域名收发能力、投递指标、收件 API 和应用内模板。Resend 模板或广播为空，不能据此停用服务。 |
 
 ## 容易误判的依赖
 
@@ -22,6 +22,7 @@
 - `gpaway-ai-kb` 对应知识库文档和版本，`gpaway-ai-attachments` 对应会话附件，`gpaway-exports` 对应导出请求。三个桶都应保持私有。核对对象时只看必要的元数据与关联计数，保留暂时无法归属的文件。旧版对象键应按历史记录读取。
 - Vercel 现有定时任务按 [vercel.json](../vercel.json) 调用 `/api/export-data`，由 [导出处理器](../api/export-data.js) 和 [AI 生命周期模块](../api/_lib/ai-lifecycle.js) 按期限处理。测试时模拟请求和时间边界。线上只观察原计划运行的结果，不手动触发清理。
 - 注销验证码和完成通知、后台收件回复、普通事务邮件、订阅群发、认证模板是不同链路。Resend 与阿里云邮件推送并存。群发和退订还依赖 [活动处理器](../api/_lib/admin-campaigns.js) 与数据库偏好设置。不得跨通道重复发送。
+- Supabase 的 [旧注销验证码函数](../supabase/functions/send-account-deletion-code/index.ts) 保留了退役响应。进入该处理器后返回 HTTP 410。控制台显示已部署并不代表它仍会发信。排查当前注销链路请从 [隐私门户](../privacy.html) 和 [同源接口](../api/delete-account.js) 开始。
 
 ## 复查和恢复
 
