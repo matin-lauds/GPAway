@@ -564,6 +564,74 @@
         if (cal) cal.hidden = true;
       }
     });
+
+    /** 为「设置」页功能卡片注入简约手绘风格简笔画图标、副标题与底部简笔画装饰。 */
+    function decorateSettingsCards() {
+      const rootView = document.getElementById('settings-root-view');
+      if (!rootView || rootView.dataset.sketchDecorated === '1') return;
+      rootView.dataset.sketchDecorated = '1';
+
+      const tileMeta = {
+        sync: {
+          desc: '通过插件自动同步两校课表、班级与成绩',
+          svg: '<path d="M6.5 14.5a3.5 3.5 0 0 1-.4-6.97 5 5 0 0 1 9.6-1.33A3.2 3.2 0 0 1 18 14.5"/><path d="M9.5 14.5 12 12l2.5 2.5"/><path d="M12 12v7"/><path d="M9.5 17.5 12 20l2.5-2.5"/>'
+        },
+        term: {
+          desc: '校准入学级数与当前学期状态',
+          svg: '<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M8 3.5v3.5M16 3.5v3.5M4 10h16"/><path d="M8.5 14l2 2 5-4.5"/>'
+        },
+        rules: {
+          desc: '查阅或自定义美方与中方 GPA 换算表',
+          svg: '<path d="M12 4v16M7 20h10"/><path d="M5 8h14"/><path d="M6 8l-2.2 5a2.6 2.6 0 0 0 4.4 0L6 8Z"/><path d="M18 8l-2.2 5a2.6 2.6 0 0 0 4.4 0L18 8Z"/>'
+        },
+        backup: {
+          desc: '导出本地 JSON 备份或跨设备恢复',
+          svg: '<path d="M4.5 7.5A2 2 0 0 1 6.5 5.5h4l2 2h5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-10Z"/><path d="M12 11v5.5M9.5 14l2.5 2.5 2.5-2.5"/>'
+        }
+      };
+
+      for (const [key, info] of Object.entries(tileMeta)) {
+        const row = rootView.querySelector(`.settings-group-row[data-settings-open="${key}"]`);
+        const copy = row?.querySelector('.settings-row-copy');
+        if (!copy || copy.querySelector('.settings-tile-icon')) continue;
+        const titleEl = copy.querySelector('strong');
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'settings-tile-icon';
+        iconWrap.setAttribute('aria-hidden', 'true');
+        iconWrap.innerHTML = `<svg viewBox="0 0 24 24">${info.svg}</svg>`;
+        const textWrap = document.createElement('span');
+        textWrap.className = 'settings-tile-text';
+        if (titleEl) textWrap.appendChild(titleEl);
+        const sub = document.createElement('span');
+        sub.className = 'settings-tile-desc';
+        sub.textContent = info.desc;
+        textWrap.appendChild(sub);
+        copy.replaceChildren(iconWrap, textWrap);
+      }
+
+      if (!rootView.querySelector('.settings-sketch-banner')) {
+        const banner = document.createElement('div');
+        banner.className = 'settings-sketch-banner';
+        banner.setAttribute('aria-hidden', 'true');
+        banner.innerHTML = `
+          <svg viewBox="0 0 360 76">
+            <path d="M22 58 Q 92 52 150 57 T 338 56"/>
+            <path d="M68 54 c-2-14 4-26 14-34 c2 12-1 24-12 34 Z"/>
+            <path d="M68 54 c-11-9-19-18-21-29 c11 2 19 10 21 29 Z"/>
+            <path d="M132 54 V24 c0-3 2-5 5-5 h24 c4 0 7 2 9 5 c2-3 5-5 9-5 h24 c3 0 5 2 5 5 v30"/>
+            <path d="M170 24 v30 M142 30 h18 M142 38 h16 M180 30 h18 M180 38 h14"/>
+            <circle cx="256" cy="36" r="14"/>
+            <path d="M256 26 v10 l7 4"/>
+            <path d="M294 26 l2 6 l6 2 l-6 2 l-2 6 l-2-6 l-6-2 l6-2 Z"/>
+            <path d="M314 18 l1.2 3.6 l3.6 1.2 l-3.6 1.2 l-1.2 3.6 l-1.2-3.6 l-3.6-1.2 l3.6-1.2 Z"/>
+          </svg>
+          <span class="settings-sketch-caption">GPAway · 掌握每一学分的去向</span>
+        `;
+        rootView.appendChild(banner);
+      }
+    }
+
+    decorateSettingsCards();
   })();
 
 })();

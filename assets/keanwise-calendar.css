@@ -59,7 +59,78 @@
   }
 }
 
-/* ── 设置页宽屏双列 Bento 排版优化（消除单列超宽留白，分组卡片 2×2 均分） ── */
+/* ── 设置页宽屏双列 Bento 排版优化（去硬分隔线，改独立卡片 + 简笔画插画） ── */
+.settings-tile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(128, 128, 128, 0.07);
+  color: var(--ink-strong, #1f2430);
+  flex: 0 0 auto;
+}
+
+.settings-tile-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.settings-group-row .settings-row-copy {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  text-align: left;
+}
+
+.settings-tile-text {
+  display: grid;
+  gap: 3px;
+}
+
+.settings-tile-desc {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted, #6b7280);
+  line-height: 1.4;
+}
+
+.settings-sketch-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 16px 8px;
+  color: var(--muted, #6b7280);
+  user-select: none;
+  pointer-events: none;
+}
+
+.settings-sketch-banner svg {
+  width: min(320px, 78%);
+  height: auto;
+  opacity: 0.42;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.settings-sketch-caption {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  opacity: 0.58;
+}
+
 @media (min-width: 1080px) {
   #settings-page #settings-root-view.settings-sections {
     display: grid;
@@ -80,21 +151,48 @@
   #settings-page #settings-root-view > .settings-group-card {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 4px 0;
+    gap: 14px;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
   }
   #settings-page #settings-root-view > .settings-group-card .settings-group-row {
-    border-top: 0 !important;
-    border-bottom: 1px solid var(--line, rgba(128, 128, 128, 0.12));
-    padding: 18px 22px;
+    border: 1px solid var(--line, rgba(128, 128, 128, 0.14)) !important;
+    border-radius: 18px !important;
+    background: var(--surface, #fff) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+    padding: 18px 20px;
+    transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
   }
-  #settings-page #settings-root-view > .settings-group-card .settings-group-row:nth-child(odd) {
-    border-right: 1px solid var(--line, rgba(128, 128, 128, 0.12));
-  }
-  #settings-page #settings-root-view > .settings-group-card .settings-group-row:nth-last-child(-n+2) {
-    border-bottom: 0;
+  #settings-page #settings-root-view > .settings-group-card .settings-group-row:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+    border-color: rgba(128, 128, 128, 0.28) !important;
   }
   #settings-page .settings-sub-stack {
     max-width: 1040px;
+  }
+}
+
+@media (min-width: 1360px) {
+  #settings-page #settings-root-view > .settings-group-card {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #settings-page #settings-root-view > .settings-group-card .settings-group-row {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 128px;
+  }
+  #settings-page #settings-root-view > .settings-group-card .settings-group-row .settings-row-copy {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  #settings-page #settings-root-view > .settings-group-card .settings-group-row .link-meta {
+    align-self: flex-end;
   }
 }
 
