@@ -30,13 +30,72 @@
   }
 
   /**
-   * 获取日历中实际有课的学期列表（过滤掉 0 门课的空学期，仅展示已添加课程的学期）。
+   * 将 GPAway 注册学期键（如 "0-秋季"）与入学年份转为标准学期编码与显示名称。
+   * @param {string} termKey 注册学期键
+   * @param {number|null} enrollmentYear 入学年份
+   * @returns {{termCode:string, termLabel:string}}
+   */
+  function termKeyToCalendarTerm(termKey, enrollmentYear) {
+    const [yStr, seasonCn] = String(termKey || '').split('-');
+    const yIdx = parseInt(yStr, 10);
+    const gradeNames = ['大一', '大二', '大三', '大四'];
+    const cnLabel = (Number.isInteger(yIdx) && gradeNames[yIdx] && seasonCn)
+      ? `${gradeNames[yIdx]} · ${seasonCn}学期`
+      : termKey;
+    const seasonMap = { '秋季': [0, 'FA', 'Fall'], '冬季': [1, 'WI', 'Winter'], '春季': [1, 'SP', 'Spring'], '夏季': [1, 'SU', 'Summer'] };
+    const entry = seasonMap[seasonCn];
+    if (Number.isInteger(enrollmentYear) && Number.isInteger(yIdx) && entry) {
+      const yr = enrollmentYear + yIdx + entry[0];
+      return {
+        termCode: `${yr}${entry[1]}W`,
+        termLabel: `${entry[2]} ${yr} Wenzhou`
+      };
+    }
+    return { termCode: `REG:${termKey}`, termLabel: cnLabel };
+  }
+
+  /**
+   * 获取日历中实际有课的学期列表：合并「日历课表 termPlans」与「注册课程 registrations」中所有非空学期，
+   * 确保注册课程里有课的学期在日历中也一定可见。
    * @param {object} data 学业数据对象
    * @returns {Array<object>}
    */
   function listNonEmptyPlannedTerms(data) {
     const planner = window.GPAwayTermPlanner;
-    return planner.listPlannedTerms(data).filter(t => t.activeCourseCount > 0);
+    const byCode = new Map();
+    for (const t of planner.listPlannedTerms(data)) {
+      if (t.activeCourseCount > 0) {
+        byCode.set(t.termCode, { ...t });
+      }
+    }
+    const regs = data?.registrations || {};
+    const enroll = Number.isInteger(data?.enrollmentYear) ? data.enrollmentYear : null;
+    for (const [termKey, ids] of Object.entries(regs)) {
+      if (!Array.isArray(ids) || !ids.length) continue;
+      // 若已有 termPlans 关联到该 gpawayTermKey，则无需重复创建
+      const linked = [...byCode.values()].find(t => data.termPlans?.[t.termCode]?.gpawayTermKey === termKey);
+      if (linked) {
+        linked.registeredCount = ids.length;
+        linked.gpawayTermKey = termKey;
+        continue;
+      }
+      const mapped = termKeyToCalendarTerm(termKey, enroll);
+      if (byCode.has(mapped.termCode)) {
+        const existing = byCode.get(mapped.termCode);
+        existing.registeredCount = ids.length;
+        existing.gpawayTermKey = termKey;
+      } else {
+        byCode.set(mapped.termCode, {
+          termCode: mapped.termCode,
+          termLabel: mapped.termLabel,
+          gpawayTermKey: termKey,
+          activeCourseCount: ids.length,
+          registeredCount: ids.length,
+          registeredOnly: true
+        });
+      }
+    }
+    return [...byCode.values()];
   }
 
   /**
@@ -260,9 +319,7 @@
       }
     }
 
-    const days = [1, 2, 3, 4, 5];
-    if (hasSat) days.push(6);
-    if (hasSun) days.push(0);
+    const days = [1, 2, 3, 4, 5, 6, 0];
 
     const totalHours = GRID_END_HOUR - GRID_START_HOUR;
     const gridHeight = totalHours * HOUR_HEIGHT;
@@ -271,7 +328,8 @@
     const hourLabels = [];
     for (let h = GRID_START_HOUR; h <= GRID_END_HOUR; h++) {
       const top = (h - GRID_START_HOUR) * HOUR_HEIGHT;
-      hourLabels.push(`<span class="cal-hour-label" style="top:${top}px">${String(h).padStart(2, '0')}:00</span>`);
+      const cls = h === GRID_START_HOUR ? ' is-first' : (h === GRID_END_HOUR ? ' is-last' : '');
+      hourLabels.push(`<span class="cal-hour-label${cls}" style="top:${top}px">${String(h).padStart(2, '0')}:00</span>`);
     }
 
     const dayColsHtml = days.map(day => {
@@ -344,24 +402,17 @@
     const sections = activePlan?.sections || [];
     const analysis = planner.analyzePlan(sections);
 
-    // 1. 紧凑单行工具栏：学期切换 + 学科图例 + 操作按钮全部一行排布（不显示门数与学分）
+    // 1. 紧凑单行工具栏：学期切换 + 操作按钮一行对齐排布（不显示科目标识与学分门数）
     const toolbar = root.querySelector('#cal-toolbar');
     const termOptions = plannedTerms.length
       ? plannedTerms.map(t => `<option value="${esc(t.termCode)}"${t.termCode === termCode ? ' selected' : ''}>${esc(t.termLabel)}</option>`).join('')
       : `<option value="">暂无已选学期</option>`;
-    const legendHtml = analysis.bySubject.map(item => `
-      <span class="cal-legend-item">
-        <span class="kw-subj-dot" style="background:${item.color.bg}"></span>
-        <strong>${esc(item.subject)}</strong>
-      </span>
-    `).join('');
 
     toolbar.innerHTML = `
       <div class="cal-toolbar-row">
         <div class="cal-term-switch">
           <span class="cal-term-label kw-muted kw-nowrap">学期</span>
           <select id="cal-term-select" aria-label="切换日历学期">${termOptions}</select>
-          ${legendHtml ? `<div class="cal-legend" aria-label="学科图例">${legendHtml}</div>` : ''}
         </div>
         <div class="cal-head-actions">
           ${sections.length ? '<button type="button" class="button secondary kw-btn-sm" id="cal-clear-term">清空本学期</button>' : ''}
@@ -374,6 +425,10 @@
     // 2. 冲突与 19 学分提醒
     const alertsEl = root.querySelector('#cal-alerts');
     const alerts = [];
+    const currentTermMeta = plannedTerms.find(t => t.termCode === termCode);
+    if (currentTermMeta?.registeredOnly && !sections.length && currentTermMeta.registeredCount > 0) {
+      alerts.push(`<p class="kw-banner kw-banner-warn" role="status">该学期在「注册课程」中有 <strong>${currentTermMeta.registeredCount} 门课程</strong>，尚未关联具体上课时间；通过「KeanWISE 课程」加入或使用浏览器插件同步后将自动排入课表。</p>`);
+    }
     if (analysis.overLimit) {
       alerts.push(`<p class="kw-banner kw-banner-err" role="alert">当前学期共 <strong>${analysis.totalCredits} 学分</strong>，已超出 <strong>${planner.CREDIT_LIMIT} 学分</strong>上限。</p>`);
     }

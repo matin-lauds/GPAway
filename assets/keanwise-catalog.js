@@ -447,13 +447,14 @@
     }
 
     let outcome = null;
+    const resolvedKeyForJump = bridge.resolveTermKey?.(bridge.getData(), sec.termCode) || bridge.getCurrentTermKey?.();
     bridge.updateData(next => {
       const resolvedKey = bridge.resolveTermKey?.(next, sec.termCode) || bridge.getCurrentTermKey?.();
       outcome = planner.addSectionToPlan(next, sec, { mode, gpawayTermKey: resolvedKey });
       const bucket = next.termPlans?.[sec.termCode];
       const termKey = bucket?.gpawayTermKey || resolvedKey;
       bridge.syncRegistrationCourse?.(next, termKey, sec.courseCode, 'add', sec);
-    });
+    }, { targetTermKey: resolvedKeyForJump });
 
     if (outcome?.createdTerm) {
       bridge.showToast(`已加入 ${outcome.termLabel}：${sec.sectionName}`);
@@ -1037,10 +1038,6 @@
               <span class="kw-group-code">${esc(g.courseCode)}</span>
               <span class="kw-group-title">${esc(groupTitle)}</span>
               ${g.plannedCount > 0 ? `<span class="kw-tag kw-tag-planned">已选 ${g.plannedCount}</span>` : ''}
-            </div>
-            <div class="kw-group-right">
-              <span class="kw-group-meta">${g.credits} 学分 · ${g.sections.length} 班 · ${g.openCount} 有空位</span>
-              <span class="kw-chevron" aria-hidden="true"></span>
             </div>
           </summary>
           <div class="kw-table-wrap">

@@ -359,8 +359,11 @@
       `/assets/calendar-planner.js?v=${selfVer}`
     ]);
 
-    /** 读取本地与云端共享的学业状态对象。 */
+    /** 读取当前账号作用域下的共享学业状态对象（优先复用 Core.load 避免云端账号 key 不一致）。 */
     function readData() {
+      if (typeof window.__gpawayReadCoreData === 'function') {
+        try { return window.__gpawayReadCoreData(); } catch {}
+      }
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) return JSON.parse(raw);
@@ -368,7 +371,7 @@
       return { version: 1, currentTerm: null, US: { records: {}, rules: '' }, China: { records: {}, rules: '' } };
     }
 
-    /** 写入共享学业状态，自动触发 cloud-account.js 的云端 Supabase 同步。 */
+    /** 写入共享学业状态（回退路径，主路径走 __gpawayWriteCoreData 写入当前账号作用域并同步云端）。 */
     function writeData(next) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -485,12 +488,25 @@
           ? Math.floor(d.currentTerm / 2) + (d.currentTerm % 2 ? '-春季' : '-秋季')
           : (d.currentTerm || '0-秋季');
       },
-      lookupCourseTitle: code => window.__gpawayCatalogLookup?.(code)?.name || '',
-      syncRegistrationCourse: (next, termKey, courseCode, action) => {
+      lookupCourseTitle: code => window.__gpawayCatalogLookup?.(code)?.name || window.__gpawayOfficialTitle?.(code) || '',
+      syncRegistrationCourse: (next, termKey, courseCode, action, sec = null) => {
         if (!termKey || !courseCode) return;
-        const hit = window.__gpawayCatalogLookup?.(courseCode);
-        const courseId = hit?.system === 'US' ? hit.id : null;
+        const normCode = String(courseCode || '').trim().toUpperCase().replace(/\s+/g, ' ');
+        const hit = window.__gpawayCatalogLookup?.(normCode);
+        const courseId = hit?.system === 'US' ? hit.id : normCode;
         if (!courseId) return;
+        if (!hit) {
+          if (!next.kwCourseMeta || typeof next.kwCourseMeta !== 'object') next.kwCourseMeta = {};
+          const cnTitle = window.__gpawayOfficialTitle?.(normCode) || '';
+          next.kwCourseMeta[courseId] = {
+            id: courseId,
+            code: normCode,
+            name: cnTitle || sec?.title || normCode,
+            credits: Number.isFinite(sec?.credits) ? sec.credits : 3,
+            system: 'US',
+            category: ''
+          };
+        }
         if (!next.registrations || typeof next.registrations !== 'object') next.registrations = {};
         const list = Array.isArray(next.registrations[termKey]) ? next.registrations[termKey] : [];
         if (action === 'add') {
@@ -502,12 +518,16 @@
           }
         }
       },
-      updateData: change => {
-        const next = readData();
-        change(next);
-        writeData(next);
-        window.__gpawayReloadFromStorage?.();
-        if (window.__gpawayActiveAccount?.cloud) window.__gpawayCloud?.save?.();
+      updateData: (change, opts = {}) => {
+        if (typeof window.__gpawayWriteCoreData === 'function') {
+          window.__gpawayWriteCoreData(change, opts?.targetTermKey);
+        } else {
+          const next = readData();
+          change(next);
+          writeData(next);
+          window.__gpawayReloadFromStorage?.();
+          if (window.__gpawayActiveAccount?.cloud) window.__gpawayCloud?.save?.();
+        }
         window.GPAwayKeanwiseCatalog?.syncPlannedButtons?.();
         window.GPAwayCalendarPlanner?.onDataChanged?.();
       },

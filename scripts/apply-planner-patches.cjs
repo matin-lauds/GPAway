@@ -341,14 +341,31 @@ patchFile('assets/core-app.js', [
     }`
   },
   {
-    marker: "window.__gpawayReloadFromStorage =",
-    target: /(?:window\.__gpawayLeaveNativePage\s*=\s*\(\)\s*=>\s*\{\s*page\s*=\s*''\s*\}\s*)?window\.__gpawayNavigatePage = targetPage => \{/,
+    marker: "window.__gpawayWriteCoreData =",
+    target: /(?:window\.__gpawayLeaveNativePage\s*=\s*\(\)\s*=>\s*\{\s*page\s*=\s*''\s*\}\s*(?:window\.__gpawayReloadFromStorage\s*=\s*\(\)\s*=>\s*\{[\s\S]*?\}\s*)?)?window\.__gpawayNavigatePage = targetPage => \{/,
     replacement: `window.__gpawayLeaveNativePage = () => { page = '' }
+  window.__gpawayReadCoreData = () => Core.load()
+  window.__gpawayOfficialTitle = code => officialCourseTitle(code) || ''
+  window.__gpawayWriteCoreData = (mutator, targetTermKey) => {
+    const next = Core.load()
+    mutator(next)
+    saveData(next)
+    if (targetTermKey) registrationTerm = targetTermKey
+    if (page === 'courses' && !$('courses-page').hidden) renderCourses(false)
+  }
   window.__gpawayReloadFromStorage = () => {
     data = Core.load()
     if (page === 'courses' && !$('courses-page').hidden) renderCourses(false)
   }
   window.__gpawayNavigatePage = targetPage => {`
+  },
+  {
+    marker: "catalogById.get(id) || (typeof data === 'object'",
+    target: `    return US.find(course => course.id === id) ||
+      (former && { ...former, id }) || electiveComponent(id, majorId) || plan.minorCourses.get(id) || catalogById.get(id)`,
+    replacement: `    const kwMeta = typeof window !== 'undefined' && typeof window.__gpawayReadCoreData === 'function' ? window.__gpawayReadCoreData()?.kwCourseMeta?.[id] : null
+    return US.find(course => course.id === id) ||
+      (former && { ...former, id }) || electiveComponent(id, majorId) || plan.minorCourses.get(id) || catalogById.get(id) || (typeof data === 'object' && data?.kwCourseMeta?.[id]) || kwMeta`
   },
   {
     marker: "// 固定美方课程搜索框：课程导览复用顶部统一搜索框",
@@ -462,5 +479,54 @@ patchFile('assets/core-app.js', [
       Promise.resolve().then(() => window.GPAwayCalendarPlanner?.syncFromPluginItems?.(items))
     }
     return count`
+  }
+]);
+
+// 5. welcome.html：更新主页宣传文案（突出 KeanWISE 全校区选课、可视化周课表日历、插件自动排课与原地预设成绩）
+patchFile('welcome.html', [
+  {
+    marker: '实时浏览 KeanWISE 全校区本科课程',
+    target: '<meta name="description" content="在 GPAway 查阅两校课程与主辅修方案、通过浏览器插件自动同步课表与成绩、试算绩点，并使用多模型驱动的 Matins 规划每个学期，最大限度保护个人隐私。">',
+    replacement: '<meta name="description" content="在 GPAway 实时浏览 KeanWISE 全校区本科课程、一键生成周课表日历并检测冲突与 19 学分上限，查阅两校培养方案与主辅修要求、自动同步课表成绩、原地试算绩点，并使用多模型驱动的 Matins 规划每个学期。">'
+  },
+  {
+    marker: 'KeanWISE 实时选课、可视化周课表日历',
+    target: '<p class="kn" style="--kn-delay:calc(var(--step) * 1)">面向大学生的四年学业规划与 GPA 管理工具<sup class="fn"><a href="#fn-1" aria-label="注释 1">1</a></sup>。把培养方案、两校课程、辅修要求、插件同步、绩点试算与你的学业助手 Matins 放在一处，从选课到毕业掌握每一学分的去向。</p>',
+    replacement: '<p class="kn" style="--kn-delay:calc(var(--step) * 1)">面向大学生的四年学业规划与 GPA 管理工具<sup class="fn"><a href="#fn-1" aria-label="注释 1">1</a></sup>。把 KeanWISE 实时选课、可视化周课表日历、培养方案、主辅修要求、插件同步、原地绩点试算与你的学业助手 Matins 放在一处，从选课到毕业掌握每一学分的去向。</p>'
+  },
+  {
+    marker: '02　KeanWISE 选课与日历课表',
+    target: `    <span class="eyebrow">02　课程导览</span>
+    <h2>下一门金融课，<br>先修什么？</h2>
+    <p>用课号或中英文关键词检索课程，核对先修条件、同修课程与历史排课学期。展开一门金融课，看看选课前需要做哪些准备。</p>
+    <ul class="feature-list">
+      <li><strong>跨校区对照</strong><span>在温州校区与美国校区之间切换同一课号，对比学分、先修要求与排课记录，便于规划交流学期。</span></li>
+      <li><strong>中英与分组</strong><span>美方课程按 ESL 与课程级别分组，清晰区分不计入学分的 ESL 课程；中方课程按国情、体育、艺术分类查阅并标注国际学生提示。</span></li>
+    </ul>`,
+    replacement: `    <span class="eyebrow">02　KeanWISE 选课与日历课表</span>
+    <h2>全校区实时查课，<br>一键排进周课表</h2>
+    <p>无需反复登录教务系统，在 GPAway 内直接检索温州与美国两校公开本科课程目录。按学期、科目、课号、班级、教师与座位状态级联筛选，收藏心仪班级并一键加入对应学期的注册课程与可视化周课表。</p>
+    <ul class="feature-list">
+      <li><strong>实时排课与冲突预警</strong><span>加入班级后自动生成周一至周日周课表，实时标出时间冲突与 19 学分上限提醒，支持打印与导出标准 iCal (.ics) 文件。</span></li>
+      <li><strong>课程导览与先修对照</strong><span>美方课程导览内置两校对照、学分与先修/同修要求，点击任意班级即可查看完整课程简介，选课前一眼看清准备条件。</span></li>
+    </ul>`
+  },
+  {
+    marker: '课表与状态同步',
+    target: `    <p>不必手动逐门录入，也无需复制粘贴文本。在主站「设置 → 课程同步」安装通用浏览器插件<sup class="fn"><a href="#fn-5" aria-label="注释 5">5</a></sup>后，打开美方 KeanWISE 或温肯中方教务课表页，点击插件图标即可自动识别新增课程、成绩更新与退课变动，勾选确认后直接同步至 GPAway 与云端。</p>
+    <ul class="feature-list">
+      <li><strong>状态校准</strong><span>结合你在 GPAway 设置的入学级数与当前学期，自动区分在读、已注册未开课、已出成绩与退课记录，仅展示有变更的课程供勾选。</span></li>
+      <li><strong>无需密码</strong><span>同一插件同时支持 Chrome、Edge 与 Firefox，仅在你主动点击时读取当前已打开的教务页面，无需向 GPAway 提供学校账号或密码。</span></li>
+    </ul>`,
+    replacement: `    <p>不必手动逐门录入，也无需复制粘贴文本。在主站「设置 → 课程同步」安装通用浏览器插件<sup class="fn"><a href="#fn-5" aria-label="注释 5">5</a></sup>后，打开美方 KeanWISE 或温肯中方教务课表页，点击插件图标即可自动识别课程、班级号、上课时间、成绩更新与退课变动，勾选确认后直接同步至注册课程与日历课表。</p>
+    <ul class="feature-list">
+      <li><strong>课表与状态同步</strong><span>自动识别所在班级与上课时间并生成对应学期日历，同时结合入学级数与当前学期区分在读、已注册未开课、已出成绩与退课记录。</span></li>
+      <li><strong>无需密码</strong><span>同一插件同时支持 Chrome、Edge 与 Firefox，仅在你主动点击时读取当前已打开的教务页面，无需向 GPAway 提供学校账号或密码。</span></li>
+    </ul>`
+  },
+  {
+    marker: '原地预设成绩',
+    target: `        <li><strong>预设成绩模拟</strong><span>主站内置美方与中方「预设成绩」<sup class="fn"><a href="#fn-7" aria-label="注释 7">7</a></sup>，可为在修与计划课程设定假设等第预览累计绩点变化，刷新即清空，不写入正式记录。</span></li>`,
+    replacement: `        <li><strong>原地预设成绩</strong><span>在美方「计划课程」与中方「课程记录」内一键开启「预设成绩」<sup class="fn"><a href="#fn-7" aria-label="注释 7">7</a></sup>，已修课程直接展示真实成绩，未修课程原地选择预期等第即可实时预览累计绩点变化，不写入正式记录。</span></li>`
   }
 ]);
