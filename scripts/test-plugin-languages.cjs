@@ -1,0 +1,56 @@
+'use strict'
+
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const vm = require('node:vm')
+const GPAwayI18n = require('../assets/i18n-zh-hant.js')
+const read = name => fs.readFileSync('assets/' + name, 'utf8')
+const popup = read('plugin-ui/popup.js')
+const locales = [
+  ['zh-CN', 'zh', 'zh_CN', '2026 秋季学期'],
+  ['zh-TW', 'zh-Hant', 'zh_TW', '2026 秋季學期'],
+  ['en-US', 'en', 'en', '2026 Fall']
+]
+
+test('extension, frame and early update notice use the installed locale before sign-in', () => {
+  for (const [language, lang, locale] of locales) {
+    const title = JSON.parse(read('plugin/_locales/' + locale + '/messages.json')).extensionName.message
+    const frame = {}
+    const document = { documentElement: {}, body: {}, getElementById: () => frame }
+    vm.runInNewContext(read('plugin/popup.js'), {
+      document, chrome: { i18n: { getUILanguage: () => language } },
+      window: { addEventListener() {} }, location: { origin: 'chrome-extension://fixture' }
+    })
+    assert.equal(document.title, title)
+    assert.equal(frame.title, title)
+    assert.equal(document.documentElement.lang, lang)
+
+    // 没有有效扩展来源时，弹窗会在账号查询前结束。更新提示也应使用浏览器语言。
+    const notice = { documentElement: {}, body: {} }
+    vm.runInNewContext(popup, { document: notice, window: { GPAwayI18n }, navigator: { language }, location: { hash: '' } })
+    assert.equal(notice.title, title)
+    assert.equal(notice.documentElement.lang, lang)
+    assert.match(notice.body.textContent, lang === 'en' ? /Download/ : lang === 'zh' ? /重新下载/ : /重新下載/)
+  }
+})
+
+test('course headings follow the site language without changing the sync term or course identifier', () => {
+  // 只加载真实弹窗的语言函数，避免测试发起跨窗口的账号与课程请求。
+  const end = popup.indexOf('let extensionOrigin')
+  assert.ok(end > 0)
+  const labels = vm.runInNewContext(popup.slice(0, end) + 'return { tr, termLabel, applyLanguage } })()', {
+    document: { documentElement: {} }, window: { GPAwayI18n }, navigator: { language: 'en' }
+  })
+  const course = Object.freeze({ code:'CPS 1032', term:'2026 Fall' })
+  for (const [,lang,,heading] of locales) {
+    labels.applyLanguage(lang)
+    assert.equal(labels.termLabel(course.term), heading)
+    assert.equal(labels.termLabel('2026 Special'), '2026 Special')
+    assert.equal(course.term, '2026 Fall')
+    assert.equal(labels.tr(course.code), course.code)
+  }
+  assert.equal(labels.tr('导入完成 · 已实时同步 1 门课程至云端'), 'Synced 1 course to the cloud.')
+  assert.equal(labels.tr('导入完成 · 已实时同步 2 门课程至云端'), 'Synced 2 courses to the cloud.')
+  assert.match(labels.tr('当前页面的 1 门课程均已是最新状态，暂无新增或变更。'), /course .* up to date/)
+})
