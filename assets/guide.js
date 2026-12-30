@@ -360,54 +360,15 @@ if(starsNav){
   if(!document.getElementById('favorites-page').hidden)window.renderCourseFavorites()
  })
  window.renderCourseFavorites=async()=>{
-  const request=++generation
-  body.onrefresh=null
-  body.textContent=translate('正在加载…','Loading…')
-  try{
-   await loadStars()
-   const rows=correctedRows(await load(),false)
-   if(request!==generation||starsOwner!==accountKey())return
-   function draw(){
-    body.replaceChildren()
-    const items=rows.filter(x=>stars.has(x.id))
-    if(!items.length){
-     add(body,'p',translate('还没有收藏课程。点击课程详情中的星标即可收藏。','No favorites yet. Select the star in course details to save a course.'),'muted')
-     return
-    }
-    const wrap=add(body,'div','','cg')
-    const grid=add(wrap,'ul','','ge-grid')
-    const en=isEn()
-    for(const x of items){
-     const cs=['w','u'].filter(c=>x[c])
-     const li=add(grid,'li')
-     renderCourseTile(li,x,cs,false,en).classList.add('is-starred')
-    }
-   }
-   body.onrefresh=draw
-   draw()
-  }catch(e){
-   if(request!==generation)return
-   if(e.message==='membership'){
-    const cloud=Boolean(accountKey()?.startsWith('cloud-'))
-    renderFavoritesNotice(body,{
-     title:translate('课程收藏需要 Plus 或 Pro 会员','Course favorites require Plus or Pro'),
-     description:cloud
-      ?translate('升级至 Plus 或 Pro 后，可在课程导览中收藏感兴趣的课程，并在此集中查看与管理。','Upgrade to Plus or Pro to bookmark courses from the guide and view them here anytime.')
-      :translate('登录云端账号并升级至 Plus 或 Pro 后，即可收藏课程并跨设备同步查看。','Sign in with a cloud account and upgrade to Plus or Pro to save courses and sync them across devices.'),
-     actionLabel:cloud&&document.getElementById('plan-open')?translate('查看会员方案','View plans'):'',
-     onAction:openPlansDialog,
-     primary:true
-    })
-   }else{
-    renderFavoritesNotice(body,{
-     title:translate('暂时无法加载课程收藏','Could not load course favorites'),
-     description:translate('请检查网络连接后重试。','Check your connection and try again.'),
-     actionLabel:translate('重试','Retry'),
-     onAction:window.renderCourseFavorites,
-     primary:false
-    })
-   }
+  if(window.GPAwayKeanwiseCatalog?.renderFavoritesInto){
+   window.GPAwayKeanwiseCatalog.renderFavoritesInto(body)
+   return
   }
+  body.replaceChildren()
+  const wrap=add(body,'div','','cg')
+  const grid=add(wrap,'ul','','ge-grid')
+  grid.hidden=true
+  add(wrap,'p',translate('还没有收藏的课程。在「KeanWISE 课程」中点击任意班级前的星标即可收藏。','No favorites yet. Star any section in KeanWISE Courses to save it here.'),'muted')
  }
  body.addEventListener('refresh',()=>body.onrefresh?.())
 }
@@ -449,7 +410,6 @@ function openCourse(x,cs,china){
   }
   line(en?'Recent Terms':loc('排课学期'),r.terms?(en?r.terms:loc(r.terms)):(en?'Not listed':loc('未收录')))
  }
- if(!china&&x.id)personalCourse(header,x.id,close,body,dismiss)
  if(window.GPAwayReports){
   const report=btn(body,window.GPAwayReports.feedbackLabel(),()=>window.GPAwayReports.open({
    section:'guide',code:first.code||x.id||'',
@@ -471,17 +431,17 @@ function openCourse(x,cs,china){
  window.__gpawayOpenDialog(dialog)
 }
 // 呈现课程指南。
-window.renderCourseGuide=async (list,china=false,query='')=>{
+window.renderCourseGuide=async (list,china=false,query='',opts={})=>{
  const en=isEn(),names=en?namesEn:{w:loc(namesZh.w),u:loc(namesZh.u)}
  const state=query?{q:query,page:0}:china?chinaState:usState
+ const hideInnerSearch=Boolean(opts&&opts.hideInnerSearch)
  const root=document.createElement('div');root.className='cg'
  list.replaceChildren(root)
  root.textContent=en?'Loading course guide…':loc('正在载入课程导览…')
  let rows
- if(!china)loadStars().catch(()=>{})
  try{rows=correctedRows(china?chinaRows:await load(),china)}catch{
   root.textContent=en?'Failed to load course catalog.':loc('课程资料载入失败。')
-  btn(root,en?'Retry':loc('重新载入'),()=>window.renderCourseGuide(list,china,query));return
+  btn(root,en?'Retry':loc('重新载入'),()=>window.renderCourseGuide(list,china,query,opts));return
  }
  if(!root.isConnected)return
  root.replaceChildren()
@@ -508,7 +468,7 @@ window.renderCourseGuide=async (list,china=false,query='')=>{
  const search=add(finder,'input')
  search.type='search';search.placeholder=en?'Search by course code or title':loc('搜索课程名称或课号');search.value=state.q
  search.setAttribute('aria-label',en?'Search course guide':loc('搜索课程导览'))
- if(query)finder.remove()
+ if(query||hideInnerSearch)finder.remove()
  // 响应输入变化。
  search.oninput=()=>{state.q=search.value;state.page=0;draw(false)}
  const filters=china?document.createElement('div'):add(panel,'div','','cg-filters')

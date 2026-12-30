@@ -328,7 +328,7 @@
       main.append(kwPage, calPage);
     }
 
-    const selfVer = (document.currentScript?.src || '').match(/[?&]v=([a-f0-9]+)/i)?.[1] || '20261230v5';
+    const selfVer = (document.currentScript?.src || '').match(/[?&]v=([a-f0-9]+)/i)?.[1] || '20261230v4';
 
     if (!document.querySelector('link[href^="/assets/keanwise-calendar.css"]')) {
       const css = document.createElement('link');
@@ -375,18 +375,23 @@
       } catch {}
     }
 
-    /** 显示全局 Toast 提示。 */
+    /** 显示全局 Toast 提示，并在 3 秒后自动收起。 */
     function showToast(text, undo) {
+      clearTimeout(window.__kwToastTimer);
       if (typeof window.__gpawayRenderToast === 'function') {
         window.__gpawayRenderToast(text, undo);
+        if (text) {
+          window.__kwToastTimer = setTimeout(() => {
+            try { window.__gpawayRenderToast(''); } catch {}
+          }, 3000);
+        }
         return;
       }
       const el = document.getElementById('toast');
       if (!el) return;
       el.textContent = text;
       el.classList.add('is-visible');
-      clearTimeout(window.__kwToastTimer);
-      window.__kwToastTimer = setTimeout(() => el.classList.remove('is-visible'), 3200);
+      window.__kwToastTimer = setTimeout(() => el.classList.remove('is-visible'), 3000);
     }
 
     /** 同步顶部导航与底部 5 栏目 Dock 激活态。 */
@@ -448,13 +453,37 @@
       };
     }
 
+    /** 将 KeanWISE 学期编码（如 2026FAW / 2027SPW）映射为 GPAway 注册学期键（如 0-秋季 / 1-春季）。 */
+    function resolveTermKey(next, termCode) {
+      const fallback = (() => {
+        const d = next || readData();
+        return typeof d.currentTerm === 'number'
+          ? Math.floor(d.currentTerm / 2) + (d.currentTerm % 2 ? '-春季' : '-秋季')
+          : (d.currentTerm || '0-秋季');
+      })();
+      const raw = String(termCode || '').trim().toUpperCase();
+      const m = raw.match(/^(\d{4})(FA|SP|SU|S1|S2|WI|WB)(?:WZ|W)?$/);
+      if (!m) return fallback;
+      const year = parseInt(m[1], 10);
+      const season = m[2];
+      const enroll = Number.isInteger(next?.enrollmentYear) ? next.enrollmentYear : null;
+      if (enroll === null) return fallback;
+      const seasonMap = { FA: [0, '秋季'], WI: [-1, '冬季'], WB: [-1, '冬季'], SP: [-1, '春季'], SU: [-1, '夏季'], S1: [-1, '夏季'], S2: [-1, '夏季'] };
+      const entry = seasonMap[season];
+      if (!entry) return fallback;
+      const yIdx = year - enroll + entry[0];
+      if (yIdx < 0 || yIdx > 3) return fallback;
+      return `${yIdx}-${entry[1]}`;
+    }
+
     window.GPAwayPlannerBridge = {
       getData: readData,
+      resolveTermKey,
       getCurrentTermKey: () => {
         const d = readData();
         return typeof d.currentTerm === 'number'
           ? Math.floor(d.currentTerm / 2) + (d.currentTerm % 2 ? '-春季' : '-秋季')
-          : d.currentTerm;
+          : (d.currentTerm || '0-秋季');
       },
       lookupCourseTitle: code => window.__gpawayCatalogLookup?.(code)?.name || '',
       syncRegistrationCourse: (next, termKey, courseCode, action) => {
@@ -477,6 +506,8 @@
         const next = readData();
         change(next);
         writeData(next);
+        window.__gpawayReloadFromStorage?.();
+        if (window.__gpawayActiveAccount?.cloud) window.__gpawayCloud?.save?.();
         window.GPAwayKeanwiseCatalog?.syncPlannedButtons?.();
         window.GPAwayCalendarPlanner?.onDataChanged?.();
       },
@@ -498,20 +529,12 @@
         openCustomPage(target);
         return;
       }
-      const otherNav = e.target.closest('button[data-page], button[data-m-tab], #course-navigation button, #us-course-dock button');
+      const otherNav = e.target.closest('button[data-page], button[data-m-tab], #course-navigation button');
       if (otherNav) {
         const kw = document.getElementById('keanwise-page');
         const cal = document.getElementById('calendar-page');
         if (kw) kw.hidden = true;
         if (cal) cal.hidden = true;
-        // 切回「注册课程」时自动挂载同步卡片
-        setTimeout(() => {
-          const list = document.getElementById('course-list');
-          const regActive = document.querySelector('#us-course-dock [data-usview="registered"][aria-current="page"], #course-navigation [data-usview="registered"][aria-current="page"]');
-          if (list && regActive && !document.getElementById('registered-term-sync-card')) {
-            window.GPAwayCalendarPlanner?.renderRegisteredSyncCard?.(list);
-          }
-        }, 60);
       }
     });
   })();

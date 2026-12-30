@@ -1,12 +1,12 @@
 /**
  * 日历课表管理模块（assets/calendar-planner.js）
  * 每学期统一维护单一课表（存用户云端账号 data.termPlans，不建多套方案），与「KeanWISE 课程」及「注册课程」实时互通；
- * 仅展示实际已添加课程的学期；始终渲染周课表网格（无课程时保持空白网格）；工具栏单行排布，不显示门数与学分。
+ * 支持按学期切换、周课表自动排布、时间冲突标色、19学分预警、学科配色图例、打印、导出 iCal 与直接移除同步。
  */
 (function () {
   'use strict';
 
-  const HOUR_HEIGHT = 56;
+  const HOUR_HEIGHT = 76;
   const GRID_START_HOUR = 8;
   const GRID_END_HOUR = 22;
   const DAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
@@ -78,7 +78,6 @@
       <section class="card cal-toolbar" id="cal-toolbar"></section>
       <div class="cal-alerts" id="cal-alerts"></div>
       <section class="card cal-grid-card" id="cal-grid-card"></section>
-      <div class="cal-section-list" id="cal-section-list"></div>
     `;
 
     root.addEventListener('click', e => {
@@ -126,7 +125,7 @@
     if (!window.confirm(`确定清空 ${bucket.termLabel || termCode} 课表中的全部课程吗？`)) return;
     bridge.updateData(next => {
       const targetBucket = next.termPlans?.[termCode];
-      const termKey = targetBucket?.gpawayTermKey || bridge.getCurrentTermKey?.();
+      const termKey = targetBucket?.gpawayTermKey || bridge.resolveTermKey?.(next, termCode) || bridge.getCurrentTermKey?.();
       const targetPlan = planner.getActivePlan(next, termCode);
       const removedCodes = [...new Set((targetPlan?.sections || []).map(s => s.courseCode))];
       if (targetPlan) targetPlan.sections = [];
@@ -150,7 +149,7 @@
     let removed = null;
     bridge.updateData(next => {
       const bucket = next.termPlans?.[termCode];
-      const termKey = bucket?.gpawayTermKey || bridge.getCurrentTermKey?.();
+      const termKey = bucket?.gpawayTermKey || bridge.resolveTermKey?.(next, termCode) || bridge.getCurrentTermKey?.();
       removed = planner.removeSectionFromPlan(next, termCode, sectionId);
       if (removed) {
         const stillHasCourse = (planner.getActivePlan(next, termCode)?.sections || []).some(s => s.courseCode === removed.courseCode);
@@ -328,7 +327,7 @@
   }
 
   /**
-   * 渲染「日历」页面完整内容（单行工具栏、冲突与19学分提醒、始终展示的周课表与已选清单）。
+   * 渲染「日历」页面完整内容（学期切换、冲突与19学分提醒、学科图例、周课表与已选清单）。
    */
   function render() {
     mountShell();
@@ -387,114 +386,16 @@
     }
     alertsEl.innerHTML = alerts.join('');
 
-    // 3. 周课表网格（始终展示）
+    // 3. 周课表网格
     renderTimetableGrid(root.querySelector('#cal-grid-card'), bucket, activePlan, analysis);
-
-    // 4. 已选课程详细列表（含线上/TBD 课程，支持直接移除）
-    const listEl = root.querySelector('#cal-section-list');
-    if (!sections.length) {
-      listEl.innerHTML = '';
-      return;
-    }
-    listEl.innerHTML = sections.map(sec => {
-      const color = planner.getSubjectColor(sec.subject);
-      const conflict = analysis.conflictIds.has(sec.sectionId);
-      const mtText = (sec.meetings || []).map(m =>
-        m.isTbd ? (m.isOnline ? '线上 · 时间待定' : '时间待定 (TBD)') : `${m.daysDisplay} ${m.startTime}-${m.endTime}${m.room ? ` · ${m.room}` : ''}`
-      ).join('；') || '时间待定 (TBD)';
-      const dispTitle = planner.formatDisplayTitle ? planner.formatDisplayTitle(sec.courseCode, sec.title) : sec.title;
-      return `
-        <div class="card cal-section-item">
-          <div class="cal-section-info">
-            <div class="cal-section-title-row">
-              <span class="kw-subj-dot" style="background:${color.bg}"></span>
-              <strong>${esc(sec.sectionName)}</strong>
-              <span>${esc(dispTitle)}</span>
-              <span class="kw-tag">${sec.credits} 学分</span>
-              ${sec.isHonors ? '<span class="kw-tag kw-tag-honors">WHS</span>' : ''}
-              ${conflict ? '<span class="kw-tag" style="background:rgba(220,38,38,.16);color:#b91c1c">时间冲突</span>' : ''}
-            </div>
-            <div class="kw-muted" style="font-size:12.5px">${esc(mtText)} · 教师：${esc(sec.faculty?.join(', ') || 'TBA')}</div>
-          </div>
-          <button type="button" class="button secondary kw-btn-sm" data-cal-remove="${esc(sec.sectionId)}" data-cal-term="${esc(bucket.termCode)}">移除</button>
-        </div>
-      `;
-    }).join('');
   }
 
   /**
-   * 在「美方课程 -> 注册课程」视图中渲染与「日历 / KeanWISE 课程」实时同步的学期排课卡片，
-   * 支持直接查看班级时间、冲突、学分与移除同步。
+   * 兼容保留的空钩子（已按需求移除注册课程页顶部的冗余同步卡片，所选课程直接显示在原生注册课程列表中）。
    * @param {HTMLElement} listContainer #course-list 容器
    */
   function renderRegisteredSyncCard(listContainer) {
-    const bridge = window.GPAwayPlannerBridge;
-    const planner = window.GPAwayTermPlanner;
-    if (!listContainer || !bridge || !planner) return;
-    const data = bridge.getData();
-    const terms = listNonEmptyPlannedTerms(data);
-    if (!terms.length) return;
-
-    const card = document.createElement('section');
-    card.className = 'card planned-sync-card';
-    card.id = 'registered-term-sync-card';
-
-    const blocks = terms.map(t => {
-      const active = planner.getActivePlan(data, t.termCode);
-      const secs = active?.sections || [];
-      if (!secs.length) return '';
-      const analysis = planner.analyzePlan(secs);
-      const rows = secs.map(s => {
-        const color = planner.getSubjectColor(s.subject);
-        const sTitle = planner.formatDisplayTitle ? planner.formatDisplayTitle(s.courseCode, s.title) : s.title;
-        return `
-          <div class="planned-sync-row">
-            <span>
-              <span class="kw-subj-dot" style="display:inline-block;background:${color.bg};margin-right:6px"></span>
-              <strong>${esc(s.sectionName)}</strong> ${esc(sTitle)}
-              <span class="kw-muted">(${s.credits} 学分)</span>
-            </span>
-            <button type="button" class="button secondary kw-btn-sm" data-sync-remove="${esc(s.sectionId)}" data-sync-term="${esc(t.termCode)}">移除</button>
-          </div>
-        `;
-      }).join('');
-
-      return `
-        <div class="planned-sync-term">
-          <div class="planned-sync-row">
-            <strong>${esc(t.termLabel)}</strong>
-            <span class="kw-muted">${analysis.totalCredits} 学分${analysis.overLimit ? '（超19学分）' : ''}${analysis.conflicts.length ? ` · ${analysis.conflicts.length} 冲突` : ''}</span>
-          </div>
-          ${rows}
-        </div>
-      `;
-    }).filter(Boolean).join('');
-
-    if (!blocks) return;
-
-    card.innerHTML = `
-      <div class="planned-sync-head">
-        <div>
-          <h3 style="margin:0">KeanWISE 选课与日历同步</h3>
-          <p class="muted" style="margin:4px 0 0;font-size:13px">在「KeanWISE 课程」加入或在「日历」调整的班级会与注册课程实时同步。</p>
-        </div>
-        <button type="button" class="button secondary kw-btn-sm" data-sync-open-cal="1">在日历中查看</button>
-      </div>
-      ${blocks}
-    `;
-
-    card.addEventListener('click', e => {
-      if (e.target.closest('[data-sync-open-cal]')) {
-        bridge.openPage('calendar');
-        return;
-      }
-      const rm = e.target.closest('[data-sync-remove]');
-      if (rm) {
-        handleRemoveSection(rm.dataset.syncTerm, rm.dataset.syncRemove);
-      }
-    });
-
-    listContainer.prepend(card);
+    listContainer?.querySelector?.('#registered-term-sync-card')?.remove();
   }
 
   /**

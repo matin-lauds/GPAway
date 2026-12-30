@@ -4,7 +4,7 @@
  * 1. assets/ai-workspace.js：Matins 侧栏默认折叠（sidebarOpen: false）。
  * 2. assets/liquid-glass-auth.js：插件同步保留 section/termCode/faculty/meetings/credits 供日历自动排课。
  * 3. index.html：合并侧栏美方课程与中方课程入口、移除中方课程导览、添加桌面端 #us-course-dock 与 #inline-forecast-toggle。
- * 4. assets/core-app.js：删除课程后清理 confirmed/syncTerm 以便重新导入、同步触发日历排课、+添加注册课程直达 KeanWISE 对应学期、计划课程与中方课程内嵌预设成绩模式、切出自定义页时重置原生 page 状态与中方课程彻底隐藏美方 Dock。
+ * 4. assets/core-app.js：删除课程后清理 confirmed/syncTerm 以便重新导入、同步触发日历排课、+添加注册课程直达 KeanWISE 对应学期、计划课程与中方课程内嵌预设成绩模式。
  */
 'use strict';
 
@@ -86,19 +86,21 @@ patchFile('index.html', [
         </div>`
   },
   {
-    marker: 'id="us-course-dock"',
-    target: /<div class="course-plan-tools">[\s\S]*?<button type="button" class="m-pill" data-m-view="forecast"[^>]*>预设成绩<\/button>\s*<\/div>\s*<\/div>\s*<\/div>\s*<\/div>/,
-    replacement: `<div class="course-plan-tools">
+    marker: 'class="us-dock-row"',
+    target: /<div class="course-plan-tools">[\s\S]*?(?:<button type="button" class="m-pill" data-m-view="forecast"[^>]*>预设成绩<\/button>\s*<\/div>\s*<\/div>\s*<\/div>\s*<\/div>|<button type="button" class="m-pill" data-m-view="minor"[^>]*>辅修要求<\/button>\s*<\/div>\s*<\/div>\s*<\/div>\s*<\/div>)/,
+    replacement: `</header>
+      <div class="us-dock-row" id="us-dock-row">
+        <nav id="us-course-dock" class="us-course-dock" role="tablist" aria-label="美方课程分类">
+          <button type="button" class="us-dock-tab" role="tab" data-usview="registered" aria-selected="true">注册课程</button>
+          <button type="button" class="us-dock-tab" role="tab" data-usview="planned" aria-selected="false">计划课程</button>
+          <button type="button" class="us-dock-tab" role="tab" data-usview="guide" aria-selected="false">课程导览</button>
+          <button type="button" class="us-dock-tab" role="tab" data-usview="minor" aria-selected="false">辅修课程要求</button>
+        </nav>
+        <div class="course-plan-tools">
           <button type="button" id="inline-forecast-toggle" class="doc-download-pill" aria-pressed="false" hidden>预设成绩</button>
           <button type="button" id="ge-catalog-open" class="doc-download-pill" aria-haspopup="dialog" aria-controls="ge-catalog-dialog" hidden>通识教育课程清单</button>
         </div>
-      </header>
-      <nav id="us-course-dock" class="us-course-dock" role="tablist" aria-label="美方课程分类">
-        <button type="button" class="us-dock-tab" role="tab" data-usview="registered" aria-selected="true">注册课程</button>
-        <button type="button" class="us-dock-tab" role="tab" data-usview="planned" aria-selected="false">计划课程</button>
-        <button type="button" class="us-dock-tab" role="tab" data-usview="guide" aria-selected="false">课程导览</button>
-        <button type="button" class="us-dock-tab" role="tab" data-usview="minor" aria-selected="false">辅修课程要求</button>
-      </nav>
+      </div>
       <div id="mobile-courses-nav" class="mobile-courses-nav" aria-label="课程体系与视图切换">
         <div class="m-seg" id="m-system-seg" role="tablist" data-active="US">
           <span class="m-seg-indicator" aria-hidden="true"></span>
@@ -119,7 +121,7 @@ patchFile('index.html', [
   }
 ]);
 
-// 4. assets/core-app.js：内嵌预设成绩、+添加注册课程直达 KeanWISE、删除后可重新导入、插件自动同步课表、页面切回与中方课程隔离
+// 4. assets/core-app.js：内嵌预设成绩、+添加注册课程直达 KeanWISE、删除后可重新导入、插件自动同步课表
 patchFile('assets/core-app.js', [
   {
     marker: 'function applyInlineForecastMode(',
@@ -339,10 +341,50 @@ patchFile('assets/core-app.js', [
     }`
   },
   {
-    marker: "window.__gpawayLeaveNativePage =",
-    target: "window.__gpawayNavigatePage = targetPage => {",
+    marker: "window.__gpawayReloadFromStorage =",
+    target: /(?:window\.__gpawayLeaveNativePage\s*=\s*\(\)\s*=>\s*\{\s*page\s*=\s*''\s*\}\s*)?window\.__gpawayNavigatePage = targetPage => \{/,
     replacement: `window.__gpawayLeaveNativePage = () => { page = '' }
+  window.__gpawayReloadFromStorage = () => {
+    data = Core.load()
+    if (page === 'courses' && !$('courses-page').hidden) renderCourses(false)
+  }
   window.__gpawayNavigatePage = targetPage => {`
+  },
+  {
+    marker: "// 固定美方课程搜索框：课程导览复用顶部统一搜索框",
+    target: `    if(system === 'China' ? chinaGuide : usView === 'guide'){
+      $('china-search-wrap').hidden = true
+      $('us-search-wrap').hidden = true
+      $('course-search-results').hidden = true
+      $('course-feedback').textContent = ''
+      list.hidden = false
+      window.renderCourseGuide(list,system === 'China')
+      return
+    }`,
+    replacement: `    // 固定美方课程搜索框：课程导览复用顶部统一搜索框，不隐藏不移位
+    if(system === 'China' ? chinaGuide : usView === 'guide'){
+      $('china-search-wrap').hidden = system !== 'China'
+      $('us-search-wrap').hidden = system !== 'US'
+      $('course-search-results').hidden = true
+      $('course-feedback').textContent = ''
+      list.hidden = false
+      window.renderCourseGuide(list, system === 'China', currentSearch()?.value || '', { hideInnerSearch: true })
+      return
+    }`
+  },
+  {
+    marker: "if (system === 'US' && usView === 'guide') {",
+    target: `    if (system === 'China' ? chinaForecast : usView === 'forecast') return
+    const query = normalizeCode(currentSearch().value)`,
+    replacement: `    if (system === 'China' ? chinaForecast : usView === 'forecast') return
+    if (system === 'US' && usView === 'guide') {
+      $('course-search-results').hidden = true
+      $('course-list').hidden = false
+      $('course-feedback').textContent = ''
+      window.renderCourseGuide($('course-list'), false, currentSearch().value, { hideInnerSearch: true })
+      return
+    }
+    const query = normalizeCode(currentSearch().value)`
   },
   {
     marker: 'window.GPAwayKeanwiseCatalog?.openForTerm',

@@ -18,12 +18,14 @@ const STALE_CACHE_MAX_MS = 24 * 60 * 60 * 1000;
 const MIN_UPSTREAM_INTERVAL_MS = 450;
 const MAX_CACHE_ENTRIES = 250;
 const REQUEST_TIMEOUT_MS = 15000;
+const MAX_AUTO_FETCH_PAGES = 12;
 
 /** 内存级中心化状态（单实例复用，支持测试注入与重置）。 */
 const runtime = {
   guestSession: null,
   metaCache: null,
   searchCache: new Map(),
+  termFacultyCache: new Map(),
   lastUpstreamAt: 0,
   cooldownUntil: 0,
   cooldownStep: 0,
@@ -455,10 +457,8 @@ async function fetchCatalogMeta({ fetchImpl = fetch, now = new Date() } = {}) {
           return { code, label, isWenzhou: Boolean(meta?.isWenzhou), rank: meta?.rank || 0 };
         })
         .filter(t => t.code);
-      const wzOnly = allTerms.filter(t => t.isWenzhou);
-      // 温州肯恩大学优先只展示 Wenzhou（W / WZ）学期，避免美肯 Union 校区学期混入。
-      const terms = (wzOnly.length ? wzOnly : allTerms)
-        .sort((a, b) => b.rank - a.rank);
+      const terms = allTerms
+        .sort((a, b) => (b.rank - a.rank) || (Number(b.isWenzhou) - Number(a.isWenzhou)) || a.label.localeCompare(b.label));
 
       const subjects = (Array.isArray(raw?.Subjects) ? raw.Subjects : [])
         .filter(s => s && (s.Code || s.Value) && s.ShowInCourseSearch !== false)
@@ -516,14 +516,16 @@ function normalizeQuery(query = {}) {
   const timeSlot = ['morning', 'afternoon', 'evening'].includes(String(query.timeSlot || ''))
     ? String(query.timeSlot) : '';
   const location = String(query.location || '').trim().toUpperCase().slice(0, 12);
-  const page = Math.max(1, Math.min(50, parseInt(query.page, 10) || 1));
+  const facultyId = String(query.facultyId || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
+  const page = Math.max(1, Math.min(80, parseInt(query.page, 10) || 1));
   const pageSize = Math.max(10, Math.min(100, parseInt(query.pageSize, 10) || 50));
 
-  // KeanWISE 服务端按基础维度（学期/学科/关键词/校区/分页）缓存，
-  // 班级、老师、座位状态（有空位/已满）、荣誉班、时间段均在标准化结果集上精确叠加过滤，避免上游 openSections 布尔兼容问题并提高缓存命中率。
-  const upstreamKeyword = keyword || courseNumber || '';
-  const upstreamKey = JSON.stringify({ term, subject, upstreamKeyword, location, page, pageSize });
-  return { term, subject, keyword, courseNumber, sectionNumber, instructor, seatStatus, openOnly, honorsOnly, timeSlot, location, page, pageSize, upstreamKeyword, upstreamKey };
+  // KeanWISE 服务端按本科（UG）+ 学期/学科/关键词/教师ID/校区/分页缓存，
+  // 选中科目或关键词/教师时自动拉取全部分页，确保任何条件下都不会漏课。
+  const upstreamKeyword = keyword || (!subject && courseNumber ? courseNumber : '') || '';
+  const fetchAllPages = Boolean(subject || upstreamKeyword || facultyId);
+  const upstreamKey = JSON.stringify({ term, subject, upstreamKeyword, facultyId, location, page: fetchAllPages ? 1 : page, pageSize, fetchAllPages, level: 'UG' });
+  return { term, subject, keyword, courseNumber, sectionNumber, instructor, facultyId, seatStatus, openOnly, honorsOnly, timeSlot, location, page, pageSize, upstreamKeyword, fetchAllPages, upstreamKey };
 }
 
 /**
@@ -545,13 +547,27 @@ function matchesTimeSlot(section, slot) {
 }
 
 /**
- * 在标准化 section 列表上应用本地叠加筛选（老师、课程号、荣誉班 WHS、仅看空位、时间段）。
+ * 判断标准化 section 是否属于本科课程（排除研究生 GR / 博士 DR 课程）。
+ * @param {object} sec 标准化 section
+ * @returns {boolean}
+ */
+function isUndergraduateSection(sec) {
+  const lvl = String(sec?.academicLevel || '').trim().toUpperCase();
+  if (lvl && /^(GR|GRAD|GRADUATE|DR|DOC|DOCTORAL|PB)/.test(lvl)) return false;
+  const num = parseInt(String(sec?.number || '').match(/\d+/)?.[0] || '', 10);
+  if (Number.isFinite(num) && num >= 5000 && !lvl.startsWith('UG') && !lvl.startsWith('UNDER')) return false;
+  return true;
+}
+
+/**
+ * 在标准化 section 列表上应用本地叠加筛选（本科限定、老师、课程号、班级、仅看空位、时间段）。
  * @param {Array<object>} sections 标准化 section 列表
  * @param {object} q 规范化查询条件
  * @returns {Array<object>} 过滤后的 section 列表
  */
 function applyLocalFilters(sections, q) {
   return sections.filter(sec => {
+    if (!isUndergraduateSection(sec)) return false;
     if (q.subject && sec.subject !== q.subject) return false;
     if (q.keyword) {
       const needle = q.keyword.toUpperCase();
@@ -563,11 +579,12 @@ function applyLocalFilters(sections, q) {
     if (q.courseNumber) {
       const needle = q.courseNumber.replace(/[\s*-]+/g, '').toUpperCase();
       const hay = `${sec.subject}${sec.number}`.toUpperCase();
-      if (!hay.includes(needle) && !sec.number.toUpperCase().includes(needle)) return false;
+      const exactNum = String(sec.number || '').toUpperCase();
+      if (exactNum !== needle && !hay.includes(needle) && !exactNum.includes(needle)) return false;
     }
     if (q.sectionNumber) {
       const needle = q.sectionNumber.toUpperCase();
-      if (!sec.sectionNumber.toUpperCase().includes(needle)) return false;
+      if (sec.sectionNumber.toUpperCase() !== needle && !sec.sectionNumber.toUpperCase().includes(needle)) return false;
     }
     if (q.instructor) {
       const needle = q.instructor.toLowerCase();
@@ -612,18 +629,59 @@ async function searchCatalog(rawQuery = {}, { fetchImpl = fetch, now = new Date(
     effectiveTerm = metaInfo.defaultTerm || '';
   }
 
+  // 若按教师姓名筛选但未传 facultyId，尝试从该学期已缓存的全体教师映射表反查 facultyId，实现跨页全量检索
+  let resolvedFacultyId = q.facultyId;
+  if (!resolvedFacultyId && q.instructor && effectiveTerm) {
+    const facMap = runtime.termFacultyCache.get(effectiveTerm);
+    if (facMap) {
+      resolvedFacultyId = facMap.get(q.instructor.toLowerCase()) || '';
+    }
+  }
+  const fetchAllPages = Boolean(q.subject || q.upstreamKeyword || resolvedFacultyId);
+
   const effectiveQuery = {
     ...q,
     term: effectiveTerm,
+    facultyId: resolvedFacultyId,
+    fetchAllPages,
     upstreamKey: JSON.stringify({
       term: effectiveTerm,
       subject: q.subject,
       upstreamKeyword: q.upstreamKeyword,
+      facultyId: resolvedFacultyId,
       location: q.location,
-      page: q.page,
-      pageSize: q.pageSize
+      page: fetchAllPages ? 1 : q.page,
+      pageSize: q.pageSize,
+      fetchAllPages,
+      level: 'UG'
     })
   };
+
+  /** 根据全量标准化 sections 提取供前端级联下拉框使用的课程编号与班级元数据。 */
+  function buildCascadeMeta(allSections) {
+    const courseMap = new Map();
+    const sectionSet = new Set();
+    const byCourse = {};
+    for (const sec of allSections) {
+      if (!isUndergraduateSection(sec)) continue;
+      if (sec.number) {
+        if (!courseMap.has(sec.number)) {
+          courseMap.set(sec.number, { number: sec.number, courseCode: sec.courseCode, title: sec.title });
+        }
+        if (sec.sectionNumber) {
+          if (!byCourse[sec.number]) byCourse[sec.number] = [];
+          if (!byCourse[sec.number].includes(sec.sectionNumber)) byCourse[sec.number].push(sec.sectionNumber);
+        }
+      }
+      if (sec.sectionNumber) sectionSet.add(sec.sectionNumber);
+    }
+    for (const arr of Object.values(byCourse)) arr.sort((a, b) => a.localeCompare(b));
+    return {
+      courses: [...courseMap.values()].sort((a, b) => a.number.localeCompare(b.number, 'en', { numeric: true })),
+      sections: [...sectionSet].sort((a, b) => a.localeCompare(b)),
+      sectionsByCourse: byCourse
+    };
+  }
 
   const cached = runtime.searchCache.get(effectiveQuery.upstreamKey);
   const nowMs = Date.now();
@@ -633,6 +691,9 @@ async function searchCatalog(rawQuery = {}, { fetchImpl = fetch, now = new Date(
       ...cached.data,
       sections: filtered,
       filteredCount: filtered.length,
+      totalItems: effectiveQuery.fetchAllPages ? filtered.length : cached.data.totalItems,
+      totalPages: effectiveQuery.fetchAllPages ? (filtered.length ? 1 : 0) : cached.data.totalPages,
+      cascade: buildCascadeMeta(cached.data.sections),
       cached: true,
       stale: false,
       cachedAt: new Date(cached.savedAt).toISOString()
@@ -642,58 +703,113 @@ async function searchCatalog(rawQuery = {}, { fetchImpl = fetch, now = new Date(
   if (runtime.inFlightSearches.has(effectiveQuery.upstreamKey)) {
     const shared = await runtime.inFlightSearches.get(effectiveQuery.upstreamKey);
     const filtered = applyLocalFilters(shared.sections, effectiveQuery);
-    return { ...shared, sections: filtered, filteredCount: filtered.length };
+    return {
+      ...shared,
+      sections: filtered,
+      filteredCount: filtered.length,
+      totalItems: effectiveQuery.fetchAllPages ? filtered.length : shared.totalItems,
+      totalPages: effectiveQuery.fetchAllPages ? (filtered.length ? 1 : 0) : shared.totalPages,
+      cascade: buildCascadeMeta(shared.sections)
+    };
   }
 
   const runPromise = (async () => {
     try {
-      const session = await getGuestSession(fetchImpl);
-      const searchParams = {
-        keyword: effectiveQuery.upstreamKeyword || null,
-        terms: effectiveTerm ? [effectiveTerm] : [],
-        subjects: effectiveQuery.subject ? [effectiveQuery.subject] : [],
-        locations: effectiveQuery.location ? [effectiveQuery.location] : [],
-        openSections: null,
-        pageNumber: effectiveQuery.page,
-        quantityPerPage: effectiveQuery.pageSize,
-        sortOn: 'None',
-        sortDirection: 'Ascending',
-        searchResultsView: 'SectionListing'
-      };
+      let session = await getGuestSession(fetchImpl);
 
-      await throttleUpstream();
-      let res = await fetchImpl(SEARCH_ASYNC_URL, {
-        method: 'POST',
-        headers: buildAjaxHeaders(session),
-        body: JSON.stringify(searchParams),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-      });
+      /** 向 KeanWISE PostSearchCriteria 请求指定页码（仅本科 UG）。 */
+      async function fetchPage(pageNum) {
+        const searchParams = {
+          keyword: effectiveQuery.upstreamKeyword || null,
+          terms: effectiveTerm ? [effectiveTerm] : [],
+          subjects: effectiveQuery.subject ? [effectiveQuery.subject] : [],
+          academicLevels: ['UG'],
+          faculty: effectiveQuery.facultyId ? [effectiveQuery.facultyId] : [],
+          locations: effectiveQuery.location ? [effectiveQuery.location] : [],
+          openSections: null,
+          pageNumber: pageNum,
+          quantityPerPage: effectiveQuery.pageSize,
+          sortOn: 'None',
+          sortDirection: 'Ascending',
+          searchResultsView: 'SectionListing'
+        };
 
-      if (res.status === 400 || res.status === 401) {
-        const fresh = await getGuestSession(fetchImpl, true);
         await throttleUpstream();
-        res = await fetchImpl(SEARCH_ASYNC_URL, {
+        let res = await fetchImpl(SEARCH_ASYNC_URL, {
           method: 'POST',
-          headers: buildAjaxHeaders(fresh),
+          headers: buildAjaxHeaders(session),
           body: JSON.stringify(searchParams),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
         });
+
+        if (res.status === 400 || res.status === 401) {
+          session = await getGuestSession(fetchImpl, true);
+          await throttleUpstream();
+          res = await fetchImpl(SEARCH_ASYNC_URL, {
+            method: 'POST',
+            headers: buildAjaxHeaders(session),
+            body: JSON.stringify(searchParams),
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+          });
+        }
+
+        if (res.status === 403 || res.status === 429) {
+          const retryAfterSeconds = triggerCooldown(res.status);
+          const err = new Error(`KEANWISE_BLOCKED_${res.status}`);
+          err.status = res.status;
+          err.retryAfterSeconds = retryAfterSeconds;
+          throw err;
+        }
+        if (!res.ok) throw new Error(`KEANWISE_SEARCH_HTTP_${res.status}`);
+        clearCooldown();
+        return res.json();
       }
 
-      if (res.status === 403 || res.status === 429) {
-        const retryAfterSeconds = triggerCooldown(res.status);
-        const err = new Error(`KEANWISE_BLOCKED_${res.status}`);
-        err.status = res.status;
-        err.retryAfterSeconds = retryAfterSeconds;
-        throw err;
+      const raw = await fetchPage(effectiveQuery.fetchAllPages ? 1 : effectiveQuery.page);
+      let allRawSections = Array.isArray(raw?.Sections) ? [...raw.Sections] : [];
+      const upstreamTotalPages = Number(raw?.TotalPages) || (allRawSections.length ? 1 : 0);
+
+      // 当选定科目/关键词/教师时，自动拉取剩余全部分页，确保该条件下的全部本科课程完整显示
+      if (effectiveQuery.fetchAllPages && upstreamTotalPages > 1) {
+        const capPages = Math.min(upstreamTotalPages, MAX_AUTO_FETCH_PAGES);
+        for (let p = 2; p <= capPages; p++) {
+          try {
+            const nextRaw = await fetchPage(p);
+            if (Array.isArray(nextRaw?.Sections) && nextRaw.Sections.length) {
+              allRawSections.push(...nextRaw.Sections);
+            }
+          } catch {
+            break;
+          }
+        }
       }
-      if (!res.ok) throw new Error(`KEANWISE_SEARCH_HTTP_${res.status}`);
 
-      const raw = await res.json();
-      clearCooldown();
+      // 按 sectionId 去重并过滤保留本科课程
+      const seenIds = new Set();
+      const sections = [];
+      for (const item of allRawSections) {
+        const normSec = normalizeSection(item);
+        if (!isUndergraduateSection(normSec)) continue;
+        if (seenIds.has(normSec.sectionId)) continue;
+        seenIds.add(normSec.sectionId);
+        sections.push(normSec);
+      }
 
-      const rawSections = Array.isArray(raw?.Sections) ? raw.Sections : [];
-      const sections = rawSections.map(normalizeSection);
+      const facultyList = (Array.isArray(raw?.Faculty) ? raw.Faculty : []).map(f => ({
+        id: String(f.Value || '').trim(),
+        name: String(f.Description || f.Value || '').trim(),
+        count: Number(f.Count) || 0
+      })).filter(f => f.name).sort((a, b) => a.name.localeCompare(b.name));
+
+      // 缓存该学期全体教师姓名 -> facultyId 映射，供无科目筛选时直接按教师全量查询
+      if (effectiveTerm && !effectiveQuery.subject && !effectiveQuery.facultyId && facultyList.length) {
+        const map = new Map();
+        for (const f of facultyList) {
+          if (f.id && f.name) map.set(f.name.toLowerCase(), f.id);
+        }
+        runtime.termFacultyCache.set(effectiveTerm, map);
+      }
+
       const facets = {
         subjects: (Array.isArray(raw?.Subjects) ? raw.Subjects : []).map(s => ({
           code: String(s.Value || '').trim().toUpperCase(),
@@ -705,19 +821,16 @@ async function searchCatalog(rawQuery = {}, { fetchImpl = fetch, now = new Date(
           label: String(t.Description || t.Value || '').trim(),
           count: Number(t.Count) || 0
         })).filter(t => t.code),
-        faculty: (Array.isArray(raw?.Faculty) ? raw.Faculty : []).map(f => ({
-          name: String(f.Description || f.Value || '').trim(),
-          count: Number(f.Count) || 0
-        })).filter(f => f.name).sort((a, b) => a.name.localeCompare(b.name))
+        faculty: facultyList
       };
 
       const savedAt = Date.now();
       const baseData = {
         term: effectiveTerm,
-        page: Number(raw?.CurrentPageIndex) || effectiveQuery.page,
+        page: effectiveQuery.fetchAllPages ? 1 : (Number(raw?.CurrentPageIndex) || effectiveQuery.page),
         pageSize: Number(raw?.PageSize) || effectiveQuery.pageSize,
         totalItems: Number(raw?.TotalItems) || sections.length,
-        totalPages: Number(raw?.TotalPages) || (sections.length ? 1 : 0),
+        totalPages: effectiveQuery.fetchAllPages ? (sections.length ? 1 : 0) : upstreamTotalPages,
         sections,
         facets,
         defaultTerm: metaInfo?.defaultTerm || effectiveTerm
@@ -731,6 +844,9 @@ async function searchCatalog(rawQuery = {}, { fetchImpl = fetch, now = new Date(
         ...baseData,
         sections: filtered,
         filteredCount: filtered.length,
+        totalItems: effectiveQuery.fetchAllPages ? filtered.length : baseData.totalItems,
+        totalPages: effectiveQuery.fetchAllPages ? (filtered.length ? 1 : 0) : baseData.totalPages,
+        cascade: buildCascadeMeta(sections),
         cached: false,
         stale: false,
         cachedAt: new Date(savedAt).toISOString()
@@ -742,6 +858,7 @@ async function searchCatalog(rawQuery = {}, { fetchImpl = fetch, now = new Date(
           ...cached.data,
           sections: filtered,
           filteredCount: filtered.length,
+          cascade: buildCascadeMeta(cached.data.sections),
           cached: true,
           stale: true,
           cachedAt: new Date(cached.savedAt).toISOString(),
@@ -804,6 +921,7 @@ function resetRuntimeForTest() {
   runtime.guestSession = null;
   runtime.metaCache = null;
   runtime.searchCache.clear();
+  runtime.termFacultyCache.clear();
   runtime.lastUpstreamAt = 0;
   runtime.cooldownUntil = 0;
   runtime.cooldownStep = 0;
@@ -821,6 +939,7 @@ module.exports = {
   parseTimeToMinutes,
   normalizeSection,
   normalizeQuery,
+  isUndergraduateSection,
   applyLocalFilters,
   matchesTimeSlot,
   resetRuntimeForTest,
