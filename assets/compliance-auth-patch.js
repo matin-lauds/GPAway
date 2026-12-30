@@ -565,7 +565,7 @@
       }
     });
 
-    /** 为「设置」页功能卡片注入简约手绘风格简笔画图标、副标题与底部简笔画装饰。 */
+    /** 为「设置」页功能卡片注入简约手绘风格简笔画图标、副标题。 */
     function decorateSettingsCards() {
       const rootView = document.getElementById('settings-root-view');
       if (!rootView || rootView.dataset.sketchDecorated === '1') return;
@@ -607,27 +607,6 @@
         sub.textContent = info.desc;
         textWrap.appendChild(sub);
         copy.replaceChildren(iconWrap, textWrap);
-      }
-
-      if (!rootView.querySelector('.settings-sketch-banner')) {
-        const banner = document.createElement('div');
-        banner.className = 'settings-sketch-banner';
-        banner.setAttribute('aria-hidden', 'true');
-        banner.innerHTML = `
-          <svg viewBox="0 0 360 76">
-            <path d="M22 58 Q 92 52 150 57 T 338 56"/>
-            <path d="M68 54 c-2-14 4-26 14-34 c2 12-1 24-12 34 Z"/>
-            <path d="M68 54 c-11-9-19-18-21-29 c11 2 19 10 21 29 Z"/>
-            <path d="M132 54 V24 c0-3 2-5 5-5 h24 c4 0 7 2 9 5 c2-3 5-5 9-5 h24 c3 0 5 2 5 5 v30"/>
-            <path d="M170 24 v30 M142 30 h18 M142 38 h16 M180 30 h18 M180 38 h14"/>
-            <circle cx="256" cy="36" r="14"/>
-            <path d="M256 26 v10 l7 4"/>
-            <path d="M294 26 l2 6 l6 2 l-6 2 l-2 6 l-2-6 l-6-2 l6-2 Z"/>
-            <path d="M314 18 l1.2 3.6 l3.6 1.2 l-3.6 1.2 l-1.2 3.6 l-1.2-3.6 l-3.6-1.2 l3.6-1.2 Z"/>
-          </svg>
-          <span class="settings-sketch-caption">GPAway · 掌握每一学分的去向</span>
-        `;
-        rootView.appendChild(banner);
       }
     }
 

@@ -416,6 +416,115 @@ patchFile('assets/core-app.js', [
   }`
   },
   {
+    marker: "// 自动修复 KeanWISE 课号与异常注册学期键",
+    target: `  if (data.registrations) {
+    restored.registrations = {}
+    for (const [term, ids] of Object.entries(data.registrations)) {
+      if (!/^[0-3]-(春季|秋季|夏季|冬季)$/.test(term) || !Array.isArray(ids)) throw new Error('注册课程备份无效')
+      const validIds = []
+      for (const id of ids) {
+        if (typeof id !== 'string') throw new Error('注册课程备份无效')
+        if (!findCourse('US', id, majorId)) {
+          if (/^[A-Z]{2,6}\\s+\\d{3,4}[A-Z]?$/i.test(id.trim())) {
+            const normId = id.trim().toUpperCase().replace(/\\s+/g, ' ')
+            if (!restored.kwCourseMeta) restored.kwCourseMeta = {}
+            const cnTitle = typeof window !== 'undefined' && typeof window.__gpawayOfficialTitle === 'function' ? window.__gpawayOfficialTitle(normId) : ''
+            restored.kwCourseMeta[normId] = {
+              id: normId, code: normId, name: cnTitle || normId, credits: 3, system: 'US', category: ''
+            }
+            if (typeof window !== 'undefined') window.__gpawayKwCourseMeta = restored.kwCourseMeta
+            validIds.push(normId)
+            repaired = true
+            continue
+          }
+          throw new Error('注册课程备份无效')
+        }
+        validIds.push(id)
+      }
+      restored.registrations[term] = [...new Set(validIds)]
+    }
+  }`,
+    replacement: `  // 自动修复 KeanWISE 课号与异常注册学期键
+  const ensureKwMeta = rawId => {
+    const normId = String(rawId || '').trim().toUpperCase().replace(/[\\s*-]+/g, ' ')
+    if (!/^[A-Z]{1,6}\\s+\\d{3,4}[A-Z0-9]*$/i.test(normId)) return null
+    if (!restored.kwCourseMeta) restored.kwCourseMeta = {}
+    if (!restored.kwCourseMeta[normId]) {
+      const cnTitle = typeof window !== 'undefined' && typeof window.__gpawayOfficialTitle === 'function' ? window.__gpawayOfficialTitle(normId) : ''
+      restored.kwCourseMeta[normId] = {
+        id: normId, code: normId, name: cnTitle || normId, credits: 3, system: 'US', category: ''
+      }
+    }
+    if (typeof window !== 'undefined') window.__gpawayKwCourseMeta = restored.kwCourseMeta
+    return normId
+  }
+  if (data.registrations) {
+    restored.registrations = {}
+    for (const [term, ids] of Object.entries(data.registrations)) {
+      if (!/^[0-3]-(春季|秋季|夏季|冬季)$/.test(term) || !Array.isArray(ids)) {
+        if (persistRepair) { repaired = true; continue }
+        throw new Error('注册课程备份无效')
+      }
+      const validIds = []
+      for (const id of ids) {
+        if (typeof id !== 'string') {
+          if (persistRepair) { repaired = true; continue }
+          throw new Error('注册课程备份无效')
+        }
+        if (!findCourse('US', id, majorId)) {
+          const normId = ensureKwMeta(id)
+          if (normId) {
+            validIds.push(normId)
+            repaired = true
+            continue
+          }
+          if (persistRepair) { repaired = true; continue }
+          throw new Error('注册课程备份无效')
+        }
+        validIds.push(id)
+      }
+      restored.registrations[term] = [...new Set(validIds)]
+    }
+  }`
+  },
+  {
+    marker: "// 自动补全 US.records 中的 KeanWISE 课程元数据",
+    target: `      const course = findCourse(system, id, majorId)
+      if (!course || !recordValid(record)) {
+        throw new Error(system + ' 课程记录无效：' + id)
+      }`,
+    replacement: `      // 自动补全 US.records 中的 KeanWISE 课程元数据
+      let course = findCourse(system, id, majorId)
+      if (!course && system === 'US') {
+        const normId = ensureKwMeta(id)
+        if (normId) {
+          if (normId !== id) {
+            restored.kwCourseMeta[id] = { ...restored.kwCourseMeta[normId], id }
+            if (typeof window !== 'undefined') window.__gpawayKwCourseMeta = restored.kwCourseMeta
+          }
+          course = findCourse(system, id, majorId)
+          repaired = true
+        }
+      }
+      if (!course || !recordValid(record)) {
+        if (persistRepair) { repaired = true; continue }
+        throw new Error(system + ' 课程记录无效：' + id)
+      }`
+  },
+  {
+    marker: "if (repaired) { if (restored.kwCourseMeta) data.kwCourseMeta = restored.kwCourseMeta",
+    target: `  if (repaired) persistRepair?.(data)`,
+    replacement: `  if (repaired) { if (restored.kwCourseMeta) data.kwCourseMeta = restored.kwCourseMeta; if (restored.registrations) data.registrations = restored.registrations; persistRepair?.(data) }`
+  },
+  {
+    marker: "console.warn('[GPAway] decode failed:'",
+    target: `      } catch {
+        this.readFailed = true`,
+    replacement: `      } catch (err) {
+        if (typeof console !== 'undefined') console.warn('[GPAway] decode failed:', err?.message || err)
+        this.readFailed = true`
+  },
+  {
     marker: "window.__gpawayKwCourseMeta = loaded.kwCourseMeta",
     target: `function load() {
   return wx.getStorageSync(KEY) || defaults()
