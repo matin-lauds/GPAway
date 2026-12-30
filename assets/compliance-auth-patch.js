@@ -284,35 +284,39 @@
     if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
     const STORAGE_KEY = 'gpaway.v1';
     const tabbar = document.querySelector('header.masthead nav.tabbar');
+    const favDesk = tabbar?.querySelector('button[data-page="favorites"]');
     const settingsDesk = tabbar?.querySelector('button[data-page="settings"]');
-    if (tabbar && settingsDesk && !tabbar.querySelector('[data-page="keanwise"]')) {
-      const kwBtn = document.createElement('button');
-      kwBtn.type = 'button';
-      kwBtn.dataset.page = 'keanwise';
-      kwBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg><span>KeanWISE 课程</span>';
+    const anchorDesk = favDesk || settingsDesk;
+    if (tabbar && anchorDesk && !tabbar.querySelector('[data-page="keanwise"]')) {
       const calBtn = document.createElement('button');
       calBtn.type = 'button';
       calBtn.dataset.page = 'calendar';
       calBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18M8 13.5h2M14 13.5h2M8 17.5h2M14 17.5h2"/></svg><span>日历</span>';
-      settingsDesk.before(kwBtn, calBtn);
+      const kwBtn = document.createElement('button');
+      kwBtn.type = 'button';
+      kwBtn.dataset.page = 'keanwise';
+      kwBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg><span>KeanWISE 课程</span>';
+      // 侧栏顺序：Matins → 课程 → 日历 → KeanWISE 课程 → 课程收藏 → 设置
+      anchorDesk.before(calBtn, kwBtn);
     }
 
     const dock = document.getElementById('mobile-dock');
     const settingsDock = dock?.querySelector('button[data-m-tab="settings"]');
     if (dock && settingsDock && !dock.querySelector('[data-m-tab="keanwise"]')) {
-      const kwTab = document.createElement('button');
-      kwTab.type = 'button';
-      kwTab.className = 'mobile-dock-tab';
-      kwTab.dataset.mTab = 'keanwise';
-      kwTab.setAttribute('aria-label', 'KeanWISE 课程');
-      kwTab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg><span>KeanWISE</span>';
       const calTab = document.createElement('button');
       calTab.type = 'button';
       calTab.className = 'mobile-dock-tab';
       calTab.dataset.mTab = 'calendar';
       calTab.setAttribute('aria-label', '日历');
       calTab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18M8 13.5h2M14 13.5h2M8 17.5h2M14 17.5h2"/></svg><span>日历</span>';
-      settingsDock.before(kwTab, calTab);
+      const kwTab = document.createElement('button');
+      kwTab.type = 'button';
+      kwTab.className = 'mobile-dock-tab';
+      kwTab.dataset.mTab = 'keanwise';
+      kwTab.setAttribute('aria-label', 'KeanWISE 课程');
+      kwTab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg><span>KeanWISE</span>';
+      // 底部 Dock 顺序与桌面一致：Matins → 课程 → 日历 → KeanWISE → 设置
+      settingsDock.before(calTab, kwTab);
     }
 
     const main = document.querySelector('#app-shell main.wrap');
