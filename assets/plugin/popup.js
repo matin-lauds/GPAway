@@ -5,6 +5,16 @@
   const GPAWAY_PATTERNS = ['https://gpaway.cn/app*'];
   const frame = document.getElementById('gp-live-ui');
   const uiOrigin = 'https://gpaway.cn'
+  // 外层扩展和站内弹窗是两个文档。先使用浏览器语言，收到站点语言后再对齐标题和读屏标签。
+  function setPopupLanguage(language) {
+    if (!language) return;
+    const lang = !/^zh/i.test(language) ? 'en' : /TW|HK|MO|Hant/i.test(language) ? 'zh-Hant' : 'zh';
+    const title = { en:'GPAway · Course Sync', zh:'GPAway · 课程同步助手', 'zh-Hant':'GPAway · 課程同步助手' }[lang];
+    document.documentElement.lang = lang;
+    document.title = title;
+    frame.title = title;
+  }
+  setPopupLanguage(chrome.i18n?.getUILanguage?.());
   frame.src = uiOrigin + '/assets/plugin-ui/popup.html#' + encodeURIComponent(location.origin)
   let gpawayTabId = null;
   let targetAccount, scan;
@@ -128,6 +138,7 @@
         if (version !== revision) return {ok:false, loggedIn:false};
       }
       targetAccount = authRes?.loggedIn ? authRes.targetAccount : null;
+    if (['zh', 'zh-Hant', 'en'].includes(authRes?.language)) setPopupLanguage(authRes.language);
       if (scan?.account !== targetAccount || scan?.tab !== gpawayTabId) scan = null;
       return authRes || { ok: true, loggedIn: false };
     }

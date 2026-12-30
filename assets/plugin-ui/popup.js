@@ -28,6 +28,8 @@
     if(lang==='zh')return text
     if(lang==='zh-Hant')return window.GPAwayI18n.toTraditional(text).replaceAll('级','級')
     if(english[text])return english[text]
+    if(text==='当前页面的 1 门课程均已是最新状态，暂无新增或变更。')return 'The course on this page is up to date.'
+    if(text==='导入完成 · 已实时同步 1 门课程至云端')return 'Synced 1 course to the cloud.'
     return text.replace(/^当前页面的 (\d+) 门课程均已是最新状态，暂无新增或变更。$/,'All $1 courses on this page are up to date.')
       .replace(/^已选 (\d+) \/ (\d+) 门$/,'$1 of $2 selected')
       .replace(/^已写入本机 (\d+) 门，云端待确认$/,'Saved $1 locally. Cloud sync pending.')
@@ -36,6 +38,22 @@
       .replace('更新 · ','Update · ').replace('成绩 ','Grade ').replace('已注册未开课','Registered').replace('计划中','Planned').replace('在读','In progress')
       .replace('秋季','Fall').replace('冬季','Winter').replace('春季','Spring').replace('夏季','Summer').replace('学期','Semester')
   }
+  // 校验扩展来源前就设置标题，旧扩展的更新提示也需要正确的语言。
+  function applyLanguage(language) {
+    if (['zh','zh-Hant','en'].includes(language)) lang = language
+    document.documentElement.lang = lang
+    document.title = lang === 'en' ? 'GPAway · Course Sync' : tr('GPAway · 课程同步助手')
+  }
+  applyLanguage(lang)
+
+  // 仅翻译分组标题。同步、排序及学期校准依赖原始的英文季节名。
+  function termLabel(term) {
+    const match = String(term).match(/^(20\d{2})\s+(Fall|Winter|Spring|Summer)$/i)
+    if (!match || lang === 'en') return tr(term)
+    const season = { fall:'秋季', winter:'冬季', spring:'春季', summer:'夏季' }[match[2].toLowerCase()]
+    return tr(match[1] + ' ' + season + '学期')
+  }
+
   let extensionOrigin = ''
   try { extensionOrigin = decodeURIComponent(location.hash.slice(1)) } catch {}
   if (!/^(?:chrome|moz)-extension:\/\/[a-z0-9-]+$/i.test(extensionOrigin)) {
@@ -340,7 +358,7 @@
     for (const [termName, entries] of groups.entries()) {
       const head = document.createElement('div');
       head.className = 'term-group-head';
-      head.textContent = tr(termName);
+      head.textContent = termLabel(termName);
       checklistEl.appendChild(head);
 
       for (const { item, idx } of entries) {
@@ -498,9 +516,7 @@
   (async () => {
     showUnauth('正在验证平台端登录状态…');
     const auth = await rpc('CHECK_AUTH');
-    if(['zh','zh-Hant','en'].includes(auth?.language))lang=auth.language
-    document.documentElement.lang=lang
-    document.title=lang==='en'?'GPAway · Course Sync':tr('GPAway · 课程同步助手')
+    applyLanguage(auth?.language)
     if (!auth || !auth.loggedIn) {
       showUnauth('请先完成平台端登录');
       return;
