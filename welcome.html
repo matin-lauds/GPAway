@@ -1785,100 +1785,54 @@ still.addEventListener('change',updateFilm);
  }
 })();
 
-/* ===== Course Sync Interactive Preview Switcher with Sliding Pill ===== */
+/* ===== 课程同步与 Matins 场景预览 ===== */
 ;(()=>{
- const tabs=[...document.querySelectorAll('.sync-tab')];
- const thumb=document.querySelector('#sync-thumb');
+ // 两组预览共用滑块算法，各自保留选中项和内容切换逻辑，不共享 DOM 引用。
+ function bindPreviewTabs(tabs,thumb,show){
+  function placeThumb(btn,instant=false){
+   if(!btn||!thumb)return;
+   const prev=thumb.style.transition;
+   if(instant)thumb.style.transition='none';
+   thumb.style.width=btn.offsetWidth+'px';
+   thumb.style.transform='translate3d('+btn.offsetLeft+'px,0,0)';
+   if(instant){
+    // 首次显示、窗口缩放和字体加载后要立即对齐。先提交布局，再恢复点击动画。
+    void thumb.offsetHeight;
+    thumb.style.transition=prev;
+   }
+  }
+  tabs.forEach(btn=>{
+   btn.onclick=()=>{
+    tabs.forEach(b=>b.setAttribute('aria-selected',String(b===btn)));
+    placeThumb(btn);
+    show(btn);
+   };
+  });
+  const align=()=>placeThumb(tabs.find(b=>b.getAttribute('aria-selected')==='true')||tabs[0],true);
+  requestAnimationFrame(align);
+  addEventListener('resize',align,{passive:true});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(align);
+ }
+
  const usPanel=document.querySelector('#sync-us');
  const chinaPanel=document.querySelector('#sync-china');
  const status=document.querySelector('#sync-status');
-
- // 放置滑块。
- function placeThumb(btn,instant=false){
-  if(!btn||!thumb)return;
-  if(instant){
-   const prev=thumb.style.transition;
-   thumb.style.transition='none';
-   thumb.style.width=btn.offsetWidth+'px';
-   thumb.style.transform='translate3d('+btn.offsetLeft+'px,0,0)';
-   thumb.offsetHeight;
-   thumb.style.transition=prev;
-   return;
-  }
-  thumb.style.width=btn.offsetWidth+'px';
-  thumb.style.transform='translate3d('+btn.offsetLeft+'px,0,0)';
- }
- tabs.forEach(btn=>{
-  // 切换课程同步演示。
-  btn.onclick=()=>{
-   const mode=btn.dataset.sync;
-   tabs.forEach(b=>b.setAttribute('aria-selected',String(b===btn)));
-   placeThumb(btn);
-   usPanel.hidden=mode!=='us';
-   chinaPanel.hidden=mode!=='china';
-   status.textContent=status.dataset.demoSource=mode==='us'?'插件已识别 3 项状态':'插件已识别 3 门中方课';
-  };
+ bindPreviewTabs([...document.querySelectorAll('.sync-tab')],document.querySelector('#sync-thumb'),btn=>{
+  const mode=btn.dataset.sync;
+  usPanel.hidden=mode!=='us';
+  chinaPanel.hidden=mode!=='china';
+  // 欢迎页的语言脚本用 demoSource 找到动态状态对应的译文。
+  status.textContent=status.dataset.demoSource=mode==='us'?'插件已识别 3 项状态':'插件已识别 3 门中方课';
  });
- const initial=tabs[0];
- requestAnimationFrame(()=>placeThumb(initial,true));
- addEventListener('resize',()=>{
-  const cur=tabs.find(b=>b.getAttribute('aria-selected')==='true')||initial;
-  placeThumb(cur,true);
- },{passive:true});
- if(document.fonts&&document.fonts.ready){
-  document.fonts.ready.then(()=>{
-   const cur=tabs.find(b=>b.getAttribute('aria-selected')==='true')||initial;
-   placeThumb(cur,true);
-  });
- }
-})();
 
-/* ===== Matins Interactive Scenario Switcher with Sliding Pill ===== */
-;(()=>{
- const tabs=[...document.querySelectorAll('.ai-tab')];
- const thumb=document.querySelector('#ai-thumb');
  const panels={
   progress:document.querySelector('#ai-progress'),
   minor:document.querySelector('#ai-minor'),
   grad:document.querySelector('#ai-grad')
  };
-
- // 放置滑块。
- function placeThumb(btn,instant=false){
-  if(!btn||!thumb)return;
-  if(instant){
-   const prev=thumb.style.transition;
-   thumb.style.transition='none';
-   thumb.style.width=btn.offsetWidth+'px';
-   thumb.style.transform='translate3d('+btn.offsetLeft+'px,0,0)';
-   thumb.offsetHeight;
-   thumb.style.transition=prev;
-   return;
-  }
-  thumb.style.width=btn.offsetWidth+'px';
-  thumb.style.transform='translate3d('+btn.offsetLeft+'px,0,0)';
- }
- tabs.forEach(btn=>{
-  // 切换助手演示。
-  btn.onclick=()=>{
-   const mode=btn.dataset.ai;
-   tabs.forEach(b=>b.setAttribute('aria-selected',String(b===btn)));
-   placeThumb(btn);
-   for(const key in panels)if(panels[key])panels[key].hidden=key!==mode;
-  };
+ bindPreviewTabs([...document.querySelectorAll('.ai-tab')],document.querySelector('#ai-thumb'),btn=>{
+  for(const key in panels)if(panels[key])panels[key].hidden=key!==btn.dataset.ai;
  });
- const initial=tabs[0];
- requestAnimationFrame(()=>placeThumb(initial,true));
- addEventListener('resize',()=>{
-  const cur=tabs.find(b=>b.getAttribute('aria-selected')==='true')||initial;
-  placeThumb(cur,true);
- },{passive:true});
- if(document.fonts&&document.fonts.ready){
-  document.fonts.ready.then(()=>{
-   const cur=tabs.find(b=>b.getAttribute('aria-selected')==='true')||initial;
-   placeThumb(cur,true);
-  });
- }
 })();
 
 /* ===== Minor Ring Interactive Focus ===== */
