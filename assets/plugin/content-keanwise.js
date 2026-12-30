@@ -160,7 +160,7 @@
     const section = sectionFromTitle(titleText);
     const holder = card.closest('[id^="plan-list"]');
     const holderId = holder ? holder.id : '';
-    const termCodeMatch = holderId.match(/(\d{2}\/[A-Z0-9]{2,4})/i);
+    const termCodeMatch = holderId.match(/(20\d{2}(?:FA|SP|SU|WI|WB)W?|\d{2}\/[A-Z0-9]{2,4})/i);
     const termCode = termCodeMatch ? termCodeMatch[1].toUpperCase() : '';
     const faculty = [];
     card.querySelectorAll('[data-bind*="Faculty" i], .schedule-listitem-instructor, [id*="instructor" i]').forEach(el => {

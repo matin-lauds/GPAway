@@ -294,6 +294,23 @@ async function loadStars(){
  loaded=true
  paintStars()
 }
+// 对外暴露课程收藏桥接，供「KeanWISE 课程」星标按钮与「课程收藏」页实时同步。
+window.GPAwayFavorites={
+ load:()=>loadStars(),
+ has:code=>starsOwner===accountKey()&&stars.has(String(code||'').trim().toUpperCase().replace(/\s+/g,' ')),
+ async toggle(code){
+  const normCode=String(code||'').trim().toUpperCase().replace(/\s+/g,' ')
+  if(!normCode)return {ok:false}
+  if(!loaded||starsOwner!==accountKey())await loadStars()
+  const favorite=!stars.has(normCode)
+  await starRequest('save',{code:normCode,favorite})
+  if(favorite)stars.add(normCode)
+  else stars.delete(normCode)
+  paintStars()
+  document.querySelector('[data-stars-list]')?.dispatchEvent(new Event('refresh'))
+  return {ok:true,favorite}
+ }
+}
 function personalCourse(header,code,close,body,dismiss){
  const star=btn(header,'',async()=>{
   star.disabled=true

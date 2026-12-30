@@ -1,5 +1,6 @@
 const esbuild = require('esbuild')
 const fs = require('node:fs')
+require('./apply-planner-patches.cjs')
 require('./sync-legal-static.cjs')
 require('./build-catalog.cjs')
 require('./build-study.cjs')
