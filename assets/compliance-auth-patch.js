@@ -328,7 +328,7 @@
       main.append(kwPage, calPage);
     }
 
-    const selfVer = (document.currentScript?.src || '').match(/[?&]v=([a-f0-9]+)/i)?.[1] || '20261230v4';
+    const selfVer = (document.currentScript?.src || '').match(/[?&]v=([a-f0-9]+)/i)?.[1] || '20261230v5';
 
     if (!document.querySelector('link[href^="/assets/keanwise-calendar.css"]')) {
       const css = document.createElement('link');
@@ -415,6 +415,7 @@
 
     /** 打开「KeanWISE 课程」或「日历」页面。 */
     function openCustomPage(target) {
+      window.__gpawayLeaveNativePage?.();
       syncNavActive(target);
       try {
         const path = '/app/' + target;

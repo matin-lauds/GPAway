@@ -4,7 +4,7 @@
  * 1. assets/ai-workspace.js：Matins 侧栏默认折叠（sidebarOpen: false）。
  * 2. assets/liquid-glass-auth.js：插件同步保留 section/termCode/faculty/meetings/credits 供日历自动排课。
  * 3. index.html：合并侧栏美方课程与中方课程入口、移除中方课程导览、添加桌面端 #us-course-dock 与 #inline-forecast-toggle。
- * 4. assets/core-app.js：删除课程后清理 confirmed/syncTerm 以便重新导入、同步触发日历排课、+添加注册课程直达 KeanWISE 对应学期、计划课程与中方课程内嵌预设成绩模式。
+ * 4. assets/core-app.js：删除课程后清理 confirmed/syncTerm 以便重新导入、同步触发日历排课、+添加注册课程直达 KeanWISE 对应学期、计划课程与中方课程内嵌预设成绩模式、切出自定义页时重置原生 page 状态与中方课程彻底隐藏美方 Dock。
  */
 'use strict';
 
@@ -119,7 +119,7 @@ patchFile('index.html', [
   }
 ]);
 
-// 4. assets/core-app.js：内嵌预设成绩、+添加注册课程直达 KeanWISE、删除后可重新导入、插件自动同步课表
+// 4. assets/core-app.js：内嵌预设成绩、+添加注册课程直达 KeanWISE、删除后可重新导入、插件自动同步课表、页面切回与中方课程隔离
 patchFile('assets/core-app.js', [
   {
     marker: 'function applyInlineForecastMode(',
@@ -258,13 +258,20 @@ patchFile('assets/core-app.js', [
     }
     const usDock = $('us-course-dock')
     if (usDock) {
-      usDock.hidden = system !== 'US'
+      const showUsDock = system === 'US'
+      usDock.hidden = !showUsDock
+      usDock.style.display = showUsDock ? '' : 'none'
       for (const tab of usDock.querySelectorAll('[data-usview]')) {
-        const isAct = system === 'US' && tab.dataset.usview === usView
+        const isAct = showUsDock && tab.dataset.usview === usView
         tab.setAttribute('aria-selected', String(isAct))
         if (isAct) tab.setAttribute('aria-current', 'page')
         else tab.removeAttribute('aria-current')
       }
+    }
+    const mUsWrap = $('m-us-subpills-wrap')
+    if (mUsWrap) {
+      mUsWrap.hidden = system !== 'US'
+      mUsWrap.classList.toggle('is-collapsed', system !== 'US')
     }
     const viewTitles = { registered: '注册课程', planned: '计划课程', guide: '课程导览', minor: '辅修课程要求' }
     $('courses-title').textContent = system === 'China' ? '中方课程' : (viewTitles[usView] || '美方课程')
@@ -295,14 +302,47 @@ patchFile('assets/core-app.js', [
       }`
   },
   {
-    marker: "if (b.id === 'inline-forecast-toggle')",
-    target: "if (b.dataset.usview && (page !== 'courses' || usView !== b.dataset.usview || system !== 'US')) {",
+    marker: "const nextView = b.dataset.usRoot",
+    target: /if \(b\.dataset\.usview && \(page !== 'courses' \|\| usView !== b\.dataset\.usview \|\| system !== 'US'\)\) \{[\s\S]*?resetPageScroll\(\)\s*\}\s*\}/,
     replacement: `if (b.id === 'inline-forecast-toggle') {
       inlineForecastMode[system] = !inlineForecastMode[system]
       renderCourses(false)
       return
     }
-    if (b.dataset.usview && (page !== 'courses' || usView !== b.dataset.usview || system !== 'US')) {`
+    if (b.dataset.usview) {
+      const nextView = b.dataset.usRoot && page === 'courses' && !$('courses-page').hidden && system === 'US' ? usView : b.dataset.usview
+      system = 'US'
+      if (nextView === 'minor' && usView !== 'minor') selectedMinor = ''
+      usView = nextView
+      if (usView === 'planned') courseDisclosure.US = new Set(defaultGroups.US)
+      if (page !== 'courses' || $('courses-page').hidden) openPage('courses')
+      else {
+        renderCourses(true)
+        resetPageScroll()
+      }
+    }`
+  },
+  {
+    marker: "if (action.system) {",
+    target: /if \(action\.system && \(page !== 'courses' \|\| action\.system !== system \|\| chinaGuide !== Boolean\(action\.cnGuide\) \|\| chinaForecast !== Boolean\(action\.cnForecast\)\)\) \{[\s\S]*?resetPageScroll\(\)\s*\}\s*\}/,
+    replacement: `if (action.system) {
+      chinaForecast = false
+      chinaGuide = false
+      if (page === 'courses') rememberGroups()
+      system = action.system
+      courseDisclosure[system] = new Set(defaultGroups[system])
+      if (page !== 'courses' || $('courses-page').hidden) openPage('courses')
+      else {
+        renderCourses(true)
+        resetPageScroll()
+      }
+    }`
+  },
+  {
+    marker: "window.__gpawayLeaveNativePage =",
+    target: "window.__gpawayNavigatePage = targetPage => {",
+    replacement: `window.__gpawayLeaveNativePage = () => { page = '' }
+  window.__gpawayNavigatePage = targetPage => {`
   },
   {
     marker: 'window.GPAwayKeanwiseCatalog?.openForTerm',
