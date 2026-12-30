@@ -2,7 +2,7 @@
  * KeanWISE 公开课程目录浏览与一键加入课表界面（assets/keanwise-catalog.js）
  * 简洁单行多字段筛选栏（搜索、科目、课程编号、班级下拉、教师下拉、座位状态 + 搜索/重置），
  * 科目/班级/教师下拉选项根据已检索数据自动生成；加载时仅显示轻量转圈指示；
- * 课程按课程号折叠分组展示 7 列清爽表格，点击课程弹出完整详情，一键加入自动识别学期并同步日历。
+ * 课程按课程号折叠分组展示 7 列清爽表格，支持星标收藏同步至「课程收藏」，点击课程弹出完整详情，一键加入自动识别学期并同步日历。
  */
 (function () {
   'use strict';
@@ -611,6 +611,53 @@
   }
 
   /**
+   * 切换某门课程的星标收藏状态，并与「课程收藏」页面实时同步。
+   * @param {string} courseCode 规范化课程号（如 ACCT 2200）
+   * @returns {Promise<void>}
+   */
+  async function handleToggleStar(courseCode) {
+    const code = String(courseCode || '').trim().toUpperCase().replace(/\s+/g, ' ');
+    const bridge = window.GPAwayPlannerBridge;
+    const fav = window.GPAwayFavorites;
+    if (!code || !fav) return;
+    try {
+      const res = await fav.toggle(code);
+      if (res?.ok) {
+        bridge?.showToast?.(res.favorite ? `已收藏 ${code}，可在「课程收藏」中查看` : `已取消收藏 ${code}`);
+        renderResults();
+      }
+    } catch (err) {
+      if (err?.message === 'membership') {
+        bridge?.showToast?.('课程收藏需要 Plus 或 Pro 会员');
+      } else {
+        bridge?.showToast?.('更新收藏失败，请稍后重试');
+      }
+    }
+  }
+
+  /**
+   * 渲染入口：供外部（如「添加注册课程」）指定学期直达「KeanWISE 课程」。
+   * @param {string} termCode 目标学期编码（如 2027SPW）
+   * @returns {Promise<void>}
+   */
+  async function openForTerm(termCode) {
+    const bridge = window.GPAwayPlannerBridge;
+    bridge?.openPage?.('keanwise');
+    mountShell();
+    if (!state.metaLoaded) await loadMeta();
+    const target = String(termCode || '').trim().toUpperCase();
+    if (target && state.terms.some(t => t.code.toUpperCase() === target)) {
+      const matched = state.terms.find(t => t.code.toUpperCase() === target);
+      state.term = matched.code;
+      state.sectionNumber = '';
+      state.instructor = '';
+      state.page = 1;
+      renderControls();
+    }
+    await loadSearch();
+  }
+
+  /**
    * 首次挂载「KeanWISE 课程」页面骨架并绑定全部交互事件。
    */
   function mountShell() {
@@ -700,6 +747,13 @@
     }
 
     root.querySelector('#kw-results').addEventListener('click', e => {
+      const starBtn = e.target.closest('[data-kw-star]');
+      if (starBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        handleToggleStar(starBtn.dataset.kwStar);
+        return;
+      }
       const actionBtn = e.target.closest('[data-kw-add]');
       if (actionBtn) {
         e.preventDefault();
@@ -878,6 +932,7 @@
       }).join('');
 
       const groupTitle = planner?.formatDisplayTitle ? planner.formatDisplayTitle(g.courseCode, g.title) : g.title;
+      const isStarred = Boolean(window.GPAwayFavorites?.has?.(g.courseCode));
       return `
         <details class="card kw-course-group" data-course-code="${esc(g.courseCode)}"${isOpen ? ' open' : ''}>
           <summary class="kw-group-summary">
@@ -889,6 +944,9 @@
               ${g.plannedCount > 0 ? `<span class="kw-tag kw-tag-planned">已选 ${g.plannedCount}</span>` : ''}
             </div>
             <div class="kw-group-right">
+              <button type="button" class="kw-star-btn${isStarred ? ' is-starred' : ''}" data-kw-star="${esc(g.courseCode)}" data-star-code="${esc(g.courseCode)}" aria-pressed="${isStarred}" aria-label="${isStarred ? '取消收藏' : '收藏课程'}" title="${isStarred ? '取消收藏' : '收藏课程'}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-linejoin="round" d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9Z"/></svg>
+              </button>
               <span class="kw-group-meta">${g.credits} 学分 · ${g.sections.length} 班 · ${g.openCount} 有空位</span>
               <span class="kw-chevron" aria-hidden="true"></span>
             </div>
@@ -933,11 +991,12 @@
   }
 
   /**
-   * 渲染入口：首次进入挂载骨架、拉取元数据与默认学期课程列表。
+   * 渲染入口：首次进入挂载骨架、预加载星标收藏、拉取元数据与默认学期课程列表。
    */
   async function render() {
     mountShell();
     renderControls();
+    window.GPAwayFavorites?.load?.().then(() => { if (state.sections.length) renderResults(); }).catch(() => {});
     if (!state.metaLoaded) {
       await loadMeta();
       await loadSearch();
@@ -949,6 +1008,7 @@
 
   window.GPAwayKeanwiseCatalog = {
     render,
+    openForTerm,
     syncPlannedButtons,
     getState: () => state
   };

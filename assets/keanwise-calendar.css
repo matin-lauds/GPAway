@@ -31,17 +31,16 @@
   }
 }
 
-/* ── 电脑端全宽适配：解除 styles.css 中 1100px/1060px 上限，消除右侧大面积留白 ── */
+/* ── 电脑端全宽适配：仅 KeanWISE 课程全宽展示，日历保持 GPAway 标准容器宽度 ── */
 @media (min-width: 761px) {
-  main.wrap:has(#keanwise-page:not([hidden]), #calendar-page:not([hidden])) {
+  main.wrap:has(#keanwise-page:not([hidden])) {
     width: calc(100% - 308px) !important;
     max-width: none !important;
     box-sizing: border-box;
   }
 }
 
-main.wrap > section#keanwise-page,
-main.wrap > section#calendar-page {
+main.wrap > section#keanwise-page {
   max-inline-size: none !important;
   width: 100%;
   margin-inline: 0;
@@ -132,52 +131,6 @@ main.wrap > section#calendar-page {
   min-height: 36px;
 }
 
-/* ── 顶部学科分类条（手机端横向流畅滑动，不挤占下方表格） ── */
-.kw-subject-strip-wrap {
-  margin-bottom: 12px;
-  position: relative;
-}
-
-.kw-subject-strip {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 8px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 4px 2px 8px;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-}
-
-.kw-subject-strip::-webkit-scrollbar {
-  height: 4px;
-}
-
-.kw-subj-pill {
-  flex: 0 0 auto;
-  border: 1px solid var(--line, rgba(128, 128, 128, 0.25));
-  background: var(--surface, #fff);
-  color: var(--ink, #1f2430);
-  border-radius: 999px;
-  padding: 6px 14px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 120ms ease;
-}
-
-.kw-subj-pill:active {
-  transform: scale(0.96);
-}
-
-.kw-subj-pill.is-active {
-  background: var(--ink-strong, #111827);
-  color: var(--surface, #fff);
-  border-color: var(--ink-strong, #111827);
-  font-weight: 600;
-}
-
 /* ── 清爽单行多字段筛选栏（参考简洁排布，电脑端全宽一行，手机端自动换行） ── */
 .kw-filter-bar {
   padding: 14px 16px;
@@ -231,42 +184,6 @@ main.wrap > section#calendar-page {
   white-space: nowrap;
 }
 
-.kw-quick-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.kw-pill {
-  border: 1px solid var(--line, rgba(128, 128, 128, 0.28));
-  background: transparent;
-  color: var(--ink, #1f2430);
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 12.5px;
-  cursor: pointer;
-  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
-}
-
-.kw-pill.is-active {
-  background: var(--ink-strong, #111827);
-  color: var(--surface, #fff);
-  border-color: var(--ink-strong, #111827);
-  font-weight: 600;
-}
-
-.kw-pill-ghost {
-  border-style: dashed;
-  color: var(--muted, #6b7280);
-}
-
-.kw-pill-sep {
-  width: 1px;
-  height: 16px;
-  background: var(--line, rgba(128, 128, 128, 0.28));
-}
-
 /* ── 状态栏与缓存提示 ── */
 .kw-status-bar {
   margin-bottom: 12px;
@@ -289,16 +206,6 @@ main.wrap > section#calendar-page {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
-}
-
-.kw-badge-muted {
-  background: rgba(128, 128, 128, 0.12);
-  color: var(--muted, #6b7280);
-}
-
-.kw-badge-info {
-  background: rgba(37, 99, 235, 0.14);
-  color: #1d4ed8;
 }
 
 .kw-badge-warn {
@@ -394,6 +301,138 @@ main.wrap > section#calendar-page {
   align-items: center;
   gap: 10px;
   margin-left: auto;
+}
+
+/* ── KeanWISE 星标收藏按钮（与「课程收藏」同步） ── */
+.kw-star-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.24));
+  background: transparent;
+  color: var(--muted, #6b7280);
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background 150ms ease, transform 120ms ease;
+}
+
+.kw-star-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.kw-star-btn:hover {
+  color: #d97706;
+  border-color: rgba(217, 119, 6, 0.4);
+  background: rgba(217, 119, 6, 0.08);
+}
+
+.kw-star-btn.is-starred {
+  color: #d97706;
+  border-color: rgba(217, 119, 6, 0.45);
+  background: rgba(217, 119, 6, 0.14);
+}
+
+.kw-star-btn.is-starred svg {
+  fill: currentColor;
+}
+
+/* ── 美方课程内嵌 Dock 分段栏（桌面端展示，移动端复用 #mobile-courses-nav） ── */
+.us-course-dock {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: var(--glass-control, rgba(255, 255, 255, 0.72));
+  box-shadow: var(--rim-control, inset 0 0 0 1px rgba(128, 128, 128, 0.16));
+}
+
+.us-course-dock[hidden] {
+  display: none !important;
+}
+
+.us-dock-tab {
+  border: 0;
+  background: transparent;
+  color: var(--ink-secondary, #4b5563);
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.us-dock-tab:hover {
+  color: var(--ink-strong, #111827);
+}
+
+.us-dock-tab[aria-current="page"],
+.us-dock-tab[aria-selected="true"] {
+  background: var(--surface, #fff);
+  color: var(--ink-strong, #111827);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+@media (max-width: 760px) {
+  .us-course-dock {
+    display: none !important;
+  }
+}
+
+/* ── 计划课程 / 中方课程内嵌「预设成绩」模式 ── */
+#inline-forecast-toggle.is-active {
+  background: var(--ink-strong, #111827);
+  color: var(--surface, #fff);
+  border-color: var(--ink-strong, #111827);
+}
+
+.inline-forecast-bar {
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.inline-forecast-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inline-forecast-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-forecast-select {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.3));
+  background: var(--surface, #fff);
+  color: var(--ink-strong, #111827);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.inline-grade-done {
+  background: rgba(5, 150, 105, 0.14);
+  color: #047857;
+  font-weight: 700;
 }
 
 .kw-group-meta {
@@ -534,121 +573,23 @@ main.wrap > section#calendar-page {
   color: var(--ink, #1f2430);
 }
 
-.kw-col-course {
-  min-width: 136px;
-  white-space: nowrap;
-}
-
-.kw-code-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.kw-code-mono {
-  font-weight: 700;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-strong, #111827);
-  letter-spacing: 0.01em;
-}
-
-.kw-col-title {
-  min-width: 180px;
-  max-width: 280px;
-}
-
-.kw-title-main {
-  font-weight: 600;
-  color: var(--ink-strong, #111827);
-  line-height: 1.4;
-}
-
-.kw-title-note {
-  margin-top: 4px;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.kw-col-time {
-  min-width: 190px;
-  max-width: 260px;
-}
-
-.kw-meeting-main {
-  line-height: 1.45;
-  color: var(--ink, #1f2430);
-}
-
-.kw-col-faculty {
-  min-width: 110px;
-  color: var(--ink, #1f2430);
-}
-
-.kw-col-seat {
-  min-width: 92px;
-  white-space: nowrap;
-}
-
-.kw-seat-stack {
-  display: grid;
-  justify-items: start;
-  gap: 5px;
-}
-
-.kw-col-credits {
-  min-width: 66px;
-  white-space: nowrap;
-}
-
-.kw-credits-val {
-  font-weight: 600;
-  color: var(--ink-strong, #111827);
-}
-
-.kw-col-action {
-  min-width: 116px;
-  width: 128px;
-}
-
-.kw-action-stack {
-  display: grid;
-  gap: 6px;
-}
-
-.kw-plan-mini-select {
-  width: 100%;
-  height: 32px;
-  padding: 0 8px;
-  border-radius: 8px;
-  border: 1px solid var(--line, rgba(128, 128, 128, 0.25));
-  background: var(--surface, #fff);
-  color: var(--ink, #1f2430);
-  font-size: 12px;
-}
-
-.kw-cell-sub {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--muted, #6b7280);
-  margin-top: 3px;
-}
-
-.kw-tabular {
-  font-variant-numeric: tabular-nums;
-}
-
-.kw-seat-wait {
-  background: rgba(217, 119, 6, 0.14);
-  color: #b45309;
-}
-
-.kw-join-btn {
-  width: 100%;
-  justify-content: center;
-}
+.kw-col-course { min-width: 136px; white-space: nowrap; }
+.kw-code-line { display: flex; align-items: center; gap: 6px; }
+.kw-col-title { min-width: 180px; max-width: 280px; }
+.kw-title-main { font-weight: 600; color: var(--ink-strong, #111827); line-height: 1.4; }
+.kw-title-note { margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.kw-col-time { min-width: 190px; max-width: 260px; }
+.kw-meeting-main { line-height: 1.45; color: var(--ink, #1f2430); }
+.kw-col-faculty { min-width: 110px; color: var(--ink, #1f2430); }
+.kw-col-seat { min-width: 92px; white-space: nowrap; }
+.kw-seat-stack { display: grid; justify-items: start; gap: 5px; }
+.kw-col-credits { min-width: 66px; white-space: nowrap; }
+.kw-credits-val { font-weight: 600; color: var(--ink-strong, #111827); }
+.kw-col-action { min-width: 116px; width: 128px; }
+.kw-cell-sub { font-size: 12px; line-height: 1.4; color: var(--muted, #6b7280); margin-top: 3px; }
+.kw-tabular { font-variant-numeric: tabular-nums; }
+.kw-seat-wait { background: rgba(217, 119, 6, 0.14); color: #b45309; }
+.kw-join-btn { width: 100%; justify-content: center; }
 
 .kw-tag {
   display: inline-block;
@@ -659,16 +600,8 @@ main.wrap > section#calendar-page {
   background: rgba(128, 128, 128, 0.14);
   color: var(--ink, #1f2430);
 }
-
-.kw-tag-honors {
-  background: rgba(124, 58, 237, 0.15);
-  color: #6d28d9;
-}
-
-.kw-tag-planned {
-  background: rgba(5, 150, 105, 0.15);
-  color: #047857;
-}
+.kw-tag-honors { background: rgba(124, 58, 237, 0.15); color: #6d28d9; }
+.kw-tag-planned { background: rgba(5, 150, 105, 0.15); color: #047857; }
 
 .kw-seat-pill {
   display: inline-block;
@@ -679,512 +612,101 @@ main.wrap > section#calendar-page {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.kw-seat-open { background: rgba(5, 150, 105, 0.14); color: #047857; }
+.kw-seat-full { background: rgba(220, 38, 38, 0.12); color: #b91c1c; }
+.kw-seat-unknown { background: rgba(128, 128, 128, 0.12); color: var(--muted, #6b7280); }
 
-.kw-seat-open {
-  background: rgba(5, 150, 105, 0.14);
-  color: #047857;
-}
+.kw-add-btn { padding: 6px 12px; font-size: 12.5px; min-height: 32px; white-space: nowrap; }
+.kw-add-btn.is-added { border-color: rgba(5, 150, 105, 0.45); color: #047857; }
 
-.kw-seat-full {
-  background: rgba(220, 38, 38, 0.12);
-  color: #b91c1c;
-}
+.kw-pagination { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 18px 0 32px; }
+.kw-page-info { font-size: 13px; color: var(--muted, #6b7280); }
 
-.kw-seat-unknown {
-  background: rgba(128, 128, 128, 0.12);
-  color: var(--muted, #6b7280);
-}
-
-.kw-wait-pill {
-  display: inline-block;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 12px;
-  background: rgba(217, 119, 6, 0.14);
-  color: #b45309;
-}
-
-.kw-add-btn {
-  padding: 6px 12px;
-  font-size: 12.5px;
-  min-height: 32px;
-  white-space: nowrap;
-}
-
-.kw-add-btn.is-added {
-  border-color: rgba(5, 150, 105, 0.45);
-  color: #047857;
-}
-
-.kw-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin: 18px 0 32px;
-}
-
-.kw-page-info {
-  font-size: 13px;
-  color: var(--muted, #6b7280);
-}
-
-/* ── 确认弹窗 ── */
-.kw-dialog {
-  width: min(480px, calc(100% - 28px));
-  border-radius: 18px;
-}
-
-.kw-alert-block {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(217, 119, 6, 0.1);
-  border: 1px solid rgba(217, 119, 6, 0.3);
-  margin-bottom: 10px;
-  font-size: 13.5px;
-}
-
-.kw-alert-list {
-  margin: 6px 0 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 4px;
-}
+.kw-dialog { width: min(480px, calc(100% - 28px)); border-radius: 18px; }
+.kw-alert-block { padding: 10px 12px; border-radius: 10px; background: rgba(217, 119, 6, 0.1); border: 1px solid rgba(217, 119, 6, 0.3); margin-bottom: 10px; font-size: 13.5px; }
+.kw-alert-list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 
 /* ==========================================================================
-   日历栏目样式（周课表网格、多方案切换、冲突标色、学科图例、计划课程联动）
+   日历栏目样式
    ========================================================================== */
-.cal-toolbar {
-  padding: 14px 16px;
-  margin-bottom: 14px;
-  display: grid;
-  gap: 12px;
-}
+.cal-toolbar { padding: 14px 16px; margin-bottom: 14px; display: grid; gap: 12px; }
+.cal-toolbar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.cal-term-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cal-term-switch select { min-height: 38px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line, rgba(128, 128, 128, 0.28)); background: var(--bg, #f7f8fa); color: var(--ink-strong, #111827); font-size: 14px; }
+.cal-credits-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 600; background: rgba(128, 128, 128, 0.1); }
+.cal-credits-badge.is-over { background: rgba(220, 38, 38, 0.14); color: #b91c1c; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.cal-legend-item { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; border: 1px solid var(--line, rgba(128, 128, 128, 0.2)); background: var(--surface, #fff); }
+.cal-alerts { display: grid; gap: 8px; margin-bottom: 12px; }
 
-.cal-toolbar-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
+.cal-grid-card { padding: 0; overflow: hidden; margin-bottom: 16px; }
+.cal-grid-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.cal-grid { display: grid; min-width: 680px; position: relative; }
+.cal-grid-header { display: grid; border-bottom: 1px solid var(--line, rgba(128, 128, 128, 0.22)); background: rgba(128, 128, 128, 0.05); }
+.cal-day-head { padding: 10px 8px; text-align: center; font-size: 13px; font-weight: 600; color: var(--ink-strong, #111827); border-left: 1px solid var(--line, rgba(128, 128, 128, 0.14)); }
+.cal-day-head:first-child { border-left: 0; color: var(--muted, #6b7280); }
+.cal-grid-body { display: grid; position: relative; }
+.cal-time-col { position: relative; background: rgba(128, 128, 128, 0.02); }
+.cal-hour-label { position: absolute; left: 0; right: 6px; text-align: right; font-size: 11px; color: var(--muted, #6b7280); transform: translateY(-50%); font-variant-numeric: tabular-nums; }
+.cal-day-col { position: relative; border-left: 1px solid var(--line, rgba(128, 128, 128, 0.14)); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 55px, rgba(128, 128, 128, 0.12) 55px, rgba(128, 128, 128, 0.12) 56px); }
 
-.cal-term-switch {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
+.cal-event { position: absolute; box-sizing: border-box; border-radius: 10px; padding: 5px 7px; font-size: 11.5px; line-height: 1.3; overflow: hidden; border: 1px solid var(--ev-border, rgba(37, 99, 235, 0.45)); background: var(--ev-soft, rgba(37, 99, 235, 0.14)); color: var(--ev-text, #1d4ed8); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06); transition: transform 140ms ease, box-shadow 140ms ease; }
+.cal-event:hover { z-index: 6; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14); }
+.cal-event.is-conflict { border: 1.5px solid #dc2626 !important; background: repeating-linear-gradient(-45deg, rgba(220, 38, 38, 0.16), rgba(220, 38, 38, 0.16) 6px, rgba(220, 38, 38, 0.08) 6px, rgba(220, 38, 38, 0.08) 12px) !important; color: #b91c1c !important; }
+.cal-event-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+.cal-event-code { font-weight: 700; font-size: 12px; }
+.cal-event-remove { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid currentColor; background: rgba(255, 255, 255, 0.72); color: inherit; cursor: pointer; padding: 0; font-size: 13px; font-weight: 700; line-height: 1; border-radius: 999px; opacity: 0.92; transition: transform 120ms ease, background 120ms ease, opacity 120ms ease; }
+.cal-event-remove:hover { opacity: 1; background: #dc2626; border-color: #dc2626; color: #fff; transform: scale(1.08); }
+html[data-theme="dark"] .cal-event-remove { background: rgba(0, 0, 0, 0.42); }
+.cal-event-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.92; }
+.cal-event-meta { font-size: 10.5px; opacity: 0.82; margin-top: 2px; }
 
-.cal-term-switch select {
-  min-height: 38px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--line, rgba(128, 128, 128, 0.28));
-  background: var(--bg, #f7f8fa);
-  color: var(--ink-strong, #111827);
-  font-size: 14px;
-}
+.cal-section-list { display: grid; gap: 8px; margin-bottom: 24px; }
+.cal-section-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; }
+.cal-section-info { display: grid; gap: 3px; }
+.cal-section-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-.cal-plan-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
+.planned-sync-card { margin-bottom: 16px; padding: 14px 16px; display: grid; gap: 10px; }
+.planned-sync-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.planned-sync-term { border-top: 1px solid var(--line, rgba(128, 128, 128, 0.16)); padding-top: 10px; display: grid; gap: 6px; }
+.planned-sync-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; }
 
-.cal-plan-pill {
-  border: 1px solid var(--line, rgba(128, 128, 128, 0.28));
-  background: transparent;
-  color: var(--ink, #1f2430);
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.cal-plan-pill.is-active {
-  background: var(--ink-strong, #111827);
-  color: var(--surface, #fff);
-  border-color: var(--ink-strong, #111827);
-  font-weight: 600;
-}
-
-.cal-summary-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.cal-credits-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 13.5px;
-  font-weight: 600;
-  background: rgba(128, 128, 128, 0.1);
-}
-
-.cal-credits-badge.is-over {
-  background: rgba(220, 38, 38, 0.14);
-  color: #b91c1c;
-}
-
-.cal-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.cal-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 12.5px;
-  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));
-  background: var(--surface, #fff);
-}
-
-.cal-alerts {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-/* ── 周课表网格 ── */
-.cal-grid-card {
-  padding: 0;
-  overflow: hidden;
-  margin-bottom: 16px;
-}
-
-.cal-grid-scroll {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-.cal-grid {
-  display: grid;
-  min-width: 680px;
-  position: relative;
-}
-
-.cal-grid-header {
-  display: grid;
-  border-bottom: 1px solid var(--line, rgba(128, 128, 128, 0.22));
-  background: rgba(128, 128, 128, 0.05);
-}
-
-.cal-day-head {
-  padding: 10px 8px;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-strong, #111827);
-  border-left: 1px solid var(--line, rgba(128, 128, 128, 0.14));
-}
-
-.cal-day-head:first-child {
-  border-left: 0;
-  color: var(--muted, #6b7280);
-}
-
-.cal-grid-body {
-  display: grid;
-  position: relative;
-}
-
-.cal-time-col {
-  position: relative;
-  background: rgba(128, 128, 128, 0.02);
-}
-
-.cal-hour-label {
-  position: absolute;
-  left: 0;
-  right: 6px;
-  text-align: right;
-  font-size: 11px;
-  color: var(--muted, #6b7280);
-  transform: translateY(-50%);
-  font-variant-numeric: tabular-nums;
-}
-
-.cal-day-col {
-  position: relative;
-  border-left: 1px solid var(--line, rgba(128, 128, 128, 0.14));
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent 55px,
-    rgba(128, 128, 128, 0.12) 55px,
-    rgba(128, 128, 128, 0.12) 56px
-  );
-}
-
-.cal-event {
-  position: absolute;
-  box-sizing: border-box;
-  border-radius: 10px;
-  padding: 5px 7px;
-  font-size: 11.5px;
-  line-height: 1.3;
-  overflow: hidden;
-  border: 1px solid var(--ev-border, rgba(37, 99, 235, 0.45));
-  background: var(--ev-soft, rgba(37, 99, 235, 0.14));
-  color: var(--ev-text, #1d4ed8);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-  transition: transform 140ms ease, box-shadow 140ms ease;
-}
-
-.cal-event:hover {
-  z-index: 6;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
-}
-
-.cal-event.is-conflict {
-  border: 1.5px solid #dc2626 !important;
-  background: repeating-linear-gradient(
-    -45deg,
-    rgba(220, 38, 38, 0.16),
-    rgba(220, 38, 38, 0.16) 6px,
-    rgba(220, 38, 38, 0.08) 6px,
-    rgba(220, 38, 38, 0.08) 12px
-  ) !important;
-  color: #b91c1c !important;
-}
-
-.cal-event-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 4px;
-}
-
-.cal-event-code {
-  font-weight: 700;
-  font-size: 12px;
-}
-
-.cal-event-remove {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border: 1px solid currentColor;
-  background: rgba(255, 255, 255, 0.72);
-  color: inherit;
-  cursor: pointer;
-  padding: 0;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-  border-radius: 999px;
-  opacity: 0.92;
-  transition: transform 120ms ease, background 120ms ease, opacity 120ms ease;
-}
-
-.cal-event-remove:hover {
-  opacity: 1;
-  background: #dc2626;
-  border-color: #dc2626;
-  color: #fff;
-  transform: scale(1.08);
-}
-
-html[data-theme="dark"] .cal-event-remove {
-  background: rgba(0, 0, 0, 0.42);
-}
-
-.cal-event-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  opacity: 0.92;
-}
-
-.cal-event-meta {
-  font-size: 10.5px;
-  opacity: 0.82;
-  margin-top: 2px;
-}
-
-/* ── 已选课程清单 & 待定/线上课程条 ── */
-.cal-section-list {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 24px;
-}
-
-.cal-section-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
-}
-
-.cal-section-info {
-  display: grid;
-  gap: 3px;
-}
-
-.cal-section-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-/* ── 计划课程页面中的实时联动卡片 ── */
-.planned-sync-card {
-  margin-bottom: 16px;
-  padding: 14px 16px;
-  display: grid;
-  gap: 10px;
-}
-
-.planned-sync-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.planned-sync-term {
-  border-top: 1px solid var(--line, rgba(128, 128, 128, 0.16));
-  padding-top: 10px;
-  display: grid;
-  gap: 6px;
-}
-
-.planned-sync-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13.5px;
-}
-
-/* ── 主题色与现有外壳保持一致（沿用 GPAway 原生 CSS 变量，避免与外壳底色割裂） ── */
-html[data-theme="dark"] .kw-badge-info { color: #93c5fd; }
 html[data-theme="dark"] .kw-badge-warn,
 html[data-theme="dark"] .kw-banner-warn,
-html[data-theme="dark"] .kw-wait-pill,
 html[data-theme="dark"] .kw-seat-wait { color: #fcd34d; }
 html[data-theme="dark"] .kw-banner-err,
 html[data-theme="dark"] .kw-seat-full,
 html[data-theme="dark"] .cal-credits-badge.is-over { color: #fca5a5; }
 html[data-theme="dark"] .kw-seat-open,
 html[data-theme="dark"] .kw-tag-planned,
-html[data-theme="dark"] .kw-add-btn.is-added { color: #6ee7b7; }
+html[data-theme="dark"] .kw-add-btn.is-added,
+html[data-theme="dark"] .inline-grade-done { color: #6ee7b7; }
 html[data-theme="dark"] .kw-tag-honors { color: #c4b5fd; }
 html[data-theme="dark"] .cal-event.is-conflict { color: #fca5a5 !important; }
 
-/* ── 中等宽度与手机端响应式优化 ── */
 @media (max-width: 1040px) {
-  .kw-bar-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .kw-bar-btns {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
-  }
+  .kw-bar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kw-bar-btns { grid-column: 1 / -1; justify-content: flex-end; }
 }
 
 @media (max-width: 760px) {
-  .kw-bar-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .kw-field-search {
-    grid-column: 1 / -1;
-  }
-  .kw-bar-btns {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .kw-table thead {
-    display: none;
-  }
-  .kw-table,
-  .kw-table tbody,
-  .kw-table tr,
-  .kw-table td {
-    display: block;
-    width: 100%;
-    max-width: none;
-    min-width: 0;
-    box-sizing: border-box;
-  }
-  .kw-table tr {
-    padding: 14px;
-    border-bottom: 1px solid var(--line, rgba(128, 128, 128, 0.18));
-  }
-  .kw-table td {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 5px 0;
-    border-bottom: 0;
-    text-align: right;
-  }
-  .kw-table td::before {
-    content: attr(data-label);
-    font-size: 12px;
-    color: var(--muted, #6b7280);
-    flex: 0 0 auto;
-    text-align: left;
-  }
-  .kw-seat-stack {
-    justify-items: end;
-  }
-  .kw-col-action {
-    margin-top: 8px;
-    width: 100%;
-  }
-  .kw-col-action::before {
-    display: none;
-  }
-  .kw-action-stack {
-    width: 100%;
-  }
-  .kw-add-btn {
-    width: 100%;
-  }
+  .kw-bar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kw-field-search { grid-column: 1 / -1; }
+  .kw-bar-btns { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
+  .kw-table thead { display: none; }
+  .kw-table, .kw-table tbody, .kw-table tr, .kw-table td { display: block; width: 100%; max-width: none; min-width: 0; box-sizing: border-box; }
+  .kw-table tr { padding: 14px; border-bottom: 1px solid var(--line, rgba(128, 128, 128, 0.18)); }
+  .kw-table td { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 0; text-align: right; }
+  .kw-table td::before { content: attr(data-label); font-size: 12px; color: var(--muted, #6b7280); flex: 0 0 auto; text-align: left; }
+  .kw-seat-stack { justify-items: end; }
+  .kw-col-action { margin-top: 8px; width: 100%; }
+  .kw-col-action::before { display: none; }
+  .kw-add-btn { width: 100%; }
 }
 
-/* ── 打印模式（仅打印日历课表与图例） ── */
 @media print {
-  .masthead,
-  #mobile-dock,
-  #toast,
-  .cal-head-actions,
-  .cal-toolbar,
-  .cal-event-remove {
-    display: none !important;
-  }
-  #calendar-page {
-    display: block !important;
-  }
-  .cal-grid-card {
-    box-shadow: none !important;
-    border: 1px solid #d1d5db !important;
-  }
-  .cal-grid {
-    min-width: 0 !important;
-  }
+  .masthead, #mobile-dock, #toast, .cal-head-actions, .cal-toolbar, .cal-event-remove { display: none !important; }
+  #calendar-page { display: block !important; }
+  .cal-grid-card { box-shadow: none !important; border: 1px solid #d1d5db !important; }
+  .cal-grid { min-width: 0 !important; }
 }

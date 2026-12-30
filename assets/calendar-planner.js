@@ -1,7 +1,7 @@
 /**
  * 日历课表管理模块（assets/calendar-planner.js）
  * 每学期统一维护单一课表（存用户云端账号 data.termPlans，不建多套方案），与「KeanWISE 课程」及「注册课程」实时互通；
- * 支持按学期切换、周课表自动排布、时间冲突标色、19学分预警、学科配色图例、打印、导出 iCal 与直接移除同步。
+ * 仅展示实际已添加课程的学期；支持周课表自动排布、时间冲突标色、19学分预警、学科配色图例、打印、导出 iCal 与直接移除同步。
  */
 (function () {
   'use strict';
@@ -30,26 +30,36 @@
   }
 
   /**
-   * 解析当前默认展示学期：优先用户已选学期，其次 KeanWISE 当前学期，再其次最近创建的学期。
+   * 获取日历中实际有课的学期列表（过滤掉 0 门课的空学期，仅展示已添加课程的学期）。
+   * @param {object} data 学业数据对象
+   * @returns {Array<object>}
+   */
+  function listNonEmptyPlannedTerms(data) {
+    const planner = window.GPAwayTermPlanner;
+    return planner.listPlannedTerms(data).filter(t => t.activeCourseCount > 0);
+  }
+
+  /**
+   * 解析当前默认展示学期：仅从有课的学期中选择，优先用户已选学期，其次 KeanWISE 当前学期，再其次最近有课的学期。
    * @param {object} data 学业数据对象
    * @returns {string}
    */
   function resolveSelectedTerm(data) {
-    const planner = window.GPAwayTermPlanner;
-    const terms = planner.listPlannedTerms(data);
-    if (ui.selectedTerm && data?.termPlans?.[ui.selectedTerm]) {
+    const terms = listNonEmptyPlannedTerms(data);
+    if (!terms.length) {
+      ui.selectedTerm = '';
+      return '';
+    }
+    if (ui.selectedTerm && terms.some(t => t.termCode === ui.selectedTerm)) {
       return ui.selectedTerm;
     }
     const kwState = window.GPAwayKeanwiseCatalog?.getState?.();
-    if (kwState?.term && data?.termPlans?.[kwState.term]) {
+    if (kwState?.term && terms.some(t => t.termCode === kwState.term)) {
       ui.selectedTerm = kwState.term;
       return ui.selectedTerm;
     }
-    if (terms.length) {
-      ui.selectedTerm = terms[0].termCode;
-      return ui.selectedTerm;
-    }
-    return kwState?.term || ui.defaultTermHint || '';
+    ui.selectedTerm = terms[0].termCode;
+    return ui.selectedTerm;
   }
 
   /**
@@ -333,7 +343,7 @@
     if (!root || !bridge || !planner) return;
 
     const data = bridge.getData();
-    const plannedTerms = planner.listPlannedTerms(data);
+    const plannedTerms = listNonEmptyPlannedTerms(data);
     const termCode = resolveSelectedTerm(data);
     const bucket = termCode ? data.termPlans?.[termCode] : null;
     const activePlan = bucket ? planner.getActivePlan(data, termCode) : null;
@@ -428,7 +438,7 @@
     const planner = window.GPAwayTermPlanner;
     if (!listContainer || !bridge || !planner) return;
     const data = bridge.getData();
-    const terms = planner.listPlannedTerms(data);
+    const terms = listNonEmptyPlannedTerms(data);
     if (!terms.length) return;
 
     const card = document.createElement('section');
@@ -528,10 +538,18 @@
 
     const enriched = [];
     for (const item of candidates) {
-      const inferred = item.termCode
+      const inferredRaw = item.termCode
         ? { termCode: item.termCode, termLabel: item.term || item.termCode }
         : inferTermCodeFromPlugin(item.term);
-      if (!inferred) continue;
+      if (!inferredRaw) continue;
+      // 将旧版斜杠学期码（如 27/SPWZ）统一转为 Colleague Cloud 学期码（如 2027SPW）
+      const legacyMatch = String(inferredRaw.termCode || '').toUpperCase().match(/^(\d{2})\/(FA|SP|SU|S1|S2|WI|WB)(WZ)?$/);
+      const inferred = legacyMatch
+        ? {
+            termCode: `20${legacyMatch[1]}${legacyMatch[2] === 'WB' ? 'WI' : legacyMatch[2].startsWith('S') && legacyMatch[2] !== 'SP' ? 'SU' : legacyMatch[2]}W`,
+            termLabel: inferredRaw.termLabel
+          }
+        : inferredRaw;
 
       const courseCode = planner.normalizeCourseCode(item.code);
       const [subject, number] = courseCode.split(' ');
@@ -559,7 +577,7 @@
         }
       } catch {}
 
-      if (!resolved && Array.isArray(item.meetings) && item.meetings.length) {
+      if (!resolved) {
         resolved = {
           sectionId: `${inferred.termCode}:${subject}*${number}*${String(item.section).toUpperCase()}`,
           termCode: inferred.termCode,
@@ -572,7 +590,7 @@
           title: item.title || courseCode,
           credits: Number.isFinite(item.credits) ? item.credits : 3,
           faculty: Array.isArray(item.faculty) ? item.faculty : [],
-          meetings: item.meetings
+          meetings: Array.isArray(item.meetings) ? item.meetings : []
         };
       }
       if (resolved) enriched.push(resolved);

@@ -143,11 +143,10 @@
         } else if (p === '/app/courses/us/forecast') {
           document.querySelector('[data-usview="forecast"]')?.click();
         } else if (p === '/app/courses/us/guide') {
-          document.querySelector('#course-navigation [data-usview="guide"]')?.click();
-        } else if (p === '/app/courses/china/forecast') {
-          document.querySelector('#course-navigation [data-cn-forecast]')?.click();
-        } else if (p === '/app/courses/china/guide') {
-          document.querySelector('#course-navigation [data-cn-guide]')?.click();
+          document.querySelector('#us-course-dock [data-usview="guide"], #course-navigation [data-usview="guide"]')?.click();
+        } else if (p === '/app/courses/china/forecast' || p === '/app/courses/china/guide') {
+          canonical = '/app/courses/china';
+          document.querySelector('[data-system="China"]')?.click();
         } else if (p === '/app/courses/china') {
           document.querySelector('[data-system="China"]')?.click();
         } else if (p === '/app/keanwise') {
@@ -485,7 +484,7 @@
         openCustomPage(target);
         return;
       }
-      const otherNav = e.target.closest('button[data-page], button[data-m-tab], #course-navigation button');
+      const otherNav = e.target.closest('button[data-page], button[data-m-tab], #course-navigation button, #us-course-dock button');
       if (otherNav) {
         const kw = document.getElementById('keanwise-page');
         const cal = document.getElementById('calendar-page');
@@ -494,7 +493,7 @@
         // 切回「注册课程」时自动挂载同步卡片
         setTimeout(() => {
           const list = document.getElementById('course-list');
-          const regActive = document.querySelector('#course-navigation [data-usview="registered"][aria-current="page"]');
+          const regActive = document.querySelector('#us-course-dock [data-usview="registered"][aria-current="page"], #course-navigation [data-usview="registered"][aria-current="page"]');
           if (list && regActive && !document.getElementById('registered-term-sync-card')) {
             window.GPAwayCalendarPlanner?.renderRegisteredSyncCard?.(list);
           }
