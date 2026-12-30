@@ -163,8 +163,9 @@
       const sameScore = /^\d+(?:\.\d+)?$/.test(targetGrade) && prev.score != null && prev.score !== '' && Number(targetGrade) === Number(prev.score);
       const gradeChanged = Boolean(targetGrade && targetGrade !== prevGrade && !sameScore);
       const statusChanged = targetStatus !== prevStatus && !(prevStatus === 2 && prevGrade && !targetGrade);
+      const needsScheduleSync = mode !== 'CHINA' && Boolean(item.section) && prev.hasSchedule === false;
 
-      if (gradeChanged || statusChanged) {
+      if (gradeChanged || statusChanged || needsScheduleSync) {
         result.push({ ...item, isUpdate: true });
       }
     }
@@ -216,9 +217,17 @@
     });
   }
 
-  // 获取课程显示标签。
+  // 获取课程显示标签（美方课程识别到班级号时严格按 SUBJECT*NUMBER*SECTION 显示）。
   function displayLabelForCourse(item, mode) {
-    if (lang==='en'||mode !== 'CHINA') return item.code;
+    if (mode !== 'CHINA') {
+      const norm = String(item.code || '').toUpperCase().replace(/\s+/g, ' ').trim();
+      const parts = norm.split(' ');
+      if (item.section && parts.length >= 2) {
+        return `${parts[0]}*${parts[1]}*${String(item.section).toUpperCase()}`;
+      }
+      return item.code;
+    }
+    if (lang === 'en') return item.code;
     const normCode = String(item.code || '').toUpperCase().replace(/\s+/g, ' ').trim();
     if (CN_CODE_LABELS[normCode]) return `${normCode} · ${CN_CODE_LABELS[normCode]}`;
     const t = String(item.title || '');

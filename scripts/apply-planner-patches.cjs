@@ -177,7 +177,6 @@ patchFile('assets/core-app.js', [
         }
         return
       }
-      if (courseCreditNote(course) || !(course.credits > 0)) return
       const key = JSON.stringify([data.major, course.id, course.code || course.courseCode || '', null])
       const sel = document.createElement('select')
       sel.className = 'inline-forecast-select'
@@ -367,6 +366,23 @@ patchFile('assets/core-app.js', [
       (typeof window !== 'undefined' && window.__gpawayKwCourseMeta?.[id]) || null`
   },
   {
+    marker: "restored.termPlans = data.termPlans",
+    target: `  if (Number.isInteger(data.enrollmentYear)) restored.enrollmentYear = data.enrollmentYear
+  if (data.registrations) {`,
+    replacement: `  if (Number.isInteger(data.enrollmentYear)) restored.enrollmentYear = data.enrollmentYear
+  if (data.kwCourseMeta && typeof data.kwCourseMeta === 'object' && !Array.isArray(data.kwCourseMeta)) {
+    restored.kwCourseMeta = data.kwCourseMeta
+    if (typeof window !== 'undefined') window.__gpawayKwCourseMeta = data.kwCourseMeta
+  }
+  if (data.termPlans && typeof data.termPlans === 'object' && !Array.isArray(data.termPlans)) {
+    restored.termPlans = data.termPlans
+  }
+  if (Array.isArray(data.kwStarredSections)) {
+    restored.kwStarredSections = data.kwStarredSections
+  }
+  if (data.registrations) {`
+  },
+  {
     marker: "window.__gpawayKwCourseMeta = loaded.kwCourseMeta",
     target: `function load() {
   return wx.getStorageSync(KEY) || defaults()
@@ -446,23 +462,32 @@ patchFile('assets/core-app.js', [
           record.status = 0`
   },
   {
-    marker: 'const registeredUsIds = new Set()',
+    marker: 'const scheduledUsCodes = new Set()',
     target: /window\.__gpawayGetExistingSummary = \(\) => \{[\s\S]*?return \{ us, china \}\s*\}/,
     replacement: `window.__gpawayGetExistingSummary = () => {
     const us = {}
     const china = {}
+    const scheduledUsCodes = new Set()
+    for (const bucket of Object.values(data.termPlans || {})) {
+      for (const plan of (bucket?.plans || [])) {
+        for (const sec of (plan?.sections || [])) {
+          if (sec?.courseCode) scheduledUsCodes.add(String(sec.courseCode).toUpperCase().replace(/\\s+/g, ' ').trim())
+        }
+      }
+    }
     const registeredUsIds = new Set()
     for (const ids of Object.values(data.registrations || {})) {
       if (!Array.isArray(ids)) continue
       for (const id of ids) {
         registeredUsIds.add(id)
         const k = String(id).toUpperCase().replace(/\\s+/g, ' ').trim()
-        if (!us[k]) us[k] = { status: 0, grade: '' }
+        if (!us[k]) us[k] = { status: 0, grade: '', hasSchedule: scheduledUsCodes.has(k) }
       }
     }
     for (const [id, rec] of Object.entries(data.US?.records || {})) {
       if (rec && (rec.status > 0 || rec.grade || registeredUsIds.has(id))) {
-        us[String(id).toUpperCase().replace(/\\s+/g, ' ').trim()] = { status: rec.status || 0, grade: rec.grade || '', score: rec.gradeMode === 'score' ? rec.score : undefined }
+        const k = String(id).toUpperCase().replace(/\\s+/g, ' ').trim()
+        us[k] = { status: rec.status || 0, grade: rec.grade || '', score: rec.gradeMode === 'score' ? rec.score : undefined, hasSchedule: scheduledUsCodes.has(k) }
       }
     }
     for (const [id, rec] of Object.entries(data.China?.records || {})) {

@@ -506,26 +506,32 @@
       if (!subject || !number) continue;
 
       let resolved = null;
-      // 优先通过后端公开目录按 学期 + 科目 + 课程号 + 班级 精确补全官方时间、教室与学分
-      try {
-        const params = new URLSearchParams({
-          mode: 'search',
-          term: inferred.termCode,
-          subject,
-          courseNumber: number,
-          sectionNumber: String(item.section).toUpperCase(),
-          page: '1',
-          pageSize: '20'
-        });
-        const res = await fetch(`/api/keanwise-catalog?${params.toString()}`, { cache: 'no-store' });
-        if (res.ok) {
-          const payload = await res.json();
-          const hit = (payload.sections || []).find(s =>
-            s.courseCode === courseCode && String(s.sectionNumber).toUpperCase() === String(item.section).toUpperCase()
-          );
-          if (hit) resolved = hit;
-        }
-      } catch {}
+      // 优先通过后端公开目录按 学期 + 科目 + 课程号 + 班级 精确补全官方时间、教室与学分（温肯与美国主校区自动回退）
+      const termCandidates = [inferred.termCode];
+      if (/W$/i.test(inferred.termCode)) termCandidates.push(inferred.termCode.replace(/W$/i, ''));
+      else termCandidates.push(`${inferred.termCode}W`);
+      for (const tc of termCandidates) {
+        if (resolved) break;
+        try {
+          const params = new URLSearchParams({
+            mode: 'search',
+            term: tc,
+            subject,
+            courseNumber: number,
+            sectionNumber: String(item.section).toUpperCase(),
+            page: '1',
+            pageSize: '20'
+          });
+          const res = await fetch(`/api/keanwise-catalog?${params.toString()}`, { cache: 'no-store' });
+          if (res.ok) {
+            const payload = await res.json();
+            const hit = (payload.sections || []).find(s =>
+              s.courseCode === courseCode && String(s.sectionNumber).toUpperCase() === String(item.section).toUpperCase()
+            );
+            if (hit) resolved = hit;
+          }
+        } catch {}
+      }
 
       if (!resolved) {
         resolved = {
@@ -550,6 +556,10 @@
     bridge.updateData(next => {
       for (const sec of enriched) {
         planner.addSectionToPlan(next, sec, { mode: 'replace' });
+        const termKey = bridge.resolveTermKey?.(next, sec.termCode);
+        if (termKey && next.termPlans?.[sec.termCode]) {
+          next.termPlans[sec.termCode].gpawayTermKey = termKey;
+        }
       }
     });
     bridge.showToast(`已自动同步 ${enriched.length} 门班级的上课时间到日历`);

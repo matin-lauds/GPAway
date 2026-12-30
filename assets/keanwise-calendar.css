@@ -59,6 +59,45 @@
   }
 }
 
+/* ── 设置页宽屏双列 Bento 排版优化（消除单列超宽留白，分组卡片 2×2 均分） ── */
+@media (min-width: 1080px) {
+  #settings-page #settings-root-view.settings-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+  }
+  #settings-page #settings-root-view > .settings-profile-row,
+  #settings-page #settings-root-view > .settings-group-card,
+  #settings-page #settings-root-view > .settings-logout-row {
+    grid-column: 1 / -1;
+  }
+  #settings-page #settings-root-view > .card {
+    margin: 0 !important;
+    height: 100%;
+    box-sizing: border-box;
+  }
+  #settings-page #settings-root-view > .settings-group-card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 4px 0;
+  }
+  #settings-page #settings-root-view > .settings-group-card .settings-group-row {
+    border-top: 0 !important;
+    border-bottom: 1px solid var(--line, rgba(128, 128, 128, 0.12));
+    padding: 18px 22px;
+  }
+  #settings-page #settings-root-view > .settings-group-card .settings-group-row:nth-child(odd) {
+    border-right: 1px solid var(--line, rgba(128, 128, 128, 0.12));
+  }
+  #settings-page #settings-root-view > .settings-group-card .settings-group-row:nth-last-child(-n+2) {
+    border-bottom: 0;
+  }
+  #settings-page .settings-sub-stack {
+    max-width: 1040px;
+  }
+}
+
 /* ── 日历与 KeanWISE 统一中文字体回退（避免子集化 woff2 缺字导致中文乱码） ── */
 #keanwise-page,
 #calendar-page,

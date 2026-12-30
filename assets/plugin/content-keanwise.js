@@ -139,28 +139,55 @@
     }
   }
 
+  const SECTION_STOPWORDS = new Set([
+    'CREDITS', 'CREDIT', 'FALL', 'SPRING', 'WINTER', 'SUMMER', 'WENZHOU', 'UNION',
+    'ONLINE', 'LECTURE', 'LAB', 'REGISTERED', 'PLANNED', 'WAITLIST', 'DROPPED',
+    'COMPLETED', 'TERM', 'YEAR', 'COURSE', 'SECTION', 'STATUS', 'GRADE', 'FINAL'
+  ]);
+
   /**
-   * 从 KeanWISE 标题文本中提取班级编号（Section）。
-   * @param {string} text 标题文本
+   * 从 KeanWISE 标题或卡片文本中提取班级编号（Section，如 W01、W03、01、ON01、WHS1）。
+   * @param {string} text 文本内容
+   * @param {string} [courseCode] 已知课程编号（如 "MATH 2415"）
    * @returns {string}
    */
-  function sectionFromTitle(text) {
-    const m = String(text || '').toUpperCase().match(/\b[A-Z]{2,6}[\s*-]+\d{4}[A-Z]?[\s*-]+([A-Z0-9]{2,8})\b/);
-    return m ? m[1] : '';
+  function sectionFromTitle(text, courseCode = '') {
+    const upper = clean(text).toUpperCase();
+    if (!upper) return '';
+    if (courseCode) {
+      const parts = clean(courseCode).toUpperCase().split(/\s+/);
+      if (parts.length >= 2) {
+        const re = new RegExp(`\\b${parts[0]}[\\s*\\/-]+${parts[1]}[\\s*\\/-]+([A-Z0-9]{1,8})\\b`);
+        const hit = upper.match(re);
+        if (hit && !SECTION_STOPWORDS.has(hit[1]) && /\d/.test(hit[1])) return hit[1];
+      }
+    }
+    const m = upper.match(/\b[A-Z]{2,6}[\s*\/-]+\d{4}[A-Z]?[\s*\/-]+([A-Z0-9]{1,8})\b/);
+    if (m && !SECTION_STOPWORDS.has(m[1]) && /\d/.test(m[1])) return m[1];
+    const secLabel = upper.match(/\b(?:SECTION|SEC\.?)\s*[:#-]?\s*([A-Z0-9]{1,8})\b/);
+    if (secLabel && !SECTION_STOPWORDS.has(secLabel[1]) && /\d/.test(secLabel[1])) return secLabel[1];
+    return '';
   }
 
   /**
    * 从 KeanWISE 课表卡片提取班级号、原始学期码、教师、学分与上课时间。
    * @param {Element} card 课表卡片节点
+   * @param {string} [courseCode] 已知课程编号
    * @returns {object}
    */
-  function extractScheduleMeta(card) {
+  function extractScheduleMeta(card, courseCode = '') {
     const titleEl = card.querySelector('.schedule-listitem-header-title');
     const titleText = clean(titleEl ? titleEl.textContent : '');
-    const section = sectionFromTitle(titleText);
+    const cardText = clean(card.textContent);
+    const secEl = card.querySelector('[id*="section-name" i], [id*="section-number" i], [class*="section-number" i], a[id*="section" i]');
+    const section = sectionFromTitle(titleText, courseCode)
+      || sectionFromTitle(secEl ? secEl.textContent : '', courseCode)
+      || sectionFromTitle(cardText, courseCode);
     const holder = card.closest('[id^="plan-list"]');
     const holderId = holder ? holder.id : '';
-    const termCodeMatch = holderId.match(/(20\d{2}(?:FA|SP|SU|WI|WB)W?|\d{2}\/[A-Z0-9]{2,4})/i);
+    const creditSpan = document.querySelector('span[id$="-enrolled-credits-ceus"], span[id$="-planned-credits-ceus"]');
+    const termSource = holderId || (creditSpan ? creditSpan.id : '');
+    const termCodeMatch = termSource.match(/(20\d{2}(?:FA|SP|SU|WI|WB)W?|\d{2}\/[A-Z0-9]{2,4})/i);
     const termCode = termCodeMatch ? termCodeMatch[1].toUpperCase() : '';
     const faculty = [];
     card.querySelectorAll('[data-bind*="Faculty" i], .schedule-listitem-instructor, [id*="instructor" i]').forEach(el => {
@@ -273,7 +300,7 @@
       const titleText = title ? title.textContent : '';
       const code = codeFromTitle(titleText);
       if (!code) return;
-      const meta = extractScheduleMeta(card);
+      const meta = extractScheduleMeta(card, code);
       const cleanTitle = clean(titleText).replace(/^[^:：]+[:：]\s*/, '');
       addCourse(found, code, term, '', status, false, cleanTitle, meta);
       if (status === 'IN_PROGRESS' && term && !currentTerm) currentTerm = term;
@@ -315,9 +342,11 @@
         if (!tds.length) return;
         const nameCell = tr.querySelector('td.student-grades-course-name') || tds[0];
         const nameText = nameCell.querySelector('p')?.textContent || nameCell.textContent;
-        const code = codeFromTitle(nameText);
+        const code = codeFromTitle(nameText) || codeFromTitle(nameCell.textContent);
         if (!code) return;
-        const section = sectionFromTitle(nameText);
+        const section = sectionFromTitle(nameText, code)
+          || sectionFromTitle(nameCell.textContent, code)
+          || sectionFromTitle(tr.textContent, code);
         const fgCell = tr.querySelector('td[class*="final" i], td[headers^="FinalGrade" i], td[headers^="CourseFinalGrade" i]') || (fgIdx >= 0 ? tds[fgIdx] : null);
         const g = clean(fgCell?.textContent).toUpperCase();
         const grade = FINAL_GRADE_RE.test(g) && g !== 'IP' && g !== 'I' ? g : '';
@@ -341,8 +370,11 @@
       const term = termFromCode(anchor ? anchor.id : '') || termFromText(li.querySelector('.dp-termheader')?.textContent);
       li.querySelectorAll(rules?.timelineBubbleSelector || 'div.dp-coursebubble').forEach(bubble => {
         const link = bubble.querySelector('.dp-planneditemlink, a[id^="timeline-schedule-listitem-header-"]');
-        const code = codeFromTitle(link ? link.textContent : '');
+        const linkText = link ? link.textContent : '';
+        const code = codeFromTitle(linkText) || codeFromTitle(bubble.textContent);
         if (!code) return;
+        const section = sectionFromTitle(linkText, code) || sectionFromTitle(bubble.textContent, code);
+        const tlExtra = section ? { section } : null;
 
         const gradeDisplay = clean(bubble.querySelector('.dp-gradedisplay, span[id^="display-grade-"]')?.textContent);
         const gradeUpper = gradeDisplay.toUpperCase();
@@ -350,24 +382,24 @@
         const isWaitlisted = /waitlist/i.test(warningTxt);
 
         if (FINAL_GRADE_RE.test(gradeUpper) && gradeUpper !== 'IP' && gradeUpper !== 'I') {
-          addCourse(found, code, term, gradeUpper, 'COMPLETED', true);
+          addCourse(found, code, term, gradeUpper, 'COMPLETED', true, '', tlExtra);
           count++;
           return;
         }
         if (isWaitlisted) {
-          addCourse(found, code, term, '', 'PLANNED', true);
+          addCourse(found, code, term, '', 'PLANNED', true, '', tlExtra);
           count++;
           return;
         }
         const isRegistered = /[✓✔]/.test(gradeDisplay) || bubble.classList.contains('dp-coursebubble-complete') || Boolean(bubble.querySelector('section.dp-completedcoursetable'));
         if (isRegistered) {
           const state = isFutureTerm(term, now, calibratedTerm) ? 'REGISTERED_NOT_STARTED' : 'IN_PROGRESS';
-          addCourse(found, code, term, '', state, true);
+          addCourse(found, code, term, '', state, true, '', tlExtra);
           if (state === 'IN_PROGRESS' && term && !currentTerm) currentTerm = term;
           count++;
           return;
         }
-        addCourse(found, code, term, '', 'PLANNED', true);
+        addCourse(found, code, term, '', 'PLANNED', true, '', tlExtra);
         count++;
       });
     });
