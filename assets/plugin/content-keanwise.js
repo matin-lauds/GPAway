@@ -102,19 +102,30 @@
     return isFutureTerm(termStr, now, calibratedTerm) ? 'REGISTERED_NOT_STARTED' : 'IN_PROGRESS';
   }
 
-  // 添加课程。
-  function addCourse(found, code, term, grade, state, fromTimeline = false, title = '') {
+  // 添加课程（保留班级 section、学期码、时间与教师等扩展元数据，供日历自动排课）。
+  function addCourse(found, code, term, grade, state, fromTimeline = false, title = '', extra = null) {
     if (!code) return;
     const normState = grade ? 'COMPLETED' : (state || 'IN_PROGRESS');
     const key = (term || '') + '|' + code;
     const prev = found.get(key);
+    /** 合并班级与上课时间等元数据。 */
+    const mergeExtra = target => {
+      if (!extra || typeof extra !== 'object') return;
+      if (extra.section && !target.section) target.section = extra.section;
+      if (extra.termCode && !target.termCode) target.termCode = extra.termCode;
+      if (extra.faculty?.length && !target.faculty?.length) target.faculty = extra.faculty;
+      if (extra.meetings?.length && !target.meetings?.length) target.meetings = extra.meetings;
+      if (Number.isFinite(extra.credits) && !Number.isFinite(target.credits)) target.credits = extra.credits;
+    };
     if (!prev) {
       const entry = { code, term: term || '', grade: grade || '', state: normState };
       if (title) entry.title = title;
+      mergeExtra(entry);
       found.set(key, entry);
       return;
     }
     if (title && !prev.title) prev.title = title;
+    mergeExtra(prev);
     if (!prev.grade && grade) {
       prev.grade = grade;
       prev.state = 'COMPLETED';
@@ -126,6 +137,70 @@
       const nextPri = STATE_PRIORITY[normState] || 0;
       if (nextPri > prevPri) prev.state = normState;
     }
+  }
+
+  /**
+   * 从 KeanWISE 标题文本中提取班级编号（Section）。
+   * @param {string} text 标题文本
+   * @returns {string}
+   */
+  function sectionFromTitle(text) {
+    const m = String(text || '').toUpperCase().match(/\b[A-Z]{2,6}[\s*-]+\d{4}[A-Z]?[\s*-]+([A-Z0-9]{2,8})\b/);
+    return m ? m[1] : '';
+  }
+
+  /**
+   * 从 KeanWISE 课表卡片提取班级号、原始学期码、教师、学分与上课时间。
+   * @param {Element} card 课表卡片节点
+   * @returns {object}
+   */
+  function extractScheduleMeta(card) {
+    const titleEl = card.querySelector('.schedule-listitem-header-title');
+    const titleText = clean(titleEl ? titleEl.textContent : '');
+    const section = sectionFromTitle(titleText);
+    const holder = card.closest('[id^="plan-list"]');
+    const holderId = holder ? holder.id : '';
+    const termCodeMatch = holderId.match(/(\d{2}\/[A-Z0-9]{2,4})/i);
+    const termCode = termCodeMatch ? termCodeMatch[1].toUpperCase() : '';
+    const faculty = [];
+    card.querySelectorAll('[data-bind*="Faculty" i], .schedule-listitem-instructor, [id*="instructor" i]').forEach(el => {
+      const name = clean(el.textContent).replace(/^(instructor|faculty)\s*[:：]?\s*/i, '');
+      if (name && name.length <= 60 && !faculty.includes(name)) faculty.push(name);
+    });
+    const crMatch = clean(card.textContent).match(/\b(\d+(?:\.\d+)?)\s*Credits?\b/i);
+    const credits = crMatch ? parseFloat(crMatch[1]) : undefined;
+    const meetings = [];
+    const dayMap = {
+      sun: 0, sunday: 0, su: 0, mon: 1, monday: 1, m: 1, tue: 2, tues: 2, tuesday: 2, t: 2, tu: 2,
+      wed: 3, wednesday: 3, w: 3, thu: 4, thur: 4, thurs: 4, thursday: 4, th: 4, r: 4,
+      fri: 5, friday: 5, f: 5, sat: 6, saturday: 6, sa: 6
+    };
+    const toMin = str => {
+      const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+      if (!m) return null;
+      let h = parseInt(m[1], 10);
+      const mi = parseInt(m[2], 10);
+      const mer = m[3].toUpperCase();
+      if (mer === 'PM' && h < 12) h += 12;
+      if (mer === 'AM' && h === 12) h = 0;
+      return h * 60 + mi;
+    };
+    const text = clean(card.textContent);
+    const mtRe = /\b((?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|M|T|W|Th|Tu|F|Sa|Su)(?:\s*[,\/]\s*(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun|M|T|W|Th|Tu|F|Sa|Su))*)\s+(\d{1,2}:\d{2}\s*(?:AM|PM))\s*[-–]\s*(\d{1,2}:\d{2}\s*(?:AM|PM))/gi;
+    let m;
+    while ((m = mtRe.exec(text)) !== null) {
+      const days = [...new Set(m[1].split(/\s*[,\/]\s*/).map(tok => dayMap[tok.toLowerCase()]).filter(n => Number.isInteger(n)))].sort((a, b) => a - b);
+      const startMin = toMin(m[2]);
+      const endMin = toMin(m[3]);
+      if (days.length && startMin !== null && endMin !== null && endMin > startMin) {
+        meetings.push({
+          days, daysDisplay: m[1].trim(), startMin, endMin,
+          startTime: m[2].trim().toUpperCase(), endTime: m[3].trim().toUpperCase(),
+          room: '', isOnline: /online/i.test(text), isTbd: false
+        });
+      }
+    }
+    return { section, termCode, faculty, meetings, credits };
   }
 
   /* ========================================================================
@@ -195,9 +270,12 @@
       const status = cardStatus(card, term, now, calibratedTerm);
       if (status !== 'dropped' && status !== 'IN_PROGRESS' && status !== 'REGISTERED_NOT_STARTED' && status !== 'PLANNED' && status !== 'COMPLETED') return;
       const title = card.querySelector('.schedule-listitem-header-title');
-      const code = codeFromTitle(title ? title.textContent : '');
+      const titleText = title ? title.textContent : '';
+      const code = codeFromTitle(titleText);
       if (!code) return;
-      addCourse(found, code, term, '', status, false);
+      const meta = extractScheduleMeta(card);
+      const cleanTitle = clean(titleText).replace(/^[^:：]+[:：]\s*/, '');
+      addCourse(found, code, term, '', status, false, cleanTitle, meta);
       if (status === 'IN_PROGRESS' && term && !currentTerm) currentTerm = term;
     });
     return { cards: cards.length, currentTerm };
@@ -236,14 +314,16 @@
         const tds = tr.querySelectorAll('td');
         if (!tds.length) return;
         const nameCell = tr.querySelector('td.student-grades-course-name') || tds[0];
-        const code = codeFromTitle(nameCell.querySelector('p')?.textContent || nameCell.textContent);
+        const nameText = nameCell.querySelector('p')?.textContent || nameCell.textContent;
+        const code = codeFromTitle(nameText);
         if (!code) return;
+        const section = sectionFromTitle(nameText);
         const fgCell = tr.querySelector('td[class*="final" i], td[headers^="FinalGrade" i], td[headers^="CourseFinalGrade" i]') || (fgIdx >= 0 ? tds[fgIdx] : null);
         const g = clean(fgCell?.textContent).toUpperCase();
         const grade = FINAL_GRADE_RE.test(g) && g !== 'IP' && g !== 'I' ? g : '';
         const rowRange = parseDateRange(nameCell.textContent) || termRange;
         const state = grade ? 'COMPLETED' : classifyRegistered(rowRange, term, now, calibratedTerm);
-        addCourse(found, code, term, grade, state, false);
+        addCourse(found, code, term, grade, state, false, '', section ? { section } : null);
         rows++;
         if (state === 'IN_PROGRESS' && term && !currentTerm) currentTerm = term;
       });
