@@ -52,6 +52,17 @@
     '快速': 'Fast', '轻度': 'Light', '最高': 'Maximum', '高': 'High'
   };
 
+  // 预测页把课程名、课号、学分和学期拼进一个读屏标签。按字段翻译，保留原始课号和自定义名称。
+  const forecastTitles = { ...PLACEHOLDER_MAP, ...CHINA_MAP, '待注册': EXACT['待注册'] };
+  const forecastKeys = Object.keys(forecastTitles).sort((a, b) => b.length - a.length);
+  function forecastLabelEn(label) {
+    const key = forecastKeys.find(name => label === name || label.startsWith(name + ' '));
+    const text = key ? forecastTitles[key] + label.slice(key.length) : label;
+    const parts = text.replace(/(\d+(?:\.\d+)?)\s*学分/g, (_, n) =>
+      n + (Number(n) === 1 ? ' credit' : ' credits')).split(' · ');
+    return 'What-if grade for ' + parts.map(part => translateTextEn(part)).join(' · ');
+  }
+
   // 翻译为英文。
   function translateTextEn(raw) {
     if (!raw) return raw;
@@ -70,12 +81,27 @@
     if (!core) return raw;
 
     if (interfaceLabels[core]) return lead + interfaceLabels[core] + trail;
+    if (core.endsWith(' 预设成绩')) {
+      return lead + forecastLabelEn(core.slice(0, -' 预设成绩'.length).trim()) + trail;
+    }
+    // 移动版辅修详情把状态和已译好的先修说明放在同一行。只拆解有已知状态前缀的行。
+    if (/^(包含在四年计划里|待选择|学分待核对) · /.test(core)) {
+      return lead + core.split(' · ').map(part => translateTextEn(part)).join(' · ') + trail;
+    }
+    // 安全日志的首段是登录方式。后面可含自定义设备名，只有系统生成的附加说明才继续翻译。
+    if (/^(邮箱验证码|邮箱密码|邮箱登录|通行密钥|恢复码|主站会话快捷登录|动态口令|Google|Microsoft|Apple) · /.test(core)) {
+      const [method, ...details] = core.split(' · ');
+      const parts = details.map(item => /^(?:编号 [a-f\d-]{8,12}|移除 \d+ 个凭据|允许发送图片与文件原件|仅发送文本与摘要)$/i.test(item)
+        ? translateTextEn(item) : item);
+      return lead + [EXACT[method] || method, ...parts].join(' · ') + trail;
+    }
     const formatted = core
       .replace(/^(成绩|均分) (.*?) · 等第 (.*?) · 绩点 (.*)$/, (_, key, n, g, v) => (key === '均分' ? 'Average' : 'Score') + ' ' + n + ' · Grade ' + g.replaceAll('、', ', ') + ' · Grade points ' + v)
       .replace(/非学分课程/g, 'Non-credit course')
       .replace(/正在修读/g, 'In Progress').replace(/计划课程/g, 'Planned Courses')
       .replace(/已达最低成绩要求/g, 'Meeting minimum grade requirements:')
       .replace(/(\d+)\s*门(?!课程)/g, (_, n) => n + (n === '1' ? ' course' : ' courses'))
+      .replace(/ · (\d+(?:\.\d+)?)\s*学分$/, (_, n) => ' · ' + n + (Number(n) === 1 ? ' credit' : ' credits'))
       .replace(/(DeepSeek.* · )(快速|轻度|最高|高)$/, (_, name, k) => name + interfaceLabels[k]);
     if (formatted !== core && !CJK_RE.test(formatted)) return lead + formatted + trail;
     if (formatted !== core && formatted.includes('Meeting minimum')) return lead + formatted.replace(/学分/g, 'credits') + trail;
@@ -142,13 +168,39 @@
       .trim();
   }
 
+  // Matins 自行管理语言，消息与附件始终跳过整页翻译。只给繁体模式下的固定控件补字形，
+  // 不改输入值、聊天记录、文件名、记忆正文、历史标题、自定义快捷指令或发给模型的参数。
+  const MATINS_CHROME = [
+    '.gp-ob-scroll', '.gp-ai-greeting', '.gp-ai-side-nav', '.gp-ai-hist-group', '.gp-ai-hist-empty',
+    '.gp-ai-hist-menu', '.gp-ai-topbar', '.gp-ai-toolbar', '.gp-ai-quota-wrap', '.gp-ai-quota-pop',
+    '.gp-ai-ov-card', '.gp-ai-ov-head', '.gp-ai-memory-card', '.gp-ai-feedback-head',
+    '.gp-ai-feedback-chips', '.gp-ai-feedback-foot', '.gp-ai-actions', '.gp-ai-fallback-note',
+    '.gp-ai-think-toggle', '.gp-ai-feedback-saved', '.gp-ai-confirm-modal', '.gp-ai-quick-prompts > p[role="status"]'
+  ].join(', ');
+  const MATINS_DEFAULTS = new Set([
+    '分析我目前的学业情况。', '我应该如何提高 GPA？', '帮我规划下学期选课。',
+    '检查我距离毕业还有哪些要求。', '分析我申请目标院校的条件缺口。'
+  ]);
+  function inMatins(el) {
+    return isZhHant() && el?.closest?.('.gp-ai-shell[data-i18n-skip], .gp-ai-confirm-backdrop[data-i18n-skip]');
+  }
+  function matinsControl(el) {
+    if (el.closest('.gp-ai-prose, .gp-ai-msg-user-text, .gp-ai-hist-title, .gp-ai-user-chip, .gp-ai-attach-strip')) return false;
+    if (el.matches('[data-quick]')) {
+      return MATINS_DEFAULTS.has(el.dataset.quick) && el.textContent === el.dataset.quick;
+    }
+    return el.matches('.gp-ai-sidebar, .gp-ai-hist-more, .gp-ai-circle-btn, [data-composer-input], [data-memory-input], [data-open-shortcuts], [data-add-key], [data-key-input], [data-more-history]') ||
+      Boolean(el.closest(MATINS_CHROME));
+  }
+
   // 判断是否跳过翻译。
   function shouldSkip(node) {
     const el = node.nodeType === 1 ? node : node.parentElement;
     if (!el) return true;
     const tag = el.tagName;
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || (tag === 'TEXTAREA' && node.nodeType === 3) || tag === 'CODE' || tag === 'PRE') return true;
-    if (el.closest?.('[data-i18n-skip], .intro-calligraphy, .gp-lang-wrap, .gp-lang-switch, .profile-lang-group')) return true;
+    if (el.closest?.('[data-i18n-skip]')) return !inMatins(el) || !matinsControl(el);
+    if (el.closest?.('.intro-calligraphy, .gp-lang-wrap, .gp-lang-switch, .profile-lang-group')) return true;
     return false;
   }
 
@@ -273,7 +325,10 @@
     const val = node.nodeValue;
     if (!val || visitedText.get(node) === val) return;
     if (!CJK_RE.test(val) && !(isEn() && val.trim() === '。')) return;
-    const next = translateText(val);
+    // 只在事件标题上用完成时，避免把登录按钮显示成已经验证成功。
+    const event = isEn() && node.parentElement?.matches?.('.log-event-head > strong') &&
+      Object.hasOwn(dict.ACTIVITY_EN || {}, val) && dict.ACTIVITY_EN[val];
+    const next = event || translateText(val);
     if (next !== val) {
       visitedText.set(node, next);
       node.nodeValue = next;
@@ -289,7 +344,8 @@
       translateTextNode(root);
       return;
     }
-    if (root.nodeType !== 1 || shouldSkip(root)) return;
+    // 新插入的 Matins 容器可能同时包含控件和消息，每个后代仍须分别通过 shouldSkip。
+    if (root.nodeType !== 1 || (shouldSkip(root) && !inMatins(root))) return;
 
     translateAuthProviderLabels(root);
     translateAttrs(root);
@@ -814,7 +870,7 @@
     const obs = new MutationObserver(mutations => {
       for (const m of mutations) {
         const mt = m.target?.nodeType === 1 ? m.target : m.target?.parentElement;
-        if (mt?.closest?.('[data-i18n-skip]')) continue;
+        if (mt?.closest?.('[data-i18n-skip]') && !inMatins(mt)) continue;
         if (m.type === 'characterData') {
           schedule(m.target);
         } else if (m.type === 'attributes') {

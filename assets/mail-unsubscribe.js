@@ -3,7 +3,24 @@
   const button = document.querySelector('button')
   const status = document.getElementById('status')
   const requested = new URLSearchParams(location.search||'').get('lang')
-  const lang = ['zh-Hant','zh-TW','zh-HK'].includes(requested) ? 'zh-Hant' : requested==='en' ? 'en' : 'zh'
+  // 邮件正文带语言，邮件客户端的退订入口可能只带授权片段。本页仅读语言偏好，不改链接和站点设置。
+  function language(tag) {
+    const value = String(tag || '').trim().toLowerCase().replace(/_/g, '-')
+    if (/^en(?:-|$)/.test(value)) return 'en'
+    if (/^zh-(?:hant|tw|hk|mo)(?:-|$)/.test(value) || value==='tc' || value==='hant') return 'zh-Hant'
+    if (/^zh(?:-|$)/.test(value) || value==='sc' || value==='hans') return 'zh'
+  }
+  function preferredLanguage() {
+    const explicit = language(requested)
+    if (explicit) return explicit
+    try {
+      const saved = language(localStorage.getItem('gpaway_lang'))
+      if (saved) return saved
+    } catch { /* 邮件客户端可能禁用本地存储，继续读取浏览器语言。 */ }
+    if (typeof navigator === 'undefined') return 'zh'
+    return [...(navigator.languages || []), navigator.language].map(language).find(Boolean) || 'en'
+  }
+  const lang = preferredLanguage()
   const copies={
     zh:{title:'退订产品动态与活动通知',intro:'退订后，你将不再收到新功能介绍、活动邀请及会员优惠信息。必要的服务公告与账号安全通知仍会正常发送。',
       confirm:'确认退订',manage:'在隐私门户管理邮件订阅',invalid:'退订链接不完整，请使用原邮件中的链接或在隐私门户管理订阅。',
