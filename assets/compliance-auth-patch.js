@@ -510,6 +510,7 @@
             system: 'US',
             category: ''
           };
+          window.__gpawayKwCourseMeta = next.kwCourseMeta;
         }
         if (!next.registrations || typeof next.registrations !== 'object') next.registrations = {};
         const list = Array.isArray(next.registrations[termKey]) ? next.registrations[termKey] : [];

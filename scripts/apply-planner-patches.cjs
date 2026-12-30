@@ -360,12 +360,22 @@ patchFile('assets/core-app.js', [
   window.__gpawayNavigatePage = targetPage => {`
   },
   {
-    marker: "catalogById.get(id) || (typeof data === 'object'",
-    target: `    return US.find(course => course.id === id) ||
-      (former && { ...former, id }) || electiveComponent(id, majorId) || plan.minorCourses.get(id) || catalogById.get(id)`,
-    replacement: `    const kwMeta = typeof window !== 'undefined' && typeof window.__gpawayReadCoreData === 'function' ? window.__gpawayReadCoreData()?.kwCourseMeta?.[id] : null
-    return US.find(course => course.id === id) ||
-      (former && { ...former, id }) || electiveComponent(id, majorId) || plan.minorCourses.get(id) || catalogById.get(id) || (typeof data === 'object' && data?.kwCourseMeta?.[id]) || kwMeta`
+    marker: "window.__gpawayKwCourseMeta?.[id]",
+    target: /(?:    const kwMeta =[^\n]*\n)?    return US\.find\(course => course\.id === id\) \|\|\n      \(former && \{ \.\.\.former, id \}\) \|\| electiveComponent\(id, majorId\) \|\| plan\.minorCourses\.get\(id\) \|\| catalogById\.get\(id\)[^\n]*/,
+    replacement: `    return US.find(course => course.id === id) ||
+      (former && { ...former, id }) || electiveComponent(id, majorId) || plan.minorCourses.get(id) || catalogById.get(id) ||
+      (typeof window !== 'undefined' && window.__gpawayKwCourseMeta?.[id]) || null`
+  },
+  {
+    marker: "window.__gpawayKwCourseMeta = loaded.kwCourseMeta",
+    target: `function load() {
+  return wx.getStorageSync(KEY) || defaults()
+}`,
+    replacement: `function load() {
+  const loaded = wx.getStorageSync(KEY) || defaults()
+  if (typeof window !== 'undefined' && loaded?.kwCourseMeta) window.__gpawayKwCourseMeta = loaded.kwCourseMeta
+  return loaded
+}`
   },
   {
     marker: "// 固定美方课程搜索框：课程导览复用顶部统一搜索框",
