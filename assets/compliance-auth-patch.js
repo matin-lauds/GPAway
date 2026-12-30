@@ -332,12 +332,14 @@
       main.append(kwPage, calPage);
     }
 
-    const selfVer = (document.currentScript?.src || '').match(/[?&]v=([a-f0-9]+)/i)?.[1] || '20261230v4';
+    const selfVer = (document.currentScript?.src || '').match(/[?&]v=([a-f0-9]+)/i)?.[1] || '20261230v6';
+    const bundleVer = (document.querySelector('script[src*="/assets/core-bundle.js"]')?.getAttribute('src') || '').match(/[?&]v=([a-f0-9]+)/i)?.[1] || '';
+    const assetVer = bundleVer ? `${selfVer}-${bundleVer}` : selfVer;
 
     if (!document.querySelector('link[href^="/assets/keanwise-calendar.css"]')) {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = `/assets/keanwise-calendar.css?v=${selfVer}`;
+      css.href = `/assets/keanwise-calendar.css?v=${assetVer}`;
       document.head.append(css);
     }
 
@@ -358,9 +360,9 @@
     }
 
     const ready = loadScripts([
-      `/assets/term-planner-store.js?v=${selfVer}`,
-      `/assets/keanwise-catalog.js?v=${selfVer}`,
-      `/assets/calendar-planner.js?v=${selfVer}`
+      `/assets/term-planner-store.js?v=${assetVer}`,
+      `/assets/keanwise-catalog.js?v=${assetVer}`,
+      `/assets/calendar-planner.js?v=${assetVer}`
     ]);
 
     /** 读取当前账号作用域下的共享学业状态对象（优先复用 Core.load 避免云端账号 key 不一致）。 */
