@@ -288,11 +288,15 @@
       "dest": "/index.html"
     },
     {
+      "src": "^/api/keanwise-catalog$",
+      "dest": "/api/legal-documents?action=keanwise-catalog"
+    },
+    {
       "src": "^/(?:en|zh|zh-hant|tc)?$",
       "dest": "/welcome.html"
     },
     {
-      "src": "^/app(?:/(?:ai(?:/[^/]+)?|dashboard|courses(?:/(?:us(?:/(?:registered|planned|minor|guide|forecast))?|china(?:/(?:guide|forecast))?)?)?|settings(?:/(?:profile|sync|term|rules|backup|privacy))?)?)?$",
+      "src": "^/app(?:/(?:ai(?:/[^/]+)?|dashboard|keanwise|calendar|courses(?:/(?:us(?:/(?:registered|planned|minor|guide|forecast))?|china(?:/(?:guide|forecast))?)?)?|settings(?:/(?:profile|sync|term|rules|backup|privacy))?)?)?$",
       "dest": "/index.html"
     },
     {

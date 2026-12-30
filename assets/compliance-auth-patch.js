@@ -88,7 +88,7 @@
 
     // 只接受本站实际开放的应用路径和订阅锚点，不保留查询串或完整 URL。
     function isAppDestination(path) {
-      return typeof path === 'string' && /^\/app(?:\/(?:ai(?:\/[A-Za-z0-9_-]{1,128})?|dashboard|courses(?:\/(?:us(?:\/(?:registered|planned|minor|guide|forecast))?|china(?:\/(?:guide|forecast))?)?)?|settings(?:\/(?:profile|sync|term|rules|backup|privacy))?)?)?(?:#subscription)?$/.test(path);
+      return typeof path === 'string' && /^\/app(?:\/(?:ai(?:\/[A-Za-z0-9_-]{1,128})?|dashboard|keanwise|calendar|courses(?:\/(?:us(?:\/(?:registered|planned|minor|guide|forecast))?|china(?:\/(?:guide|forecast))?)?)?|settings(?:\/(?:profile|sync|term|rules|backup|privacy))?)?)?(?:#subscription)?$/.test(path);
     }
 
     // 随本次授权请求保存入口，手机密码页临时使用 #login 时仍记得订阅入口。
@@ -150,6 +150,10 @@
           document.querySelector('#course-navigation [data-cn-guide]')?.click();
         } else if (p === '/app/courses/china') {
           document.querySelector('[data-system="China"]')?.click();
+        } else if (p === '/app/keanwise') {
+          document.querySelector('[data-page="keanwise"]')?.click();
+        } else if (p === '/app/calendar') {
+          document.querySelector('[data-page="calendar"]')?.click();
         } else if (p === '/app/settings') {
           document.querySelector('[data-page="settings"]')?.click();
           document.querySelector('[data-settings-back]')?.click();
@@ -172,6 +176,8 @@
       const t = e.target.closest('button, a');
       if (!t) return;
       if (t.matches('[data-page="home"], [data-page="analysis"], [data-m-tab="analysis"]')) setAppPath('/app');
+      else if (t.matches('[data-page="keanwise"], [data-m-tab="keanwise"]')) setAppPath('/app/keanwise');
+      else if (t.matches('[data-page="calendar"], [data-m-tab="calendar"]')) setAppPath('/app/calendar');
       else if (t.matches('[data-page="settings"]')) setAppPath('/app/settings');
       else if (t.matches('[data-usview="registered"], [data-m-view="registered"]')) setAppPath('/app/courses/us/registered');
       else if (t.matches('[data-usview="planned"], [data-m-view="planned"]')) setAppPath('/app/courses/us/planned');
@@ -272,5 +278,229 @@
       window.__gpawayShowAuthError('登录失败');
     }
   });
+
+  // 7. 挂载「KeanWISE 课程」与「日历」两个 Dock 栏目、桌面导航、页面容器与统一云端状态桥接
+  // 在 glisse-ui.js 执行前同步插入 5 栏目 Dock，使液态玻璃底栏原生接管 5 个标签。
+  (function mountKeanwiseAndCalendar() {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+    const STORAGE_KEY = 'gpaway.v1';
+    const tabbar = document.querySelector('header.masthead nav.tabbar');
+    const settingsDesk = tabbar?.querySelector('button[data-page="settings"]');
+    if (tabbar && settingsDesk && !tabbar.querySelector('[data-page="keanwise"]')) {
+      const kwBtn = document.createElement('button');
+      kwBtn.type = 'button';
+      kwBtn.dataset.page = 'keanwise';
+      kwBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg><span>KeanWISE 课程</span>';
+      const calBtn = document.createElement('button');
+      calBtn.type = 'button';
+      calBtn.dataset.page = 'calendar';
+      calBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18M8 13.5h2M14 13.5h2M8 17.5h2M14 17.5h2"/></svg><span>日历</span>';
+      settingsDesk.before(kwBtn, calBtn);
+    }
+
+    const dock = document.getElementById('mobile-dock');
+    const settingsDock = dock?.querySelector('button[data-m-tab="settings"]');
+    if (dock && settingsDock && !dock.querySelector('[data-m-tab="keanwise"]')) {
+      const kwTab = document.createElement('button');
+      kwTab.type = 'button';
+      kwTab.className = 'mobile-dock-tab';
+      kwTab.dataset.mTab = 'keanwise';
+      kwTab.setAttribute('aria-label', 'KeanWISE 课程');
+      kwTab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg><span>KeanWISE</span>';
+      const calTab = document.createElement('button');
+      calTab.type = 'button';
+      calTab.className = 'mobile-dock-tab';
+      calTab.dataset.mTab = 'calendar';
+      calTab.setAttribute('aria-label', '日历');
+      calTab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18M8 13.5h2M14 13.5h2M8 17.5h2M14 17.5h2"/></svg><span>日历</span>';
+      settingsDock.before(kwTab, calTab);
+    }
+
+    const main = document.querySelector('#app-shell main.wrap');
+    if (main && !document.getElementById('keanwise-page')) {
+      const kwPage = document.createElement('section');
+      kwPage.id = 'keanwise-page';
+      kwPage.setAttribute('aria-labelledby', 'keanwise-title');
+      kwPage.hidden = true;
+      const calPage = document.createElement('section');
+      calPage.id = 'calendar-page';
+      calPage.setAttribute('aria-labelledby', 'calendar-title');
+      calPage.hidden = true;
+      main.append(kwPage, calPage);
+    }
+
+    if (!document.querySelector('link[href^="/assets/keanwise-calendar.css"]')) {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = '/assets/keanwise-calendar.css';
+      document.head.append(css);
+    }
+
+    /** 顺序加载脚本并保证执行依赖。 */
+    function loadScripts(urls) {
+      let chain = Promise.resolve();
+      for (const src of urls) {
+        if (document.querySelector(`script[src="${src}"]`)) continue;
+        chain = chain.then(() => new Promise(resolve => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.onload = s.onerror = resolve;
+          document.body.append(s);
+        }));
+      }
+      return chain;
+    }
+
+    const ready = loadScripts([
+      '/assets/term-planner-store.js',
+      '/assets/keanwise-catalog.js',
+      '/assets/calendar-planner.js'
+    ]);
+
+    /** 读取本地与云端共享的学业状态对象。 */
+    function readData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch {}
+      return { version: 1, currentTerm: null, US: { records: {}, rules: '' }, China: { records: {}, rules: '' } };
+    }
+
+    /** 写入共享学业状态，自动触发 cloud-account.js 的云端 Supabase 同步。 */
+    function writeData(next) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+    }
+
+    /** 显示全局 Toast 提示。 */
+    function showToast(text, undo) {
+      if (typeof window.__gpawayRenderToast === 'function') {
+        window.__gpawayRenderToast(text, undo);
+        return;
+      }
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = text;
+      el.classList.add('is-visible');
+      clearTimeout(window.__kwToastTimer);
+      window.__kwToastTimer = setTimeout(() => el.classList.remove('is-visible'), 3200);
+    }
+
+    /** 同步顶部导航与底部 5 栏目 Dock 激活态。 */
+    function syncNavActive(target) {
+      for (const name of ['home', 'courses', 'analysis', 'favorites', 'keanwise', 'calendar', 'settings']) {
+        const el = document.getElementById(name + '-page');
+        if (el) el.hidden = name !== target;
+      }
+      document.querySelectorAll('header.masthead nav [data-page]').forEach(btn => {
+        if (btn.dataset.page === target) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      });
+      const courseNav = document.getElementById('course-navigation');
+      if (courseNav) {
+        courseNav.toggleAttribute('data-active', target === 'courses');
+        if (target !== 'courses') courseNav.querySelector('[aria-current="page"]')?.removeAttribute('aria-current');
+      }
+      const tabs = Array.from(document.querySelectorAll('#mobile-dock .mobile-dock-tab'));
+      const idx = tabs.findIndex(b => b.dataset.mTab === target);
+      if (dock && idx >= 0) dock.dataset.activeIdx = String(idx);
+      tabs.forEach(b => {
+        if (b.dataset.mTab === target) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      });
+    }
+
+    /** 打开「KeanWISE 课程」或「日历」页面。 */
+    function openCustomPage(target) {
+      syncNavActive(target);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      ready.then(() => {
+        if (target === 'keanwise') window.GPAwayKeanwiseCatalog?.render?.();
+        if (target === 'calendar') window.GPAwayCalendarPlanner?.render?.();
+      });
+    }
+
+    const origNav = window.__gpawayNavigatePage;
+    window.__gpawayNavigatePage = targetPage => {
+      if (targetPage === 'keanwise' || targetPage === 'calendar') {
+        openCustomPage(targetPage);
+        return;
+      }
+      document.getElementById('keanwise-page')?.setAttribute('hidden', '');
+      document.getElementById('calendar-page')?.setAttribute('hidden', '');
+      origNav?.(targetPage);
+    };
+
+    const origSync = window.__gpawaySyncKeanwise;
+    if (typeof origSync === 'function') {
+      window.__gpawaySyncKeanwise = function (...args) {
+        const res = origSync.apply(this, args);
+        ready.then(() => window.GPAwayCalendarPlanner?.syncFromPluginItems?.(args[0]));
+        return res;
+      };
+    }
+
+    window.GPAwayPlannerBridge = {
+      getData: readData,
+      getCurrentTermKey: () => {
+        const d = readData();
+        return typeof d.currentTerm === 'number'
+          ? Math.floor(d.currentTerm / 2) + (d.currentTerm % 2 ? '-春季' : '-秋季')
+          : d.currentTerm;
+      },
+      lookupCourseTitle: code => window.__gpawayCatalogLookup?.(code)?.name || '',
+      syncRegistrationCourse: (next, termKey, courseCode, action) => {
+        if (!termKey || !courseCode) return;
+        const hit = window.__gpawayCatalogLookup?.(courseCode);
+        const courseId = hit?.system === 'US' ? hit.id : null;
+        if (!courseId) return;
+        if (!next.registrations || typeof next.registrations !== 'object') next.registrations = {};
+        const list = Array.isArray(next.registrations[termKey]) ? next.registrations[termKey] : [];
+        if (action === 'add') {
+          if (!list.includes(courseId)) next.registrations[termKey] = [...list, courseId];
+        } else if (action === 'remove') {
+          const rec = next.US?.records?.[courseId];
+          if (!rec || (!rec.grade && rec.status !== 2)) {
+            next.registrations[termKey] = list.filter(id => id !== courseId);
+          }
+        }
+      },
+      updateData: change => {
+        const next = readData();
+        change(next);
+        writeData(next);
+        window.GPAwayKeanwiseCatalog?.syncPlannedButtons?.();
+        window.GPAwayCalendarPlanner?.onDataChanged?.();
+      },
+      showToast,
+      openPage: target => window.__gpawayNavigatePage(target),
+      openPlannedCourses: () => window.__gpawayNavigateCourses?.('US', 'registered')
+    };
+
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-page="keanwise"], button[data-page="calendar"], button[data-m-tab="keanwise"], button[data-m-tab="calendar"]');
+      if (btn) {
+        const target = btn.dataset.page || btn.dataset.mTab;
+        openCustomPage(target);
+        return;
+      }
+      const otherNav = e.target.closest('button[data-page], button[data-m-tab], #course-navigation button');
+      if (otherNav) {
+        const kw = document.getElementById('keanwise-page');
+        const cal = document.getElementById('calendar-page');
+        if (kw) kw.hidden = true;
+        if (cal) cal.hidden = true;
+        // 切回「注册课程」时自动挂载同步卡片
+        setTimeout(() => {
+          const list = document.getElementById('course-list');
+          const regActive = document.querySelector('#course-navigation [data-usview="registered"][aria-current="page"]');
+          if (list && regActive && !document.getElementById('registered-term-sync-card')) {
+            window.GPAwayCalendarPlanner?.renderRegisteredSyncCard?.(list);
+          }
+        }, 60);
+      }
+    });
+  })();
 
 })();

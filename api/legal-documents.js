@@ -1,7 +1,6 @@
 const sanitize = require('./_lib/legal-sanitizer.cjs');
 const defaults = require('./_lib/legal-defaults.json');
 const { getSupabaseEnv, supabaseRest } = require('./_lib/supabase');
-const { getAdminSession } = require('./_lib/admin-auth');
 
 const table = '/rest/v1/gpaway_legal_documents';
 const select = 'doc_key,blocks,revision,updated_at';
@@ -30,6 +29,9 @@ function cleanBlock(html) {
 
 /** 公开读取发布内容，管理员使用现有会话发布。修订号避免覆盖其他人的修改。 */
 module.exports = async function legalDocuments(request, response) {
+  if (request.query?.action === 'keanwise-catalog') {
+    return require('./_lib/keanwise-catalog').handle(request, response);
+  }
   response.setHeader('Cache-Control', 'no-store');
   if (!['GET', 'POST'].includes(request.method)) {
     response.setHeader('Allow', 'GET, POST');
@@ -54,6 +56,7 @@ module.exports = async function legalDocuments(request, response) {
     if (request.headers.host !== 'admin.gpaway.cn' || request.headers.origin !== 'https://admin.gpaway.cn') {
       return response.status(403).json({ error: '请从管理员后台发布协议。' });
     }
+    const { getAdminSession } = require('./_lib/admin-auth');
     const session=await getAdminSession(env, request);
     if (!session) {
       return response.status(401).json({ error: '请重新登录管理员后台。' });
