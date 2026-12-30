@@ -1,6 +1,5 @@
 'use strict'
 const {clean}=require('./graduate-index')
-const {wantsCourses,wantsSources}=require('./advisor-intent')
 const codeKey=c=>String(c||'').toUpperCase().replace(/[\s*-]/g,'')
 const generic=/学科\/研究方向相关本科准备|学科.{0,8}相关本科准备|项目未列此具体|非正式先修|未列此课|背景(?:准备|参考)?候选|academic preparation|general background/i
 const pending=/待核实课号|未核实课号|未收录课号|来源缺失|unmatched|unresolved/i

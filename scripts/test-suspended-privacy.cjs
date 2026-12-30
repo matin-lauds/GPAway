@@ -1,7 +1,7 @@
 'use strict'
 const test=require('node:test'), assert=require('node:assert/strict')
 const {readFileSync}=require('node:fs'), {resolve,dirname}=require('node:path')
-const vm=require('node:vm'), crypto=require('node:crypto')
+const vm=require('node:vm')
 const root=resolve(__dirname,'..')
 const uid='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', sid='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const main='gpaway.cn', portal='privacy.gpaway.cn'
@@ -170,7 +170,9 @@ test('portal rejects missing/tampered cookies, anonymous, deleted, revoked, unre
   assert.equal(logout.code,200);assert(logout.headers['Set-Cookie'].some(c=>c.startsWith('gpaway_sso=;')&&c.endsWith('Max-Age=0')))
 })
 test('actual suspended page prepares same-origin handoff before exposing unchanged privacy links',async t=>{
-  const s=upstream(t),hostCookie='__Host-gpaway='+tickets.issue(token,main)
+  // 仍须安装隔离的请求桩。本例只检查页面交接行为，无需读取桩返回的状态。
+  upstream(t)
+  const hostCookie='__Host-gpaway='+tickets.issue(token,main)
   const page=readFileSync(resolve(root,'suspended.html'),'utf8')
   const src=[...page.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].find(m=>m[1].includes('suspended-boot'))[1]
   assert.match(page,/href="https:\/\/privacy\.gpaway\.cn\/portal\/export"/)

@@ -35,6 +35,8 @@ async function cleanup(env,uid=null,read=supabaseRest,remove=fetch){
     if(!rows.length){
       if(!uid){
         const old=encodeURIComponent(new Date(Date.now()-7*86400000).toISOString())
+        // 普通列筛选用 created_at=lte.时间，只有 or=(...) 内部使用列名.lte.时间。
+        // 只允许定时任务按七天边界清理快照，单账号清理不得扩展到其他用户。
         for(const target of ['sessions?or=(expires_at.lte.'+cutoff+',deleted_at.lte.'+old+')','plan_snapshots?created_at=lte.'+old]){
           if(!(await read(env,base+target,{method:'DELETE'})).ok)throw Error('AI cleanup failed')
         }

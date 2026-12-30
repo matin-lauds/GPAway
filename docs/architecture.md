@@ -7,12 +7,12 @@
 | URL 跳错页面、资源版本、构建 | [入口与构建](#入口与构建) · [vercel.json](../vercel.json) | [路由与静态文件](../scripts/test-browser-controls.cjs)、[回访](../scripts/test-app-return.cjs) |
 | 登录、协议、会话续期、切换账号 | [账号与会话](#账号与会话) · [cloud-account-entry.js](../assets/cloud-account-entry.js) | [会话](../scripts/test-session-gates.cjs)、[协议](../scripts/test-agreement-renewal.cjs)、[跨页登录](../scripts/test-shared-login.cjs) |
 | 课程、GPA、备份、换专业、两端不同步 | [学业数据](#学业数据) · [core-app.js](../assets/core-app.js) | [学业回归](../scripts/test-regression.cjs)、[课程反馈](../scripts/test-course-feedback.cjs) |
-| 同步插件、扫描结果、导入缺课 | [课程同步插件](#课程同步插件) · [popup.js](../assets/plugin/popup.js) | [插件通信](../scripts/test-plugin-bridge.cjs)、[导入](../scripts/test-plugin-sync.cjs) |
+| 同步插件、扫描结果、导入缺课 | [课程同步插件](#课程同步插件) · [popup.js](../assets/plugin/popup.js) | [插件三语](../scripts/test-plugin-languages.cjs)、[插件通信](../scripts/test-plugin-bridge.cjs)、[导入](../scripts/test-plugin-sync.cjs) |
 | Matins 对话、模型、资料检索、计划撤销 | [Matins](#matins) · [ai-workspace.js](../assets/ai-workspace.js) | [计划](../scripts/test-lauds-beta.cjs)、[质量记录](../scripts/test-ai-quality.cjs)、[可用性](../scripts/test-model-availability.cjs) |
 | 隐私、导出、注销、暂停与申诉 | [隐私与账号状态](#隐私与账号状态) · [privacy.html](../privacy.html) | [近期验证](../scripts/test-recent-privacy-proof.cjs)、[注销](../scripts/test-deletion-flow.cjs)、[暂停](../scripts/test-suspended-privacy.cjs) |
 | 后台、成员、知识库、课程修正 | [管理后台与知识库](#管理后台与知识库) · [admin.js](../api/admin.js) | [管理员登录](../scripts/test-admin-passkey.cjs)、[知识库](../scripts/test-kb-storage.cjs)、[资料解析](../scripts/test-document-import.cjs) |
 | 收件回复、事务信、群发、退订 | [邮件与订阅](#邮件与订阅) · [email.js](../api/_lib/email.js) | [发信](../scripts/test-mail.cjs)、[活动](../scripts/test-mail-campaigns.cjs)、[语言](../scripts/test-mail-locale.cjs) |
-| 三种语言、移动端、弹窗 | [入口与构建](#入口与构建) · [site-i18n.js](../assets/site-i18n.js) | [多语言](../scripts/test-i18n.cjs)、[弹窗](../scripts/test-in-app-dialogs.cjs) |
+| 三种语言、移动端、弹窗 | [入口与构建](#入口与构建) · [site-i18n.js](../assets/site-i18n.js) | [语言基础](../scripts/test-i18n.cjs)、[动态文案](../scripts/test-site-languages.cjs)、[首页演示](../scripts/test-preview-tabs.cjs)、[弹窗](../scripts/test-in-app-dialogs.cjs) |
 | 迁移、私有文件、例行清理 | [数据库与定时任务](#数据库与定时任务) · [export-data.js](../api/export-data.js) | [迁移顺序](../scripts/test-migration-layout.cjs)、[发布检查](../scripts/test-release-security.cjs) |
 
 ## 入口与构建
@@ -42,6 +42,8 @@ flowchart TD
 - [构建脚本](../scripts/build.cjs)串起[静态协议](../scripts/sync-legal-static.cjs)、[课程目录](../scripts/build-catalog.cjs)、[学业资料](../scripts/build-study.cjs)、[服务端计算](../scripts/build-academics.cjs)和[插件打包](../scripts/build-plugin.cjs)。随后生成云端客户端、组件、净化器等文件，更新 HTML 资源版本及脚本策略，最后由 [npm](../package.json) 运行测试。
 - 改 `core-bundle.js` 的行为先看 `core-app.js` 和目录构建脚本。改 `cloud-account.js` 看 `cloud-account-entry.js`，改 `glisse-ui.js` 看 [glisse-ui.jsx](../assets/glisse-ui.jsx)。生成物清单见 [.gitignore](../.gitignore)。构建会改写 HTML，使用独立副本。
 - 欢迎页语言见 [welcome-i18n.js](../assets/welcome-i18n.js)，站内见 [site-i18n.js](../assets/site-i18n.js) 和 [i18n-core.js](../assets/i18n-core.js)。动态文案也可能在对应业务脚本。移动端课程布局见 [mobile-planner.css](../assets/mobile-planner.css)。核对简中、繁中、英文及两种屏幕宽度。
+- 英文界面整句与日志事件在 [i18n-dict-en.js](../assets/i18n-dict-en.js) 分开处理。培养方案按课号优先查英文目录，找不到再用 [i18n-catalog-en.js](../assets/i18n-catalog-en.js) 里的原名。课程详情在 [guide.js](../assets/guide.js) 翻译完整条件。保留课号、学分、先修和同修的原始逻辑，切勿编辑生成的课程 JSON。
+- 繁体界面先用 [i18n-zh-hant.js](../assets/i18n-zh-hant.js) 的词组消歧。Matins 的控件有独立文案，站内语言脚本只为白名单控件补繁体。消息、用户输入、附件名及自定义指令都要原样保留。退订页由 [mail-unsubscribe.js](../assets/mail-unsubscribe.js) 独立选语言。管理员后台沿用单语界面，测试要求它与学生端语言脚本隔离。
 
 ## 账号与会话
 
@@ -61,6 +63,8 @@ flowchart TD
 [扩展弹窗](../assets/plugin/popup.js) 加载[站内界面](../assets/plugin-ui/popup.js)与[扫描规则](../assets/plugin-ui/keanwise-rules.json)。扩展调用 [content-keanwise.js](../assets/plugin/content-keanwise.js) 读取用户选定的教务页，经预览与确认，把选中项交给 [content-gpaway.js](../assets/plugin/content-gpaway.js)。
 
 在 [liquid-glass-auth.js](../assets/liquid-glass-auth.js) 搜 `GPAWAY_AUTO_SYNC_REQ`。核对账号、页面和扫描批次后进入 [__gpawaySyncKeanwise](../assets/core-app.js)。本地保存与 `flushNow` 云端确认是两步，查看 `serverSynced` 区分结果。改扩展包与改线上弹窗影响不同，须保留旧版本消息兼容。
+
+插件包的清单、扩展外壳和站内弹窗是三个入口。检查简中、繁中和英文时，在 [测试](../scripts/test-plugin-languages.cjs) 中同时覆盖版本提示、读屏名称和学期显示。协议里的学期和成绩原值用于同步，不随界面语言变化。
 
 ## Matins
 

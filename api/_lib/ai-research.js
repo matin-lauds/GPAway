@@ -4,7 +4,7 @@ const {searchSharedKnowledge} = require('./kb-search')
 const {searchQuery} = require('./study-search')
 const {sanitizeUntrustedText} = require('./kb-parser')
 const intent=require('./advisor-intent')
-const {practicalCourses,meaningful,officialLinks}=require('./graduate-guidance')
+const {practicalCourses,meaningful}=require('./graduate-guidance')
 
 const trim = (value, n) => String(value || '').trim().slice(0,n)
 const fields = [
