@@ -328,10 +328,12 @@
       main.append(kwPage, calPage);
     }
 
+    const selfVer = (document.currentScript?.src || '').match(/[?&]v=([a-f0-9]+)/i)?.[1] || '20261230v4';
+
     if (!document.querySelector('link[href^="/assets/keanwise-calendar.css"]')) {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = '/assets/keanwise-calendar.css';
+      css.href = `/assets/keanwise-calendar.css?v=${selfVer}`;
       document.head.append(css);
     }
 
@@ -339,7 +341,8 @@
     function loadScripts(urls) {
       let chain = Promise.resolve();
       for (const src of urls) {
-        if (document.querySelector(`script[src="${src}"]`)) continue;
+        const base = src.split('?')[0];
+        if (document.querySelector(`script[src^="${base}"]`)) continue;
         chain = chain.then(() => new Promise(resolve => {
           const s = document.createElement('script');
           s.src = src;
@@ -351,9 +354,9 @@
     }
 
     const ready = loadScripts([
-      '/assets/term-planner-store.js',
-      '/assets/keanwise-catalog.js',
-      '/assets/calendar-planner.js'
+      `/assets/term-planner-store.js?v=${selfVer}`,
+      `/assets/keanwise-catalog.js?v=${selfVer}`,
+      `/assets/calendar-planner.js?v=${selfVer}`
     ]);
 
     /** 读取本地与云端共享的学业状态对象。 */
@@ -413,6 +416,10 @@
     /** 打开「KeanWISE 课程」或「日历」页面。 */
     function openCustomPage(target) {
       syncNavActive(target);
+      try {
+        const path = '/app/' + target;
+        if (location.pathname !== path) history.pushState(null, '', path);
+      } catch {}
       window.scrollTo({ top: 0, behavior: 'auto' });
       ready.then(() => {
         if (target === 'keanwise') window.GPAwayKeanwiseCatalog?.render?.();
@@ -473,7 +480,13 @@
         window.GPAwayCalendarPlanner?.onDataChanged?.();
       },
       showToast,
-      openPage: target => window.__gpawayNavigatePage(target),
+      openPage: target => {
+        if (target === 'keanwise' || target === 'calendar') {
+          openCustomPage(target);
+          return;
+        }
+        window.__gpawayNavigatePage?.(target);
+      },
       openPlannedCourses: () => window.__gpawayNavigateCourses?.('US', 'registered')
     };
 

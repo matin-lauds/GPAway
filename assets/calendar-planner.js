@@ -1,7 +1,7 @@
 /**
  * 日历课表管理模块（assets/calendar-planner.js）
  * 每学期统一维护单一课表（存用户云端账号 data.termPlans，不建多套方案），与「KeanWISE 课程」及「注册课程」实时互通；
- * 仅展示实际已添加课程的学期；支持周课表自动排布、时间冲突标色、19学分预警、学科配色图例、打印、导出 iCal 与直接移除同步。
+ * 仅展示实际已添加课程的学期；始终渲染周课表网格（无课程时保持空白网格）；工具栏单行排布，不显示门数与学分。
  */
 (function () {
   'use strict';
@@ -73,10 +73,6 @@
     root.innerHTML = `
       <header class="page-heading cal-page-head">
         <h1 id="calendar-title">日历</h1>
-        <div class="cal-head-actions">
-          <button type="button" class="button secondary kw-btn-sm" id="cal-print-btn">打印课表</button>
-          <button type="button" class="button primary kw-btn-sm" id="cal-export-ics-btn">导出 iCal</button>
-        </div>
       </header>
 
       <section class="card cal-toolbar" id="cal-toolbar"></section>
@@ -85,12 +81,15 @@
       <div class="cal-section-list" id="cal-section-list"></div>
     `;
 
-    root.querySelector('#cal-print-btn').addEventListener('click', () => {
-      window.print();
-    });
-    root.querySelector('#cal-export-ics-btn').addEventListener('click', handleExportIcs);
-
     root.addEventListener('click', e => {
+      if (e.target.closest('#cal-print-btn')) {
+        window.print();
+        return;
+      }
+      if (e.target.closest('#cal-export-ics-btn')) {
+        handleExportIcs();
+        return;
+      }
       if (e.target.closest('#cal-clear-term')) {
         handleClearTerm();
         return;
@@ -235,7 +234,7 @@
   }
 
   /**
-   * 渲染周课表网格（周一至周五，若含周末课则自动扩展周六/周日）。
+   * 渲染周课表网格（周一至周五，若含周末课则自动扩展周六/周日；无课程时也始终展示空白课表网格）。
    * @param {HTMLElement} container 网格容器
    * @param {object} bucket 学期容器
    * @param {object} plan 当前学期课表
@@ -244,10 +243,6 @@
   function renderTimetableGrid(container, bucket, plan, analysis) {
     const planner = window.GPAwayTermPlanner;
     const sections = plan?.sections || [];
-    if (!sections.length) {
-      container.innerHTML = '<div class="kw-empty">当前学期暂无排课。可前往「KeanWISE 课程」一键加入课程。</div>';
-      return;
-    }
 
     const dayEvents = new Map();
     let hasSat = false;
@@ -333,7 +328,7 @@
   }
 
   /**
-   * 渲染「日历」页面完整内容（学期切换、冲突与19学分提醒、学科图例、周课表与已选清单）。
+   * 渲染「日历」页面完整内容（单行工具栏、冲突与19学分提醒、始终展示的周课表与已选清单）。
    */
   function render() {
     mountShell();
@@ -350,7 +345,7 @@
     const sections = activePlan?.sections || [];
     const analysis = planner.analyzePlan(sections);
 
-    // 1. 紧凑单行工具栏：学期切换 + 学分汇总 + 学科图例 + 清空
+    // 1. 紧凑单行工具栏：学期切换 + 学科图例 + 操作按钮全部一行排布（不显示门数与学分）
     const toolbar = root.querySelector('#cal-toolbar');
     const termOptions = plannedTerms.length
       ? plannedTerms.map(t => `<option value="${esc(t.termCode)}"${t.termCode === termCode ? ' selected' : ''}>${esc(t.termLabel)}</option>`).join('')
@@ -359,22 +354,21 @@
       <span class="cal-legend-item">
         <span class="kw-subj-dot" style="background:${item.color.bg}"></span>
         <strong>${esc(item.subject)}</strong>
-        <span class="kw-muted">${item.credits} 学分</span>
       </span>
     `).join('');
 
     toolbar.innerHTML = `
       <div class="cal-toolbar-row">
         <div class="cal-term-switch">
-          <label for="cal-term-select" class="kw-muted kw-nowrap">学期</label>
+          <span class="cal-term-label kw-muted kw-nowrap">学期</span>
           <select id="cal-term-select" aria-label="切换日历学期">${termOptions}</select>
-          <div class="cal-credits-badge${analysis.overLimit ? ' is-over' : ''}">
-            <span>${analysis.totalCredits} / ${planner.CREDIT_LIMIT} 学分</span>
-            <span>· ${sections.length} 门</span>
-          </div>
+          ${legendHtml ? `<div class="cal-legend" aria-label="学科图例">${legendHtml}</div>` : ''}
         </div>
-        <div class="cal-legend" aria-label="学科图例">${legendHtml}</div>
-        ${sections.length ? '<button type="button" class="button secondary kw-btn-sm" id="cal-clear-term">清空本学期</button>' : ''}
+        <div class="cal-head-actions">
+          ${sections.length ? '<button type="button" class="button secondary kw-btn-sm" id="cal-clear-term">清空本学期</button>' : ''}
+          <button type="button" class="button secondary kw-btn-sm" id="cal-print-btn">打印课表</button>
+          <button type="button" class="button primary kw-btn-sm" id="cal-export-ics-btn">导出 iCal</button>
+        </div>
       </div>
     `;
 
@@ -393,10 +387,10 @@
     }
     alertsEl.innerHTML = alerts.join('');
 
-    // 3. 周课表网格
+    // 3. 周课表网格（始终展示）
     renderTimetableGrid(root.querySelector('#cal-grid-card'), bucket, activePlan, analysis);
 
-    // 5. 已选课程详细列表（含线上/TBD 课程，支持直接移除）
+    // 4. 已选课程详细列表（含线上/TBD 课程，支持直接移除）
     const listEl = root.querySelector('#cal-section-list');
     if (!sections.length) {
       listEl.innerHTML = '';
