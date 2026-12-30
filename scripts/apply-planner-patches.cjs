@@ -366,9 +366,16 @@ patchFile('assets/core-app.js', [
       (typeof window !== 'undefined' && window.__gpawayKwCourseMeta?.[id]) || null`
   },
   {
-    marker: "restored.termPlans = data.termPlans",
+    marker: "restored.kwCourseMeta[normId] =",
     target: `  if (Number.isInteger(data.enrollmentYear)) restored.enrollmentYear = data.enrollmentYear
-  if (data.registrations) {`,
+  if (data.registrations) {
+    restored.registrations = {}
+    for (const [term, ids] of Object.entries(data.registrations)) {
+      if (!/^[0-3]-(春季|秋季|夏季|冬季)$/.test(term) || !Array.isArray(ids) ||
+          ids.some(id => typeof id !== 'string' || !findCourse('US', id, majorId))) throw new Error('注册课程备份无效')
+      restored.registrations[term] = [...new Set(ids)]
+    }
+  }`,
     replacement: `  if (Number.isInteger(data.enrollmentYear)) restored.enrollmentYear = data.enrollmentYear
   if (data.kwCourseMeta && typeof data.kwCourseMeta === 'object' && !Array.isArray(data.kwCourseMeta)) {
     restored.kwCourseMeta = data.kwCourseMeta
@@ -380,7 +387,33 @@ patchFile('assets/core-app.js', [
   if (Array.isArray(data.kwStarredSections)) {
     restored.kwStarredSections = data.kwStarredSections
   }
-  if (data.registrations) {`
+  if (data.registrations) {
+    restored.registrations = {}
+    for (const [term, ids] of Object.entries(data.registrations)) {
+      if (!/^[0-3]-(春季|秋季|夏季|冬季)$/.test(term) || !Array.isArray(ids)) throw new Error('注册课程备份无效')
+      const validIds = []
+      for (const id of ids) {
+        if (typeof id !== 'string') throw new Error('注册课程备份无效')
+        if (!findCourse('US', id, majorId)) {
+          if (/^[A-Z]{2,6}\\s+\\d{3,4}[A-Z]?$/i.test(id.trim())) {
+            const normId = id.trim().toUpperCase().replace(/\\s+/g, ' ')
+            if (!restored.kwCourseMeta) restored.kwCourseMeta = {}
+            const cnTitle = typeof window !== 'undefined' && typeof window.__gpawayOfficialTitle === 'function' ? window.__gpawayOfficialTitle(normId) : ''
+            restored.kwCourseMeta[normId] = {
+              id: normId, code: normId, name: cnTitle || normId, credits: 3, system: 'US', category: ''
+            }
+            if (typeof window !== 'undefined') window.__gpawayKwCourseMeta = restored.kwCourseMeta
+            validIds.push(normId)
+            repaired = true
+            continue
+          }
+          throw new Error('注册课程备份无效')
+        }
+        validIds.push(id)
+      }
+      restored.registrations[term] = [...new Set(validIds)]
+    }
+  }`
   },
   {
     marker: "window.__gpawayKwCourseMeta = loaded.kwCourseMeta",
