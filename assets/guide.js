@@ -143,6 +143,65 @@ function add(parent,tag,text,cls){
 function btn(p,label,fn){
  const b=add(p,'button',label,'button secondary');b.type='button';b.onclick=fn;return b
 }
+// 目录里有些条件只有中文。按完整原文翻译，保留并列、任选和限定条件，不根据关键词推断选课资格。
+const requirementEn=new Map([
+ ['条件较长，完整信息见来源页','See the source page for the full requirements.'],
+ ['KeanWISE 公开结果显示有要求，但未显示对应课号、成绩或逻辑。','KeanWISE lists requirements, but the public listing does not show the course numbers, grades or how the requirements are combined.'],
+ ['KeanWISE 公开结果显示有要求，但未显示对应课号、成绩或逻辑。其中有先修或同修类型。','KeanWISE lists requirements including prerequisites or corequisites, but the public listing does not show the course numbers, grades or how the requirements are combined.'],
+ ['通过 NCLEX 后按该护理专业方案认定，不是常规授课学分。','Credit is awarded under the nursing program after passing the NCLEX. It is separate from regular coursework.'],
+ ['EC 3401、SPED 3165、SPED 3000','EC 3401, SPED 3165, SPED 3000'],
+ ['明确无先修要求','None'],
+ ['MATH 1054 初级微积分。教育专业（P-3或K-6）可能需要MATH 1010或MATH 1054','MATH 1054 Precalculus. Education majors (P-3 or K-6) may take MATH 1010 or MATH 1054.'],
+ ['BIO 2210； CHEM 1083 或 STME 1000 和 STME 1099','BIO 2210; CHEM 1083 or STME 1000 and STME 1099'],
+ ['BIO 3315 可以先于或作为并存条件','BIO 3315 may be taken before or concurrently with this course.'],
+ ['对于 BS 生物学/细胞与分子选项，BIO 4236L 细胞生理学实验室（1 学分）是必备条件。对于其他学位/选项，没有这样的必要条件：学生可以在参加或不参加BIO 4236L（实验室）的情况下参加BIO 4236（讲座）。','BIO 4236L Cell Physiology Laboratory (1 credit) is required for the Cell and Molecular option in the BS in Biology. For other degrees or options, taking BIO 4236L (lab) is optional when taking BIO 4236 (lecture).'],
+ ['对于 BS 生物学/细胞与分子选项，BIO 4236 细胞生理学（3 学分讲座）是必备条件。对于其他学位/选项，没有这样的必要条件：学生可以在参加或不参加BIO 4236（讲座）的情况下参加BIO 4236L（实验室）。','BIO 4236 Cell Physiology (3-credit lecture) is required for the Cell and Molecular option in the BS in Biology. For other degrees or options, taking BIO 4236 (lecture) is optional when taking BIO 4236L (lab).'],
+ ['CDD 2253 和 CDD 2254','CDD 2253 and CDD 2254'],
+ ['CHEM 3382或导师许可','CHEM 3382 or permission of instructor'],
+ ['ID 1400 或 CPS 1231 或 CPS 2231（对于非专业）','ID 1400 or CPS 1231 or CPS 2231 (for non-majors)'],
+ ['EC 3000、EC 3105、EC 3500 和 EC 3700','EC 3000, EC 3105, EC 3500 and EC 3700'],
+ ['EC 4401，肯恩教育家绩效评估','EC 4401, Kean Educator Performance Assessment'],
+ ['必须在本课程之前或同时选修至少一门城市教育辅修课程（正在开发中）。','At least one course in the Urban Education minor (in development) must be taken before or concurrently with this course.'],
+ ['EMSE 4710 或 EMSE 4712','EMSE 4710 or EMSE 4712'],
+ ['EDUC 4000 或 SPED 4200','EDUC 4000 or SPED 4200'],
+ ['EMSE 4810 或 EMSE 4812','EMSE 4810 or EMSE 4812'],
+ ['先决条件：ENG 2403 或并存/先决条件：GE 2021、GE 2022、GE 2023、GE 2024、GE 2025 或 GE 2026','Prerequisite: ENG 2403 or Co-requisite/Prerequisite: GE 2021, GE 2022, GE 2023, GE 2024, GE 2025 or GE 2026'],
+ ['ESL 0093 和 ESL 0095','ESL 0093 and ESL 0095'],
+ ['ESL 0090 和 ESL 0095','ESL 0090 and ESL 0095'],
+ ['ESL 0105 和 ESL 0103','ESL 0105 and ESL 0103'],
+ ['ESL 0100 和 ESL 0105','ESL 0100 and ESL 0105'],
+ ['MUS*38-- 或 MUS*28---','MUS*38-- or MUS*28---'],
+ ['MUS 3311 和 EDUC 3000','MUS 3311 and EDUC 3000'],
+ ['合唱团：MUS*38-- 或 MUS*28---','Choral ensemble: MUS*38-- or MUS*28---'],
+ ['MUS 3600 或 MUS 3040','MUS 3600 or MUS 3040'],
+ ['NURS 3001 和 NURS 3015','NURS 3001 and NURS 3015'],
+ ['与PED 2800拍摄：体育概论','Taken with PED 2800: Introduction to Physical Education'],
+ ['必须与PED 4699一起服用','Must be taken with PED 4699'],
+ ['PSY 1000，GPA 2.5，仅限心理学专业，PSY 4230 的先决条件或并存条件，获得 70 学分或更多','PSY 1000, GPA 2.5, psychology majors only, PSY 4230 as a prerequisite or corequisite, and at least 70 credits earned.'],
+ ['现场安置','Field Placement'],
+ ['EC 2900、EMSE 2800 或 EMSE 2801','EC 2900, EMSE 2800 or EMSE 2801'],
+ ['EC 3401、EMSE 4710、EMSE 4712（临床实践一），GPA 3.00；通过 Praxis Core 并在计划中声明。','EC 3401, EMSE 4710, EMSE 4712 (Clinical Practice I), GPA 3.00, passing Praxis Core and declaring the program.'],
+ ['SPED 4200（推荐）','SPED 4200 (Recommended)'],
+ ['STME 3199 和 STME 2682 或 CHEM 2582','STME 3199 and STME 2682 or CHEM 2582'],
+ ['STME 2682 或 CHEM 2582 和 STME 3100','STME 2682 or CHEM 2582 and STME 3100'],
+ ['STME 2682 或 CHEM 2582','STME 2682 or CHEM 2582'],
+ ['EMSE 3801、EMSE 3903 和 THE 3220','EMSE 3801, EMSE 3903 and THE 3220'],
+])
+// 只为英文详情生成显示文本。原始课程数据还要用于搜索、纠错和学业判断，不能原地改写。
+function englishRequirement(value){
+ const text=String(value||'')
+ if(requirementEn.has(text))return requirementEn.get(text)
+ return text.replace(/^先修：/,'Prerequisite: ').replace(/(^|；)同修：/g,(_,sep)=>(sep?'; ':'')+'Corequisite: ')
+  .replace(/^描述：/,'Description: ').replace(/（/g,' (').replace(/）/g,')')
+}
+function englishCredits(value,withUnit){
+ const text=String(value||'')
+ const amount=text.replace(/(?:（NCLEX 考试认定）| \(仅为校内学分\))$/,'')
+ const unit=withUnit?(amount==='1'?' credit':' credits'):''
+ if(amount===text)return text+unit
+ return amount+unit+(text.includes('NCLEX')?' (awarded for passing the NCLEX)':' (institutional credit only)')
+}
+
 // 判断是否为非学分课程。
 const nonCredit=x=>x.subject==='ESL'&&/仅为校内学分/.test((x.w||x.u).credit)
 // 选择显示标题。
@@ -268,7 +327,7 @@ function renderCourseTile(li,x,cs,china,en){
  if(china&&international.has(x.id))add(card,'span',en?'International':loc('国际学生'),'cg-intl')
  const meta=add(card,'span','','ge-course-meta')
  add(meta,'span',r.code||x.id||(en?'Not listed':loc('未收录')),'course-code-block')
- if(!nonCredit(x))add(meta,'span',r.credit?(en?r.credit+(r.credit==='1'?' credit':' credits'):loc(r.credit+' 学分')):(en?'Credits not listed':loc('学分未收录')))
+ if(!nonCredit(x))add(meta,'span',r.credit?(en?englishCredits(r.credit,true):loc(r.credit+' 学分')):(en?'Credits not listed':loc('学分未收录')))
  return card
 }
 if(starsNav){
@@ -364,12 +423,12 @@ function openCourse(x,cs,china){
   if((r.code||x.id)!==(first.code||x.id))line(en?'Course code':loc('课程编号'),r.code||x.id)
   if(r.cn!==first.cn||r.en!==first.en)line(en?'Course Title':loc('课程名称'),en?cleanEn(r.en):[loc(r.cn),r.en].filter(Boolean).join(' / '))
   if(china&&international.has(x.id))line(en?'Audience':loc('适用对象'),en?'International students (2022 cohort and later)':loc('国际学生（自 2022 级起）'))
-  if(!nonCredit(x))line(en?'Credits':loc('学分'),r.credit?(en?r.credit:loc(r.credit)):(en?'Not listed':loc('未收录')))
+  if(!nonCredit(x))line(en?'Credits':loc('学分'),r.credit?(en?englishCredits(r.credit,false):loc(r.credit)):(en?'Not listed':loc('未收录')))
   if(!china){
    const none=/未列先修|明确无先修|未见公开要求/.test(r.review)
-   const preVal=none?(en?'None':loc('无')):(en?(r.original||r.pre||'Not listed'):(loc(r.pre)||r.original||loc('未收录')))
+   const preVal=none?(en?'None':loc('无')):(en?englishRequirement(r.original||r.pre||'Not listed'):(loc(r.pre)||r.original||loc('未收录')))
    line(en?'Prerequisites':loc('先修条件'),preVal)
-   line(en?'Corequisites':loc('同修条件'),en?String(r.co||'').replace(/（/g,' (').replace(/）/g,')'):loc(r.co))
+   line(en?'Corequisites':loc('同修条件'),en?englishRequirement(r.co):loc(r.co))
   }
   line(en?'Recent Terms':loc('排课学期'),r.terms?(en?r.terms:loc(r.terms)):(en?'Not listed':loc('未收录')))
  }

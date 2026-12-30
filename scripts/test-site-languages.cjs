@@ -1,0 +1,197 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const vm = require('node:vm')
+const { gunzipSync } = require('node:zlib')
+const { toTraditional } = require('../assets/i18n-zh-hant.js')
+const { DICT_EN } = require('../assets/i18n-dict-en.js')
+const read = path => fs.readFileSync(path, 'utf8')
+const han = /[\u3400-\u9fff]/
+
+// 让真实翻译器完成注册，保持页面尚未启动，避免依赖账号、浏览器和网络。
+function translator(lang) {
+  const i18n = {
+    ...require('../assets/i18n-catalog-en.js'), DICT_EN, toTraditional,
+    isEn: () => lang === 'en', getLang: () => lang
+  }
+  vm.runInNewContext(read('assets/site-i18n.js'), {
+    window: { GPAwayI18n: i18n }, document: { readyState: 'loading', addEventListener() {} }
+  })
+  return i18n.translateText
+}
+
+test('三语课程预测标签保留课号、学期、学分和自定义标题', () => {
+  const en = translator('en')
+  const raw = '辨与思 CNCC 2501 · 3 学分 预设成绩'
+  assert.equal(en(raw), 'What-if grade for Arguing and Thinking CNCC 2501 · 3 credits')
+  assert.equal(en('CPS 1032 · 3 学分 · 大二 · 春季学期 预设成绩'), 'What-if grade for CPS 1032 · 3 credits · Sophomore · Spring Semester')
+  assert.equal(en('待注册 1 学分 预设成绩'), 'What-if grade for Pending Registration 1 credit')
+  assert.equal(en('Custom 2.5 学分 预设成绩'), 'What-if grade for Custom 2.5 credits')
+  assert.equal(en('至少 18 学分'), 'At least 18 credits')
+  assert.equal(en('自由选修（3000/4000级）'), 'Free Elective (3000/4000 level)')
+  assert.equal(translator('zh')(raw), raw)
+  assert.equal(translator('zh-Hant')(raw), '辨與思 CNCC 2501 · 3 學分 預設成績')
+  assert.equal(toTraditional('昵称 委托 抵御 占用 本机设备 平台'), '暱稱 委託 抵禦 佔用 本機裝置 平台')
+  assert.equal(toTraditional('王政复辟 舞台战斗 侧栏'), '王政復辟 舞台戰鬥 側欄')
+})
+
+test('隐私门户与登录提示覆盖空状态、重置、撤回、凭据类型、时间和弹窗关闭标签', () => {
+  const en = translator('en')
+  for (const msg of [
+    '当前状态', '绑定时间：已绑定', '1 个', '管理通行密钥', '确认撤回授权',
+    '撤回后将立即停止后续 AI 数据处理，课程管理、绩点计算及数据导出等其他功能不受影响。',
+    '尚未绑定动态验证器。绑定后登录时将额外校验 6 位动态口令。',
+    '请立即复制并妥善离线保存以上恢复码，关闭弹窗后将无法再次查看。',
+    '通行密钥已重置，旧恢复码已失效。', '通行密钥验证失败。', '重修记录与注册学期不符',
+    '正在完成第三方登录验证', '请重新登录并完成验证后再试。', '删除后「通行密钥」将永久失效，无法再用于登录。请先验证注册邮箱。'
+  ]) assert.doesNotMatch(en(msg), han, msg)
+  const close = Array.from(read('index.html').matchAll(/aria-label="(关闭[^"]+)"/g), m => m[1])
+  assert.ok(close.length > 10)
+  for (const label of close) assert.doesNotMatch(en(label), han, label)
+  assert.equal(en('个人数据导出 abcd1234'), 'Personal data export abcd1234')
+  assert.equal(en('本机设备 · USB 安全密钥 · 创建时间：2026-10-11 22:00 · 最近使用：2026-10-15 12:00'),
+    'This Device · USB Security Key · Created: 2026-10-11 22:00 · Last used: 2026-10-15 12:00')
+  assert.equal(en('通行密钥凭据 · 创建时间：已设置'), 'Passkey Credential · Set up')
+  assert.match(en('确定删除「我的手机」吗？删除后该验证器将立即失效。'), /我的手机/)
+})
+
+// 逐校区验证生产目录的显示结果。直接读源数据，独立运行测试时无需先生成 course-data.json。
+test('课程英文详情覆盖全部校区记录并保留原始课号与条件中的数值', () => {
+  const src = read('assets/guide.js')
+  const beforeDom = src.indexOf('const starsNav=')
+  assert.ok(beforeDom > 0)
+  const { englishRequirement, englishCredits } = vm.runInNewContext(
+    src.slice(0, beforeDom) + 'return {englishRequirement,englishCredits}})()', {})
+  const data = JSON.parse(gunzipSync(Buffer.from(read('scripts/course-catalog.json.gz.b64'), 'base64')))
+  let records = 0
+  for (const course of data) {
+    for (const r of [course.w, course.u].filter(Boolean)) {
+      records++
+      const pre = /未列先修|明确无先修|未见公开要求/.test(r.review) ? '' : r.original || r.pre
+      for (const raw of [pre, r.co].filter(Boolean)) {
+        const text = englishRequirement(raw)
+        assert.doesNotMatch(text, han, course.id)
+        const codes = value => value.match(/[A-Z]{2,6}[* ]?\d{3,4}[A-Z]?/g) || []
+        assert.deepEqual(codes(text), codes(raw), course.id)
+        for (const n of raw.match(/\d+(?:\.\d+)?/g) || []) assert.ok(text.includes(n), course.id)
+      }
+      assert.doesNotMatch(englishCredits(r.credit, true), han, course.id)
+    }
+  }
+  assert.ok(records >= 5000)
+  assert.equal(englishRequirement('先修：MATH*1044；同修：BIO*1234'), 'Prerequisite: MATH*1044; Corequisite: BIO*1234')
+  assert.equal(englishRequirement('ID 1400 或 CPS 1231 或 CPS 2231（对于非专业）'), 'ID 1400 or CPS 1231 or CPS 2231 (for non-majors)')
+  assert.equal(englishRequirement('X*1111 and (Y*2222 or Z*3333)'), 'X*1111 and (Y*2222 or Z*3333)')
+  assert.equal(englishCredits('30（NCLEX 考试认定）', true), '30 credits (awarded for passing the NCLEX)')
+})
+
+// 用和构建脚本一样的课号索引检查主辅修。先验课号和学分，再检查显示文案。
+test('主修、两校辅修的标题、学分和先修说明都能显示英文，不改课号与学分值', () => {
+  const context = vm.createContext({ window: { GPAwayI18n: { isEn: () => true } },
+    document: { readyState: 'loading', addEventListener() {} } })
+  for (const file of ['major-plans', 'minor-plans', 'i18n-catalog-en', 'i18n-dict-en', 'site-i18n']) {
+    vm.runInContext(read('assets/' + file + '.js'), context)
+  }
+  const i18n = context.window.GPAwayI18n
+  const { wku, majors } = vm.runInContext('({ wku: minorPlans, majors: Object.values(GPAwayMajors) })', context)
+  const kean = JSON.parse(read('assets/kean-minors.json'))
+  const minors = [...wku, ...kean]
+  const rows = JSON.parse(gunzipSync(Buffer.from(read('scripts/course-catalog.json.gz.b64'), 'base64')))
+  const catalog = rows.map(({id, w, u}) => ({code: id, en: (w || u).en}))
+  const overrides = JSON.parse(read('scripts/catalog-overrides.json')).over
+  const majorRows = majors.flatMap(m => Object.values(m.terms).flat())
+  const minorRows = minors.flatMap(m => m.groups.flatMap(g => g.courses || g.rows || []))
+  const signature = () => [...majorRows, ...minorRows].map(row => [row[0], row[2]])
+  const before = signature()
+  const pre = minorRows.map(row => row[4])
+  i18n.applyEnglishCatalog(overrides, catalog, kean)
+  i18n.applyEnglishAppPlans()
+  assert.deepEqual(signature(), before)
+  const check = value => {
+    if (typeof value === 'string') assert.doesNotMatch(i18n.translateText(value), han, value)
+  }
+  for (const m of majors) check(m.name)
+  for (const row of majorRows) check(row[1])
+  for (const m of minors) {
+    for (const key of ['name', 'grade', 'note', 'creditNote', 'credits']) check(m[key])
+    for (const g of m.groups) for (const key of ['title', 'note', 'rule']) check(g[key])
+  }
+  const codes = v => String(v || '').match(/[A-Z]{2,6}[* ]?\d{3,4}[A-Z]?/g) || []
+  for (const [i, row] of minorRows.entries()) {
+    for (const n of [1, 3, 4]) check(row[n])
+    assert.deepEqual(codes(row[4]), codes(pre[i]), row[1])
+  }
+  for (const label of ['大一 · 入学前课程', '最低成绩要求 C（等级制）', 'Required · 4 门 · 12 学分',
+    '包含在四年计划里 · 待选择', '邮箱验证码 · Sample', '移除 2 个凭据', '恢复码 · 编号 00000000-000',
+    '更新 Matins 记忆摘要']) check(label)
+  assert.equal(i18n.translateText('邮箱密码 · 课程笔记'), 'Email & Password · 课程笔记')
+})
+
+test('账号日志使用完成时，登录及设置按钮保留操作提示', () => {
+  const i18n = { isEn: () => true, DICT_EN }
+  const source = read('assets/site-i18n.js').replace('window.GPAwayI18n.translateText = translateText;',
+    'window.GPAwayI18n.visit = translateTextNode;')
+  vm.runInNewContext(source, {window: {GPAwayI18n: i18n}, document: {readyState: 'loading', addEventListener() {}}})
+  function label(text, log) {
+    const el = { tagName: log ? 'STRONG' : 'BUTTON', closest: () => null,
+      matches: selector => log && selector === '.log-event-head > strong' }
+    const node = {nodeType: 3, nodeValue: text, parentElement: el}
+    i18n.visit(node)
+    return node.nodeValue
+  }
+  for (const [raw, button, event] of [
+    ['设置通行密钥', 'Set Up Passkey', 'Passkey Set Up'],
+    ['绑定动态验证器', 'Link Authenticator', 'Authenticator Linked'],
+    ['使用恢复码验证', 'Verify With Recovery Code', 'Recovery Code Verified'],
+    ['账号操作', 'Account Actions', 'Account Activity']
+  ]) {
+    assert.equal(label(raw, false), button)
+    assert.equal(label(raw, true), event)
+  }
+})
+
+test('Matins 只为繁体界面补控件用字，保留会话内容和自定义指令', () => {
+  const i18n = { getLang: () => 'zh-Hant', isEn: () => false, toTraditional }
+  // 仅向测试环境公开文本处理器，生产页面无需给窗口增加接口。
+  const site = read('assets/site-i18n.js').replace('window.GPAwayI18n.translateText = translateText;',
+    'window.GPAwayI18n.visit = translateTextNode;')
+  vm.runInNewContext(site, { window: { GPAwayI18n: i18n }, document: {readyState: 'loading', addEventListener() {}} })
+  const display = (value, cls, quick) => {
+    const el = {
+      tagName: 'BUTTON', textContent: value, dataset: { quick },
+      closest: selector => selector.includes('data-i18n-skip') || selector.includes(cls),
+      matches: selector => selector === '[data-quick]' && Boolean(quick)
+    }
+    const node = { nodeType: 3, nodeValue: value, parentElement: el }
+    i18n.visit(node)
+    return node.nodeValue
+  }
+  assert.equal(display('展开或收起侧栏', '.gp-ai-topbar'), '展開或收起側欄')
+  assert.equal(display('分析我目前的学业情况。', '.gp-ai-quick-btn', '分析我目前的学业情况。'), '分析我目前的學業情況。')
+  assert.equal(display('课程笔记', '.gp-ai-quick-btn', '课程笔记'), '课程笔记')
+  for (const cls of ['.gp-ai-msg-user-text', '.gp-ai-prose', '.gp-ai-hist-title', '.gp-ai-attach-strip']) {
+    assert.equal(display('课程笔记', cls), '课程笔记')
+  }
+})
+
+test('退订页优先用链接语言，缺失时读取偏好，禁用存储时使用浏览器语言，打开页面不发请求', () => {
+  const html = read('assets/mail-unsubscribe.html')
+  for (const tag of ['zh-CN','zh-Hant','en']) assert.ok(html.includes('<p lang="' + tag + '">'))
+  const src = read('assets/mail-unsubscribe.js')
+  for (const [search, saved, languages, expected] of [
+    ['?lang=zh', 'en', ['zh-TW'], 'zh-CN'], ['?lang=zh-Hant', 'en', ['zh-CN'], 'zh-Hant'],
+    ['?lang=en', 'zh', ['zh-HK'], 'en'], ['', 'en', ['zh-CN'], 'en'],
+    ['', null, ['fr', 'zh-HK'], 'zh-Hant'], ['', null, ['en-CA'], 'en'], ['', null, ['zh-CN'], 'zh-CN']
+  ]) {
+    const button = { addEventListener() {} }
+    const document = { documentElement: {}, querySelector: q => q === 'button' ? button : {}, getElementById: () => ({}) }
+    vm.runInNewContext(src, {
+      document, URLSearchParams, location: { search, hash: '#00000000-0000-0000-0000-000000000000' },
+      localStorage: { getItem() { if (!saved) throw Error('storage blocked'); return saved } },
+      navigator: { languages }, fetch: () => assert.fail('Opening a link must not unsubscribe')
+    })
+    assert.equal(document.documentElement.lang, expected)
+    assert.equal(button.disabled, false)
+  }
+})
