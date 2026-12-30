@@ -479,6 +479,112 @@ patchFile('assets/core-app.js', [
       Promise.resolve().then(() => window.GPAwayCalendarPlanner?.syncFromPluginItems?.(items))
     }
     return count`
+  },
+  {
+    marker: 'const gradeBadge = letterText ?',
+    target: `    const content = courseSummary(course, true, false, note)
+    const retry = !readOnly && retakeOptions(course).length
+      ? '<button type="button" class="badge retake-action" data-retake="' + escape(course.id) + '">重修</button>' : ''
+    const label = Core.courseResult(course,parseRules(data[course.system].rules),course).needsRetake ? '重修' : course.statusText
+    const status = \`<span class="badge\${badge}">\${label}</span>\`
+    const mobile = mobileCourseRow(course, label, badge, note)
+    const attributes = \`data-course="\${escape(course.id)}" data-curriculum="\${course.system}"\`
+    if (readOnly) {
+      return \`<div class="course-button course-row planned-course" \${attributes}>\${mobile}\${content}<span class="course-actions">\${status}</span></div>\`
+    }
+    if (course.system === 'US') {
+      return \`<div class="course-button course-row registered-course" \${attributes}>\${mobile}\${content}
+        <div class="course-actions">
+          <button class="edit-label" data-course="\${escape(course.id)}" data-curriculum="US">编辑</button>
+          \${retry || status}
+          <button class="remove-label" data-unregister="\${escape(course.id)}">移除</button>
+        </div>
+      </div>\`
+    }
+    if (retry || attempt) {
+      const cancel = course.retakeTerm && latest?.term === attempt && !Retakes.graded(latest)
+        ? '<button type="button" class="remove-label" data-cancel-retry="' + escape(course.id) + '">取消重修</button>' : ''
+      return '<div class="course-button course-row">' + mobile + content + '<div class="course-actions">' + (retry || status) +
+        '<button class="edit-label" ' + attributes + ' data-attempt="' + escape(attempt) + '">编辑</button>' + cancel + '</div></div>'
+    }
+    return \`<button class="course-button course-row" \${attributes}>\${mobile}\${content}<span class="course-actions"><span class="edit-label">编辑</span>\${status}</span></button>\``,
+    replacement: `    // 外部课程行一律仅展示等第（不单独展示分数与绩点条），并将等第直接置于修读状态左侧
+    const content = courseSummary(course, false, false, note)
+    const rulesForRow = parseRules(data[course.system].rules)
+    const rawGradeVal = course.grade || ''
+    const isNumGrade = /^\\d+(?:\\.\\d+)?$/.test(rawGradeVal)
+    const scoreVal = recordedScore(course)
+    const convVal = scoreConversion(scoreVal, course.system, rulesForRow)
+    const letterText = course.gradeParts
+      ? course.gradeParts.map(p => p.letter || p.grade || '').filter(Boolean).join('/')
+      : (course.letterGrade ?? (isNumGrade ? convVal.grade : rawGradeVal))
+    const gradeBadge = letterText ? \`<span class="badge course-letter-badge">\${escape(letterText)}</span>\` : ''
+    const retry = !readOnly && retakeOptions(course).length
+      ? '<button type="button" class="badge retake-action" data-retake="' + escape(course.id) + '">重修</button>' : ''
+    const label = Core.courseResult(course, rulesForRow, course).needsRetake ? '重修' : course.statusText
+    const status = \`<span class="badge\${badge}">\${label}</span>\`
+    const mobile = mobileCourseRow(course, label, badge, note)
+    const attributes = \`data-course="\${escape(course.id)}" data-curriculum="\${course.system}"\`
+    if (readOnly) {
+      return \`<div class="course-button course-row planned-course" \${attributes}>\${mobile}\${content}<span class="course-actions">\${gradeBadge}\${status}</span></div>\`
+    }
+    if (course.system === 'US') {
+      return \`<div class="course-button course-row registered-course" \${attributes}>\${mobile}\${content}
+        <div class="course-actions">
+          <button class="edit-label" data-course="\${escape(course.id)}" data-curriculum="US">编辑</button>
+          \${gradeBadge}\${retry || status}
+          <button class="remove-label" data-unregister="\${escape(course.id)}">移除</button>
+        </div>
+      </div>\`
+    }
+    if (retry || attempt) {
+      const cancel = course.retakeTerm && latest?.term === attempt && !Retakes.graded(latest)
+        ? '<button type="button" class="remove-label" data-cancel-retry="' + escape(course.id) + '">取消重修</button>' : ''
+      return '<div class="course-button course-row">' + mobile + content + '<div class="course-actions">' + gradeBadge + (retry || status) +
+        '<button class="edit-label" ' + attributes + ' data-attempt="' + escape(attempt) + '">编辑</button>' + cancel + '</div></div>'
+    }
+    return \`<button class="course-button course-row" \${attributes}>\${mobile}\${content}<span class="course-actions"><span class="edit-label">编辑</span>\${gradeBadge}\${status}</span></button>\``
+  },
+  {
+    marker: 'const allGraded = rows.length > 0',
+    target: `    const extraFee = Math.max(0, credits - cap) * 2030
+    list.innerHTML = \`
+      <section class="card registration-panel">
+        <header class="registration-header">
+          <div class="registration-toolbar">
+            \${termPicker('registration-term', '注册学期', registrationTerm)}
+            <button class="button primary" id="add-registration">＋ 添加注册课程</button>
+          </div>
+          <div class="registration-stats">
+            <span>学分上限 <strong>\${cap}</strong></span>
+            <span>本学期已注册学分 <strong>\${credits}</strong></span>
+            \${extraFee ? \`<span>需要额外缴纳的费用 <strong>\${extraFee.toLocaleString('zh-CN')} 元</strong></span>\` : ''}
+          </div>
+        </header>`,
+    replacement: `    const extraFee = Math.max(0, credits - cap) * 2030
+    const allGraded = rows.length > 0 && rows.every(c => Boolean(c.grade || c.score || c.letterGrade || c.status === 2))
+    let termGpaText = '—'
+    let totalGpaText = '—'
+    if (allGraded) {
+      const usRules = parseRules(data.US.rules)
+      const termViews = rows.map(c => ({ ...c, point: Core.courseResult(c, usRules, c).point }))
+      termGpaText = summarize(termViews).gpaText
+      totalGpaText = summarize(withRegisteredGrades('US', courseViews(data, 'US'))).gpaText
+    }
+    list.innerHTML = \`
+      <section class="card registration-panel">
+        <header class="registration-header">
+          <div class="registration-toolbar">
+            \${termPicker('registration-term', '注册学期', registrationTerm)}
+            <button class="button primary" id="add-registration">＋ 添加注册课程</button>
+          </div>
+          <div class="registration-stats">
+            <span>学分上限 <strong>\${cap}</strong></span>
+            <span>本学期已注册学分 <strong>\${credits}</strong></span>
+            \${allGraded ? \`<span>学期绩点 <strong>\${termGpaText}</strong></span><span>总绩点 <strong>\${totalGpaText}</strong></span>\` : ''}
+            \${extraFee ? \`<span>需要额外缴纳的费用 <strong>\${extraFee.toLocaleString('zh-CN')} 元</strong></span>\` : ''}
+          </div>
+        </header>`
   }
 ]);
 
