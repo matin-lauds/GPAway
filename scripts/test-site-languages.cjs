@@ -36,6 +36,49 @@ test('三语课程预测标签保留课号、学期、学分和自定义标题',
   assert.equal(toTraditional('王政复辟 舞台战斗 侧栏'), '王政復辟 舞台戰鬥 側欄')
 })
 
+test('全部课程搜索结果里的已注册标记兼容无学分、单复数和已经翻译的学分', () => {
+  const en = translator('en')
+  for (const [raw, expected] of [
+    ['3 学分 · 已注册', '3 credits · Registered'],
+    ['1 学分 · 已注册', '1 credit · Registered'],
+    ['  0.5 学分 · 已注册\n', '  0.5 credits · Registered\n'],
+    ['3 credits · 已注册', '3 credits · Registered'],
+    [' · 已注册', ' · Registered']
+  ]) {
+    assert.equal(en(raw), expected)
+    assert.equal(en(expected), expected)
+  }
+  assert.equal(translator('zh')('3 学分 · 已注册'), '3 学分 · 已注册')
+  assert.equal(translator('zh-Hant')('3 学分 · 已注册'), '3 學分 · 已註冊')
+  assert.equal(en('我的笔记 · 已注册'), '我的笔记 · 已注册')
+})
+
+test('备用学业对话只翻译联网和模型控件，保留相同的聊天内容', () => {
+  const i18n = { isEn: () => true, DICT_EN }
+  // 模拟备用界面的文本节点和读屏属性，不需要真实账号或调用模型。
+  const source = read('assets/site-i18n.js').replace('window.GPAwayI18n.translateText = translateText;',
+    'window.GPAwayI18n.visit = translateTextNode; window.GPAwayI18n.attrs = translateAttrs;')
+  vm.runInNewContext(source, { window: { GPAwayI18n: i18n }, document: { readyState: 'loading', addEventListener() {} } })
+  function control(selector, value, attrs = {}) {
+    const el = { nodeType: 1, tagName: 'SPAN', closest: () => null,
+      matches: list => list.split(/,\s*/).includes(selector),
+      getAttribute: key => attrs[key], setAttribute: (key, text) => { attrs[key] = text } }
+    const node = { nodeType: 3, nodeValue: value, parentElement: el }
+    i18n.visit(node)
+    i18n.attrs(el)
+    return node.nodeValue
+  }
+  const attrs = { 'aria-label': '优先联网', title: '资料不足时按需核对公开院校信息，开启后优先联网。' }
+  control('.study-web', '', attrs)
+  assert.equal(attrs['aria-label'], 'Prefer web')
+  assert.doesNotMatch(attrs.title, han)
+  assert.equal(control('.study-web > span', '按需联网'), 'Auto search')
+  assert.equal(control('.study-web > span', '优先联网'), 'Prefer web')
+  assert.equal(control('#study-versions button[value="pro"]', 'DeepSeek V4 Pro · 未开放'), 'DeepSeek V4 Pro · Unavailable')
+  assert.equal(control('.study-log', '按需联网'), '按需联网')
+  assert.equal(control('.study-log', 'DeepSeek V4 Pro · 未开放'), 'DeepSeek V4 Pro · 未开放')
+})
+
 test('隐私门户与登录提示覆盖空状态、重置、撤回、凭据类型、时间和弹窗关闭标签', () => {
   const en = translator('en')
   for (const msg of [

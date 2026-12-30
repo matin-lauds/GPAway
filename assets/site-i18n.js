@@ -84,6 +84,12 @@
     if (core.endsWith(' 预设成绩')) {
       return lead + forecastLabelEn(core.slice(0, -' 预设成绩'.length).trim()) + trail;
     }
+    // 搜索结果把学分和已注册状态拼在一起。只匹配整行标签，兼容学分缺失或已译成英文的情况。
+    const registered = core.match(/^(?:(\d+(?:\.\d+)?)\s*(?:学分|credits?)\s*)?·\s*已注册$/);
+    if (registered) {
+      const credits = registered[1] ? translateTextEn(registered[1] + ' 学分') + ' ' : '';
+      return lead + credits + '· ' + EXACT['已注册'] + trail;
+    }
     // 移动版辅修详情把状态和已译好的先修说明放在同一行。只拆解有已知状态前缀的行。
     if (/^(包含在四年计划里|待选择|学分待核对) · /.test(core)) {
       return lead + core.split(' · ').map(part => translateTextEn(part)).join(' · ') + trail;
@@ -287,6 +293,21 @@
     }
   }
 
+  // 新版工作区未加载时，备用界面沿用独立控件。只翻译这些控件及其读屏提示，避免改写同文的聊天消息。
+  const studyControlsEn = {
+    '按需联网': 'Auto search',
+    '优先联网': 'Prefer web',
+    '资料不足时按需核对公开院校信息，开启后优先联网。': 'Check public university information as needed. Turn on to prioritize web searches.',
+    'DeepSeek V4 Pro · 未开放': 'DeepSeek V4 Pro · Unavailable'
+  };
+  function translateControl(el, text) {
+    if (isEn() && Object.hasOwn(studyControlsEn, text) &&
+        el?.matches?.('.study-web, .study-web > span, #study-versions button[value="pro"]')) {
+      return studyControlsEn[text];
+    }
+    return translateText(text);
+  }
+
   // 翻译元素属性。
   function translateAttrs(el) {
     if (!el || el.nodeType !== 1 || shouldSkip(el)) return;
@@ -296,7 +317,7 @@
     for (const attr of ATTRS) {
       const av = el.getAttribute?.(attr);
       if (!av || cache[attr] === av || !CJK_RE.test(av)) continue;
-      const next = translateText(av);
+      const next = translateControl(el, av);
       if (next !== av) {
         cache[attr] = next;
         el.setAttribute(attr, next);
@@ -328,7 +349,7 @@
     // 只在事件标题上用完成时，避免把登录按钮显示成已经验证成功。
     const event = isEn() && node.parentElement?.matches?.('.log-event-head > strong') &&
       Object.hasOwn(dict.ACTIVITY_EN || {}, val) && dict.ACTIVITY_EN[val];
-    const next = event || translateText(val);
+    const next = event || translateControl(node.parentElement, val);
     if (next !== val) {
       visitedText.set(node, next);
       node.nodeValue = next;
