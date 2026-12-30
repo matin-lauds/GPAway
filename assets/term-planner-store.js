@@ -76,17 +76,12 @@
   }
 
   /**
-   * 优先返回 GPAway 内置中文课程名（中文界面下），若目录未收录则自动转为可读 Title Case，避免全大写难以阅读。
-   * @param {string} courseCode 规范化课程号（如 MATH 1010）
+   * 统一保留英文原版课程名称（不做中文翻译），若上游为全大写英文则自动转为自然 Title Case 以便阅读。
+   * @param {string} _courseCode 规范化课程号（保留签名兼容调用方）
    * @param {string} rawTitle KeanWISE 原始课程标题
    * @returns {string} 面向用户的课程显示标题
    */
-  function formatDisplayTitle(courseCode, rawTitle) {
-    const isEn = typeof window !== 'undefined' && window.GPAwayI18n?.isEn?.();
-    if (!isEn && typeof window !== 'undefined' && window.GPAwayPlannerBridge?.lookupCourseTitle) {
-      const zh = window.GPAwayPlannerBridge.lookupCourseTitle(courseCode);
-      if (zh && /[\u4e00-\u9fff]/.test(zh)) return zh;
-    }
+  function formatDisplayTitle(_courseCode, rawTitle) {
     return toReadableTitle(rawTitle);
   }
 
@@ -115,27 +110,30 @@
   }
 
   /**
-   * 解析 KeanWISE 学期编码（如 27/SPWZ）为年份与季节。
+   * 解析 KeanWISE 学期编码（支持新版 2027SPW/2026FAW 与旧版 27/SPWZ）为年份与季节。
    * @param {string} termCode 学期编码
    * @param {string} [termLabel] 学期名称
    * @returns {{year:number, seasonCode:string, seasonCn:string, acadYear:number, rank:number}|null}
    */
   function parseTermMeta(termCode, termLabel = '') {
     const raw = String(termCode || '').trim().toUpperCase();
-    const m = raw.match(/^(\d{2})\/([A-Z0-9]{2})(WZ)?$/);
-    if (m) {
-      const year = 2000 + parseInt(m[1], 10);
-      const s = m[2];
+    const buildMeta = (year, s) => {
       const map = {
         FA: { cn: '秋季', acadYear: year, sRank: 5 },
+        WI: { cn: '冬季', acadYear: year - 1, sRank: 1 },
         WB: { cn: '冬季', acadYear: year - 1, sRank: 1 },
         SP: { cn: '春季', acadYear: year - 1, sRank: 2 },
+        SU: { cn: '夏季', acadYear: year - 1, sRank: 3 },
         S1: { cn: '夏季', acadYear: year - 1, sRank: 3 },
         S2: { cn: '夏季', acadYear: year - 1, sRank: 4 }
       };
       const info = map[s] || { cn: '春季', acadYear: year - 1, sRank: 0 };
       return { year, seasonCode: s, seasonCn: info.cn, acadYear: info.acadYear, rank: year * 10 + info.sRank };
-    }
+    };
+    const cm = raw.match(/^(\d{4})(FA|SP|SU|S1|S2|WI|WB)(WZ|W)?$/);
+    if (cm) return buildMeta(parseInt(cm[1], 10), cm[2]);
+    const m = raw.match(/^(\d{2})\/([A-Z0-9]{2})(WZ)?$/);
+    if (m) return buildMeta(2000 + parseInt(m[1], 10), m[2]);
     const text = String(termLabel || '');
     const ym = text.match(/\b(20\d{2})\b/);
     if (!ym) return null;

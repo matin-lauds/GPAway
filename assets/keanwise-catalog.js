@@ -1,8 +1,8 @@
 /**
- * KeanWISE 公开课程目录浏览与一键加入计划界面（assets/keanwise-catalog.js）
- * 采用简洁清爽的单行多字段筛选栏（搜索、学期、科目、课程编号、班级、教师、座位状态 + 搜索/重置）
- * 与清晰 7 列课程表（课程、标题、上课时间、教师、座位、学分、课表），同门课按课程号折叠分组；
- * 支持顶部学科分类横滑条与荣誉班(WHS)/有空位/时间段快捷筛选叠加，一键加入自动识别学期并同步日历。
+ * KeanWISE 公开课程目录浏览与一键加入课表界面（assets/keanwise-catalog.js）
+ * 简洁单行多字段筛选栏（搜索、科目、课程编号、班级下拉、教师下拉、座位状态 + 搜索/重置），
+ * 科目/班级/教师下拉选项根据已检索数据自动生成；加载时仅显示轻量转圈指示；
+ * 课程按课程号折叠分组展示 7 列清爽表格，点击课程弹出完整详情，一键加入自动识别学期并同步日历。
  */
 (function () {
   'use strict';
@@ -17,6 +17,8 @@
     loadingSearch: false,
     terms: [],
     subjects: [],
+    facultyOptions: [],
+    sectionOptions: [],
     term: '',
     subject: '',
     keyword: '',
@@ -24,8 +26,6 @@
     sectionNumber: '',
     instructor: '',
     seatStatus: '',
-    honorsOnly: false,
-    timeSlot: '',
     page: 1,
     pageSize: 50,
     totalItems: 0,
@@ -42,9 +42,9 @@
   };
 
   /**
-   * HTML 转义，避免课程标题、备注或教师姓名中的特殊字符影响 DOM 结构。
+   * HTML 转义，防止课程标题、备注或教师姓名中的特殊字符影响 DOM。
    * @param {string} value 原始文本
-   * @returns {string} 转义后文本
+   * @returns {string}
    */
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
@@ -53,7 +53,7 @@
   }
 
   /**
-   * 格式化 ISO 时间戳为 MM-DD HH:MM。
+   * 格式化缓存时间戳为 MM-DD HH:MM（仅在接口失败回退旧缓存时展示）。
    * @param {string} iso ISO 时间字符串
    * @returns {string}
    */
@@ -69,7 +69,7 @@
   }
 
   /**
-   * 格式化上课时间与教室，并在下方附带起止日期，视觉层次清晰不拥挤。
+   * 格式化上课时间、教室与起止日期。
    * @param {object} sec 标准化 section
    * @returns {string}
    */
@@ -91,7 +91,7 @@
   }
 
   /**
-   * 格式化座位状态胶囊（Open / Waitlisted / Closed）与下方「余位 / 容量 / 候补」数字。
+   * 格式化座位状态胶囊与「余位 / 容量 / 候补」。
    * @param {object} sec 标准化 section
    * @returns {string}
    */
@@ -124,7 +124,7 @@
   }
 
   /**
-   * 返回热门学科置顶的完整学科列表（MATH、ECON、ENG、ESL、CPS、HIST 等靠前）。
+   * 返回热门学科置顶的完整科目列表。
    * @returns {Array<{code:string, name:string}>}
    */
   function orderedSubjects() {
@@ -144,9 +144,9 @@
   }
 
   /**
-   * 按课程号（courseCode）将 section 折叠分组，汇总学分、总班数、有空位班数和已选数。
+   * 按课程号（courseCode）将 section 折叠分组。
    * @param {Array<object>} sections Section 列表
-   * @returns {Array<object>} 分组列表
+   * @returns {Array<object>}
    */
   function groupSectionsByCourse(sections) {
     const groups = new Map();
@@ -181,7 +181,7 @@
   }
 
   /**
-   * 确保页面挂载统一的交互确认对话框（同课替换与时间冲突/超19学分提示）。
+   * 确保页面挂载统一的交互确认弹窗（同课替换、时间冲突与 19 学分提醒）。
    * @returns {HTMLDialogElement}
    */
   function ensureConfirmDialog() {
@@ -194,7 +194,7 @@
       <form method="dialog" class="kw-dialog-form">
         <header class="dialog-head">
           <div>
-            <p class="kicker" id="kw-dialog-kicker">选课计划提醒</p>
+            <p class="kicker" id="kw-dialog-kicker">选课提醒</p>
             <h2 id="kw-dialog-title"></h2>
           </div>
           <button type="button" class="close" data-kw-close aria-label="关闭">×</button>
@@ -208,11 +208,11 @@
   }
 
   /**
-   * 打开确认弹窗并返回用户所选按钮的值。
+   * 打开确认弹窗并返回用户选择结果。
    * @param {object} config 弹窗配置
    * @returns {Promise<string>}
    */
-  function openConfirmModal({ kicker = '选课计划提醒', title, bodyHtml, actions }) {
+  function openConfirmModal({ kicker = '选课提醒', title, bodyHtml, actions }) {
     const dialog = ensureConfirmDialog();
     dialog.querySelector('#kw-dialog-kicker').textContent = kicker;
     dialog.querySelector('#kw-dialog-title').textContent = title;
@@ -233,7 +233,7 @@
         if (dialog.open) dialog.close();
         resolve(value);
       };
-      /** 响应点击选项或关闭按钮。 */
+      /** 响应点击选项。 */
       const onClick = e => {
         if (e.target.closest('[data-kw-close]')) return finish('cancel');
         const btn = e.target.closest('[data-kw-choice]');
@@ -264,12 +264,12 @@
         const dStr = h.days.map(d => DAY_NAMES[d] || '').join('/');
         return `${dStr} ${planner.formatMinutes(h.overlapStart)}-${planner.formatMinutes(h.overlapEnd)}`;
       }).join('，');
-      return `<li><strong>${esc(c.withSection.sectionName)}</strong>（${esc(c.withSection.title)}）：${esc(desc)}</li>`;
+      return `<li><strong>${esc(c.withSection.sectionName)}</strong>（${esc(planner.formatDisplayTitle(c.withSection.courseCode, c.withSection.title))}）：${esc(desc)}</li>`;
     }).join('')}</ul>`;
   }
 
   /**
-   * 一键「加入计划 / 已加入」切换：自动识别学期 -> 已加入则移除 -> 同课重复询问 -> 冲突与19学分提醒 -> 写入云端数据。
+   * 一键「加入 / 已加入」切换：自动识别学期 -> 同课重复询问 -> 冲突与19学分提醒 -> 写入云端数据并同步注册课程与日历。
    * @param {string} sectionId Section ID
    * @returns {Promise<void>}
    */
@@ -300,15 +300,15 @@
       const existingNames = initialCheck.sameCourseSections.map(s => s.sectionName).join('、');
       const choice = await openConfirmModal({
         kicker: `${sec.termLabel || sec.termCode} · 同门课程提醒`,
-        title: `已选择 ${sec.courseCode} 的其他 Section`,
+        title: `已选择 ${sec.courseCode} 的其他班级`,
         bodyHtml: `
-          <p>当前学期计划中已包含 <strong>${esc(existingNames)}</strong>。</p>
-          <p>要将原 Section 替换为 <strong>${esc(sec.sectionName)}</strong>，还是两个 Section 都保留？</p>
+          <p>当前学期课表中已包含 <strong>${esc(existingNames)}</strong>。</p>
+          <p>要替换为 <strong>${esc(sec.sectionName)}</strong>，还是两个都保留？</p>
         `,
         actions: [
           { label: '取消', value: 'cancel', kind: 'secondary' },
           { label: '两个都保留', value: 'keep', kind: 'secondary' },
-          { label: '替换原 Section', value: 'replace', kind: 'primary' }
+          { label: '替换原班级', value: 'replace', kind: 'primary' }
         ]
       });
       if (choice === 'cancel') return;
@@ -323,9 +323,8 @@
         parts.push(`<div class="kw-alert-block"><strong>检测到上课时间冲突：</strong>${renderConflictDetails(finalCheck.timeConflicts)}</div>`);
       }
       if (finalCheck.overCreditLimit) {
-        parts.push(`<div class="kw-alert-block"><strong>超出学分上限提醒：</strong>加入后该学期计划总学分将为 <strong>${finalCheck.projectedCredits} 学分</strong>（超过 ${finalCheck.creditLimit} 学分上限）。</div>`);
+        parts.push(`<div class="kw-alert-block"><strong>超出学分上限提醒：</strong>加入后该学期总学分将为 <strong>${finalCheck.projectedCredits} 学分</strong>（超过 ${finalCheck.creditLimit} 学分上限）。</div>`);
       }
-      parts.push('<p class="muted">确认后仍可加入计划，并在「日历」与「计划课程」中标示提醒。</p>');
       const proceed = await openConfirmModal({
         kicker: `${sec.termLabel || sec.termCode} · 冲突与学分检查`,
         title: finalCheck.timeConflicts.length && finalCheck.overCreditLimit
@@ -334,7 +333,7 @@
         bodyHtml: parts.join(''),
         actions: [
           { label: '取消', value: 'cancel', kind: 'secondary' },
-          { label: '确认仍要加入', value: 'confirm', kind: 'primary' }
+          { label: '仍要加入', value: 'confirm', kind: 'primary' }
         ]
       });
       if (proceed !== 'confirm') return;
@@ -349,27 +348,28 @@
     });
 
     if (outcome?.createdTerm) {
-      bridge.showToast(`已自动创建 ${outcome.termLabel} 学期计划，并加入 ${sec.sectionName}`);
+      bridge.showToast(`已自动创建 ${outcome.termLabel} 课表，并加入 ${sec.sectionName}`);
     } else if (outcome?.replaced?.length) {
-      bridge.showToast(`已替换 ${outcome.replaced.map(r => r.sectionNumber).join('/')}，当前选中 ${sec.sectionName}`);
+      bridge.showToast(`已替换原班级，当前选中 ${sec.sectionName}`);
     } else {
-      bridge.showToast(`已加入 ${sec.termLabel || sec.termCode} 计划：${sec.sectionName}`);
+      bridge.showToast(`已加入 ${sec.termLabel || sec.termCode}：${sec.sectionName}`);
     }
     renderResults();
   }
 
   /**
-   * 请求后端元数据接口，拉取全部学期、全部学科与动态默认学期。
+   * 请求后端元数据接口，获取温州肯恩可用学期、科目列表与动态默认学期。
    * @returns {Promise<void>}
    */
   async function loadMeta() {
     if (state.loadingMeta) return;
     state.loadingMeta = true;
+    renderStatus();
     try {
       const res = await fetch(`${API_ENDPOINT}?mode=meta`, { cache: 'no-store' });
       const payload = await res.json();
       if (!res.ok || !payload.ok) {
-        throw new Error(payload.error || '无法加载 KeanWISE 学期与学科目录');
+        throw new Error(payload.error || '无法加载 KeanWISE 学期与科目目录');
       }
       state.terms = Array.isArray(payload.terms) ? payload.terms : [];
       state.subjects = Array.isArray(payload.subjects) ? payload.subjects : [];
@@ -382,15 +382,40 @@
       state.stale = Boolean(payload.stale);
       renderControls();
     } catch (err) {
-      state.error = err.message || '无法加载 KeanWISE 课程目录元数据';
+      state.error = err.message || '无法加载 KeanWISE 课程目录';
       renderStatus();
     } finally {
       state.loadingMeta = false;
+      renderStatus();
     }
   }
 
   /**
-   * 根据当前筛选条件请求后端 KeanWISE 目录接口，带客户端兜底缓存防白屏。
+   * 从已检索数据中自动聚合可用教师与班级列表，供筛选下拉框直接使用（无需用户手动输入）。
+   * @param {object} payload 后端返回的搜索响应
+   */
+  function updateDynamicFilterOptions(payload) {
+    const facSet = new Set();
+    if (Array.isArray(payload?.facets?.faculty)) {
+      for (const f of payload.facets.faculty) {
+        if (f?.name) facSet.add(f.name);
+      }
+    }
+    const secSet = new Set();
+    for (const sec of (payload?.sections || [])) {
+      for (const f of (sec.faculty || [])) facSet.add(f);
+      if (sec.sectionNumber) secSet.add(sec.sectionNumber);
+    }
+    if (!state.instructor) {
+      state.facultyOptions = [...facSet].sort((a, b) => a.localeCompare(b));
+    }
+    if (!state.sectionNumber) {
+      state.sectionOptions = [...secSet].sort((a, b) => a.localeCompare(b));
+    }
+  }
+
+  /**
+   * 按当前筛选条件请求后端 KeanWISE 公开目录，带客户端兜底缓存防白屏。
    * @returns {Promise<void>}
    */
   async function loadSearch() {
@@ -400,12 +425,14 @@
     if (state.subject) params.set('subject', state.subject);
     if (state.keyword.trim()) params.set('keyword', state.keyword.trim());
     if (state.courseNumber.trim()) params.set('courseNumber', state.courseNumber.trim());
-    if (state.sectionNumber.trim()) params.set('sectionNumber', state.sectionNumber.trim());
-    if (state.instructor.trim()) params.set('instructor', state.instructor.trim());
+    if (state.sectionNumber === '__WHS__') {
+      params.set('honorsOnly', '1');
+    } else if (state.sectionNumber) {
+      params.set('sectionNumber', state.sectionNumber);
+    }
+    if (state.instructor) params.set('instructor', state.instructor);
     if (state.seatStatus) params.set('seatStatus', state.seatStatus);
     if (state.seatStatus === 'open') params.set('openOnly', '1');
-    if (state.honorsOnly) params.set('honorsOnly', '1');
-    if (state.timeSlot) params.set('timeSlot', state.timeSlot);
     params.set('page', String(state.page));
     params.set('pageSize', String(state.pageSize));
 
@@ -428,6 +455,7 @@
       state.cachedAt = payload.cachedAt || new Date().toISOString();
       state.stale = Boolean(payload.stale);
       state.warning = payload.warning || '';
+      updateDynamicFilterOptions(payload);
       state.lastClientCache.set(cacheKey, {
         sections: state.sections,
         totalItems: state.totalItems,
@@ -450,6 +478,7 @@
       }
     } finally {
       state.loadingSearch = false;
+      renderControls();
       renderStatus();
       renderResults();
     }
@@ -464,17 +493,16 @@
     state.keyword = root.querySelector('#kw-keyword-input')?.value || '';
     state.subject = root.querySelector('#kw-subject-select')?.value || '';
     state.courseNumber = root.querySelector('#kw-course-input')?.value || '';
-    state.sectionNumber = root.querySelector('#kw-section-input')?.value || '';
-    state.instructor = root.querySelector('#kw-instructor-input')?.value || '';
+    state.sectionNumber = root.querySelector('#kw-section-select')?.value || '';
+    state.instructor = root.querySelector('#kw-instructor-select')?.value || '';
     state.seatStatus = root.querySelector('#kw-seat-select')?.value || '';
     state.term = root.querySelector('#kw-term-select')?.value || state.term;
     state.page = 1;
-    renderControls();
     loadSearch();
   }
 
   /**
-   * 重置所有筛选条件（保留当前选中学期）并重新查课。
+   * 重置所有筛选条件并重新查询。
    */
   function resetFilters() {
     const root = document.getElementById('keanwise-page');
@@ -484,23 +512,20 @@
     state.sectionNumber = '';
     state.instructor = '';
     state.seatStatus = '';
-    state.honorsOnly = false;
-    state.timeSlot = '';
     state.page = 1;
     if (root) {
       root.querySelector('#kw-keyword-input').value = '';
       root.querySelector('#kw-course-input').value = '';
-      root.querySelector('#kw-section-input').value = '';
-      root.querySelector('#kw-instructor-input').value = '';
       root.querySelector('#kw-subject-select').value = '';
+      root.querySelector('#kw-section-select').value = '';
+      root.querySelector('#kw-instructor-select').value = '';
       root.querySelector('#kw-seat-select').value = '';
     }
-    renderControls();
     loadSearch();
   }
 
   /**
-   * 确保页面挂载课程详情弹窗（点击任意课程行即可查看完整简介、时间地点、教师、座位与备注）。
+   * 确保页面挂载课程详情弹窗。
    * @returns {HTMLDialogElement}
    */
   function ensureDetailDialog() {
@@ -595,22 +620,14 @@
 
     root.innerHTML = `
       <header class="page-heading kw-page-head">
-        <div>
-          <h1 id="keanwise-title">KeanWISE 课程</h1>
-          <p class="lede">公开课程目录检索，按学科与课程号分组查看，一键加入对应学期计划并同步日历。</p>
-        </div>
+        <h1 id="keanwise-title">KeanWISE 课程</h1>
         <div class="kw-head-actions">
           <label class="kw-term-inline">
             <span class="kw-muted">学期</span>
             <select id="kw-term-select" aria-label="选择学期"></select>
           </label>
-          <button type="button" class="button secondary kw-btn-sm" id="kw-goto-calendar">查看日历</button>
         </div>
       </header>
-
-      <div class="kw-subject-strip-wrap" aria-label="学科分类">
-        <div class="kw-subject-strip" id="kw-subject-strip" role="tablist"></div>
-      </div>
 
       <form class="card kw-filter-bar" id="kw-filter-form" aria-label="筛选条件">
         <div class="kw-bar-grid">
@@ -628,11 +645,11 @@
           </label>
           <label class="kw-field kw-field-sec">
             <span>班级</span>
-            <input id="kw-section-input" type="search" placeholder="W01" autocomplete="off">
+            <select id="kw-section-select" aria-label="班级"></select>
           </label>
           <label class="kw-field kw-field-faculty">
             <span>教师</span>
-            <input id="kw-instructor-input" type="search" placeholder="全部教师" autocomplete="off">
+            <select id="kw-instructor-select" aria-label="教师"></select>
           </label>
           <label class="kw-field kw-field-seat">
             <span>座位状态</span>
@@ -647,14 +664,6 @@
             <button type="button" class="button secondary kw-search-reset" id="kw-reset-filters">重置</button>
           </div>
         </div>
-        <div class="kw-quick-filters" id="kw-quick-filters">
-          <button type="button" class="kw-pill" data-kw-toggle="honorsOnly" aria-pressed="false">荣誉班 (WHS)</button>
-          <button type="button" class="kw-pill" data-kw-seat="open" aria-pressed="false">有空位</button>
-          <span class="kw-pill-sep" aria-hidden="true"></span>
-          <button type="button" class="kw-pill" data-kw-slot="morning" aria-pressed="false">上午</button>
-          <button type="button" class="kw-pill" data-kw-slot="afternoon" aria-pressed="false">下午</button>
-          <button type="button" class="kw-pill" data-kw-slot="evening" aria-pressed="false">晚上</button>
-        </div>
       </form>
 
       <div class="kw-status-bar" id="kw-status-bar"></div>
@@ -662,12 +671,10 @@
       <div class="kw-pagination" id="kw-pagination"></div>
     `;
 
-    root.querySelector('#kw-goto-calendar').addEventListener('click', () => {
-      window.GPAwayPlannerBridge?.openPage?.('calendar');
-    });
-
     root.querySelector('#kw-term-select').addEventListener('change', e => {
       state.term = e.target.value;
+      state.sectionNumber = '';
+      state.instructor = '';
       state.page = 1;
       loadSearch();
     });
@@ -679,64 +686,18 @@
 
     root.querySelector('#kw-reset-filters').addEventListener('click', resetFilters);
 
-    root.querySelector('#kw-subject-select').addEventListener('change', e => {
-      state.subject = e.target.value;
-      state.page = 1;
-      renderControls();
-      loadSearch();
-    });
+    for (const selId of ['#kw-subject-select', '#kw-section-select', '#kw-instructor-select', '#kw-seat-select']) {
+      root.querySelector(selId).addEventListener('change', () => submitFilterForm());
+    }
 
-    root.querySelector('#kw-seat-select').addEventListener('change', e => {
-      state.seatStatus = e.target.value;
-      state.page = 1;
-      renderControls();
-      loadSearch();
-    });
-
-    /** 文本输入防抖实时筛选。 */
+    /** 输入防抖自动搜索。 */
     const scheduleSearch = () => {
       clearTimeout(state.searchDebounce);
       state.searchDebounce = setTimeout(submitFilterForm, 380);
     };
-    for (const id of ['#kw-keyword-input', '#kw-course-input', '#kw-section-input', '#kw-instructor-input']) {
+    for (const id of ['#kw-keyword-input', '#kw-course-input']) {
       root.querySelector(id).addEventListener('input', scheduleSearch);
     }
-
-    root.querySelector('#kw-subject-strip').addEventListener('click', e => {
-      const btn = e.target.closest('[data-kw-subject]');
-      if (!btn) return;
-      state.subject = btn.dataset.kwSubject || '';
-      state.page = 1;
-      renderControls();
-      loadSearch();
-    });
-
-    root.querySelector('#kw-quick-filters').addEventListener('click', e => {
-      const toggle = e.target.closest('[data-kw-toggle]');
-      if (toggle) {
-        state[toggle.dataset.kwToggle] = !state[toggle.dataset.kwToggle];
-        state.page = 1;
-        renderControls();
-        loadSearch();
-        return;
-      }
-      const seatBtn = e.target.closest('[data-kw-seat]');
-      if (seatBtn) {
-        state.seatStatus = state.seatStatus === 'open' ? '' : 'open';
-        state.page = 1;
-        renderControls();
-        loadSearch();
-        return;
-      }
-      const slot = e.target.closest('[data-kw-slot]');
-      if (slot) {
-        const nextSlot = slot.dataset.kwSlot;
-        state.timeSlot = state.timeSlot === nextSlot ? '' : nextSlot;
-        state.page = 1;
-        renderControls();
-        loadSearch();
-      }
-    });
 
     root.querySelector('#kw-results').addEventListener('click', e => {
       const actionBtn = e.target.closest('[data-kw-add]');
@@ -763,17 +724,6 @@
       }
     });
 
-    root.querySelector('#kw-results').addEventListener('change', e => {
-      const planSel = e.target.closest('[data-kw-plan-switch]');
-      if (!planSel) return;
-      const termCode = planSel.dataset.kwPlanSwitch;
-      const planId = planSel.value;
-      window.GPAwayPlannerBridge?.updateData(next => {
-        window.GPAwayTermPlanner.switchActivePlan(next, termCode, planId);
-      });
-      renderResults();
-    });
-
     root.querySelector('#kw-pagination').addEventListener('click', e => {
       const btn = e.target.closest('[data-kw-page]');
       if (!btn || btn.disabled) return;
@@ -787,7 +737,7 @@
   }
 
   /**
-   * 同步更新学期下拉框、科目下拉框、顶部学科横滑条与快捷筛选状态。
+   * 同步更新学期、科目、班级、教师与座位状态下拉框选项。
    */
   function renderControls() {
     const root = document.getElementById('keanwise-page');
@@ -796,7 +746,7 @@
     const termSel = root.querySelector('#kw-term-select');
     if (termSel) {
       if (!state.terms.length) {
-        termSel.innerHTML = '<option value="">加载学期中…</option>';
+        termSel.innerHTML = '<option value="">加载中…</option>';
       } else {
         termSel.innerHTML = state.terms.map(t =>
           `<option value="${esc(t.code)}"${t.code === state.term ? ' selected' : ''}>${esc(t.label)}</option>`
@@ -813,59 +763,51 @@
       ].join('');
     }
 
+    const secSel = root.querySelector('#kw-section-select');
+    if (secSel) {
+      const opts = [
+        `<option value=""${state.sectionNumber === '' ? ' selected' : ''}>全部班级</option>`,
+        `<option value="__WHS__"${state.sectionNumber === '__WHS__' ? ' selected' : ''}>荣誉班 (WHS)</option>`,
+        ...state.sectionOptions.map(s => `<option value="${esc(s)}"${s === state.sectionNumber ? ' selected' : ''}>${esc(s)}</option>`)
+      ];
+      secSel.innerHTML = opts.join('');
+    }
+
+    const facSel = root.querySelector('#kw-instructor-select');
+    if (facSel) {
+      const opts = [
+        `<option value=""${state.instructor === '' ? ' selected' : ''}>全部教师</option>`,
+        ...state.facultyOptions.map(name => `<option value="${esc(name)}"${name === state.instructor ? ' selected' : ''}>${esc(name)}</option>`)
+      ];
+      facSel.innerHTML = opts.join('');
+    }
+
     const seatSel = root.querySelector('#kw-seat-select');
     if (seatSel) seatSel.value = state.seatStatus;
-
-    const strip = root.querySelector('#kw-subject-strip');
-    if (strip) {
-      strip.innerHTML = [
-        `<button type="button" class="kw-subj-pill${state.subject === '' ? ' is-active' : ''}" role="tab" aria-selected="${state.subject === ''}" data-kw-subject="">全部</button>`,
-        ...subjects.map(s =>
-          `<button type="button" class="kw-subj-pill${state.subject === s.code ? ' is-active' : ''}" role="tab" aria-selected="${state.subject === s.code}" data-kw-subject="${esc(s.code)}" title="${esc(s.name)}">${esc(s.code)}</button>`
-        )
-      ].join('');
-    }
-
-    root.querySelectorAll('[data-kw-toggle]').forEach(btn => {
-      const active = Boolean(state[btn.dataset.kwToggle]);
-      btn.setAttribute('aria-pressed', String(active));
-      btn.classList.toggle('is-active', active);
-    });
-    const seatPill = root.querySelector('[data-kw-seat="open"]');
-    if (seatPill) {
-      const active = state.seatStatus === 'open';
-      seatPill.setAttribute('aria-pressed', String(active));
-      seatPill.classList.toggle('is-active', active);
-    }
-    root.querySelectorAll('[data-kw-slot]').forEach(btn => {
-      const active = state.timeSlot === btn.dataset.kwSlot;
-      btn.setAttribute('aria-pressed', String(active));
-      btn.classList.toggle('is-active', active);
-    });
   }
 
   /**
-   * 渲染查询状态条（正常查询不显示多余数据时间，仅在缓存回退或加载/报错时提示）。
+   * 渲染轻量状态栏：加载中仅显示转圈圈，仅缓存回退或报错时才展示提示条。
    */
   function renderStatus() {
     const bar = document.getElementById('kw-status-bar');
     if (!bar) return;
     const parts = [];
     if (state.loadingSearch || state.loadingMeta) {
-      parts.push('<span class="kw-badge kw-badge-info">正在查询 KeanWISE 公开目录…</span>');
+      parts.push('<span class="kw-spinner" role="status" aria-label="加载中"></span>');
     } else if (state.stale && state.cachedAt) {
       const stamp = formatTimeStamp(state.cachedAt);
       parts.push(`<span class="kw-badge kw-badge-warn">缓存数据 · 更新于 ${esc(stamp)}</span>`);
     }
-    if (!state.loadingSearch && !state.error) {
-      parts.push(`<span class="kw-count-text">本页 ${state.sections.length} 个班级 · 共 ${state.totalItems} 条</span>`);
+    if (!state.loadingSearch && !state.loadingMeta && !state.error && state.sections.length) {
+      parts.push(`<span class="kw-count-text">共 ${state.totalItems} 条</span>`);
     }
     const banner = state.warning
       ? `<p class="kw-banner kw-banner-warn" role="status">${esc(state.warning)}</p>`
       : state.error
         ? `<p class="kw-banner kw-banner-err" role="alert">${esc(state.error)}</p>`
         : '';
-    bar.innerHTML = `<div class="kw-status-meta">${parts.join('')}</div>${banner}`;
+    bar.innerHTML = `${parts.length ? `<div class="kw-status-meta">${parts.join('')}</div>` : ''}${banner}`;
   }
 
   /**
@@ -876,14 +818,14 @@
     const pager = document.getElementById('kw-pagination');
     if (!container || !pager) return;
 
-    if (state.loadingSearch && !state.sections.length) {
-      container.innerHTML = '<div class="card kw-empty">正在从 KeanWISE 获取公开课程目录…</div>';
+    if ((state.loadingSearch || state.loadingMeta) && !state.sections.length) {
+      container.innerHTML = '<div class="card kw-empty kw-empty-loading"><span class="kw-spinner kw-spinner-lg" role="status" aria-label="加载中"></span></div>';
       pager.innerHTML = '';
       return;
     }
 
     if (!state.sections.length) {
-      container.innerHTML = `<div class="card kw-empty">${state.error ? '暂未能拉取课程，请点击「搜索」重试。' : '当前筛选条件下没有匹配的课程，可尝试点击「重置」放宽条件。'}</div>`;
+      container.innerHTML = `<div class="card kw-empty">${state.error ? '暂未能拉取课程，请点击「搜索」重试。' : '当前筛选条件下没有匹配的课程，可点击「重置」查看全部。'}</div>`;
       pager.innerHTML = '';
       return;
     }
@@ -974,7 +916,7 @@
     if (state.totalPages > 1) {
       pager.innerHTML = `
         <button type="button" class="button secondary kw-btn-sm" data-kw-page="${state.page - 1}"${state.page <= 1 ? ' disabled' : ''}>上一页</button>
-        <span class="kw-page-info">第 ${state.page} / ${state.totalPages} 页 · 共 ${state.totalItems} 条</span>
+        <span class="kw-page-info">第 ${state.page} / ${state.totalPages} 页</span>
         <button type="button" class="button secondary kw-btn-sm" data-kw-page="${state.page + 1}"${state.page >= state.totalPages ? ' disabled' : ''}>下一页</button>
       `;
     } else {
@@ -983,7 +925,7 @@
   }
 
   /**
-   * 仅同步更新「加入计划 / 已加入」按钮与分组统计（日历或计划课程移除后联动调用）。
+   * 仅同步更新「加入 / 已加入」按钮与分组统计。
    */
   function syncPlannedButtons() {
     if (!state.initialized || !state.sections.length) return;

@@ -91,7 +91,7 @@ function createMockKeanwiseFetch(opts = {}) {
 
   async function fetchImpl(url) {
     calls.push(url);
-    if (url.endsWith('/Student/Courses')) {
+    if (url.includes('/Student/Courses/Search') || url.endsWith('/Student/Courses')) {
       return {
         ok: true,
         status: 200,
@@ -99,7 +99,7 @@ function createMockKeanwiseFetch(opts = {}) {
         text: async () => '<input name="__RequestVerificationToken" value="guest-token-123" />'
       };
     }
-    if (url.includes('GetCatalogAdvancedSearchAsync')) {
+    if (url.includes('GetCatalogAdvancedSearch')) {
       return {
         ok: true,
         status: 200,
@@ -115,7 +115,7 @@ function createMockKeanwiseFetch(opts = {}) {
         })
       };
     }
-    if (url.includes('SearchAsync')) {
+    if (url.includes('PostSearchCriteria') || url.includes('SearchAsync')) {
       if (failSearchStatus) {
         return { ok: false, status: failSearchStatus, headers: { getSetCookie: () => [] }, json: async () => ({}) };
       }
@@ -145,6 +145,14 @@ function createMockKeanwiseFetch(opts = {}) {
 }
 
 test('KeanWISE 动态默认学期：2026年12月自动优先 Spring 2027 Wenzhou，无该学期时动态回退最新温肯主学期', () => {
+  const termsCloud = [
+    { code: '2026SPW', label: 'Spring 2026 Wenzhou' },
+    { code: '2026FAW', label: 'Fall 2026 Wenzhou' },
+    { code: '2027SP', label: 'Spring 2027' },
+    { code: '2027SPW', label: 'Spring 2027 Wenzhou' }
+  ];
+  assert.equal(kw.pickDefaultTerm(termsCloud, new Date('2026-12-30T12:00:00Z')), '2027SPW');
+
   const termsWith27 = [
     { code: '25/SPWZ', label: 'Spring 2025 Wenzhou' },
     { code: '26/FAWZ', label: 'Fall 2026 Wenzhou' },

@@ -62,27 +62,19 @@
 
     root.innerHTML = `
       <header class="page-heading cal-page-head">
-        <div>
-          <h1 id="calendar-title">日历</h1>
-          <p class="lede">按学期自动生成周课表，实时标出时间冲突与 19 学分上限，与注册课程同步保存在你的云端账号。</p>
-        </div>
+        <h1 id="calendar-title">日历</h1>
         <div class="cal-head-actions">
-          <button type="button" class="button secondary kw-btn-sm" id="cal-goto-keanwise">去 KeanWISE 选课</button>
           <button type="button" class="button secondary kw-btn-sm" id="cal-print-btn">打印课表</button>
-          <button type="button" class="button primary kw-btn-sm" id="cal-export-ics-btn">导出 iCal (.ics)</button>
+          <button type="button" class="button primary kw-btn-sm" id="cal-export-ics-btn">导出 iCal</button>
         </div>
       </header>
 
       <section class="card cal-toolbar" id="cal-toolbar"></section>
       <div class="cal-alerts" id="cal-alerts"></div>
-      <div class="cal-summary-row" id="cal-summary-row"></div>
       <section class="card cal-grid-card" id="cal-grid-card"></section>
       <div class="cal-section-list" id="cal-section-list"></div>
     `;
 
-    root.querySelector('#cal-goto-keanwise').addEventListener('click', () => {
-      window.GPAwayPlannerBridge?.openPage?.('keanwise');
-    });
     root.querySelector('#cal-print-btn').addEventListener('click', () => {
       window.print();
     });
@@ -348,22 +340,31 @@
     const sections = activePlan?.sections || [];
     const analysis = planner.analyzePlan(sections);
 
-    // 1. 工具栏：单一课表 + 学期切换 + 清空
+    // 1. 紧凑单行工具栏：学期切换 + 学分汇总 + 学科图例 + 清空
     const toolbar = root.querySelector('#cal-toolbar');
     const termOptions = plannedTerms.length
-      ? plannedTerms.map(t => `<option value="${esc(t.termCode)}"${t.termCode === termCode ? ' selected' : ''}>${esc(t.termLabel)} (${esc(t.termCode)})</option>`).join('')
+      ? plannedTerms.map(t => `<option value="${esc(t.termCode)}"${t.termCode === termCode ? ' selected' : ''}>${esc(t.termLabel)}</option>`).join('')
       : `<option value="">暂无已选学期</option>`;
+    const legendHtml = analysis.bySubject.map(item => `
+      <span class="cal-legend-item">
+        <span class="kw-subj-dot" style="background:${item.color.bg}"></span>
+        <strong>${esc(item.subject)}</strong>
+        <span class="kw-muted">${item.credits} 学分</span>
+      </span>
+    `).join('');
 
     toolbar.innerHTML = `
       <div class="cal-toolbar-row">
         <div class="cal-term-switch">
-          <label for="cal-term-select" class="kw-muted">学期</label>
+          <label for="cal-term-select" class="kw-muted kw-nowrap">学期</label>
           <select id="cal-term-select" aria-label="切换日历学期">${termOptions}</select>
+          <div class="cal-credits-badge${analysis.overLimit ? ' is-over' : ''}">
+            <span>${analysis.totalCredits} / ${planner.CREDIT_LIMIT} 学分</span>
+            <span>· ${sections.length} 门</span>
+          </div>
         </div>
-        <div class="kw-head-actions">
-          <span class="kw-muted" style="font-size:12.5px">与「注册课程」云端数据实时同步</span>
-          <button type="button" class="button secondary kw-btn-sm" id="cal-clear-term"${!sections.length ? ' disabled' : ''}>清空本学期</button>
-        </div>
+        <div class="cal-legend" aria-label="学科图例">${legendHtml}</div>
+        ${sections.length ? '<button type="button" class="button secondary kw-btn-sm" id="cal-clear-term">清空本学期</button>' : ''}
       </div>
     `;
 
@@ -371,7 +372,7 @@
     const alertsEl = root.querySelector('#cal-alerts');
     const alerts = [];
     if (analysis.overLimit) {
-      alerts.push(`<p class="kw-banner kw-banner-err" role="alert">当前学期共 <strong>${analysis.totalCredits} 学分</strong>，已超出 <strong>${planner.CREDIT_LIMIT} 学分</strong>上限，请注意选课负荷或向学院申请超学分。</p>`);
+      alerts.push(`<p class="kw-banner kw-banner-err" role="alert">当前学期共 <strong>${analysis.totalCredits} 学分</strong>，已超出 <strong>${planner.CREDIT_LIMIT} 学分</strong>上限。</p>`);
     }
     if (analysis.conflicts.length) {
       const details = analysis.conflicts.map(c => {
@@ -382,24 +383,7 @@
     }
     alertsEl.innerHTML = alerts.join('');
 
-    // 3. 学分汇总 + 学科颜色图例
-    const summaryEl = root.querySelector('#cal-summary-row');
-    const legendHtml = analysis.bySubject.map(item => `
-      <span class="cal-legend-item">
-        <span class="kw-subj-dot" style="background:${item.color.bg}"></span>
-        <strong>${esc(item.subject)}</strong>
-        <span class="kw-muted">${item.credits} 学分</span>
-      </span>
-    `).join('');
-    summaryEl.innerHTML = `
-      <div class="cal-credits-badge${analysis.overLimit ? ' is-over' : ''}">
-        <span>学分合计：${analysis.totalCredits} / ${planner.CREDIT_LIMIT}</span>
-        <span>· ${sections.length} 门课程</span>
-      </div>
-      <div class="cal-legend" aria-label="学科图例">${legendHtml}</div>
-    `;
-
-    // 4. 周课表网格
+    // 3. 周课表网格
     renderTimetableGrid(root.querySelector('#cal-grid-card'), bucket, activePlan, analysis);
 
     // 5. 已选课程详细列表（含线上/TBD 课程，支持直接移除）
@@ -510,7 +494,7 @@
   }
 
   /**
-   * 将插件同步的学期文字（如 "2025 Spring"）转换为默认温肯学期码（如 "25/SPWZ"）。
+   * 将插件同步的学期文字（如 "2027 Spring" / "Fall 2026"）转换为 Colleague Cloud 温肯学期码（如 "2027SPW" / "2026FAW"）。
    * @param {string} termText 学期文本
    * @returns {{termCode:string, termLabel:string}|null}
    */
@@ -521,10 +505,9 @@
     const isYearFirst = /^\d{4}$/.test(m[1]);
     const year = parseInt(isYearFirst ? m[1] : m[2], 10);
     const seasonRaw = (isYearFirst ? m[2] : m[1]).toLowerCase();
-    const map = { spring: ['SP', 'Spring'], fall: ['FA', 'Fall'], winter: ['WB', 'Winter'], summer: ['S1', 'Summer I'] };
+    const map = { spring: ['SP', 'Spring'], fall: ['FA', 'Fall'], winter: ['WI', 'Winter'], summer: ['SU', 'Summer'] };
     const [sc, labelSeason] = map[seasonRaw] || ['SP', 'Spring'];
-    const yy = String(year).slice(-2);
-    return { termCode: `${yy}/${sc}WZ`, termLabel: `${labelSeason} ${year} Wenzhou` };
+    return { termCode: `${year}${sc}W`, termLabel: `${labelSeason} ${year} Wenzhou` };
   }
 
   /**

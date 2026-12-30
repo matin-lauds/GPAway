@@ -31,15 +31,69 @@
   }
 }
 
+/* ── 电脑端全宽适配：解除 styles.css 中 1100px/1060px 上限，消除右侧大面积留白 ── */
+@media (min-width: 761px) {
+  main.wrap:has(#keanwise-page:not([hidden]), #calendar-page:not([hidden])) {
+    width: calc(100% - 308px) !important;
+    max-width: none !important;
+    box-sizing: border-box;
+  }
+}
+
+main.wrap > section#keanwise-page,
+main.wrap > section#calendar-page {
+  max-inline-size: none !important;
+  width: 100%;
+  margin-inline: 0;
+  box-sizing: border-box;
+}
+
+/* ── 轻量转圈加载指示器 ── */
+@keyframes kwSpin {
+  to { transform: rotate(360deg); }
+}
+
+.kw-spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(128, 128, 128, 0.24);
+  border-top-color: var(--ink-strong, #111827);
+  border-radius: 50%;
+  animation: kwSpin 680ms linear infinite;
+}
+
+.kw-spinner-lg {
+  width: 26px;
+  height: 26px;
+  border-width: 2.5px;
+}
+
+.kw-empty-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+}
+
+.kw-nowrap {
+  white-space: nowrap;
+}
+
 /* ── 公共页头与按钮 ── */
 .kw-page-head,
 .cal-page-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
+}
+
+.kw-page-head h1,
+.cal-page-head h1 {
+  margin: 0;
 }
 
 .kw-head-actions,
@@ -55,6 +109,11 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
+  white-space: nowrap;
+}
+
+.kw-term-inline span {
+  white-space: nowrap;
 }
 
 .kw-term-inline select {
@@ -130,7 +189,7 @@
 
 .kw-bar-grid {
   display: grid;
-  grid-template-columns: minmax(150px, 1.45fr) minmax(130px, 1.1fr) minmax(86px, 0.7fr) minmax(80px, 0.65fr) minmax(130px, 1.1fr) minmax(105px, 0.85fr) auto;
+  grid-template-columns: minmax(160px, 1.5fr) minmax(140px, 1.15fr) minmax(88px, 0.65fr) minmax(110px, 0.85fr) minmax(140px, 1.15fr) minmax(112px, 0.85fr) auto;
   gap: 10px;
   align-items: end;
 }

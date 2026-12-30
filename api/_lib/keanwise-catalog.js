@@ -5,10 +5,10 @@
  */
 'use strict';
 
-const KEANWISE_BASE = 'https://selfservice.kean.edu';
-const CATALOG_PAGE_URL = `${KEANWISE_BASE}/Student/Courses`;
-const ADVANCED_SEARCH_URL = `${KEANWISE_BASE}/Student/Courses/GetCatalogAdvancedSearchAsync`;
-const SEARCH_ASYNC_URL = `${KEANWISE_BASE}/Student/Courses/SearchAsync`;
+const KEANWISE_BASE = 'https://kean-ss.colleague.elluciancloud.com';
+const CATALOG_PAGE_URL = `${KEANWISE_BASE}/Student/Courses/Search?searchResultsView=SectionListing`;
+const ADVANCED_SEARCH_URL = `${KEANWISE_BASE}/Student/Courses/GetCatalogAdvancedSearch`;
+const SEARCH_ASYNC_URL = `${KEANWISE_BASE}/Student/Courses/PostSearchCriteria`;
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 const GUEST_SESSION_TTL_MS = 12 * 60 * 1000;
@@ -50,22 +50,34 @@ function delay(ms) {
 }
 
 /**
- * 解析 Ellucian 学期编码（如 "27/SPWZ"、"25/FA"、"25/S1WZ"）为结构化年份、季节与校区信息。
+ * 解析 Ellucian 学期编码（支持新版 "2027SPW"/"2026FAW"/"2026SUW"/"2027WIW" 与旧版 "27/SPWZ"/"25/FA"）为结构化年份、季节与校区信息。
  * @param {string} code 学期编码
  * @param {string} [label] 学期显示名称
  * @returns {{year:number, season:'SP'|'S1'|'S2'|'FA'|'WB'|'OT', isWenzhou:boolean, rank:number}|null}
  */
 function parseTermCode(code, label = '') {
   const raw = String(code || '').trim().toUpperCase();
+  const seasonMap = { WI: 'WB', WB: 'WB', SP: 'SP', SU: 'S1', S1: 'S1', S2: 'S2', FA: 'FA' };
+  const seasonRankMap = { WB: 1, SP: 2, S1: 3, S2: 4, FA: 5, OT: 0 };
+
+  // 新版 Colleague Cloud 编码（如 2027SPW, 2026FAW, 2026SUW, 2027WIW, 2027SP）
+  const cloudMatch = raw.match(/^(\d{4})(FA|SP|SU|S1|S2|WI|WB)(WZ|W)?$/);
+  if (cloudMatch) {
+    const year = parseInt(cloudMatch[1], 10);
+    const season = seasonMap[cloudMatch[2]] || 'OT';
+    const isWenzhou = Boolean(cloudMatch[3]) || /wenzhou/i.test(label);
+    return { year, season, isWenzhou, rank: year * 10 + seasonRankMap[season] };
+  }
+
+  // 兼容旧版斜杠编码（如 27/SPWZ, 25/FA）
   const match = raw.match(/^(\d{2})\/([A-Z0-9]{2})(WZ)?$/);
   if (match) {
     const year = 2000 + parseInt(match[1], 10);
-    const s = match[2];
-    const season = ['WB', 'SP', 'S1', 'S2', 'FA'].includes(s) ? s : 'OT';
-    const seasonRank = { WB: 1, SP: 2, S1: 3, S2: 4, FA: 5, OT: 0 }[season];
+    const season = seasonMap[match[2]] || 'OT';
     const isWenzhou = Boolean(match[3]) || /wenzhou/i.test(label);
-    return { year, season, isWenzhou, rank: year * 10 + seasonRank };
+    return { year, season, isWenzhou, rank: year * 10 + seasonRankMap[season] };
   }
+
   const text = String(label || '');
   const yearMatch = text.match(/\b(20\d{2})\b/);
   if (!yearMatch) return null;
@@ -76,8 +88,7 @@ function parseTermCode(code, label = '') {
   else if (/winter/i.test(text)) season = 'WB';
   else if (/summer\s*ii|summer\s*2/i.test(text)) season = 'S2';
   else if (/summer/i.test(text)) season = 'S1';
-  const seasonRank = { WB: 1, SP: 2, S1: 3, S2: 4, FA: 5, OT: 0 }[season];
-  return { year, season, isWenzhou: /wenzhou/i.test(text), rank: year * 10 + seasonRank };
+  return { year, season, isWenzhou: /wenzhou/i.test(text), rank: year * 10 + seasonRankMap[season] };
 }
 
 /**
@@ -140,6 +151,8 @@ function parseDotNetDate(raw) {
     if (Number.isNaN(d.getTime())) return '';
     return d.toISOString().slice(0, 10);
   }
+  const iso = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (iso) return iso[1];
   const slash = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (slash) {
     return `${slash[3]}-${slash[1].padStart(2, '0')}-${slash[2].padStart(2, '0')}`;
@@ -229,9 +242,13 @@ function normalizeSection(raw) {
   const available = Number.isFinite(Number(raw?.Available)) ? Number(raw.Available) : null;
   const capacity = Number.isFinite(Number(raw?.Capacity)) ? Number(raw.Capacity) : null;
   const waitlisted = Number.isFinite(Number(raw?.Waitlisted)) ? Number(raw.Waitlisted) : 0;
-  const faculty = Array.isArray(raw?.FacultyDisplay)
+  const facultyFromDetails = Array.isArray(raw?.InstructorDetails)
+    ? raw.InstructorDetails.map(d => String(d?.FacultyNameFull || d?.FacultyNameDisplay || d?.FacultyName || '').trim()).filter(Boolean)
+    : [];
+  const facultyFromDisplay = Array.isArray(raw?.FacultyDisplay)
     ? raw.FacultyDisplay.map(s => String(s || '').trim()).filter(Boolean)
     : [];
+  const faculty = facultyFromDetails.length ? [...new Set(facultyFromDetails)] : facultyFromDisplay;
   const meetings = normalizeMeetings(raw);
   const isHonors = /^WHS/i.test(sectionNumber) || /\*WHS/i.test(sectionName) || /\bhonors\b/i.test(String(raw?.SectionTitleDisplay || raw?.Title || ''));
   const termCode = String(raw?.TermId || raw?.Term?.Code || '').trim();
@@ -430,26 +447,29 @@ async function fetchCatalogMeta({ fetchImpl = fetch, now = new Date() } = {}) {
       const raw = await res.json();
       clearCooldown();
 
-      const terms = (Array.isArray(raw?.Terms) ? raw.Terms : [])
+      const allTerms = (Array.isArray(raw?.Terms) ? raw.Terms : [])
         .map(t => {
-          const code = String(t?.Item1 || '').trim();
-          const label = String(t?.Item2 || code).trim();
+          const code = String(t?.Code || t?.Item1 || t?.Value || '').trim();
+          const label = String(t?.Description || t?.Item2 || code).trim();
           const meta = parseTermCode(code, label);
           return { code, label, isWenzhou: Boolean(meta?.isWenzhou), rank: meta?.rank || 0 };
         })
-        .filter(t => t.code)
-        .sort((a, b) => (Number(b.isWenzhou) - Number(a.isWenzhou)) || (b.rank - a.rank));
+        .filter(t => t.code);
+      const wzOnly = allTerms.filter(t => t.isWenzhou);
+      // 温州肯恩大学优先只展示 Wenzhou（W / WZ）学期，避免美肯 Union 校区学期混入。
+      const terms = (wzOnly.length ? wzOnly : allTerms)
+        .sort((a, b) => b.rank - a.rank);
 
       const subjects = (Array.isArray(raw?.Subjects) ? raw.Subjects : [])
-        .filter(s => s && s.Code && s.ShowInCourseSearch !== false)
+        .filter(s => s && (s.Code || s.Value) && s.ShowInCourseSearch !== false)
         .map(s => ({
-          code: String(s.Code).trim().toUpperCase(),
-          name: String(s.Description || s.Code).trim()
+          code: String(s.Code || s.Value).trim().toUpperCase(),
+          name: String(s.Description || s.Code || s.Value).trim()
         }))
         .sort((a, b) => a.code.localeCompare(b.code));
 
       const locations = (Array.isArray(raw?.Locations) ? raw.Locations : [])
-        .map(l => ({ code: String(l?.Item1 || '').trim(), name: String(l?.Item2 || '').trim() }))
+        .map(l => ({ code: String(l?.Code || l?.Item1 || l?.Value || '').trim(), name: String(l?.Description || l?.Item2 || '').trim() }))
         .filter(l => l.code);
 
       const defaultTerm = pickDefaultTerm(terms, now);
@@ -645,7 +665,7 @@ async function searchCatalog(rawQuery = {}, { fetchImpl = fetch, now = new Date(
       let res = await fetchImpl(SEARCH_ASYNC_URL, {
         method: 'POST',
         headers: buildAjaxHeaders(session),
-        body: JSON.stringify({ searchParameters: JSON.stringify(searchParams) }),
+        body: JSON.stringify(searchParams),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
       });
 
@@ -655,7 +675,7 @@ async function searchCatalog(rawQuery = {}, { fetchImpl = fetch, now = new Date(
         res = await fetchImpl(SEARCH_ASYNC_URL, {
           method: 'POST',
           headers: buildAjaxHeaders(fresh),
-          body: JSON.stringify({ searchParameters: JSON.stringify(searchParams) }),
+          body: JSON.stringify(searchParams),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
         });
       }
@@ -684,7 +704,11 @@ async function searchCatalog(rawQuery = {}, { fetchImpl = fetch, now = new Date(
           code: String(t.Value || '').trim(),
           label: String(t.Description || t.Value || '').trim(),
           count: Number(t.Count) || 0
-        })).filter(t => t.code)
+        })).filter(t => t.code),
+        faculty: (Array.isArray(raw?.Faculty) ? raw.Faculty : []).map(f => ({
+          name: String(f.Description || f.Value || '').trim(),
+          count: Number(f.Count) || 0
+        })).filter(f => f.name).sort((a, b) => a.name.localeCompare(b.name))
       };
 
       const savedAt = Date.now();
