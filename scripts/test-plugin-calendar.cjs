@@ -349,3 +349,32 @@ test('different date ranges for each part of a class survive enrichment and coun
   assert.equal(planner.withDates(section.meetings[0],section).endDate,'2027-03-31')
   assert.equal(planner.withDates(section.meetings[1],section).startDate,'2027-04-01')
 })
+
+test('a grade-only section is not offered again for absent meeting times, but real changes and active classes still are',async()=>{
+  const a=app()
+  const grade={...course,state:'COMPLETED',grade:'A-',meetings:[],startDate:'',endDate:'',faculty:[]}
+  assert.equal(await a.sync(grade),1)
+  assert.equal(a.data.US.records[code].grade,'A-')
+  assert.equal(a.sections(course.termCode).length,1)
+  assert.equal(a.changes([grade]).length,0)
+  assert.equal(a.changes([{...grade,grade:'B'}]).length,1)
+  assert.equal(a.changes([{...grade,meetings:course.meetings}]).length,1)
+  const b=app(),upcoming={...grade,state:'REGISTERED_NOT_STARTED',grade:''}
+  assert.equal(await b.sync(upcoming),1)
+  assert.equal(b.changes([upcoming]).length,1)
+})
+
+test('the same upcoming Chinese-side PE import keeps one slot even with a zero status',async()=>{
+  const a=app()
+  a.data.China={records:{}}
+  const pe={code:'321008',id:'pe1',term:'2027 Spring',system:'China',state:'REGISTERED_NOT_STARTED',grade:''}
+  assert.equal(await a.sync(pe),1)
+  assert.equal(a.data.China.records.pe1.status,0)
+  const ctx={data:a.data, window:{}}
+  vm.runInNewContext(core.slice(core.indexOf('const seasonRank ='),core.indexOf('window.__gpawayGetEnrollmentYear =')),ctx)
+  const existing=ctx.window.__gpawayGetExistingSummary()
+  assert.equal(existing.china.pe1.courseCode,pe.code)
+  assert.equal(diff([pe],'CHINA',existing).length,0)
+  assert.equal(diff([{...pe,state:'IN_PROGRESS'}],'CHINA',existing).length,1)
+  assert.equal(diff([{...pe,code:'321003'}],'CHINA',existing).length,1)
+})

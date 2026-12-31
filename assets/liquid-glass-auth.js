@@ -3288,7 +3288,9 @@
         const saved = imported && account.cloud ? await flushPluginImport() : null;
         if (transitioning || window.__gpawayActiveAccount !== account || account.keyId !== payload.targetAccount || shell.hidden) return fail('account_changed');
         const serverSynced = saved?.synced === true;
-        const gaps = matched.filter(row => !deferred.includes(row) && row.schedule)
+        // A transcript may identify a section without recording its historical meeting times.
+        const gaps = matched.filter(row => !deferred.includes(row) && row.schedule &&
+          row.state !== 'COMPLETED' && (!row.grade || row.grade === '-'))
           .map(row => window.GPAwayTermPlanner.scheduleGaps(row.schedule));
         const pendingTimes = gaps.filter(g => g.time).length, pendingDates = gaps.filter(g => g.dates).length;
         reply({ ok: true, imported, pendingTimes, pendingDates, serverSynced, revision: saved?.revision ?? null, matchedCount: matched.length,

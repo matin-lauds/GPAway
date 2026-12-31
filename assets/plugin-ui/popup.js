@@ -108,17 +108,17 @@
   function resolveChinaId(code, title, cnMap) {
     const normCode = String(code || '').toUpperCase().replace(/\s+/g, ' ').trim();
     const t = (normCode + ' ' + String(title || '')).trim();
-    if (/CNCC\s*2401|Arguing\s+and\s+Thinking|辨与思|马克思主义基本原理/i.test(t)) return 'critical';
-    if (/CNCC\s*2402|Social\s+Concerns|我与社会|思想道德/i.test(t)) return 'society';
-    if (/CNCC\s*2403|Approaching\s+History|古与今|中国近现代史/i.test(t)) return 'history';
-    if (/CNCC\s*2404|Inheritance|Cultural\s+Heritage|文化传承|毛泽东思想/i.test(t)) return 'culture';
-    if (/CNCC\s*2405|Xi\s+Jinping|习近平新时代|习思想/i.test(t)) return 'thought';
-    if (/CNCC\s*2406|Situation\s+and\s+Polic|形势与政策/i.test(t)) return 'policy';
+    if (/CNCC\s*2[45]01\b|Arguing\s+and\s+Thinking|辨与思|马克思主义基本原理/i.test(t)) return 'critical';
+    if (/CNCC\s*2[45]02\b|Social\s+Concerns|我与社会|思想道德/i.test(t)) return 'society';
+    if (/CNCC\s*2[45]03\b|Approaching\s+History|古与今|中国近现代史/i.test(t)) return 'history';
+    if (/CNCC\s*2[45]04\b|Inheritance|Cultural\s+Heritage|文化传承|毛泽东思想/i.test(t)) return 'culture';
+    if (/CNCC\s*2[45]05\b|Xi\s+Jinping|习近平新时代|习思想/i.test(t)) return 'thought';
+    if (/CNCC\s*2[45]06\b|Situation\s+and\s+Polic|形势与政策/i.test(t)) return 'policy';
     if (/CNCC\s*2[45]07|National\s+Security|国家安全/i.test(t)) return 'security';
 
     // Match existing PE/Art slot by courseCode or notes first
     if (cnMap && normCode) {
-      const slots = /^PE\s*\d/i.test(normCode) ? ['pe1', 'pe2', 'pe3', 'pe4']
+      const slots = /^(?:PE\s*\d|3210\d{2}$)/i.test(normCode) ? ['pe1', 'pe2', 'pe3', 'pe4']
         : /^AE\s*\d/i.test(normCode) ? ['art1', 'art2'] : [];
       for (const s of slots) {
         const rec = cnMap[s];
@@ -197,8 +197,11 @@
         ['startDate','endDate'].some(key => item[key] && saved[key] != null && item[key] !== saved[key]) ||
         (item.faculty?.length && Array.isArray(saved.faculty) && JSON.stringify(names(item.faculty)) !== JSON.stringify(names(saved.faculty)))
       );
+      // Final grades without a meeting pattern cannot fill an old timetable.
+      // Keep actual schedule changes and retries for active classes visible.
+      const retryTime = targetStatus !== 2 && (!saved?.hasTime || saved?.missingDates);
       const needsScheduleSync = mode !== 'CHINA' && Boolean(section && (termCode || saved)) && (prev.schedules
-        ? !saved || !saved.hasTime || saved.missingDates || detailsChanged || (times.length && JSON.stringify(times) !== JSON.stringify(saved.times))
+        ? !saved || retryTime || detailsChanged || (times.length && JSON.stringify(times) !== JSON.stringify(saved.times))
         : prev.hasSchedule === false);
 
       if (gradeChanged || statusChanged || needsScheduleSync || creditsChanged) {
@@ -274,11 +277,12 @@
     }
     if (lang === 'en') return item.code;
     const normCode = String(item.code || '').toUpperCase().replace(/\s+/g, ' ').trim();
-    if (CN_CODE_LABELS[normCode]) return `${normCode} · ${CN_CODE_LABELS[normCode]}`;
+    const label = CN_CODE_LABELS[normCode.replace(/^CNCC 250([1-6])$/, 'CNCC 240$1')];
+    if (label) return `${normCode} · ${label}`;
     const t = String(item.title || '');
     if (/tai\s*chi/i.test(t)) return `${normCode} · 体育：太极拳`;
     if (/music\s*appreciation/i.test(t)) return `${normCode} · 艺术：音乐鉴赏`;
-    if (/^PE\s+\d/i.test(normCode)) return `${normCode} · 体育课`;
+    if (/^(?:PE\s+\d|3210\d{2}$)/i.test(normCode)) return `${normCode} · 体育课`;
     if (/^AE\s+\d/i.test(normCode)) return `${normCode} · 艺术课`;
     return normCode;
   }

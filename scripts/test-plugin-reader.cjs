@@ -189,3 +189,13 @@ test('单学期成绩页可沿用唯一的页标题，多学期历史中不可�
   assert.equal(mixed.courses.length,0)
   assert.equal(mixed.skippedCount,1)
 })
+
+test('Chinese-side imports accept exactly the numeric PE codes in the guide, never a student number or US course',()=>{
+  const guide=readFileSync('assets/guide.js','utf8')
+  const documented=[...guide.matchAll(/\["体育","(\d{6})"/g)].map(m=>m[1])
+  assert.ok(documented.includes('321008'))
+  const codes=[...documented,'321000','321014','321021','123456','3210087','id 321008']
+  const history=codes.map(code=>historyRow(code,'26/FAWZ','A-'))
+  assert.deepEqual(scan({china:true,history}).courses.map(r=>r.code),documented)
+  assert.equal(scan({tables:[grades('2026 Fall','Final Grade',[['321008','A-']])]}).courses.length,0)
+})

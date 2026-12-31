@@ -244,3 +244,12 @@ test('the sign-up agreement translates both section headings',()=>{
   assert.equal(en('第一部分：GPAway 服务条款'),'Part 1: GPAway Terms of Service')
   assert.equal(en('第二部分：GPAway 隐私权政策'),'Part 2: GPAway Privacy Policy')
 })
+
+test('course sync receipts, status announcements and grade labels translate as complete messages',()=>{
+  const en=translator('en')
+  assert.equal(en('已同步 1 门美方课程'),'Synced 1 United States course')
+  assert.equal(en('已同步 3 门中方课程'),'Synced 3 Chinese-side courses')
+  assert.equal(en('已实时同步 2 门美方课程至云端'),'Synced 2 United States courses to the cloud')
+  for(const [grade,expected] of [['A-','A-'],['P','P'],['89.5','89.5'],['优秀','Excellent'],['未通过','Fail']])
+    assert.equal(en('成绩 '+grade),'Grade '+expected)
+})
