@@ -60,7 +60,7 @@ Review proposed changes before confirming. Check each term, course code and grad
 
 ## Credits and GPA
 
-For a three-credit A and a four-credit B, a scale of 4.0 for A and 3.0 for B gives **(3 × 4.0 + 4 × 3.0) ÷ 7 ≈ 3.43**. An additional two-credit P that earns credit but carries no grade points brings the earned total to nine. Seven credits still count toward this GPA. Repeat attempts, course exceptions and [custom grade scales](https://gpaway.cn/app/settings/rules) can change the calculation.
+Each curriculum has its own [grade scale and credit rules](https://gpaway.cn/app/settings/rules). Earned credits and GPA-eligible credits can differ. Review retakes and course exceptions in the [desktop feature guide](../README.md#degree-progress-and-gpa).
 
 The [major plans](../assets/major-plans.js), [minor requirements](../assets/minor-plans.js) and [reference documents](./) support planning. The static catalog and live section listings update separately. Confirm graduation requirements for your entering class with the university.
 
