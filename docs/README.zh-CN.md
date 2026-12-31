@@ -1,6 +1,6 @@
 # GPAway 使用指南
 
-[项目概览](../README.md) · [打开 GPAway](https://gpaway.cn/app) · [English](README.en.md) · [隐私中心](https://privacy.gpaway.cn/) · [服务条款](https://gpaway.cn/legal/terms) · [隐私政策](https://gpaway.cn/legal/privacy)
+[项目概览](zh-CN.md) · [功能图集](gallery.md) · [打开 GPAway](https://gpaway.cn/app) · [English](README.en.md) · [隐私中心](https://privacy.gpaway.cn/) · [服务条款](https://gpaway.cn/legal/terms) · [隐私政策](https://gpaway.cn/legal/privacy)
 
 GPAway 是由学生独立维护的学业规划工具。你可以在同一份计划里核对学分、试排下学期的课、跟踪中美两套绩点，再把确定的上课时间订阅到手机日历。界面支持简体中文、繁体中文和英语。
 
@@ -30,7 +30,7 @@ GPAway 是由学生独立维护的学业规划工具。你可以在同一份计�
 
 ### 先修要求看哪里？
 
-在[站内 KeanWISE](https://gpaway.cn/app/keanwise)、课程收藏或日历中点开班级，查看相应学期、校区和班级的先修要求。课程导览和辅修清单显示课程通用要求，个别班级可能另有规定。
+目录和收藏中的课程简介独立显示，无需等待先修查询。在[站内 KeanWISE](https://gpaway.cn/app/keanwise)、课程收藏或日历中点开班级，查看相应学期、校区和班级的先修要求。课程导览和辅修清单显示课程通用要求，个别班级可能另有规定。
 
 - 同一行里的 `or` 表示任选其一。「可同修」允许在同一学期修读。还要留意最低成绩、分级考试、同等资格和许可等条件。
 - [KeanWISE 公开目录](https://kean-ss.colleague.elluciancloud.com/Student/Courses)没有列出先修要求时，详情中会隐藏这一栏。查询失败时可以点「重新查询」。两种情况都不能直接认定有选课资格。
@@ -63,7 +63,7 @@ GPAway 是由学生独立维护的学业规划工具。你可以在同一份计�
 
 ## 学分与绩点
 
-美方和中方课程分别使用各自的[换算规则](https://gpaway.cn/app/settings/rules)。已获学分与计入绩点的学分可能不同。重修记录、课程例外和成绩试算可参阅[桌面功能图览](../README.md#degree-progress-and-gpa)。
+美方和中方课程分别使用各自的[换算规则](https://gpaway.cn/app/settings/rules)。已获学分与计入绩点的学分可能不同。重修记录、课程例外和成绩试算可参阅[桌面功能图览](gallery.md#degree-progress-and-gpa)。
 
 [专业培养计划](../assets/major-plans.js)、[辅修要求](../assets/minor-plans.js)和[参考文件](./)用于规划修读顺序。静态课程目录和某一学期实际开放的教学班有不同的更新时间。请按入学年和学校最新文件核实毕业要求。
 

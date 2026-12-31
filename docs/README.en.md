@@ -1,6 +1,6 @@
 # GPAway User Guide
 
-[Open the app](https://gpaway.cn/app) · [Project overview](../README.md) · [中文](README.zh-CN.md) · [Privacy portal](https://privacy.gpaway.cn/) · [Terms](https://gpaway.cn/legal/terms) · [Privacy policy](https://gpaway.cn/legal/privacy)
+[Open the app](https://gpaway.cn/app) · [Project overview](../README.md) · [Feature gallery](gallery.md) · [中文](README.zh-CN.md) · [Privacy portal](https://privacy.gpaway.cn/) · [Terms](https://gpaway.cn/legal/terms) · [Privacy policy](https://gpaway.cn/legal/privacy)
 
 GPAway is an independent, student-maintained planner for Wenzhou-Kean students. Track grades under two curricula, compare sections, check degree progress and keep a weekly timetable in one account. The app supports English, Simplified Chinese and Traditional Chinese.
 
@@ -23,7 +23,7 @@ For variable-credit courses, check the number of credits selected for this parti
 
 ### Prerequisites
 
-Select a section in [KeanWISE](https://gpaway.cn/app/keanwise), Favorites or Calendar to see its prerequisites. GPAway checks the matching term, campus and section. The course guide and minor lists show course-level requirements, which can differ from those of a specific section.
+The catalog and Favorites display the course description independently of the prerequisite lookup. Select a section in [KeanWISE](https://gpaway.cn/app/keanwise), Favorites or Calendar to see its prerequisites. GPAway checks the matching term, campus and section. The course guide and minor lists show course-level requirements, which can differ from those of a specific section.
 
 - Courses joined by “or” are alternatives. “May be taken concurrently” means the course can also be taken in the same semester. Check any minimum grades, placement, equivalents or permission requirements.
 - If the [public catalog](https://kean-ss.colleague.elluciancloud.com/Student/Courses) lists no prerequisites, GPAway omits that part of the panel. If the lookup fails, select Retry. Neither result confirms eligibility.
@@ -58,7 +58,7 @@ Review proposed changes before confirming. Check each term, course code and grad
 
 ## Credits and GPA
 
-Each curriculum has its own [grade scale and credit rules](https://gpaway.cn/app/settings/rules). Earned credits and GPA-eligible credits can differ. Review retakes and course exceptions in the [desktop feature guide](../README.md#degree-progress-and-gpa).
+Each curriculum has its own [grade scale and credit rules](https://gpaway.cn/app/settings/rules). Earned credits and GPA-eligible credits can differ. Review retakes and course exceptions in the [desktop feature guide](gallery.md#degree-progress-and-gpa).
 
 The [major plans](../assets/major-plans.js), [minor requirements](../assets/minor-plans.js) and [reference documents](./) support planning. The static catalog and live section listings update separately. Confirm graduation requirements for your entering class with the university.
 

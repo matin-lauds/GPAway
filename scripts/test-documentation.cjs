@@ -7,7 +7,7 @@ const path = require('node:path')
 const root = path.resolve(__dirname, '..')
 
 const pages = [
-  'README.md', 'AGENTS.md', 'SECURITY.md', 'docs/README.en.md', 'docs/README.zh-CN.md', 'docs/architecture.md',
+  'README.md', 'docs/zh-CN.md', 'docs/gallery.md', 'AGENTS.md', 'SECURITY.md', 'docs/README.en.md', 'docs/README.zh-CN.md', 'docs/architecture.md',
   'docs/operations.md', 'docs/lauds-beta-audit.md', 'scripts/ai-eval.md'
 ]
 
@@ -56,17 +56,17 @@ function desktopSize(file) {
 }
 
 test('the feature guide pairs desktop views with descriptions and includes every shipped screenshot once', () => {
-  const page = fs.readFileSync(path.join(root, 'README.md'), 'utf8')
-  const images = [...page.matchAll(/!\[([^\]]*)\]\((docs\/screenshots\/[^)\s]+)\)/g)]
+  const page = fs.readFileSync(path.join(root, 'docs/gallery.md'), 'utf8')
+  const images = [...page.matchAll(/!\[([^\]]*)\]\((screenshots\/[^)\s]+)\)/g)]
   const shipped = fs.readdirSync(path.join(root, 'docs/screenshots'), { recursive: true })
     .filter(f => /\.(png|webp)$/i.test(f)).map(f => 'docs/screenshots/' + f.replaceAll('\\', '/')).sort()
   for (const row of page.split('\n')) {
     assert.ok((row.match(/!\[/g) || []).length <= 2, 'Limit screenshot rows to two columns')
   }
-  assert.deepEqual(images.map(([, ,file]) => file).sort(), shipped)
+  assert.deepEqual(images.map(([, ,file]) => 'docs/' + file).sort(), shipped)
   for (const [, alt, file] of images) {
     assert.ok(alt.trim().length > 12, file)
-    const [width, height] = desktopSize(file)
+    const [width, height] = desktopSize('docs/' + file)
     if (/\/extension\/plugin-(?:schedule|grades|core|grades-receipt)\.webp$/.test(file)) {
       assert.ok(width >= 340 && height >= 230, file)
     } else {
@@ -85,16 +85,28 @@ test('the feature guide pairs desktop views with descriptions and includes every
   assert.equal(panels.length, page.split('<details>').length - 1)
   for (const [, block] of panels) {
     assert.match(block, /<summary>.+<\/summary>/)
-    assert.match(block, /!\[.+?\]\(docs\/screenshots\//)
+    assert.match(block, /!\[.+?\]\(screenshots\//)
   }
 })
 
-test('the English project overview links to both guides and identifies the GitHub maintainer', () => {
+test('the concise English and Chinese overviews present the same features, images and destinations', () => {
   const page = fs.readFileSync(path.join(root, 'README.md'), 'utf8')
-  for (const file of ['docs/README.en.md', 'docs/README.zh-CN.md', 'SECURITY.md', 'LICENSE']) {
-    assert.ok(page.includes('](' + file + ')'), file)
+  const zh = fs.readFileSync(path.join(root, 'docs/zh-CN.md'), 'utf8')
+  assert.ok(page.includes('[简体中文](docs/zh-CN.md)'))
+  assert.ok(zh.includes('[English](../README.md)'))
+  assert.doesNotMatch(page.replace('[简体中文]', ''), /\p{Script=Han}/u)
+  assert.match(zh,/温州肯恩大学/)
+  const links = (text,base) => [...text.matchAll(/\]\(([^)]+)\)/g)]
+    .map(([,href]) => new URL(href,'https://example.invalid/'+base).href)
+    .filter(href => !/\/(?:README|zh-CN)\.md$/.test(href))
+  assert.deepEqual(links(page,''),links(zh,'docs/'))
+  for (const text of [page,zh]) {
+    assert.ok(text.length < 1500)
+    for (const item of ['KeanWISE','Course Sync','Matins','gallery.md','LICENSE','SECURITY.md','Amireux (@matin-lauds)']) {
+      assert.ok(text.includes(item), item)
+    }
+    assert.equal((text.match(/!\[/g)||[]).length,3)
   }
-  assert.doesNotMatch(page, /\p{Script=Han}/u)
   for (const name of ['README.md', 'LICENSE']) {
     const body = fs.readFileSync(path.join(root, name), 'utf8')
     assert.match(body, /Amireux \(@matin-lauds\)/)
