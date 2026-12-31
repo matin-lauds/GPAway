@@ -11,6 +11,7 @@ node_modules/
 Thumbs.db
 
 /assets/core-bundle.js
+/assets/site-credit.js
 /assets/cloud-account.js
 /assets/course-data.json
 /assets/GPAway-course-sync-plugin.zip

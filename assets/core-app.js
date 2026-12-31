@@ -1841,10 +1841,10 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   }
 
   // 使用本地学业数据回答问题。
-  function studyLocalAnswer(question,rows) {
+  function studyLocalAnswer(question,rows,lang) {
+    const credit=globalThis.GPAwayCreator?.creatorReply(question,lang)
+    if(credit)return credit
     const q=question.replace(/[\s，。？！?!]/g,'')
-    if(/^(?:请问|你好)?(?:(?:你|您)?(?:知道|认识|了解|介绍一下|介绍下|能介绍一下)?(?:Amireux|@?matin-lauds)(?:是谁|是干什么的|是做什么的|吗|么|嘛|呢)?|(?:谁|哪位)(?:开发|制作|创建|设计)(?:了|的)?(?:GPAway|Matins)(?:平台)?|(?:GPAway|Matins|这个平台|你们平台|你)(?:平台)?(?:是由谁开发的|是谁开发的|谁开发的|的?开发者(?:是谁)?|的?作者是谁))$/i.test(q))
-      return 'GPAway 和 Matins 由 Amireux（GitHub 账号 @matin-lauds）独立开发。'
     const intent=q.replace(/^(?:你好|您好|嗨)?(?:请问一下|请问|想问一下)?/,'').replace(/[呀啊呢嘛吧~～]+$/,'')
     if(/^(你好|您好|嗨|哈喽|早上好|晚上好|hi|hello)[呀啊~～]*$/i.test(q))
       return '你好，我是 Matins。今天想查课程，还是看看自己的学业进度？'
@@ -2431,7 +2431,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       const scoped=scope.text||question
       const privacyReply=scope.reply||(/@|学号|學號/.test(scoped)?'':studyPrivacyReply(scoped))
       const rows=question&&!privacyReply?studyRows():[]
-      const local=privacyReply||(!file&&question&&studyLocalAnswer(scoped,rows))
+      const local=privacyReply||(!file&&question&&studyLocalAnswer(scoped,rows,language.startsWith('en')?'en':language==='zh-Hant'?'zh-Hant':'zh'))
       if(question&&remaining===0) return
       const scenario={minor:selectedMinor,US:[...forecasts.US],China:[...forecasts.China]}
       if(question) busy=true

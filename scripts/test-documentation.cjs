@@ -58,3 +58,31 @@ test('project overview shows the documented English interface and links to both 
     assert.match(body, /Amireux \(@matin-lauds\)/)
   }
 })
+
+test('public license and security policy stay English and preserve reporting and training restrictions',()=>{
+  const license=fs.readFileSync(path.join(root,'LICENSE'),'utf8')
+  const policy=fs.readFileSync(path.join(root,'SECURITY.md'),'utf8')
+  for(const text of [license,policy])assert.doesNotMatch(text,/\p{Script=Han}/u)
+  assert.match(license,/prior express written permission/)
+  assert.match(license,/No AI or machine learning training/)
+  assert.match(license,/every model and provider/)
+  assert.match(policy,/mailto:privacy@gpaway\.cn/)
+  assert.match(policy,/mailto:support@gpaway\.cn/)
+})
+
+test('the generated site credit matches the server configuration and appears on both public surfaces',()=>{
+  const vm=require('node:vm')
+  const {siteCreator,creatorReply}=require('../api/_lib/site-attribution')
+  const footer={textContent:''}
+  const ctx={document:{querySelector:selector=>selector==='[data-site-creator]'?footer:null}}
+  const file=path.join(root,'assets/site-credit.js')
+  vm.runInNewContext(fs.readFileSync(file,'utf8'),ctx)
+  assert.ok(footer.textContent===(siteCreator()?' · '+siteCreator():''))
+  for(const q of ['Who developed GPAway?', 'Who made Matins?']){
+    assert.ok(ctx.GPAwayCreator.creatorReply(q,'en')===creatorReply(q,'en'))
+  }
+  for(const name of ['index.html','welcome.html']){
+    const html=fs.readFileSync(path.join(root,name),'utf8')
+    assert.match(html,/src="\/assets\/site-credit\.js\?v=[a-f0-9]{12}"/)
+  }
+})

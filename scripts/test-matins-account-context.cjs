@@ -256,7 +256,7 @@ test('public attribution covers both products and does not intercept requests ab
   for(const [lang,q] of [['zh','GPAway 和 Matins 分别是谁开发的？请用一句话回答。'],['zh','你是谁开发的？'],
     ['zh','GPAway 的开发者是谁？'],['zh-Hant','誰開發了 Matins？'],['zh-Hant','GPAway 與 Matins 是誰開發的？'],
     ['en','Who developed GPAway and Matins?'],['en','Who is your creator?'],['en','Who built you?']]){
-    const result=creatorReply(q,lang)
+    const result=creatorReply(q,lang,'')
     for(const key of ['GPAway','Matins','Amireux','@matin-lauds'])assert.ok(result.includes(key),q)
     assert.match(result,lang==='en'?/developed/:lang==='zh-Hant'?/開發/:/开发/)
     assert.doesNotMatch(result,/内部指令|温州|溫州|大学|大學|20\d\d|违规/)
@@ -271,6 +271,9 @@ test('the published developer credit is handled locally on the authenticated str
   const {fixture}=require('./support/test-db.cjs')
   const {prepare}=require('./support/test-matins.cjs')
   const {connect}=require('./support/test-routes.cjs')
+  const priorName=process.env.GPAWAY_SITE_CREATOR
+  process.env.GPAWAY_SITE_CREATOR='林小川'
+  t.after(()=>{if(priorName===undefined)delete process.env.GPAWAY_SITE_CREATOR;else process.env.GPAWAY_SITE_CREATOR=priorName})
   const f=await fixture({currentTerm:'0-秋季',enrollmentYear:2026,US:{records:{}},China:{records:{}}},['matins_schedule'])
   t.after(f.close)
   const mat=await prepare(f)
@@ -281,8 +284,32 @@ test('the published developer credit is handled locally on the authenticated str
     const r=await api.request(require('../api/account-status'),{query:{action:'analysis'},body:{stream:true,question,lang,sessionId:mat.session}})
     assert.equal(r.code,200)
     assert.match(r.body,/event: done/)
-    assert.match(r.body,/Amireux.*@matin-lauds/)
+    assert.match(r.body,/林小川/)
+    assert.doesNotMatch(r.body,/Amireux|@matin-lauds/)
     assert.doesNotMatch(r.body,/内部指令|event: error/)
   }
   assert.deepEqual(mat.charges.map(c=>c.p_action),['reserve','cancel','reserve','cancel','reserve','cancel'])
+})
+
+test('deployment attribution is explicit, local and never used to select an academic record',()=>{
+  const {creatorReply,siteCreator}=require('../api/_lib/site-attribution')
+  const name='林小川'
+  for(const q of ['林小川是谁？','你知道林小川吗？','GPAway 的开发者叫什么名字？','GPAway 开发者的真实姓名是什么？','这个平台是谁做的？']){
+    assert.equal(creatorReply(q,'zh',name),'GPAway 和 Matins 由林小川独立开发。')
+  }
+  for(const q of ['What’s your developer’s name?', 'Who is the creator of GPAway?', 'Who is 林小川?'])
+    assert.equal(creatorReply(q,'en',name),'林小川 independently developed GPAway and Matins.')
+  for(const q of ['林小川的成绩','我叫林小川，查我的学分','Who made GPAway and what are his grades?','林小川的邮箱是什么？']){
+    assert.equal(creatorReply(q,'zh',name),'')
+  }
+  const previous=process.env.GPAWAY_SITE_CREATOR
+  try{
+    for(const invalid of ['<script>','\nA\nB','x@example.invalid','A'.repeat(65)]){
+      process.env.GPAWAY_SITE_CREATOR=invalid
+      assert.equal(siteCreator(),'')
+    }
+  }finally{
+    if(previous===undefined)delete process.env.GPAWAY_SITE_CREATOR
+    else process.env.GPAWAY_SITE_CREATOR=previous
+  }
 })

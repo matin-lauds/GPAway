@@ -262,7 +262,7 @@ test('UI Redesign: standalone home nav removed and fused academic overview wired
 
   // Round-3: creator identity, no-emoji rule, blue pills, editable streaming composer, scroll-jump fix, Gemini thinking rail & Admin native layout
   const orchSrc = fs.readFileSync('api/_lib/ai-orchestrator.js', 'utf8')
-  assert.ok(orchSrc.includes('Amireux') && orchSrc.includes('@matin-lauds'), 'system prompt must credit the published GitHub identity')
+  assert.ok(orchSrc.includes('siteCreator()') && orchSrc.includes('facts.creatorReply('), 'developer questions use the configured site attribution')
   assert.ok(orchSrc.includes('不使用任何 emoji'), 'system prompt must prohibit decorative emoji')
 
   assert.ok(wsJs.includes('gp-ai-think-dots'), 'must render Gemini 3-dot loader')
