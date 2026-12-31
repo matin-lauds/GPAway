@@ -34,21 +34,21 @@ Filter the in-app catalog by term, campus, subject, instructor or availability. 
 </details>
 
 <details>
-<summary><strong>Prerequisites and corequisites</strong></summary>
+<summary><strong>Course and section prerequisites</strong></summary>
 
-GPAway reads requirements from KeanWISE. Section-specific rules take precedence. Open a linked course to follow its prerequisites, or inspect the original wording. An empty listing alone cannot establish eligibility.
+GPAway reads prerequisites from KeanWISE for the selected term and section. If a section has no listed prerequisites, the panel stays hidden. A failed lookup offers a retry. Neither outcome confirms eligibility.
 
-| Section requirements | Original KeanWISE wording |
+| Single prerequisite | Alternative courses |
 | --- | --- |
-| ![Read the requirements for FIN 3310 W02 and the course description before adding the section](docs/screenshots/keanwise/kw-section.webp) | ![Expand the original wording attached to the listed prerequisites](docs/screenshots/keanwise/kw-original.webp) |
+| ![Check ACCT 2210 W13 before adding it to the schedule](docs/screenshots/keanwise/kw-single.webp) | ![Review the three prerequisites for FIN 3310 W02 and the alternatives within each group](docs/screenshots/keanwise/kw-section.webp) |
 
-| Section and course comparison | When a section lists no rules |
+| A saved section | Requirements from a minor |
 | --- | --- |
-| ![Compare the FIN 3310 W02 requirements with the general course requirements. The section override takes precedence](docs/screenshots/keanwise/kw-compare-requirements.webp) | ![Compare MATH 2400 W05 with its course-level requirement. An empty section listing does not establish eligibility](docs/screenshots/keanwise/kw-no-section-listing.webp) |
+| ![Open a favorite to check its prerequisite and confirm the section is on the schedule](docs/screenshots/keanwise/kw-favorite-detail.webp) | ![Open a course from a minor to inspect its KeanWISE prerequisites](docs/screenshots/degree/minor-requisites.webp) |
 
-| Follow a prerequisite | Requirements from a minor |
+| Retry a lookup | No listed prerequisites |
 | --- | --- |
-| ![Open MATH 2400 directly from FIN 3310 W02 to check its own course-level requirement](docs/screenshots/keanwise/kw-prerequisite-chain.webp) | ![Open a course from a minor to inspect its KeanWISE prerequisites](docs/screenshots/degree/minor-requisites.webp) |
+| ![Retry an unavailable prerequisite check without leaving the section](docs/screenshots/keanwise/kw-retry.webp) | ![A section with no listed prerequisites keeps its scheduling controls](docs/screenshots/keanwise/kw-no-section-listing.webp) |
 
 </details>
 
@@ -141,21 +141,21 @@ Use one private, read-only link in a calendar app. Pause, resume or remove indiv
 
 [Install Course Sync](https://gpaway.cn/app/settings/sync) and select records from an open schedule or grades page. The extension reads the selected page and sends approved imports to GPAway. The compact panels below are desktop browser popups.
 
-**Install Course Sync**
-
-![Download the extension and open the relevant course page from Settings](docs/screenshots/extension/course-sync.webp)
-
-| Schedule | Final grades | Chinese-side courses |
-| --- | --- | --- |
-| ![Review registered sections and choose classes to sync](docs/screenshots/extension/plugin-schedule.webp) | ![Choose the grades to import from the open page](docs/screenshots/extension/plugin-grades.webp) | ![Select general studies and physical education courses by term](docs/screenshots/extension/plugin-core.webp) |
-
-| Imported registrations | Imported grades |
+| Install Course Sync | Imported registrations |
 | --- | --- |
-| ![Review the sections added to GPAway and each registration status](docs/screenshots/extension/plugin-schedule-import.webp) | ![Check grades and semesters in the GPAway confirmation](docs/screenshots/extension/plugin-grades-import.webp) |
+| ![Download the extension and open the relevant course page from Settings](docs/screenshots/extension/course-sync.webp) | ![Review the sections added to GPAway and each registration status](docs/screenshots/extension/plugin-schedule-import.webp) |
 
-| Imported Chinese-side courses | Cloud confirmation |
+| Schedule | Final grades |
 | --- | --- |
-| ![Review elective placement and course status](docs/screenshots/extension/plugin-core-import.webp) | ![Check whether the import reached the cloud or needs attention](docs/screenshots/extension/plugin-grades-receipt.webp) |
+| ![Review registered sections and choose classes to sync](docs/screenshots/extension/plugin-schedule.webp) | ![Choose the grades to import from the open page](docs/screenshots/extension/plugin-grades.webp) |
+
+| Chinese-side courses | Cloud confirmation |
+| --- | --- |
+| ![Select general studies and physical education courses by term](docs/screenshots/extension/plugin-core.webp) | ![Check whether the import reached the cloud or needs attention](docs/screenshots/extension/plugin-grades-receipt.webp) |
+
+| Imported grades | Imported Chinese-side courses |
+| --- | --- |
+| ![Check grades and semesters in the GPAway confirmation](docs/screenshots/extension/plugin-grades-import.webp) | ![Review elective placement and course status](docs/screenshots/extension/plugin-core-import.webp) |
 
 </details>
 

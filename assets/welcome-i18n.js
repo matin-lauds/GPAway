@@ -267,8 +267,8 @@
       setText(qs('span', cList[0]), 'Check overlaps and credit limits in the weekly view. Print a landscape timetable or subscribe in your calendar app.');
     }
     if (cList[1]) {
-      setText(qs('strong', cList[1]), 'Course and section requirements');
-      setText(qs('span', cList[1]), 'Expand a course to see general KeanWISE requirements. Individual sections may differ. Check the section details before making a choice.');
+      setText(qs('strong', cList[1]), 'Course prerequisites');
+      setText(qs('span', cList[1]), 'Expand a course to see its KeanWISE prerequisites. Individual sections may have different requirements.');
     }
     setAttr(qs('#courses figure'), 'aria-label', 'General KeanWISE requirements for Finance courses');
     const finDetails = qsa('#courses details');
@@ -277,7 +277,6 @@
       if (!finData[i]) return;
       setText(qs('.course-title', d), finData[i]);
       setText(qs('.course-credit', d), '3 credits');
-      setText(qs('p', d), 'See KeanWISE course requirements');
     });
 
     // Section 03: Curriculum and Minors (#minor)
@@ -612,28 +611,21 @@
     const local = (zh,en) => i18n.isEn() ? en : isZhHant() ? toTC(zh) : zh;
     const row = publicRules.get(code);
     if (row && row.expires>Date.now()) {
-      const data=row.data;
-      if (data?.status==='listed') {
-        const kinds = {
-          prerequisite:local('先修','Prerequisite'), corequisite:local('同修','Corequisite'),
-          either:local('先修或同修','Prior or concurrent'), other:local('其他要求','Other requirement')
-        };
-        out.textContent=data.items.map(item=>{
-          const type=kinds[item.kind]||kinds.other;
-          const note=item.kind==='other'||item.required!==true||item.invalid ? item.note : '';
-          const verify=item.invalid ? local('待核对','Check with the school') : '';
-          return [type,item.text,note,verify].filter(Boolean).join(' · ');
-        }).join('\n');
-      } else if (data?.status==='none') out.textContent=local('KeanWISE 未列出通用先修或同修要求。','KeanWISE lists no general requirements here.');
-      else out.textContent=local('暂时无法核对 KeanWISE 要求，请稍后重新展开。','Could not verify KeanWISE requirements. Reopen to retry.');
+      const lines = window.GPAwayPrerequisiteLines(row.data, local);
+      out.removeAttribute('aria-busy');
+      out.removeAttribute('aria-label');
+      out.textContent = lines ? lines.join('\n') : local('暂时无法核实先修要求，请重新展开。','Unable to verify prerequisites. Reopen to retry.');
       return;
     }
-    out.textContent=local('正在读取 KeanWISE 课程要求…','Checking KeanWISE requirements…');
+    out.textContent = '';
+    out.setAttribute('aria-busy','true');
+    out.setAttribute('aria-label',local('正在加载先修要求','Loading prerequisites'));
     if (row?.pending) return;
     publicRules.set(code,{pending:true});
     const finish=data=>{
-      publicRules.set(code,{data,expires:Date.now()+(data?180000:3000)});
+      publicRules.set(code,{data,expires:Date.now()+180000});
       showExample(el);
+      if (!data) publicRules.delete(code);
     };
     fetch('/api/keanwise-catalog?mode=requisites&course='+encodeURIComponent(code),{
       credentials:'omit', redirect:'error', signal:AbortSignal.timeout(14000)

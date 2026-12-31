@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-/eZBRSb65Z+0jd4nYqDuBhIaSiuWsOpA2Z3s3HF6fSw=' 'sha256-J+DHpGOknSQ9cALz/QoXcl41e1T9EL9ia5CV1vBpbbU=' 'sha256-k20OtecSSwMh/utOIoNSpIX/S6DAUDTLNgXSroXiaEg='; script-src-attr 'none'"><script defer src="/assets/i18n-core.js?v=3e6ea10ac40d"></script>
-  <script defer src="/assets/i18n-zh-hant.js?v=cc711ebb06bc"></script>
+  <script defer src="/assets/i18n-zh-hant.js?v=4ae89fd2ebdd"></script>
 
 
 <meta charset="utf-8">
@@ -515,6 +515,14 @@ sup.fn a:hover{opacity:1;text-decoration:underline;text-underline-offset:2px}
   transition:transform .34s var(--ease-keynote-in);
 }
 .courses details[open] .course-plus{transform:rotate(45deg)}
+.courses details p:empty{display:none}
+.courses details p[aria-busy="true"]{display:block}
+.courses details p[aria-busy="true"]::after{
+  content:"";display:block;width:18px;height:18px;margin-inline:auto;
+  border:2px solid var(--separator,rgba(128,128,128,.24));border-top-color:var(--ink);
+  border-radius:50%;animation:courseSpin .68s linear infinite
+}
+@keyframes courseSpin{to{transform:rotate(360deg)}}
 .courses details p{margin:0 0 22px 98px;font-size:14.5px;max-width:none;white-space:pre-line;overflow-wrap:anywhere}
 
 /* ===== 02 Minor Ring Glass Panel ===== */
@@ -1471,26 +1479,26 @@ still.addEventListener('change',updateFilm);
     <p>无需反复登录教务系统，在 GPAway 内直接检索温州与美国两校公开本科课程目录。按学期、科目、课号、班级、教师与座位状态级联筛选，收藏心仪班级并一键加入对应学期的注册课程与可视化周课表。</p>
     <ul class="feature-list">
       <li><strong>实时排课与冲突预警</strong><span>选定班级后，周课表会标出时间冲突和超出学分上限的课程。支持横向打印，也可以把课表订阅到自己的日历。</span></li>
-      <li><strong>课程导览与先修对照</strong><span>展开课程查看 KeanWISE 的通用先修和同修要求。具体班级可能有不同规定，选班前请点开班级详情核对。</span></li>
+      <li><strong>课程导览与先修要求</strong><span>展开课程查看 KeanWISE 列出的先修要求。个别班级可能另有规定，选班时请查看班级详情。</span></li>
     </ul>
   </div>
   <figure class="glass-panel lg kn" style="--kn-delay:calc(var(--step) * 2)" data-lg="card" data-lg-blur="12" data-lg-dispersion="0.05" aria-label="KeanWISE 金融课程通用要求">
     <div class="lg-body">
       <details name="finance">
         <summary><span class="course-code">FIN 3310</span><span class="course-title">基础金融 I</span><span class="course-credit">3 学分</span><span class="course-plus" aria-hidden="true">+</span></summary>
-        <p role="status">查看 KeanWISE 课程要求</p>
+        <p role="status" data-i18n-skip></p>
       </details>
       <details name="finance" open>
         <summary><span class="course-code">FIN 3311</span><span class="course-title">基础金融 II</span><span class="course-credit">3 学分</span><span class="course-plus" aria-hidden="true">+</span></summary>
-        <p role="status">查看 KeanWISE 课程要求</p>
+        <p role="status" data-i18n-skip></p>
       </details>
       <details name="finance">
         <summary><span class="course-code">FIN 4300</span><span class="course-title">投资学</span><span class="course-credit">3 学分</span><span class="course-plus" aria-hidden="true">+</span></summary>
-        <p role="status">查看 KeanWISE 课程要求</p>
+        <p role="status" data-i18n-skip></p>
       </details>
       <details name="finance">
         <summary><span class="course-code">FIN 4310</span><span class="course-title">金融机构与市场</span><span class="course-credit">3 学分</span><span class="course-plus" aria-hidden="true">+</span></summary>
-        <p role="status">查看 KeanWISE 课程要求</p>
+        <p role="status" data-i18n-skip></p>
       </details>
     </div>
   </figure>
@@ -1654,7 +1662,7 @@ still.addEventListener('change',updateFilm);
   </section>
 </div>
 </main>
-<footer><span>© GPAway<span data-site-creator></span></span><nav><a href="/legal/terms">服务条款</a><a href="/legal/privacy">隐私政策</a></nav></footer>
+<footer><span>© GPAway<span data-site-creator data-i18n-skip translate="no"></span></span><nav><a href="/legal/terms">服务条款</a><a href="/legal/privacy">隐私政策</a></nav></footer>
 
 <script>
 /* ===== Floating Liquid Glass Dock with Sliding Glass Droplet ===== */
@@ -2032,6 +2040,7 @@ still.addEventListener('change',updateFilm);
 })();
 </script>
   <script defer src="/assets/site-credit.js?v=b70eb1254afa"></script>
-  <script defer src="/assets/welcome-i18n.js?v=00e85a4e053b"></script>
+  <script defer src="/assets/keanwise-prerequisites.js?v=5355f510a968"></script>
+  <script defer src="/assets/welcome-i18n.js?v=1f7430d450a6"></script>
 </body>
 </html>

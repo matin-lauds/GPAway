@@ -60,6 +60,9 @@ test('the feature guide pairs desktop views with descriptions and includes every
   const images = [...page.matchAll(/!\[([^\]]*)\]\((docs\/screenshots\/[^)\s]+)\)/g)]
   const shipped = fs.readdirSync(path.join(root, 'docs/screenshots'), { recursive: true })
     .filter(f => /\.(png|webp)$/i.test(f)).map(f => 'docs/screenshots/' + f.replaceAll('\\', '/')).sort()
+  for (const row of page.split('\n')) {
+    assert.ok((row.match(/!\[/g) || []).length <= 2, 'Limit screenshot rows to two columns')
+  }
   assert.deepEqual(images.map(([, ,file]) => file).sort(), shipped)
   for (const [, alt, file] of images) {
     assert.ok(alt.trim().length > 12, file)
@@ -73,7 +76,7 @@ test('the feature guide pairs desktop views with descriptions and includes every
     }
   }
   for (const feature of ['calendar.png', 'catalog.png', 'matins.png', 'extension/plugin-schedule.webp',
-    'records/us-registration.webp', 'keanwise/kw-prerequisite-chain.webp', 'subscriptions/sub-manage.webp',
+    'records/us-registration.webp', 'keanwise/kw-single.webp', 'keanwise/kw-retry.webp', 'subscriptions/sub-manage.webp',
     'calendar/calendar-print.webp', 'grading/china-records.webp', 'matins/transcript-review.webp',
     'settings/settings-backup.webp', 'privacy/privacy-delete.webp', 'overview/membership.webp']) {
     assert.ok(shipped.includes('docs/screenshots/' + feature), feature)
@@ -122,6 +125,7 @@ test('the generated site credit matches the server configuration and appears on 
   }
   for(const name of ['index.html','welcome.html']){
     const html=fs.readFileSync(path.join(root,name),'utf8')
+    if (name==='welcome.html') assert.match(html,/<span data-site-creator data-i18n-skip translate="no"><\/span>/)
     assert.match(html,/src="\/assets\/site-credit\.js\?v=[a-f0-9]{12}"/)
   }
 })

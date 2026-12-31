@@ -124,10 +124,10 @@ test('目录只在支持 selectedcontent 时收起长文本，保留原生选项
   }
 })
 
-for (const [lang, expected] of [
-  ['zh', ['课程简介', '加入课表', '暂无课程简介。', '取消收藏', '教师', '第 2 / 2 页', '关闭课程简介']],
-  ['zh-Hant', ['課程簡介', '加入課表', '目前沒有課程簡介。', '取消收藏', '教師', '第 2 / 2 頁', '關閉課程簡介']],
-  ['en', ['Course description', 'Add to schedule', 'No course description available.', 'Remove from favorites', 'Instructor', 'Page 2 of 2', 'Close course description']]
+for (const [lang, add, unstar, teacher, page, closeLabel] of [
+  ['zh', '加入课表', '取消收藏', '教师', '第 2 / 2 页', '关闭课程详情'],
+  ['zh-Hant', '加入課表', '取消收藏', '教師', '第 2 / 2 頁', '關閉課程詳情'],
+  ['en', 'Add to schedule', 'Remove from favorites', 'Instructor', 'Page 2 of 2', 'Close course details']
 ]) {
   test(lang + ' 目录翻页、切换学期、从收藏回到详情和取消收藏时保留外部原文与控件含义', async () => {
     const {catalog, label, click, el, data} = fixture(lang)
@@ -143,26 +143,24 @@ for (const [lang, expected] of [
     click('kw-pagination', 'page', '2')
     assert.ok(el('keanwise-page').scrolled)
     await tick()
-    assert.equal(label('keanwise-page', html('kw-pagination').match(/class="kw-page-info">([^<]+)/)[1]), expected[5])
+    assert.equal(label('keanwise-page', html('kw-pagination').match(/class="kw-page-info">([^<]+)/)[1]), page)
     await catalog.render(fall.termCode)
     await tick()
     click('kw-results', 'detail', fall.sectionId)
-    assert.equal(detail(html('kw-detail-body').match(/class="kw-detail-desc">([^<]+)/)[1]), expected[2])
+    assert.match(html('kw-detail-body'),/^<section class="kw-requisites" data-i18n-skip aria-live="polite"><\/section>$/)
     click(dialog, 'detail-close', '')
     catalog.renderFavoritesInto(el('stars'))
     const attrs = {'aria-label': html('stars').match(/aria-label="([^"]+)"/)[1], 'data-label': '教师'}
     label('favorites-page', '', attrs)
-    assert.deepEqual(attrs, {'aria-label': expected[3], 'data-label': expected[4]})
+    assert.deepEqual(attrs, {'aria-label': unstar, 'data-label': teacher})
     click('stars', 'detail', spring.sectionId)
     assert.match(html(dialog), /id="kw-detail-title" data-i18n-skip/)
     assert.equal(el('kw-detail-title').textContent, spring.title)
-    assert.equal(detail(html('kw-detail-body').match(/<h3>([^<]+)/)[1]), expected[0])
-    assert.equal(detail(html('kw-detail-actions').match(/data-kw-detail-add="[^"]+">([^<]+)/)[1]), expected[1])
-    assert.match(html('kw-detail-body'), /class="kw-detail-desc" data-i18n-skip>加入课表</)
-    assert.equal(label(dialog, spring.description, {}, true), spring.description)
+    assert.equal(detail(html('kw-detail-actions').match(/data-kw-detail-add="[^"]+">([^<]+)/)[1]), add)
+    assert.doesNotMatch(html('kw-detail-body'), /kw-detail-desc|课程简介|加入课表/)
     const close = {'aria-label': html(dialog).match(/aria-label="([^"]+)"/)[1]}
     label(dialog, '', close)
-    assert.equal(close['aria-label'], expected[6])
+    assert.equal(close['aria-label'], closeLabel)
     click(dialog, 'detail-close', '')
     click('stars', 'star-sec', spring.sectionId)
     assert.equal(data().kwStarredSections.length, 0)

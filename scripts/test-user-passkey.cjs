@@ -291,9 +291,6 @@ test('frosted glass modal rendering preserved, true lag fixes applied, CTA renam
   assert.ok(security.includes('aria-controls="settings-security-methods"'));
   assert.ok(userTotpUi.includes("disclosure.setAttribute('aria-expanded'"));
   assert.ok(userTotpUi.includes('gp-passkey-toggle'));
-  assert.ok(userTotpUi.includes('gp-sec-reset-btn'));
-  assert.ok(!userTotpUi.includes('danger-soft gp-sec-reset-btn'));
-  assert.ok(userTotpUi.includes("configured ? '.gp-totp-copy' : '.gp-totp-head-actions'"));
   assert.equal((security.match(/role="switch" id="gp-(?:totp|passkey)-toggle"/g)||[]).length,2);
   assert.ok(userTotpUi.includes('gp-pk-email-code'));
   assert.ok(userTotpUi.includes('gp-pk-send-code'));
@@ -304,4 +301,42 @@ test('frosted glass modal rendering preserved, true lag fixes applied, CTA renam
   assert.ok(userTotpUi.includes('support@gpaway.cn'));
   assert.ok(!userTotpUi.includes('gp-totp-list'));
   assert.ok(!userTotpUi.includes('gp-login-use-email'));
+});
+test('configured security actions move beside the desktop switch and retain focus across resizes', () => {
+  const ui = fs.readFileSync('assets/user-totp.js','utf8');
+  const snippet = ui.slice(ui.indexOf('function renderMethodAction('),ui.indexOf('function renderTotpCard('));
+  const compactSettings = {matches:false};
+  const document = {activeElement:null};
+  const render = vm.runInNewContext(snippet + '\nrenderMethodAction',{compactSettings,document});
+  const toggle = {};
+  const slot = firstChild => ({firstChild,insertBefore(node,before){
+    assert.equal(before,firstChild);
+    node.parentElement = this;
+    document.activeElement = null;
+  }});
+  const actions = slot(toggle), copy = slot(null);
+  const card = {querySelector:s=>({'.gp-totp-copy':copy,'.gp-totp-head-actions':actions})[s]};
+  const label = {};
+  const button = {parentElement:actions,querySelector:s=>s==='span'?label:null,focus(){document.activeElement=this}};
+  for (const name of ['动态验证器','通行密钥']) {
+    const show = configured => render(card,button,configured,'重置'+name,'添加'+name);
+    document.activeElement=button;
+    show(true);
+    assert.equal(button.textContent,'重置');
+    assert.equal(button.className,'button danger-soft');
+    assert.equal(button.parentElement,actions);
+    compactSettings.matches=true;
+    show(true);
+    assert.equal(button.parentElement,copy);
+    assert.equal(button.className,'gp-sec-reset-btn');
+    assert.equal(label.textContent,'重置'+name);
+    assert.equal(document.activeElement,button);
+    compactSettings.matches=false;
+    show(true);
+    assert.equal(button.parentElement,actions);
+    assert.equal(document.activeElement,button);
+    show(false);
+    assert.equal(button.textContent,'添加'+name);
+    assert.equal(button.className,'button secondary');
+  }
 });
