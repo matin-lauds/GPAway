@@ -96,3 +96,20 @@ test('another section can follow the first one, with no carryover across an unre
   }
   assert.deepEqual(reads,[{course:'CPS 1032'}])
 })
+
+test('Matins keeps KeanWISE asterisks in replies, saved threads, tables and emphasized links',()=>{
+  const fs=require('node:fs'),vm=require('node:vm')
+  const src=fs.readFileSync(require.resolve('../assets/ai-workspace.js'),'utf8')
+  const section=(a,b)=>src.slice(src.indexOf('  function '+a+'('),src.indexOf('  function '+b+'('))
+  const render=vm.runInNewContext([section('esc','isEn'),section('renderInline','renderRing'),'renderMarkdown'].join('\n'),{URL})
+  assert.equal(render('这个班 ACCT*2210*W13 需要先修 ACCT 2200。'),'<p>这个班 ACCT*2210*W13 需要先修 ACCT 2200。</p>')
+  assert.equal(render('**FIN*3310*W02** · *CPS*1032*'),'<p><strong>FIN*3310*W02</strong> · <em>CPS*1032</em></p>')
+  assert.equal(render('ENG*1030 or equivalent and MATH*1000'),'<p>ENG*1030 or equivalent and MATH*1000</p>')
+  assert.equal(render('请看 `ACCT*2200*01` 与 math*2400*W05'),'<p>请看 <code>ACCT*2200*01</code> 与 math*2400*W05</p>')
+  const txt=render('| **课程** | 先修 |\n| --- | --- |\n| FIN*3310*W02 | ECON*1020 or ECON*1021 |')
+  assert.match(txt,/<td>FIN\*3310\*W02<\/td><td>ECON\*1020 or ECON\*1021<\/td>/)
+  const linked=render('[**FIN*3310*W02**](https://gpaway.cn/?course=FIN*3310*W02&ui=zh)')
+  assert.match(linked,/href="https:\/\/gpaway.cn\/\?course=FIN\*3310\*W02&amp;ui=zh"/)
+  assert.match(linked,/<strong>FIN\*3310\*W02<\/strong>/)
+  assert.equal(render('<CPS*1032> 和 *普通强调* &#42;'),'<p>&lt;CPS*1032&gt; 和 <em>普通强调</em> &amp;#42;</p>')
+})
