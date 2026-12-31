@@ -284,7 +284,10 @@ function retrySync(account) {
 async function reserveAttempt(kind,email){
   const r=await fetch('/api/account-status?action=auth-attempt',{method:'POST',
     headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,email}),signal:AbortSignal.timeout(8000)});
-  if(!r.ok)throw Object.assign(Error(r.status===429?'操作过于频繁，请稍后再试。':'暂时无法验证请求。'),{status:r.status});
+  if(!r.ok){
+    const retryAfterSeconds = r.status===429 ? Number(r.headers?.get?.('Retry-After')) : 0;
+    throw Object.assign(Error(r.status===429?'操作过于频繁，请稍后再试。':'暂时无法验证请求。'),{status:r.status,retryAfterSeconds});
+  }
 }
 
 /** 变更前取一次性许可，未通过近期身份核验的请求不会提交到 Auth。 */

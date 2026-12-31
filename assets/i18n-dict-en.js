@@ -1105,7 +1105,6 @@
     '验证码不正确或已过期，请重试。': 'Verification code is invalid or expired. Please retry.',
     '验证码发送失败，请稍后重试。': 'Failed to send verification code. Try again later.',
     '验证码暂时无法发送，请稍后重试。': 'Unable to send verification code right now. Retry later.',
-    '验证码请求过于频繁，请稍等一分钟再试。': 'Too many code requests. Please wait one minute.',
     '验证或保存失败。请核对验证码，或重新获取后再试。': 'Verification or save failed. Check the code or request a new one.',
     '验证未完成，请检查验证码或在到期后重发。': 'Verification incomplete. Check the code or resend after expiration.',
     '暂时无法创建账号，请重试。': 'Unable to create account right now. Please retry.',

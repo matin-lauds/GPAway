@@ -339,6 +339,39 @@ test('repeated Escape and native dialog dismissal cannot skip recovery or leave 
   }
 })
 
+test('the server retry delay reaches password and email hints without changing sign-in policy', async()=>{
+  const i18n=require('../assets/i18n-core')
+  const cloud=readFileSync('assets/cloud-account-entry.js','utf8')
+  let seconds='900'
+  const reserve=vm.runInNewContext(part('async function reserveAttempt(', 'async function credentialPermit(',cloud)+';reserveAttempt',{
+    fetch:async()=>new Response('',{status:429,headers:seconds?{'Retry-After':seconds}:{}}),AbortSignal
+  })
+  const handlers=vm.runInNewContext(part('function connectionHint()', 'async function openEmailVerification(')+';({passwordError,emailRequestError})',
+    {window:{GPAwayI18n:i18n},navigator:{onLine:true}})
+  const old=i18n.getLang()
+  try{
+    for(const [locale,expected] of [['zh',/15 分钟/],['zh-Hant',/15 分鐘/],['en',/15 minutes/]]){
+      i18n.setLang(locale)
+      for(const kind of ['signin','send','signup','verify','recovery']){
+        await assert.rejects(reserve(kind,'student@example.invalid'),e=>{
+          assert.equal(e.status,429)
+          assert.match(handlers.passwordError(e),expected)
+          assert.match(handlers.emailRequestError(e,true),expected)
+          return true
+        })
+      }
+    }
+    for(const [duration,expected] of [['30',/30 seconds/],['60',/1 minute\./],['1',/1 second\./],
+      ['invalid',/later/],['-1',/later/],['',/later/],['9000000',/later/]]){
+      seconds=duration
+      await assert.rejects(reserve('send','student@example.invalid'),e=>{
+        assert.match(handlers.emailRequestError(e,false),expected)
+        return true
+      })
+    }
+  } finally { i18n.setLang(old) }
+})
+
 test('email verification distinguishes transport failures from rate limits and rejected codes',()=>{
   const env={window:{},navigator:{onLine:true}}
   const hint=vm.runInNewContext(part('function connectionHint()', 'async function openEmailVerification(')+';emailRequestError',env)
