@@ -691,10 +691,13 @@
 
   // 渲染行内标记。
   function renderInline(text) {
-    let s = esc(text)
+    // KeanWISE 课号中的星号是分隔符。先转义用户输入，再暂存这些星号，
+    // 让外层的普通强调、加粗和链接仍然适用于完整课号。
+    let s = esc(text).replace(/\b[A-Z]{2,10}\*\d{3,4}[A-Z]?(?:\*[A-Z0-9][A-Z0-9-]{0,15})?\b/gi,
+      code => code.replaceAll('*', '&#42;'))
     s = s.replace(/`([^`]+)`/g, '<code>$1</code>')
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>').replaceAll('&#42;', '*')
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
       const safe = safeUrl(url.replaceAll('&amp;', '&'))
       return safe ? `<a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">${label}</a>` : label
