@@ -2,7 +2,7 @@
 
 GPAway 是学生自主管理的学业规划工具。涉及“加课”“退课”“注册”“批准”时，先确定动作发生在哪个系统。**网站、插件和 Matins 的所有变更都只能落到 GPAway 当前账号。** 学校的正式选课、成绩与审批以学校记录为准。
 
-用[使用指南](docs/README.zh-CN.md)与[功能图集](docs/gallery.md)复现用户操作。定位代码时查 [运行指南](docs/architecture.md)，发布与回滚看 [维护索引](docs/operations.md)。仓库受 [专有许可](LICENSE) 约束。仅在任务授权范围内使用代码和数据。
+用[使用指南](docs/README.zh-CN.md)与[项目概览中的截图](docs/zh-CN.md)复现用户操作。定位代码时查 [运行指南](docs/architecture.md)，发布与回滚看 [维护索引](docs/operations.md)。仓库受 [专有许可](LICENSE) 约束。仅在任务授权范围内使用代码和数据。
 
 ## 先复现，再改动
 
@@ -52,7 +52,7 @@ node scripts/check-plugin-chromium.cjs
 ## 站内署名与公开文档
 
 - 网站页脚和 Matins 通过构建与服务端共用的 [署名模块](api/_lib/site-attribution.js) 读取公开姓名。只在部署环境配置该值。GitHub 的代码、文档、截图和提交信息只使用维护者的 GitHub 署名。
-- 根目录 [README](README.md) 保持简短，使用英文介绍项目，[中文入口](docs/zh-CN.md) 与英文版逐段对应。LICENSE、SECURITY.md 和仓库简介用英文。完整截图在[功能图集](docs/gallery.md)，操作步骤写在中英文使用指南。改动功能时同步更新对应的桌面截图和说明。用隔离的示例数据复现界面，核对账号、文件内容和日历订阅地址，避免截图带出个人资料。桌面插件弹窗保留浏览器原始比例。
+- 根目录 [README](README.md) 保持简短，使用英文介绍项目，[中文入口](docs/zh-CN.md) 与英文版逐段对应。LICENSE、SECURITY.md 和仓库简介用英文。中英文概览各展示三张主图，其余截图按功能折叠在同一页，顺序一致。操作步骤写在中英文使用指南。改动功能时同步更新对应的桌面截图和说明。用隔离的示例数据复现界面，核对账号、文件内容和日历订阅地址，避免截图带出个人资料。桌面插件弹窗保留浏览器原始比例。
 - 用 [文档测试](scripts/test-documentation.cjs) 核对文件、章节链接、图注和截图覆盖。在 GitHub 上展开分组核对排版，确认旧图没有残留。扩展打包时直接复用仓库的英文许可。
 
 ## 发布与交接
