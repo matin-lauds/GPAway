@@ -1,13 +1,20 @@
 (() => {
   'use strict';
 
-  const FINAL_GRADE_RE = /^(A-|A|B\+|B-|B|C\+|C-|C|D\+|D-|D|F|P|NP|S|U|W|AU|CR|NC|IP|I)$/;
-  const CN_GRADE_RE = /^(A-|A|B\+|B-|B|C\+|C-|C|D\+|D-|D|F|P|NP|S|U|W|CR|NC|优|良|中|及格|不及格|通过|不通过|合格|不合格|\d{1,3}(\.\d{1,2})?)$/;
+  const FINAL_GRADE_RE = /^(?:[A-D][+-]?|F|P|NP|S|U|W|AU|CR|NC|I|100(?:\.0+)?|\d{1,2}(?:\.\d+)?)$/;
+  const CN_GRADE_RE = /^(?:优(?:秀)?|良(?:好)?|中(?:等)?|不?及格|(?:不|未)?通过|不?合格)$/;
   const SEASON_NAME = { FA: 'Fall', WI: 'Winter', WB: 'Winter', SP: 'Spring', SU: 'Summer' };
   const STATE_PRIORITY = { COMPLETED: 4, IN_PROGRESS: 3, REGISTERED_NOT_STARTED: 2, PLANNED: 1 };
 
   // 清理文本。
-  const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const clean = s => String(s ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
+
+  // 只接受专用成绩栏。待公布和空白保留在读状态，无法识别的分数交给用户核对。
+  function readMark(value) {
+    const mark = clean(value).toUpperCase().replace(/優/g, '优').replace(/過/g, '过').replace(/−/g, '-');
+    if (!mark || /^(?:[-—–]+|I|IP|IN PROGRESS|N\/A|PENDING|TBD|待定|未公布|未出分|暂[无無]|暫無)$/.test(mark)) return '';
+    return FINAL_GRADE_RE.test(mark) || CN_GRADE_RE.test(mark) ? mark : null;
+  }
 
   // 计算学期顺序。
   function termOrder(termStr) {
@@ -18,17 +25,22 @@
   }
 
   // 从编码读取学期。
+  const termCodePattern = /(?:^|[^A-Z0-9])((20\d{2}|\d{2}\/)(FA|WI|WB|SP|SU|S1|S2)(?:WZ|W)?)(?![A-Z0-9])/i;
+  const extractTermCode = value => clean(value).match(termCodePattern)?.[1]?.toUpperCase() || '';
+  const canonical = code => code.replace(/^(\d{2})\//, '20$1').replace(/WZ$/, 'W').replace('WB', 'WI');
   function termFromCode(s) {
-    const m = String(s || '').match(/(20\d{2})(FA|WI|WB|SP|SU)/i);
-    return m ? m[1] + ' ' + SEASON_NAME[m[2].toUpperCase()] : '';
+    const m = clean(s).match(termCodePattern);
+    if (!m) return '';
+    const year = m[2].includes('/') ? '20' + m[2].slice(0, 2) : m[2];
+    return year + ' ' + (SEASON_NAME[m[3].toUpperCase()] || 'Summer');
   }
 
   // 解析教务系统学期。
   function termFromPeopleSoft(text) {
     const t = clean(text);
-    const m = t.match(/\b(\d{2})\/(FA|WI|WB|SP|SU)WZ\b/i);
-    if (m) return '20' + m[1] + ' ' + SEASON_NAME[m[2].toUpperCase()];
-    return termFromText(t);
+    const labels = t.match(/(?:20\d{2}|\d{2}\/)(?:FA|WI|WB|SP|SU|S1|S2)(?:WZ|W)?(?![A-Z0-9])|(?:Fall|Spring|Summer|Winter)\s*20\d{2}|20\d{2}\s*(?:Fall|Spring|Summer|Winter|年?\s*[秋冬春夏]季)/gi) || [];
+    const terms = new Set(labels.map(label => termFromCode(label) || termFromText(label)));
+    return terms.size === 1 ? [...terms][0] : '';
   }
 
   // 从文本识别学期。
@@ -48,25 +60,29 @@
 
   // 从标题提取课程编号。
   function codeFromTitle(text) {
-    const m = clean(text).toUpperCase().match(/\b([A-Z]{2,5})[\s*-]?(\d{4}[A-Z]?)\b/);
-    return m ? m[1] + ' ' + m[2] : '';
+    const codes = clean(text).toUpperCase().matchAll(/\b([A-Z]{2,7})[\s*-]*(\d{4}[A-Z]?)\b/g);
+    for (const [,subject,number] of codes) {
+      if (!/^(?:FALL|SPRING|SUMMER|WINTER|TERM|YEAR)$/.test(subject)) return subject + ' ' + number;
+    }
+    return '';
   }
 
   // 解析日期区间。
   function parseDateRange(text) {
-    let m = clean(text).match(/(\d{1,2})\/(\d{1,2})\/(20\d{2})\s*(?:-|to|–|—)\s*(\d{1,2})\/(\d{1,2})\/(20\d{2})/i);
-    if (m) {
-      const start = new Date(Number(m[3]), Number(m[1]) - 1, Number(m[2]), 0, 0, 0, 0);
-      const end = new Date(Number(m[6]), Number(m[4]) - 1, Number(m[5]), 23, 59, 59, 999);
-      if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) return { start, end };
+    const t = clean(text).replace(/年|月/g, '/').replace(/日/g, '');
+    const ymd = t.match(/(20\d{2})[\/.-](\d{1,2})[\/.-](\d{1,2})\s*(?:[-–—~至]|to)\s*(20\d{2})[\/.-](\d{1,2})[\/.-](\d{1,2})/i);
+    const m = ymd || t.match(/(\d{1,2})\/(\d{1,2})\/(20\d{2})\s*(?:[-–—~至]|to)\s*(\d{1,2})\/(\d{1,2})\/(20\d{2})/i);
+    if (!m) return null;
+    function date(offset) {
+      const [a,b,c] = m.slice(offset,offset+3).map(Number);
+      const [year,month,day] = ymd ? [a,b,c] : [c,a,b];
+      const value = new Date(year, month-1, day);
+      return value.getFullYear() === year && value.getMonth() === month-1 && value.getDate() === day ? value : null;
     }
-    m = clean(text).match(/(20\d{2})\/(\d{1,2})\/(\d{1,2})\s*(?:-|to|–|—)\s*(20\d{2})\/(\d{1,2})\/(\d{1,2})/i);
-    if (m) {
-      const start = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0, 0, 0, 0);
-      const end = new Date(Number(m[4]), Number(m[5]) - 1, Number(m[6]), 23, 59, 59, 999);
-      if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) return { start, end };
-    }
-    return null;
+    const start = date(1), end = date(4);
+    if (!start || !end || end < start) return null;
+    end.setHours(23,59,59,999);
+    return { start, end };
   }
 
   // 判断是否为未来学期。
@@ -102,19 +118,46 @@
     return isFutureTerm(termStr, now, calibratedTerm) ? 'REGISTERED_NOT_STARTED' : 'IN_PROGRESS';
   }
 
-  // 添加课程。
-  function addCourse(found, code, term, grade, state, fromTimeline = false, title = '') {
+  // 添加课程（保留班级 section、学期码、时间与教师等扩展元数据，供日历自动排课）。
+  function addCourse(found, code, term, grade, state, fromTimeline = false, title = '', extra = null) {
     if (!code) return;
     const normState = grade ? 'COMPLETED' : (state || 'IN_PROGRESS');
     const key = (term || '') + '|' + code;
     const prev = found.get(key);
-    if (!prev) {
+    // 同一门课的退班或候补卡片不能为已注册班级提供时间、教师或班号。
+    if (prev && !grade) {
+      if (state === 'dropped' || (state === 'PLANNED' && prev.state !== 'PLANNED')) return;
+      if (prev.state === 'dropped' && (fromTimeline || !extra?.section && !title)) return;
+    }
+    const replaceSection = prev && (prev.state === 'dropped' ||
+      (prev.state === 'PLANNED' && normState !== 'PLANNED') ||
+      (grade && prev.section && extra?.section && prev.section !== extra.section) ||
+      (grade && prev.termCode && extra?.termCode && canonical(prev.termCode) !== canonical(extra.termCode)));
+    /** 合并班级与上课时间等元数据。 */
+    const mergeExtra = target => {
+      if (!extra || typeof extra !== 'object') return;
+      if (extra.section && !target.section) target.section = extra.section;
+      if (extra.termCode && !target.termCode) target.termCode = extra.termCode;
+      if (extra.startDate && !target.startDate) target.startDate = extra.startDate;
+      if (extra.endDate && !target.endDate) target.endDate = extra.endDate;
+      if (extra.faculty?.length && !target.faculty?.length) target.faculty = extra.faculty;
+      if (extra.meetings?.length && !target.meetings?.length) target.meetings = extra.meetings;
+      if (!Number.isFinite(target.credits)) {
+        if (Number.isFinite(extra.credits)) {
+          target.credits = extra.credits;
+          delete target.creditsPending;
+        } else if (extra.creditsPending) target.creditsPending = true;
+      }
+    };
+    if (!prev || replaceSection) {
       const entry = { code, term: term || '', grade: grade || '', state: normState };
       if (title) entry.title = title;
+      mergeExtra(entry);
       found.set(key, entry);
       return;
     }
     if (title && !prev.title) prev.title = title;
+    if (!prev.section || !extra?.section || prev.section === extra.section) mergeExtra(prev);
     if (!prev.grade && grade) {
       prev.grade = grade;
       prev.state = 'COMPLETED';
@@ -126,6 +169,114 @@
       const nextPri = STATE_PRIORITY[normState] || 0;
       if (nextPri > prevPri) prev.state = normState;
     }
+  }
+
+  const SECTION_STOPWORDS = new Set([
+    'CREDITS', 'CREDIT', 'FALL', 'SPRING', 'WINTER', 'SUMMER', 'WENZHOU', 'UNION',
+    'ONLINE', 'LECTURE', 'LAB', 'REGISTERED', 'PLANNED', 'WAITLIST', 'DROPPED',
+    'COMPLETED', 'TERM', 'YEAR', 'COURSE', 'SECTION', 'STATUS', 'GRADE', 'FINAL'
+  ]);
+
+  /**
+   * 从 KeanWISE 标题或卡片文本中提取班级编号（Section，如 W01、W03、01、ON01、WHS1）。
+   * @param {string} text 文本内容
+   * @param {string} [courseCode] 已知课程编号（如 "MATH 2415"）
+   * @returns {string}
+   */
+  function sectionFromTitle(text, courseCode = '') {
+    const upper = clean(text).toUpperCase().replace(/\b\d+(?:\.\d+)?\s*(?:CREDITS?\b|[学學]分)/g,' ');
+    if (!upper) return '';
+    if (courseCode) {
+      const parts = clean(courseCode).toUpperCase().split(/\s+/);
+      if (parts.length >= 2) {
+        const re = new RegExp(`\\b${parts[0]}[\\s*\\/-]+${parts[1]}[\\s*\\/-]+([A-Z0-9]{1,8})\\b`);
+        const hit = upper.match(re);
+        if (hit && !SECTION_STOPWORDS.has(hit[1]) && /\d/.test(hit[1])) return hit[1];
+      }
+    }
+    const m = upper.match(/\b[A-Z]{2,6}[\s*\/-]+\d{4}[A-Z]?[\s*\/-]+([A-Z0-9]{1,8})\b/);
+    if (m && !SECTION_STOPWORDS.has(m[1]) && /\d/.test(m[1])) return m[1];
+    const secLabel = upper.match(/(?:\bSECTION|\bSEC\.?|班[级級号號])\s*[:#-]?\s*([A-Z0-9]{1,8})\b/);
+    if (secLabel && !SECTION_STOPWORDS.has(secLabel[1]) && /\d/.test(secLabel[1])) return secLabel[1];
+    return '';
+  }
+
+  // 教务课表同时使用 T/Th、MWF、完整星期名和「週二、四」一类缩写。
+  function parseMeetings(text) {
+    const meetings = [];
+    const dayMap = {
+      sun:0, sunday:0, su:0, mon:1, monday:1, m:1, tue:2, tues:2, tuesday:2, t:2, tu:2,
+      wed:3, wednesday:3, w:3, thu:4, thur:4, thurs:4, thursday:4, th:4, r:4,
+      fri:5, friday:5, f:5, sat:6, saturday:6, sa:6
+    };
+    const day = Object.keys(dayMap).sort((a,b) => b.length-a.length).join('|');
+    const english = '\\b(?:' + day + ')(?:[\\s,\\/]*(?:' + day + ')){0,6}';
+    const chinese = '(?:星期|周|週|禮拜|礼拜)[一二三四五六日天](?:[\\s,、\\/]+(?:星期|周|週|禮拜|礼拜)?[一二三四五六日天]){0,6}';
+    const clock = '(?:上午|下午|晚上)?\\s*\\d{1,2}:\\d{2}(?:\\s*(?:AM|PM)\\b)?';
+    const range = new RegExp('(' + english + '|' + chinese + ')\\s+(' + clock + ')\\s*(?:[-–—~至]|to)\\s*(' + clock + ')','gi');
+    function minutes(input) {
+      const m = input.trim().match(/^(上午|下午|晚上)?\s*(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+      if (!m || m[1] && m[4]) return null;
+      const hour = Number(m[2]), minute = Number(m[3]);
+      const marker = m[1] ? (m[1] === '上午' ? 'AM' : 'PM') : m[4]?.toUpperCase();
+      if (minute > 59 || (marker ? hour < 1 || hour > 12 : hour > 23)) return null;
+      return (marker ? hour%12 + (marker === 'PM' ? 12 : 0) : hour)*60 + minute;
+    }
+    for (const [,label,start,end] of clean(text).matchAll(range)) {
+      const cn = label.match(/[一二三四五六日天]/g);
+      const numbers = cn ? cn.map(v => '日一二三四五六'.indexOf(v === '天' ? '日' : v))
+        : label.toLowerCase().match(new RegExp(day,'g')).map(tok => dayMap[tok]);
+      const days = [...new Set(numbers)].sort((a,b)=>a-b);
+      // 只标一端的 AM/PM 有歧义，保留为待核对，不猜上课时间。
+      if (/AM|PM/i.test(start) !== /AM|PM/i.test(end)) continue;
+      const startMin = minutes(start);
+      const endMin = minutes(end.trim().replace(/^(\d{1,2}):/, (raw,h) =>
+        /^(下午|晚上)/.test(start.trim()) && Number(h) <= 12 ? '下午' + raw : raw));
+      if (startMin === null || endMin === null || endMin <= startMin) continue;
+      if (meetings.some(m => m.startMin === startMin && m.endMin === endMin && String(m.days) === String(days))) continue;
+      meetings.push({days, daysDisplay:label.trim(), startMin, endMin, startTime:start.trim().toUpperCase(),
+        endTime:end.trim().toUpperCase(), room:'', isOnline:/online|线上|線上/i.test(text), isTbd:false});
+    }
+    return meetings;
+  }
+
+  // 优先使用该课程列表上的学期。页面有多个汇总且没有明确学期时不猜。
+  function scheduleContext(card) {
+    const holderId = card.closest('[id^="plan-list"]')?.id || '';
+    const own = extractTermCode(holderId);
+    if (own) return {term:termFromCode(own), termCode:own};
+    const label = document.querySelector('#schedule-activeterm-text, [id*="activeterm" i], .schedule-term-title')?.textContent;
+    const term = termFromText(label) || termFromCode(label);
+    const credits = document.querySelectorAll('span[id$="-enrolled-credits-ceus"], span[id$="-planned-credits-ceus"]');
+    const options = new Set(Array.from(credits, span=>extractTermCode(span.id)).filter(c=>c && (!term || termFromCode(c) === term)));
+    const termCode = extractTermCode(label) || (options.size === 1 ? [...options][0] : '');
+    return {term:term || termFromCode(termCode), termCode};
+  }
+
+  // 提取班号、教师、学分以及明确的上课时间。
+  function extractScheduleMeta(card, courseCode = '', termCode = '') {
+    const titleEl = card.querySelector('.schedule-listitem-header-title');
+    const titleText = clean(titleEl ? titleEl.textContent : '');
+    const cardText = clean(card.innerText || card.textContent);
+    const secEl = card.querySelector('[id*="section-name" i], [id*="section-number" i], [class*="section-number" i], a[id*="section" i]');
+    const secText = clean(secEl?.textContent).toUpperCase();
+    const section = sectionFromTitle(titleText, courseCode)
+      || (/^[A-Z]{0,5}\d{1,3}[A-Z]?$/.test(secText) ? secText : sectionFromTitle(secText, courseCode))
+      || sectionFromTitle(cardText, courseCode);
+    const faculty = [];
+    card.querySelectorAll('[data-bind*="Faculty" i], .schedule-listitem-instructor, [id*="instructor" i]').forEach(el => {
+      const name = clean(el.textContent).replace(/^(?:instructor|faculty|任[课課]教[师師]|授[课課]教[师師]|教[师師])\s*[:：]?\s*/i, '');
+      if (name && name.length <= 60 && !faculty.includes(name)) faculty.push(name);
+    });
+    // 1–3 Credits 是范围。只取明确标出的单个值，不把区间末尾识别成已选学分。
+    const fields = [...cardText.matchAll(/\b(\d+(?:\.\d+)?)\s*(?:(?:[-–—~～至到]|to)\s*(\d+(?:\.\d+)?)\s*)?(?:Credits?\b|[学學]分)/gi)];
+    const values = new Set(fields.filter(m => !m[2]).map(m => Number(m[1])));
+    const credits = values.size === 1 ? [...values][0] : undefined;
+    const meetings = parseMeetings(cardText);
+    const range = parseDateRange(cardText);
+    const date = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+    return { section, termCode, faculty, meetings, credits, creditsPending: fields.length > 0 && credits == null,
+      startDate: range ? date(range.start) : '', endDate: range ? date(range.end) : '' };
   }
 
   /* ========================================================================
@@ -143,18 +294,18 @@
   // 识别卡片状态。
   function cardStatus(card, termStr, now = new Date(), calibratedTerm = null) {
     const label = readBannerLabel(card);
-    if (/^(dropped|withdrawn|cancel)/i.test(label)) return 'dropped';
-    if (/registered\s*,\s*but\s*not\s*started/i.test(label) || /not\s*started/i.test(label)) {
+    if (/^(?:dropped|withdrawn|cancel|(?:已)?(?:退[课課選选]|撤[课課]|取消))/i.test(label)) return 'dropped';
+    if (/^(?:waitlist|planned|not registered|候[补補]|[计計][划劃]|未[注註][册冊])/i.test(label)) return 'PLANNED';
+    if (/not\s*started|未[开開][课課]|尚未[开開]始/i.test(label)) {
       return classifyRegistered(null, termStr, now, calibratedTerm) === 'IN_PROGRESS' && calibratedTerm?.ord
         ? 'IN_PROGRESS'
         : 'REGISTERED_NOT_STARTED';
     }
-    if (/^completed/i.test(label)) return 'COMPLETED';
-    if (/^(registered|enrolled|in progress)/i.test(label)) {
+    if (/^(?:completed|已完成|已修[毕畢])/i.test(label)) return 'COMPLETED';
+    if (/^(?:registered|enrolled|in progress|已[注註][册冊]|已[选選]|在[读讀修]|修[读讀]中)/i.test(label)) {
       const range = parseDateRange(card.textContent);
       return classifyRegistered(range, termStr, now, calibratedTerm);
     }
-    if (/^(waitlist|planned|not registered)/i.test(label)) return 'PLANNED';
 
     const classes = [];
     card.querySelectorAll('[class*="schedule-listitem-"]').forEach(el => {
@@ -164,42 +315,43 @@
       });
     });
     if (classes.some(c => /drop|withdraw|cancel/.test(c))) return 'dropped';
-    if (classes.some(c => /registered|enrolled|taken|inprogress/.test(c))) {
+    if (classes.some(c => /waitlist|planned|notregistered/.test(c))) return 'PLANNED';
+    if (classes.some(c => /^(registered|enrolled|taken|inprogress)$/.test(c))) {
       const range = parseDateRange(card.textContent);
       return classifyRegistered(range, termStr, now, calibratedTerm);
     }
-    if (classes.some(c => /waitlist|planned|notregistered/.test(c))) return 'PLANNED';
     return 'unknown';
   }
 
-  // 确定课表学期。
-  function scheduleTermFor(card) {
-    const holder = card.closest('[id^="plan-list"]');
-    const t = holder ? termFromCode(holder.id) : '';
-    if (t) return t;
-    const creditSpan = document.querySelector('span[id$="-enrolled-credits-ceus"], span[id$="-planned-credits-ceus"]');
-    if (creditSpan) {
-      const ct = termFromCode(creditSpan.id);
-      if (ct) return ct;
-    }
-    const label = document.querySelector('#schedule-activeterm-text, [id*="activeterm" i], .schedule-term-title');
-    return label ? termFromText(label.textContent) : '';
-  }
-
   // 读取课程表。
-  function readSchedule(found, now = new Date(), rules = null, calibratedTerm = null) {
-    const cards = document.querySelectorAll(rules?.scheduleCardSelector || 'li.schedule-listitem');
+  function readSchedule(found, now = new Date(), calibratedTerm = null) {
+    const cards = document.querySelectorAll('li.schedule-listitem');
+    const withdrawals = [];
     let currentTerm = '';
     cards.forEach(card => {
-      const term = scheduleTermFor(card);
+      const {term,termCode} = scheduleContext(card);
       const status = cardStatus(card, term, now, calibratedTerm);
       if (status !== 'dropped' && status !== 'IN_PROGRESS' && status !== 'REGISTERED_NOT_STARTED' && status !== 'PLANNED' && status !== 'COMPLETED') return;
       const title = card.querySelector('.schedule-listitem-header-title');
-      const code = codeFromTitle(title ? title.textContent : '');
+      const titleText = title ? title.textContent : '';
+      const code = codeFromTitle(titleText);
       if (!code) return;
-      addCourse(found, code, term, '', status, false);
+      const meta = extractScheduleMeta(card, code, termCode);
+      const cleanTitle = clean(titleText).replace(/^[^:：]+[:：]\s*/, '');
+      if (status === 'dropped' && termCode && meta.section) {
+        withdrawals.push({code, term, termCode, section:meta.section, grade:'', state:status});
+      }
+      addCourse(found, code, term, '', status, false, cleanTitle, meta);
       if (status === 'IN_PROGRESS' && term && !currentTerm) currentTerm = term;
     });
+    // 同一学季可以有不同校区或暑期分段。另列明确退掉的旧班，供用户独立勾选。
+    for (const row of withdrawals) {
+      const active = found.get(row.term + '|' + row.code);
+      if (!active?.termCode || !active.section || !['REGISTERED_NOT_STARTED','IN_PROGRESS'].includes(active.state)) continue;
+      if (canonical(row.termCode) !== canonical(active.termCode)) {
+        found.set([row.term,row.code,canonical(row.termCode),row.section].join('|'), row);
+      }
+    }
     return { cards: cards.length, currentTerm };
   }
 
@@ -207,7 +359,7 @@
   function gradeTableHeaderText(table) {
     const labelledBy = table.getAttribute('aria-labelledby');
     if (labelledBy) {
-      const txt = clean(document.getElementById(labelledBy)?.textContent);
+      const txt = clean(labelledBy.trim().split(/\s+/).map(id => document.getElementById(id)?.textContent).join(' '));
       if (txt) return txt;
     }
     const li = table.closest('li[id^="Print_"]');
@@ -222,72 +374,88 @@
   }
 
   // 读取成绩。
-  function readGrades(found, now = new Date(), rules = null, calibratedTerm = null) {
-    const tables = document.querySelectorAll(rules?.gradeTableSelector || 'table.student-grade-table, table[id^="student-grade-table"]');
+  function readGrades(found, now = new Date(), calibratedTerm = null) {
+    const tables = document.querySelectorAll('table.student-grade-table, table[id^="student-grade-table"]');
     let rows = 0;
+    let skippedCount = 0;
     let currentTerm = '';
     tables.forEach(table => {
       const headers = Array.from(table.querySelectorAll('thead th')).map(th => clean(th.textContent));
-      const fgIdx = headers.findIndex(h => /final\s*grade/i.test(h));
+      const fgIdx = headers.findIndex(h => /final\s*grade|(?:期末|[总總][评評]|最[终終])成[绩績]/i.test(h));
+      const creditIdx = headers.findIndex(h => /^(?:credits?(?:\s+hours?)?|[学學]分)$/i.test(h));
       const headerTxt = gradeTableHeaderText(table);
-      const term = termFromText(headerTxt);
+      const holderId = table.closest('li[id^="Print_"]')?.id;
+      const term = termFromText(headerTxt) || termFromCode(headerTxt) || termFromCode(holderId) || termFromCode(table.id);
+      // 标题常只有年份和学季，校区及暑期分段来自表格编号。冲突时不要猜用哪一个。
+      const codes = [headerTxt,holderId,table.id].map(extractTermCode)
+        .filter(code => code && termFromCode(code) === term);
+      const termCode = new Set(codes.map(canonical)).size === 1 ? codes[0] : '';
       const termRange = parseDateRange(headerTxt);
       table.querySelectorAll('tbody tr').forEach(tr => {
         const tds = tr.querySelectorAll('td');
         if (!tds.length) return;
         const nameCell = tr.querySelector('td.student-grades-course-name') || tds[0];
-        const code = codeFromTitle(nameCell.querySelector('p')?.textContent || nameCell.textContent);
+        const nameText = nameCell.querySelector('p')?.textContent || nameCell.textContent;
+        const code = codeFromTitle(nameText) || codeFromTitle(nameCell.textContent);
         if (!code) return;
+        const section = sectionFromTitle(nameText, code) || sectionFromTitle(nameCell.textContent, code);
         const fgCell = tr.querySelector('td[class*="final" i], td[headers^="FinalGrade" i], td[headers^="CourseFinalGrade" i]') || (fgIdx >= 0 ? tds[fgIdx] : null);
-        const g = clean(fgCell?.textContent).toUpperCase();
-        const grade = FINAL_GRADE_RE.test(g) && g !== 'IP' && g !== 'I' ? g : '';
+        const grade = readMark(fgCell?.textContent);
+        if (grade === null) { skippedCount++; return; }
         const rowRange = parseDateRange(nameCell.textContent) || termRange;
         const state = grade ? 'COMPLETED' : classifyRegistered(rowRange, term, now, calibratedTerm);
-        addCourse(found, code, term, grade, state, false);
+        const units = clean(tds[creditIdx]?.textContent);
+        const credits = /^\d+(?:\.\d+)?$/.test(units) ? Number(units) : undefined;
+        addCourse(found, code, term, grade, state, false, '', { section, credits, termCode });
         rows++;
         if (state === 'IN_PROGRESS' && term && !currentTerm) currentTerm = term;
       });
     });
-    return { tables: tables.length, rows, currentTerm };
+    return { tables: tables.length, rows, currentTerm, skippedCount };
   }
 
   // 读取时间线。
-  function readTimeline(found, now = new Date(), rules = null, calibratedTerm = null) {
-    const terms = document.querySelectorAll(rules?.timelineTermSelector || 'li.dp-termouter');
+  function readTimeline(found, now = new Date(), calibratedTerm = null) {
+    const terms = document.querySelectorAll('li.dp-termouter');
     let count = 0;
     let currentTerm = '';
     terms.forEach(li => {
       const anchor = li.querySelector('a[id]');
-      const term = termFromCode(anchor ? anchor.id : '') || termFromText(li.querySelector('.dp-termheader')?.textContent);
-      li.querySelectorAll(rules?.timelineBubbleSelector || 'div.dp-coursebubble').forEach(bubble => {
+      const header = li.querySelector('.dp-termheader')?.textContent;
+      const termCode = extractTermCode(anchor?.id) || extractTermCode(header);
+      const term = termFromCode(termCode) || termFromText(header);
+      li.querySelectorAll('div.dp-coursebubble').forEach(bubble => {
         const link = bubble.querySelector('.dp-planneditemlink, a[id^="timeline-schedule-listitem-header-"]');
-        const code = codeFromTitle(link ? link.textContent : '');
+        const linkText = link ? link.textContent : '';
+        const code = codeFromTitle(linkText) || codeFromTitle(bubble.textContent);
         if (!code) return;
+        const section = sectionFromTitle(linkText, code) || sectionFromTitle(bubble.textContent, code);
+        const tlExtra = { section, termCode };
 
         const gradeDisplay = clean(bubble.querySelector('.dp-gradedisplay, span[id^="display-grade-"]')?.textContent);
         const gradeUpper = gradeDisplay.toUpperCase();
         const warningTxt = clean(bubble.querySelector('.dp-warning-bubble')?.textContent);
-        const isWaitlisted = /waitlist/i.test(warningTxt);
+        const isWaitlisted = /waitlist|候[补補]/i.test(warningTxt);
 
-        if (FINAL_GRADE_RE.test(gradeUpper) && gradeUpper !== 'IP' && gradeUpper !== 'I') {
-          addCourse(found, code, term, gradeUpper, 'COMPLETED', true);
+        if (FINAL_GRADE_RE.test(gradeUpper) && gradeUpper !== 'I') {
+          addCourse(found, code, term, gradeUpper, 'COMPLETED', true, '', tlExtra);
           count++;
           return;
         }
         if (isWaitlisted) {
-          addCourse(found, code, term, '', 'PLANNED', true);
+          addCourse(found, code, term, '', 'PLANNED', true, '', tlExtra);
           count++;
           return;
         }
         const isRegistered = /[✓✔]/.test(gradeDisplay) || bubble.classList.contains('dp-coursebubble-complete') || Boolean(bubble.querySelector('section.dp-completedcoursetable'));
         if (isRegistered) {
           const state = isFutureTerm(term, now, calibratedTerm) ? 'REGISTERED_NOT_STARTED' : 'IN_PROGRESS';
-          addCourse(found, code, term, '', state, true);
+          addCourse(found, code, term, '', state, true, '', tlExtra);
           if (state === 'IN_PROGRESS' && term && !currentTerm) currentTerm = term;
           count++;
           return;
         }
-        addCourse(found, code, term, '', 'PLANNED', true);
+        addCourse(found, code, term, '', 'PLANNED', true, '', tlExtra);
         count++;
       });
     });
@@ -295,13 +463,14 @@
   }
 
   // 提取美方注册课程。
-  function extractUSRegisteredCourses(now = new Date(), rules = null, calibratedTerm = null) {
+  function extractUSRegisteredCourses(now = new Date(), calibratedTerm = null) {
     const found = new Map();
-    const schedule = readSchedule(found, now, rules, calibratedTerm);
-    const grades = readGrades(found, now, rules, calibratedTerm);
-    const timeline = readTimeline(found, now, rules, calibratedTerm);
+    const schedule = readSchedule(found, now, calibratedTerm);
+    const grades = readGrades(found, now, calibratedTerm);
+    const timeline = readTimeline(found, now, calibratedTerm);
     const recognized = schedule.cards > 0 || grades.tables > 0 || timeline.terms > 0;
-    const courses = Array.from(found.values());
+    // 缺少学期的记录不能默认落在用户正在查看的学期。
+    const courses = Array.from(found.values()).filter(row => row.term);
     const currentTerm = (calibratedTerm && calibratedTerm.label) || schedule.currentTerm || grades.currentTerm || timeline.currentTerm || '';
     const counts = {
       completed: courses.filter(c => c.state === 'COMPLETED').length,
@@ -311,6 +480,7 @@
     };
     return {
       mode: 'US',
+      skippedCount: grades.skippedCount + found.size - courses.length,
       recognized,
       currentTerm,
       counts,
@@ -349,17 +519,17 @@
   }
 
   // 提取中方课程。
-  function extractChinaCourses(now = new Date(), _rules = null, calibratedTerm = null) {
+  function extractChinaCourses(now = new Date(), calibratedTerm = null) {
     const docs = getPeopleSoftDocs();
     const found = new Map();
     let recognized = false;
     let isCccReport = false;
-    let detectedTerm = '';
+    const detectedTerm = termFromPeopleSoft(docs.map(doc => doc.body?.innerText || '').join(' '));
+    let skippedCount = 0;
 
     for (const doc of docs) {
       const bodyText = clean(doc.body?.innerText || '');
-      const pageTerm = termFromPeopleSoft(bodyText);
-      if (pageTerm && !detectedTerm) detectedTerm = pageTerm;
+      const pageTerm = termFromPeopleSoft(bodyText) || detectedTerm;
 
       // Parser A: My Class Schedule (div[id^="win0divDERIVED_REGFRM1_DESCR20$"])
       const schedCards = doc.querySelectorAll('div[id^="win0divDERIVED_REGFRM1_DESCR20$"]');
@@ -375,26 +545,26 @@
 
           const statusEl = idx !== '' ? doc.getElementById('STATUS$' + idx) : card.querySelector('[id^="STATUS$"]');
           const statusTxt = clean(statusEl?.textContent);
-          if (/drop|withdraw|cancel|退课/i.test(statusTxt)) { addCourse(found,code,pageTerm || detectedTerm,'','dropped',false,title); return }
+          if (/drop|withdraw|cancel|退[课課選选]|已取消/i.test(statusTxt)) { addCourse(found,code,pageTerm,'','dropped',false,title); return }
 
           let grade = '';
           const recvTable = idx !== '' ? doc.getElementById('SSR_DUMMY_RECVW$scroll$' + idx) : card.querySelector('table[id^="SSR_DUMMY_RECVW$scroll$"]');
           if (recvTable) {
             const cells = recvTable.querySelectorAll('tr[id^="trSSR_DUMMY_RECVW$"] td.PSLEVEL3GRIDROW');
             if (cells.length >= 4) {
-              const g = clean(cells[3].textContent).toUpperCase();
-              if (g && g !== '-' && CN_GRADE_RE.test(g)) grade = g;
+              grade = readMark(cells[3].textContent);
+              if (grade === null) { skippedCount++; return; }
             }
           }
 
           const datesEl = idx !== '' ? doc.getElementById('MTG_DATES$' + idx) : card.querySelector('[id^="MTG_DATES$"]');
           const range = parseDateRange(datesEl?.textContent || '');
-          const term = pageTerm || detectedTerm;
+          const term = pageTerm;
 
           let state = 'IN_PROGRESS';
           if (grade) {
             state = 'COMPLETED';
-          } else if (/wait|plan|候补|计划/i.test(statusTxt)) {
+          } else if (/wait|plan|候[补補]|[计計][划劃]/i.test(statusTxt)) {
             state = 'PLANNED';
           } else {
             state = classifyRegistered(range, term, now, calibratedTerm);
@@ -422,18 +592,20 @@
           const whenTxt = clean(doc.getElementById('CRSE_WHEN$' + idx)?.textContent || '');
           const term = termFromPeopleSoft(whenTxt);
           const rawGrade = clean(doc.getElementById('SAA_ACRSE_AVLVW_CRSE_GRADE_OFF$' + idx)?.textContent || '').toUpperCase();
-          const grade = (rawGrade && rawGrade !== '-' && CN_GRADE_RE.test(rawGrade)) ? rawGrade : '';
+          const grade = readMark(rawGrade);
+          if (grade === null) { skippedCount++; return; }
 
           const statDiv = doc.getElementById('win0divCRSE_STAT$' + idx);
           const statImg = statDiv?.querySelector('img');
           const statHint = ((statImg?.getAttribute('alt') || '') + ' ' + (statImg?.getAttribute('src') || '') + ' ' + clean(statDiv?.textContent)).toLowerCase();
 
           let state = '';
-          if (grade || /taken|credit_taken/.test(statHint)) {
+          if (!grade && /(?:\bnot[ _]+taken\b|\buntaken\b|未修[读讀]?)/.test(statHint)) return;
+          if (grade || /(?:^|\s)taken\b|credit_taken|已完成|已修[毕畢]/.test(statHint)) {
             state = 'COMPLETED';
-          } else if (/in\s*progress|course_enrolled/.test(statHint)) {
+          } else if (/in\s*progress|course_enrolled|在修|已[注註][册冊]/.test(statHint)) {
             state = classifyRegistered(null, term, now, calibratedTerm);
-          } else if (/planned|course_planned/.test(statHint)) {
+          } else if (/planned|course_planned|[计計][划劃]/.test(statHint)) {
             state = 'PLANNED';
           }
           if (!state) return; // Ignore untaken catalog options
@@ -452,19 +624,23 @@
           const code = codeFromTitle(codeCell || '');
           if (!code) return;
           const title = cells[1] && !codeFromTitle(cells[1]) ? cells[1] : '';
-          const term = termFromPeopleSoft(cells.join(' ')) || pageTerm;
+          const rowTerms = new Set(cells.map(termFromPeopleSoft).filter(Boolean));
+          const term = rowTerms.size === 1 ? [...rowTerms][0]
+            : !rowTerms.size && tr.id?.startsWith('trTERM_CLASSES$') ? pageTerm : '';
           const gradeCell = tr.querySelector('[id*="CRSE_GRADE_OFF" i]');
           const g = clean(gradeCell?.textContent || '').toUpperCase();
-          const grade = (g && g !== '-' && CN_GRADE_RE.test(g)) ? g : '';
+          const grade = readMark(g);
+          if (grade === null) { skippedCount++; return; }
           const statusImg = tr.querySelector('img[alt]');
           const alt = (statusImg?.getAttribute('alt') || '').toLowerCase();
-          let state = grade ? 'COMPLETED' : (/plan/.test(alt) ? 'PLANNED' : classifyRegistered(null, term, now, calibratedTerm));
+          const state = grade ? 'COMPLETED' : /drop|withdraw|cancel|退[课課選选]/.test(alt) ? 'dropped'
+            : /plan|wait|[计計][划劃]|候[补補]/.test(alt) ? 'PLANNED' : classifyRegistered(null, term, now, calibratedTerm);
           addCourse(found, code, term, grade, state, false, title);
         });
       }
     }
 
-    const courses = Array.from(found.values());
+    const courses = Array.from(found.values()).filter(row => row.term);
     const currentTerm = (calibratedTerm && calibratedTerm.label) || detectedTerm || '';
     const counts = {
       completed: courses.filter(c => c.state === 'COMPLETED').length,
@@ -474,6 +650,7 @@
     };
     return {
       mode: 'CHINA',
+      skippedCount: skippedCount + found.size - courses.length,
       recognized,
       isCccReport,
       currentTerm,
@@ -488,14 +665,14 @@
     globalThis.__gpawayCourseReader = true;
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       if (_sender?.id !== chrome.runtime.id || location.protocol !== 'https:' ||
-          !/(?:^|\.)(?:kean\.edu|elluciancloud\.com|wku\.edu\.cn)$/i.test(location.hostname)) return;
+          !/^(?:kean-ss\.colleague\.elluciancloud\.com|(?:[a-z0-9-]+\.)*kean\.edu|ps\.wku\.edu\.cn)$/i.test(location.hostname)) return;
       if (msg && msg.type === 'KEANWISE_EXTRACT') {
         try {
           const isWkuChina = /(?:^|\.)wku\.edu\.cn$/i.test(location.hostname);
           const calibratedTerm = msg.calibratedTerm || null;
           const data = isWkuChina
-            ? extractChinaCourses(new Date(), msg.rules || null, calibratedTerm)
-            : extractUSRegisteredCourses(new Date(), msg.rules || null, calibratedTerm);
+            ? extractChinaCourses(new Date(), calibratedTerm)
+            : extractUSRegisteredCourses(new Date(), calibratedTerm);
           sendResponse({ ok: true, data });
         } catch (err) {
           sendResponse({ ok: false, error: String(err?.message || err) });
@@ -503,10 +680,5 @@
         return true;
       }
     });
-  }
-
-  if (typeof window !== 'undefined') {
-    window.__gpawayExtractUS = extractUSRegisteredCourses;
-    window.__gpawayExtractChina = extractChinaCourses;
   }
 })();

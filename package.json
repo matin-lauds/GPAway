@@ -1,6 +1,7 @@
 {
   "name": "gpaway-wku",
   "private": true,
+  "license": "UNLICENSED",
   "scripts": {
     "build": "node scripts/build.cjs && npm test",
     "build:glisse": "esbuild assets/glisse-ui.jsx --bundle --minify --format=iife --define:process.env.NODE_ENV=\\\"production\\\" --outfile=assets/glisse-ui.js",
@@ -21,6 +22,9 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "@electric-sql/pglite": "0.6.4",
+    "@electric-sql/pglite-pgvector": "0.2.0",
+    "esbuild": "0.28.2",
+    "ical.js": "2.2.1"
   }
 }

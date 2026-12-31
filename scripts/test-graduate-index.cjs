@@ -248,3 +248,34 @@ test('A failed index write cannot replace a published document or report success
   assert.equal(chunks[0].content,args.rawTextOverride)
   assert.equal(chunks[0].published,false)
 })
+
+test('Matins decides on public checks after the local preflight, private turns never reach web search',async t=>{
+  const web=mockSearch(t)
+  const settings={question:'UNSW 数据科学硕士 2027 截止时间',authorizedProviders:['deepseek'],deferWeb:true}
+  const turn=researchForTurn(env,settings)
+  await turn.preflight()
+  assert.equal(turn.searched,false)
+  assert.equal(web.length,0)
+  const lookup=await turn.find({verifyPublic:true})
+  assert.equal(lookup.web.length,1)
+  assert.equal(turn.searched,true)
+  const locked=researchForTurn(env,{...settings,privateTurn:true})
+  assert.equal(await locked.preflight(),null)
+  assert.deepEqual((await locked.find({verifyPublic:true})).web,[])
+  assert.equal(locked.searched,false)
+  assert.equal(web.length,1)
+})
+
+test('follow-ups never submit a previous private admissions profile for research',async t=>{
+  const requests=mockSearch(t)
+  const history=[{role:'user',content:'UNSW 数据科学硕士，我的 GPA 3.5，有希望吗？'}]
+  const settings={question:'那申请截止时间呢？',history,authorizedProviders:['deepseek']}
+  const turn=researchForTurn(env,settings)
+  assert.equal(await turn.preflight(),null)
+  assert.deepEqual((await turn.find({verifyPublic:true})).web,[])
+  assert.equal(requests.length,0)
+  const fresh=researchForTurn(env,{...settings,question:'UNSW 数据科学硕士 2027 截止时间'})
+  await fresh.preflight()
+  assert.equal(requests.length,1)
+  assert.doesNotMatch(requests[0].query,/GPA|3\.5|希望吗/)
+})

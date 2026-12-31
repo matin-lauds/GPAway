@@ -98,7 +98,7 @@ function readableJson(value){
 }
 
 // 提取正文、页码、表格和识别提示。
-async function parseDocumentBuffer(buffer, { fileName = '', mimeType = '' } = {}) {
+async function parseDocumentBuffer(buffer, { fileName = '', mimeType = '', preservePdfLines = false } = {}) {
   const info = detectFileType(fileName, mimeType)
   let rawText = ''
   let pages = []
@@ -119,7 +119,11 @@ async function parseDocumentBuffer(buffer, { fileName = '', mimeType = '' } = {}
       for(let page=1;page<=Math.min(doc.numPages,300)&&size<MAX_EXTRACT_CHARS;page++){
         const src=await doc.getPage(page)
         const tc=await src.getTextContent()
-        const text=tc.items.map(i=>i.str||'').join(' ').replace(/\s+/g,' ').trim().slice(0,MAX_EXTRACT_CHARS-size)
+        // PDF.js may report an empty text item at the end of a row. Keep
+        // its line break for student records, without guessing column order.
+        const raw=tc.items.map(i=>(i.str||'')+(preservePdfLines&&i.hasEOL?'\n':'')).join(' ')
+        const text=(preservePdfLines ? raw.replace(/[^\S\n]+/g,' ').replace(/ ?\n ?/g,'\n') : raw.replace(/\s+/g,' '))
+          .trim().slice(0,MAX_EXTRACT_CHARS-size)
         pages.push({page,text})
         size+=text.length
         src.cleanup()

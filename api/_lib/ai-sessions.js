@@ -81,6 +81,7 @@ async function handleSessions(req, res, auth) {
     const page=await mr.json()
     for (const message of page) {
       delete message.sources
+      delete message.usage
       if (message.role==='assistant' && message.content) message.content=cleanReply(message.content)
       messages.push(message)
     }

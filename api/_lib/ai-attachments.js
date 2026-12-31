@@ -187,7 +187,7 @@ async function handleAttachments(req, res, auth) {
     let parseError = null
     if (kind === 'file') {
       try {
-        const parsed = await parseDocumentBuffer(buffer, { fileName: safeName, mimeType: cleanMime })
+        const parsed = await parseDocumentBuffer(buffer, { fileName: safeName, mimeType: cleanMime, preservePdfLines: true })
         extractedText = parsed.rawText.slice(0, 40_000)
         if (!extractedText) {
           parseStatus = 'failed'
@@ -228,7 +228,10 @@ async function handleAttachments(req, res, auth) {
  */
 // 读取对话可使用的附件。
 async function loadAttachmentsForChat(auth, attachmentIds = [], tier = 'free', allowVisionRawImage = false) {
-  const validIds = (Array.isArray(attachmentIds) ? attachmentIds : []).filter(id => typeof id === 'string' && UUID_RE.test(id)).slice(0, 6).map(id => id.toLowerCase())
+  if (!Array.isArray(attachmentIds) || attachmentIds.length>6 || attachmentIds.some(id=>typeof id!=='string'||!UUID_RE.test(id)))
+    throw Object.assign(Error('附件信息不完整，请重新选择。'),{status:400})
+  const validIds = attachmentIds.map(id=>id.toLowerCase())
+  if (new Set(validIds).size!==validIds.length) throw Object.assign(Error('请移除重复附件。'),{status:400})
   if (!validIds.length) return { images: [], files: [], metadata: [] }
   const r = await supabaseRest(
     auth.env,

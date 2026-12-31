@@ -1,0 +1,196 @@
+'use strict'
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const vm=require('node:vm')
+const planner=require('../assets/term-planner-store')
+const {buildCalendar}=require('../api/_lib/calendar-format')
+const script=fs.readFileSync('assets/calendar-planner.js','utf8')
+
+function fixture(){return {currentTerm:'0-秋季',enrollmentYear:2026,US:{records:{}},registrations:{}}}
+function add(data,termCode,number,meetings){
+  planner.registerSection(data,{termCode,sectionId:'fixture'+number,courseCode:'DEMO '+number,
+    title:'Fixture course',faculty:['Demo Teacher'],sectionNumber:'W01',credits:1,meetings})
+}
+const hour=(startDate,endDate,room,days=[1])=>({days,startMin:540,endMin:570,startDate,endDate,room})
+
+// 运行正式的 render 和下拉事件，仅模拟页面节点及 A4 的排版测量结果。
+function view(data,{lang='en',height=180,catalog='',terms=[]}={}){
+  const elements={},listeners={}
+  function node(){
+    const classes=new Set()
+    return {innerHTML:'',classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),toggle:(c,on)=>on?classes.add(c):classes.delete(c)},
+      firstElementChild:{scrollTo(){}},querySelector:selector=>elements[selector.slice(1)],
+      addEventListener:(name,fn)=>{listeners[name]=fn},
+      getBoundingClientRect(){assert.ok(classes.has('cal-paper-measure'));return {width:297,height}}}
+  }
+  for(const id of ['calendar-page','cal-toolbar','cal-grid-card','cal-alerts'])elements[id]=node()
+  const detail=elements['cal-meeting-detail']=node(),body=node()
+  detail.querySelector=selector=>selector==='.dialog-body'?body:node()
+  detail.showModal=()=>{detail.open=true}
+  const document={documentElement:{lang},getElementById:id=>elements[id],createElement:()=>node(),
+    body:{append:el=>{elements[el.id]=el}}}
+  const window={GPAwayTermPlanner:planner,GPAwayPlannerBridge:{getData:()=>data},
+    GPAwayKeanwiseCatalog:{getState:()=>({term:catalog,terms})},__gpawayGetCurrentTerm:()=>data.currentTerm,
+    __gpawaySelectPlanningTerm:value=>window.GPAwayCalendarPlanner.selectTerm(planner.canonicalTerm(value)||value)}
+  window.__gpawayActiveAccount={keyId:'synthetic'}
+  vm.runInNewContext(script,{document,window,AbortController,setTimeout,clearTimeout})
+  window.GPAwayCalendarPlanner.render()
+  return {select:value=>listeners.change({target:{id:'cal-term-select',value}}),
+    cancelClear(){
+      let message
+      window.confirm=text=>{message=text;return false}
+      listeners.click({target:{closest:selector=>selector==='#cal-clear-term'}})
+      return message
+    },
+    openDetail(id){
+      detail.open=false
+      listeners.click({target:{closest:selector=>selector==='[data-cal-detail]'?{dataset:{calDetail:id}}:null}})
+      assert.ok(detail.open)
+      return body.innerHTML
+    },
+    startSync:()=>window.GPAwayCalendarPlanner.preparePluginItems([],window.__gpawayActiveAccount),
+    finishSync:()=>window.GPAwayCalendarPlanner.finishSync(window.__gpawayActiveAccount),
+    get paper(){return elements['cal-print-sheet'].innerHTML},
+    get grid(){return elements['cal-grid-card'].innerHTML},
+    get alerts(){return elements['cal-alerts'].innerHTML},
+    get options(){return elements['cal-toolbar'].innerHTML}}
+}
+test('同名学期按目录区分，缺少目录或暑期仍重名时，选择器、打印及清空确认保留原码',()=>{
+  const data=fixture()
+  const terms=[{code:'2027SPW',label:'Spring 2027 Wenzhou'},{code:'2027SP',label:'Spring 2027'}]
+  for(const [i,code] of ['27/SPWZ','2027SP','2027S1W','2027S2W','2026FAW'].entries()){
+    add(data,code,1200+i,[hour('','','Demo Room '+i)])
+    data.termPlans[code].termLabel=i<2?'2027 Spring':i<4?'2027 Summer':'2026 Fall'
+  }
+  const before=structuredClone(data)
+  const ui=view(data,{terms:[...terms,...['2027S1W','2027S2W'].map(code=>({code,label:'Summer 2027'}))]})
+  assert.match(ui.options,/>2026 Fall<\/option>/)
+  for(const [code,name] of [['27/SPWZ','Spring 2027 Wenzhou'],['2027SP','Spring 2027'],
+    ['2027S1W','2027 Summer · 2027S1W'],['2027S2W','2027 Summer · 2027S2W']]){
+    ui.select(code)
+    assert.ok(ui.options.includes(`value="${code}" selected>${name}</option>`))
+    assert.ok(ui.paper.includes(`<span>${name}</span>`))
+    assert.ok(ui.cancelClear().includes(` ${name} 课表`))
+  }
+  const offline=view(data)
+  offline.select('27/SPWZ')
+  assert.match(offline.options,/>2027 Spring · 27\/SPWZ<\/option>/)
+  assert.match(offline.cancelClear(),/27\/SPWZ/)
+  assert.deepEqual(data,before)
+})
+
+test('a known meeting without dates stays on the weekly grid and reports missing dates separately',()=>{
+  const data=fixture()
+  add(data,'2026FAW',1001,[hour('','','Studio 101')])
+  add(data,'2026FAW',1002,[])
+  const ui=view(data)
+  assert.match(ui.grid,/Studio 101/)
+  assert.match(ui.alerts,/Dates TBA[^<]*<button[^>]*>DEMO\*1001\*W01/)
+  assert.match(ui.alerts,/Time TBA[^<]*<button[^>]*>DEMO\*1002\*W01/)
+})
+
+test('冬季旧码与目录规范码选中相同的档案，切换学期后不会留下旧课表',()=>{
+  const data=fixture()
+  add(data,'2026FAW',1001,[hour('2026-08-14','2026-12-11','Fall Room')])
+  add(data,'27/WBWZ',1002,[hour('2026-12-28','2027-01-22','Winter Room')])
+  add(data,'2027S1W',1003,[hour('2027-06-01','2027-06-30','Early')])
+  add(data,'2027S2W',1004,[hour('2027-07-01','2027-07-31','Late')])
+  const before=structuredClone(data)
+  const ui=view(data)
+  assert.match(ui.options,/value="2026FAW" selected/)
+  ui.select('27/WBWZ')
+  assert.match(ui.options,/value="27\/WBWZ" selected/)
+  assert.match(ui.grid,/Winter Room/)
+  assert.match(ui.paper,/2026-12-28 – 2027-01-22/)
+  assert.doesNotMatch(ui.paper,/Fall Room|Early|Late/)
+  for(const [term,room] of [['2027S1W','Early'],['2027S2W','Late'],['2026FAW','Fall Room']]){
+    ui.select(term)
+    assert.ok(ui.paper.includes(room))
+    assert.doesNotMatch(ui.paper,/Winter Room/)
+  }
+  const catalog=view(data,{catalog:'2027WIW'})
+  assert.match(catalog.options,/value="27\/WBWZ" selected/)
+  assert.match(catalog.paper,/DEMO\*1002\*W01/)
+  assert.deepEqual(data,before)
+})
+
+test('分周教学、同一班级部分待定和未关联登记在纸面上逐行保留',()=>{
+  const data=fixture()
+  add(data,'2027SPW',1020,[
+    hour('2027-02-01','2027-03-31','First Studio'),
+    hour('2027-04-01','2027-05-31','Second Studio'),
+    {days:[4],isTbd:true,room:'Third Studio',startDate:'2027-06-01',endDate:'2027-06-15'}])
+  add(data,'2027SPW',1021,[{days:[6],isTbd:true,room:'Pending Room'}])
+  data.registrations['0-春季'].push('TEST 1717')
+  const ui=view(data)
+  assert.match(ui.paper,/is-agenda/)
+  const rows=ui.paper.match(/<tr>[\s\S]*?<\/tr>/g).map(t=>t.replace(/<[^>]*>/g,' ').replace(/\s+/g,' '))
+  for(const [room,day,range] of [['First Studio','Mon 09:00','2027-02-01'],['Second Studio','Mon 09:00','2027-04-01'],
+    ['Third Studio','Thu TBA','2027-06-01'],['Pending Room','Sat TBA','TBA']]){
+    assert.equal(rows.filter(r=>r.includes(room)&&r.includes(day)&&r.includes(range)).length,1,room)
+  }
+  assert.ok(rows.some(r=>r.includes('TEST 1717')&&r.includes('Section and time TBA')))
+  assert.doesNotMatch(ui.grid,/is-conflict/)
+  assert.doesNotMatch(ui.alerts,/时间冲突/)
+  assert.match(view(data,{lang:'zh-CN'}).paper,/周四.*待定/)
+})
+
+test('正常课表保留周视图，长文字超出 A4 时改用可分页课次表并保留页眉',()=>{
+  const data=fixture()
+  for(let n=0;n<3;n++)add(data,'2027SPW',1130+n,[hour('2027-02-01','2027-04-30','Studio '+n)])
+  const ui=view(data)
+  assert.match(ui.paper,/cal-paper-week/)
+  assert.equal(ui.grid.match(/cal-event is-conflict/g).length,3)
+  assert.match(ui.alerts,/3 schedule conflicts.*Mon 09:00-09:30/)
+  assert.match(view(data,{lang:'zh-CN'}).alerts,/3 处时间冲突.*周一 09:00-09:30/)
+  const dense=view(data,{height:216})
+  assert.doesNotMatch(dense.paper,/cal-paper-week/)
+  assert.match(dense.paper,/<thead>[\s\S]*?cal-paper-heading[\s\S]*?Weekly schedule[\s\S]*?<\/thead>/)
+  for(let n=0;n<3;n++)assert.ok(dense.paper.includes('Studio '+n))
+  assert.equal(view(fixture()).paper,'')
+})
+
+test('屏幕、详情和打印保留已知的星期与教室，区分同步中、部分和全部待定',async()=>{
+  const data=fixture(),term='2027SPW'
+  add(data,term,1230,[hour('2027-04-05','2027-04-05','Studio',[0,1]),
+    {days:[4],isTbd:true,room:'Lab 12',method:'Hybrid'}])
+  add(data,term,1231,[{days:[6],isTbd:true,room:'Main Hall'}])
+  add(data,term,1232,[])
+  const ui=view(data)
+  assert.equal(ui.grid.match(/<article class="cal-event/g).length,1)
+  assert.match(ui.alerts,/Some times TBA.*data-cal-detail="fixture1230"/)
+  assert.match(ui.alerts,/Time TBA.*data-cal-detail="fixture1231"/)
+  assert.match(ui.alerts,/Time TBA.*data-cal-detail="fixture1232"/)
+  const partial=ui.openDetail('fixture1230'),pending=ui.openDetail('fixture1231'),empty=ui.openDetail('fixture1232')
+  assert.match(partial,/Mon 09:00–09:30.*Studio.*Thu · Time TBA.*Lab 12.*Hybrid/)
+  assert.doesNotMatch(partial,/Sun/)
+  assert.match(pending,/Demo Teacher.*Sat · Time TBA.*Main Hall/)
+  assert.match(empty,/Demo Teacher.*Time TBA/)
+  assert.doesNotMatch(partial+pending+empty+ui.paper,/00:00|--:--/)
+  const zh=view(data,{lang:'zh-CN'})
+  assert.match(zh.alerts,/部分上课时间待定.*data-cal-detail="fixture1230"/)
+  assert.match(zh.openDetail('fixture1231'),/周六 · 时间待定.*Main Hall/)
+  const before=ui.alerts
+  await ui.startSync()
+  assert.match(ui.alerts,/正在同步课表/)
+  assert.doesNotMatch(ui.alerts,/cal-unscheduled-row/)
+  ui.finishSync()
+  assert.equal(ui.alerts,before)
+})
+
+test('混合授课每个课次的地点与周表、打印和订阅相同，线上课不替换已知教室',async()=>{
+  const data=fixture(), term='2027SPW'
+  const meeting=(days,room,isOnline)=>({...hour('2027-03-01','2027-03-31',room,days),isOnline})
+  add(data,term,1234,[meeting([1],'',true),meeting([3],'Hybrid Lab, 231',true),meeting([5],'Room 108',false)])
+  const ui=view(data)
+  const {ics}=buildCalendar(data.termPlans[term],planner.getActivePlan(data,term))
+  const {default:ICAL}=await import('ical.js')
+  const calendar=new ICAL.Component(ICAL.parse(ics))
+  const locations=calendar.getAllSubcomponents('vevent').map(e=>new ICAL.Event(e).location)
+  assert.deepEqual(locations,['Online','Hybrid Lab, 231','Room 108'])
+  for(const location of locations){
+    assert.ok(ui.grid.includes(location))
+    assert.ok(ui.paper.includes(location))
+  }
+})

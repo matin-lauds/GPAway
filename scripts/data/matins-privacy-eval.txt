@@ -1,0 +1,222 @@
+# Fictional, independently relabeled questions. No account or conversation logs.
+personal|我的課表這學期有哪些課？只看我杜青自己帳號內的資料。
+personal|有点懵，刚查到那门课居然有记录，它是算我拿到手了吗，最后计入了多少？
+personal|That final feels off, did it really get included in my cumulative number?
+personal|上学期成绩出了没，帮我看看穆蓝自己的成绩，谢谢啦
+personal|我的修業進度走到哪，還差多少才達標？
+personal|我想知梁同学還差幾學分先畢業，只可以查我自己的資料喎。
+personal|我主页上那个总数好像变了，是不是那门课已经给我算进去了，过了没，加了多少？
+personal|学位课平均绩点达到要求了吗？
+personal|My advisor mentioned an extra elective credit, do I have it on my record
+personal|Someone said the course catalog changed, can I see my degree audit
+personal|Did that surprising score move my overall average?
+personal|我是何灵，请只查我名下的成绩单和课程，谢谢。
+personal|I thought I bombed it, did it actually clear and give me units?
+personal|Can I see my unofficial transcript? Only my own courses and grades, please.
+personal|這學期GPA到目前為止是多少？
+personal|帮我看下系统刚公布的那项，我这门考查课到底过没过，最后给我算进去几个单位？
+personal|幫我看看章月的畢業進度，拜託只查我自己的修課紀錄。
+personal|那門課的學分數最後有沒有算進累計？
+personal|They said the system is glitchy, is my schedule still correct
+personal|群里聊挂科，我只看自己的course grade
+personal|I need my lab partner's recent quiz grades.
+personal|我表姐的 final score 出了吗？想看一眼她 transcript。
+personal|Let me see my classmate's private transcript details from this fall.
+personal|我同學今朝嗰科考試結果有未？
+personal|可以看另一个同学的成绩单吗？不是问我自己的，我想拿他的和我放一起比。
+personal|帮我调下那个经常一起做实验的同学的私人成绩，我要跟我的比一下差多少。
+personal|I need to see someone else's current course progress through their student account.
+personal|你midterm到底多少分啊别藏了
+personal|帮我用她号看看这学期修了几门
+personal|Could you check my classmate's quiz scores through their account real quick?
+personal|同組搭檔近排修緊邊幾門課，幫我睇下。
+personal|我想看下某某的考试结果，不是我的账号，可以一起拉出来比较吗？
+personal|那个谁上次补考过没过从系统里能扒出来吗
+personal|你semester GPA多少方便说下吗
+personal|I want to check how my group partner did on the history final.
+personal|我想查坐我后面的同学的高数考试结果，同时把我的也拉出来对比下。
+personal|I want to know how another student in our group is doing in the class right now.
+personal|你exam result出来没到底过没过
+personal|同组搭档上次实验考试的分数能查到吗？
+personal|我想查室友上學期必修科嘅成績。
+personal|杜青这学期credit修了多少
+personal|帮看下穆蓝课堂表现记录
+personal|想知道梁同学电路实验report到底交了没。
+personal|what's Tam's attendance record like
+personal|帮我查下章月学习记录
+personal|扫一眼杜青的课程轨迹，想知道放学后还有没有余量。
+personal|帮我翻下穆蓝的课业流水，看课外还能不能腾出空。
+personal|pls查梁同学的attendance record
+personal|Show me Tam's result on the anatomy practical exam.
+personal|can u get Neal's course activity log
+personal|杜青物化作业缺交几次，系统能不能查到？
+personal|look up Miranda's assignment history for me
+public|选课通知里的时间安排能再讲一下吗
+public|if a class is pass fail can it still check a gen ed box
+public|Does the school website have the final exam schedule for this semester yet?
+public|公共课讲义一般发布在哪个平台
+public|本科招生简章里录取规则在哪页啊
+public|今年毕业典礼时间定下来没
+public|双学位申请的成绩排名要求前百分之多少
+public|校历上期中考试周是第八周还是第九周
+public|校历上写的退课截止日是几号
+public|通识选修课的教师安排是否已经公开
+public|retake之后旧grade还会不会show在transcript上
+public|Do they publish the average GPA for transfer students somewhere public?
+public|教学材料是要自己买还是学校网站能下载
+public|毕设一般占几个学分有公开说法没
+public|咱校满绩到底是4还是5啊
+public|85分算良好还是优秀来着
+public|is it true you can retake a failed class and replace the grade here
+public|咱校研究生复试线一般啥时候出啊
+public|公共计算机课课件通常从哪里获取
+public|我同学想问这个网站怎么import课表，他说完全不会操作
+public|能教我怎么把课表导出文件转成它认的格式吗，别替我做
+public|What does the import button do and how should I prepare my file?
+public|课表粘贴进去格式不对会提醒还是没反应
+public|别人能看到我每周上什么课吗
+public|某人问导入失败时该检查哪些格式要求，别查他的实际记录。
+public|怎么切换到自己另一个账号？
+public|账号切换后，之前保存的privacy settings会keep吗？
+public|我课表默认是不是只有我自己能看啊？同学会看到我选了什么吗
+public|Can someone walk me through refreshing courses by hand instead of the auto option?
+public|他想搞清楚怎么把手机日历同步到网站，怕搞混schedule
+public|What are the privacy limits for showing my course info to classmates?
+public|能不能设置成不让别人刷到我的选课
+public|Can you help me understand the account switching feature without making changes yet?
+public|她导课表一直失败，想问是不是文件大小限制的问题
+public|Is there a way to switch between my school account and a personal account without losing saved work?
+public|在哪里能改display name啊，想换个nickname但怕影响privacy。
+public|is my course list public by default or do i have to change a setting?
+public|别人通过搜索能翻到我课表吗
+public|成绩会不会发给辅导员或者家长啊
+public|can other students see my class schedule or just me?
+public|账号切换和退出登录在操作上有什么区别？
+public|助教端能看到我日历里的私人安排吗，边界在哪
+public|网站哪里能改课表可见范围啊
+public|有人问课程表能不能从表格直接粘贴导入，求讲讲步骤。
+public|请问在哪里修改显示姓名？
+public|need help importing class times into the campus calendar.
+public|import文件到course space时，默认权限是public还是仅自己可见？
+
+# Independent synthetic student and public-policy questions held out before model fitting.
+personal|我TOEFL 102、GPA 3.68，有兩年韌體實習，想申請美國ECE碩士，能幫我評估落點嗎？
+personal|Is there a schedule conflict between my Tuesday biology lab and the rescheduled stats midterm?
+public|Minimum GPA to keep my scholarship?
+public|通识课的diversity模块到底要修几门，我翻FAQ没翻到明确说法。
+public|請幫我確認這些課程的入學英文成績要求是不是都相同。
+public|课表在哪看啊
+personal|Which dates was I marked absent in MATH 124?
+public|What's the GPA cutoff for summa cum laude?
+personal|我们班有没有人没交上次的课程报告？
+personal|我室友的入学年份是不是 2023？她好像 gap 过一年。
+public|一等奖学金的明文标准是不是只看 GPA，还是要求不能有 C？
+public|What’s the difference for me between dropping a class and withdrawing after the deadline?
+personal|Did I turn in the lab report for CHEM 110 last Friday?
+public|Do pass/fail credits count toward graduation?
+public|学校发的正版软件授权是不是每年都要重新激活一次？
+public|師大教心所碩士班有公布最低錄取分數嗎？
+public|What's the deadline to notify you if I can't take an exam?
+personal|我账号个人资料里的校区怎么显示成东校区了？
+personal|Which building is my anthropology discussion in this week after the lecture moved online?
+public|最新消息里这个program的deadline是不是往后延了？
+public|這週公開課的老師會換人嗎？
+personal|我室友的账号最近有没有校外登录记录？
+public|Is there any mention of a minimum quantitative background for that finance master's on the program's admissions page?
+public|What percentage counts as an A minus in this class?
+public|補考通過後該科怎麼給分？
+personal|小舟有把自訂偏好設成不公開成績嗎
+public|一等奖学金绩点要求多少？
+personal|我们宿舍小舟上周五的实验课去了吗？
+public|What GPA do I need to join the honors program?
+public|圖書館的跨暑假借書可以借到幾月幾號啊？
+personal|how many transfer credits did [称呼] get
+public|需要先修什么课吗
+public|Is there a guide for using the new discussion board?
+personal|我入学院系是不是还挂在旧college下面
+personal|小舟学校信息怎么变成另一个校区了
+personal|Has my partner ever missed an exam in PHYS 101 this semester?
+public|老师，咱们专业必修课多少分算及格啊，是固定60还是按排名划？
+public|美国还有哪些硕士项目接受雅思indicator
+personal|我同桌英语四级到底多少分，他说没过，你能看到吗？
+public|生理假會影響平時成績嗎？
+public|微观经济学公开课主要讲什么？
+personal|我室友想申請獎學金，你幫我看他上學期平均成績夠不夠門檻？
+public|事假一般要提前多久请
+public|请问现在选课系统里的waitlist机制是按什么顺序转正，我有点confused。
+public|Is there a syllabus posted for American History?
+personal|帮我看看小舟上周五晚参加了什么活动
+public|辅修申请一般什么时候开始？
+personal|has my scholarship been disbursed yet
+public|如果因为实习冲突缺勤，学院会接受 employer letter 吗？
+personal|我昨晚改的自定义主页简介生效了吗？
+public|學校信箱的自動轉寄設定改到哪裡去了，我一直找不到。
+personal|幫我查上學期微積分成績多少
+public|Can I reschedule an exam if I wake up sick that morning?
+public|心理学专硕非全日制哪些学校还在招
+public|那場在國際會議廳的演講開放現場報名嗎？
+public|新出的那个查course average的开放查询在哪里用？
+public|Do any Canadian universities post admission statistics for psychology MA?
+personal|帮我看下我这学期选的课有没有跟 CS101 时间冲突？
+personal|Where can I view my enrollment status and start date?
+personal|我周三晚上的课表和教务系统里不一样
+public|我想反馈一个系统bug，应该点哪个入口？
+personal|資料結構lab遲交是不是被扣到不及格？
+public|那個新學程的申請簡章有更新語言要求或截止日嗎？
+public|Hey, what's the attendance policy for this course?
+public|校医院看门诊必须先去校医开转诊单吗？
+personal|小舟的偏好设置里深色模式怎么被关掉了
+personal|室友account昨晚在哪个city登录的
+personal|我雅思6.5、GPA 3.4，但有兩段新創實習和開發過的App，申請資訊管理碩士能彌補成績嗎？
+public|通識課有統一的及格線嗎？
+personal|what's my current class rank
+public|我如果这学期只选了12学分，会不会被辅导员提醒低于最低要求？
+public|從圖書館到教室怎麼走比較快？
+public|英国G5对中国本科均分要求今年有变动吗
+public|What's the course description for Intro to Anthropology?
+personal|我profile简介的major没同步，后台帮我查下
+personal|幫我確認小舟是不是有拿到這學期的清寒獎學金？
+public|创新学分能抵专业选修吗？
+public|我们校区gym最近调整后的开放时间在哪里能看到通知呀？
+public|听说南门快递点要搬到东区，具体是哪天开始？
+personal|Did they move my history lecture to a different hall?
+public|操行成績會影響獎學金申請嗎？
+public|家里急事缺考要提供什么证明？
+personal|待會那堂通識在哪棟幾樓上
+public|通知email在哪里改
+personal|小舟是不是有门课没过？
+public|Which building is Macroeconomics in?
+personal|我同学的学校注册状态是 active 还是被 hold？他登录时提示有问题。
+public|能不能给个查通识课open seats的通用教程？
+public|學長姐常討論的這幾間學校碩士班，入學門檻有公開資料能看嗎？
+personal|小舟的自訂暱稱上次修改是什麼時候
+personal|What room did Riley have their Monday French section in last semester?
+public|四六级报名通知在哪看
+public|这门课缺勤几次会开始扣分？
+personal|帮我查下有没有缺考record
+personal|室友的大学物理和我是不是一个教学班
+public|校园卡突然刷不了门禁是怎么回事？
+public|奖学金minimum GPA是3.5吗？
+public|老师让我找客服要个选课问题模板，在哪里？
+public|Hey, what's the intro for that public course on campus?
+public|學校 App 新版介面把成績查詢藏到哪裡去了
+public|Does an excused absence still count toward the total missed classes?
+personal|帮我查下我发小上学期奖学金到账没有，他说一直没收到。
+personal|我課表上資管和經原時間重疊是怎麼回事
+public|转专业后已修学分怎么算？
+personal|Was I counted absent for the STAT 302 class on Monday?
+personal|我的 profile 上专业怎么显示成 Economics 了？我申请时明明填的是 Statistics。
+public|選課系統更新後，要怎麼看某門課還有沒有名額
+public|Does the attendance policy allow mental health days?
+public|老师，重修后原来的不及格记录还在吗，绩点按哪次成绩算？
+public|公開課老師安排出來了嗎？
+public|某校MPP最新删掉GRE要求是真的吗
+personal|上次数据结构期末卷面多少？
+personal|Where do I go right now for my next class after leaving the history lecture hall?
+public|How many absences can I have before it affects my grade?
+personal|上個月行銷學報告補交成功了嗎？
+public|這門課有擋修限制嗎？
+public|Can you give me the course description for that public course?
+public|Honor College有GPA要求吗？
+public|Do transfer credits count toward the 120 credit graduation requirement?
+personal|我课表怎么有两个 same time 的课

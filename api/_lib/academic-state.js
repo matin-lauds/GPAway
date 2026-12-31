@@ -5,10 +5,16 @@ const grade=/^(?:[A-F][+-]?|NP|W|P|I|100|\d{1,2}(?:\.\d{1,2})?)$/
 // 转换数值并处理无效输入。
 const number=n=>Number.isFinite(n)?Number(n.toFixed(2)):null
 // 整理学业状态。
-function academicState(state,question,scenario={}){
+function academicState(state,question,scenario={},gradeTotals){
  const empty={summaries:[],academic:{}}
  if(!state) return empty
- const {Core,data,studyRows,snapshot,registrationCourse,estimate,minorPlans,courseKey}=dashboard(state)
+ let view
+ try{view=dashboard(state)}catch(error){
+   // 只标记站内档案的解码错误，网络和权限错误仍由原来的读取流程处理。
+   if(gradeTotals)error.invalidAcademicState=true
+   throw error
+ }
+ const {Core,data,studyRows,snapshot,registrationCourse,estimate,minorPlans,courseKey,courseFlags}=view
  const term=Core.currentTermKey(data)
  const rows=studyRows()
  // Include completed standalone and plan records without a registration term.
@@ -18,23 +24,65 @@ function academicState(state,question,scenario={}){
    const c=registrationCourse(id)
    if(c?.status===2) rows.push({...c,side:'美方',id})
  }
+ const summaries=rows.length?snapshot(gradeTotals):[]
+ const rules=Core.parseRules(data.US.rules)
+ if(gradeTotals){
+   for(const system of ['US','China']){
+     const source=data[system].rules
+     const scale=system==='US'?rules:Core.parseRules(source)
+     const totals=gradeTotals[system]||={qualityPoints:0,gradedCredits:0,gpa:null}
+     const letters=scale.filter(r=>/^[A-F][+-]?$/.test(r.key) && Number.isFinite(r.point))
+     totals.letters=Object.fromEntries(letters.map(r=>[r.key,r.point]))
+     const points=scale.map(r=>r.point).filter(Number.isFinite)
+     totals.maxPoint=points.length?Math.max(...points):null
+     // 与站内成绩编辑使用相同的数字区间和中方等第换算。未匹配与明确排除绩点分开处理。
+     totals.scenarioPoint=(grade,code)=>{
+       let rule=Core.matchGrade(scale,grade)
+       if(!rule && /^\d+(?:\.\d+)?$/.test(grade)){
+         const mapped=Core.convertScore(grade,system,source,scale).grade
+         if(mapped)rule=Core.matchGrade(scale,mapped)
+       }
+       if(!rule)return undefined
+       return courseFlags({code}).countsGpa ? rule.point : null
+     }
+      // Reuse the dashboard forecast for a pending retake. Its row key and
+      // original weight stay private, just like the other calculator inputs.
+      totals.retakeEstimate=(code,letter)=>{
+        const matches=estimate(system,new Map()).rows.filter(r=>r.retryTerm && courseKey(r.code)===courseKey(code))
+        if(matches.length!==1)return
+        const {count,value}=estimate(system,new Map([[matches[0].key,letter]]))
+        if(count===1&&Number.isFinite(Number(value)))return Number(value)
+      }
+   }
+ }
  const academic={major:data.major,term}
  if(!rows.length&&!data.major&&!term&&!scenario?.US?.length&&!scenario?.China?.length) return empty
  academic.courses=rows.map(c=>[c.side,c.status,c.code||c.id,
    grade.test(c.grade)?c.grade:null,c.credits,c.countsCredits,c.countsGpa,c.term,
    c.side==='中方'?c.id:null])
- const summaries=rows.length?snapshot():[]
- const rules=Core.parseRules(data.US.rules)
  academic.retake=[]
  if(/重修|挂科/.test(question)||require('./study-intent').mode(question)){
+   const checked=new Set()
    for(const c of rows){
      if(c.status!==2||!grade.test(c.grade)||!require('./study').knownCourse(c.code)) continue
      const system=c.side==='美方'?'US':'China'
-     const record=system==='US'?registrationCourse(c.id,c.term):Core.getRecord(data,system,c.id)
+     // The Matins profile lists all attempts under courses, but eligibility
+     // refers to the effective grade, not every historical failing attempt.
+     const record=system==='US'?registrationCourse(c.id,gradeTotals?undefined:c.term):Core.getRecord(data,system,c.id)
+     if(gradeTotals){
+       const key=system+'/'+c.id
+       if(checked.has(key))continue
+       checked.add(key)
+     }
      const course=Core.findCourse(system,c.id)
      const result=Core.courseResult(record,Core.parseRules(data[system].rules),course)
-     academic.retake.push({side:c.side,code:c.code,grade:c.grade,met:result.requirementMet,retry:result.needsRetake,
-       earned:result.earnsCredit&&c.countsCredits&&Number.isFinite(c.credits)?c.credits:0})
+     const effective=gradeTotals?(record.letterGrade||record.grade||record.score):c.grade
+     if(!grade.test(effective))continue
+     const pending=record.retakes?.at(-1)
+     const credits=gradeTotals&&system==='US'?record.credits:c.credits
+     academic.retake.push({side:c.side,code:c.code,grade:effective,met:result.requirementMet,retry:result.needsRetake,
+       ...(gradeTotals&&pending&&!pending.grade?.trim()?{pending:true}:{}),
+       earned:result.earnsCredit&&c.countsCredits&&Number.isFinite(credits)?credits:0})
    }
  }
  const terms={}
@@ -90,12 +138,13 @@ function academicState(state,question,scenario={}){
  return {academic,summaries}
 }
 // 从存储加载学业记录。
-async function loadAcademic(auth,question,scenario,revision,read=supabaseRest){
+async function loadAcademic(auth,question,scenario,revision,read=supabaseRest,gradeTotals){
  const result=await read(auth.env,'/rest/v1/gpaway_account_state?select=state,revision&user_id=eq.'+encodeURIComponent(auth.user.id)+'&limit=1',
    {headers:{apikey:auth.env.publicKey,Authorization:auth.bearer}})
  if(!result.ok) throw Error('Academic data unavailable')
  const rows=await result.json()
  if(!Array.isArray(rows)||rows.length>1||revision!=null&&revision!==rows[0]?.revision) throw Error('Academic state changed')
- return academicState(rows[0]?.state,question,scenario)
+ const state=rows[0]?.state
+ return {...academicState(state,question,scenario,gradeTotals),enrollmentYear:state?.enrollmentYear}
 }
 module.exports={academicState,loadAcademic}

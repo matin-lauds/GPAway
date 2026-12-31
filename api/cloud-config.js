@@ -16,6 +16,12 @@ module.exports = function cloudConfig(request, response) {
     response.setHeader('Allow', 'GET, OPTIONS');
     return response.status(405).end();
   }
+  // A UI preview without the account backend cannot finish authentication.
+  // Do not start a partial sign-in against another environment.
+  if (process.env.VERCEL_ENV === 'preview' && !process.env.GPAWAY_SUPABASE_SERVICE_ROLE_KEY) {
+    response.setHeader('Cache-Control', 'private, no-store');
+    return response.json({ previewOnly: true });
+  }
   const url = process.env.GPAWAY_SUPABASE_URL;
   const key = process.env.GPAWAY_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key?.startsWith('sb_publishable_')) return response.status(404).end();

@@ -1,8 +1,0 @@
-{
-  "version": "3.0.0",
-  "minShellVersion": "3.0.0",
-  "scheduleCardSelector": "li.schedule-listitem",
-  "timelineTermSelector": "li.dp-termouter",
-  "timelineBubbleSelector": "div.dp-coursebubble",
-  "gradeTableSelector": "table.student-grade-table, table[id^=\"student-grade-table\"]"
-}

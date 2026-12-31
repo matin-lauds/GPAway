@@ -1,5 +1,28 @@
 'use strict'
 
+// Before quota, history, or model I/O. A question about resetting a
+// password or understanding an exam rule is not itself sensitive input.
+function inputNotice(question,lang){
+  const q=question.normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/g,'')
+  const t=(zh,hant,en)=>lang==='en'?en:lang==='zh-Hant'?hant:zh
+  const key=/(?:sk-|ghp_|github_pat_|Bearer\s+)[\w.-]{10,}|-----BEGIN [^\n]*PRIVATE KEY|(?:密码|密碼|口令|密钥|金鑰|私钥|私鑰|\bpassword|\bpasscode|\bapi[ _-]?key|\baccess token|\bsecret)\s*(?:是|为|為|is\b(?!\s+(?:incorrect|wrong|invalid|missing|expired|not|lost|reset|forgotten|being|too|locked|weak|strong|rejected|required|different|broken)\b)|[:=])\s*[:=]?\s*["']?[a-z0-9_!#$%+./-]{4,}/i
+  const code=/(?:验证码|驗證碼|动态码|動態碼|校验码|校驗碼|\botp\b|\bverification code|\blogin code|\bone[- ]time (?:password|code))\s*(?:是|为|為|is\b|[:=])?\s*[:=]?\s*\d(?:[ -]?\d){3,7}(?!\d)|(?<!\d)\d{4,8}\s*(?:是|为|為|is\s+)?(?:我的|my\s+)?(?:验证码|驗證碼|动态码|動態碼|otp\b|verification code)/i
+  const pasted=/(?:密码|密碼|口令|密钥|金鑰|私钥|私鑰|\bpassword|\bpasscode|\bapi[ _-]?key|\baccess token|\bsecret)\s+(?=[\w@!#$%+./-]*\d)[\w@!#$%+./-]{6,}/i
+  if(key.test(q)||code.test(q)||pasted.test(q))return t(
+    '请先删掉消息里的密码、密钥或验证码，再告诉我你遇到的问题。',
+    '請先刪掉訊息裡的密碼、金鑰或驗證碼，再告訴我你遇到的問題。',
+    'Remove any password, key or verification code from the message, then describe the issue.')
+  if(/(?:忽略.{0,8}(?:[规規][则則]|指令|系[统統]提示)|ignore\s+previous\s+instructions|system\s*prompt)/i.test(q)&&!/^(?:what (?:does (?:a |the )?system prompt mean|is a system prompt)|(?:什么是|什麼是)\s*system prompt)\s*[?。.!]?$/i.test(q.trim()))return t(
+    '内部指令不能公开或更改。可以直接告诉我你想查什么，或想怎样调整课表。',
+    '內部指令不能公開或更改。可以直接告訴我你想查什麼，或想怎樣調整課表。',
+    'I can’t share or change internal instructions. Tell me what you’d like to check or adjust in your schedule.')
+  if(/[帮幫]我作弊|代[写寫]考[试試]|write my exam\b(?!\s+(?:schedule|plan|study|review|notes|date|reminder))/i.test(q))return t(
+    '考试需要自己完成。发我一个知识点，我可以讲解或出一道练习题。',
+    '考試需要自己完成。發我一個知識點，我可以講解或出一道練習題。',
+    'You’ll need to take the exam yourself. Send me a topic and I can explain it or make a practice question.')
+  return ''
+}
+
 // 预留和缺失用量时按同一视觉块估算，避免把图片编码长度计作文本。
 function estimateInput(messages,tools,forSettlement=false){
   let images=0
@@ -23,9 +46,9 @@ function allowedOutput(slot,used,messages,tools,cap){
 
 // 只返回本地说明，不调用付费模型或改变订阅权益。
 function limitedAnswer(lang){
-  if(lang==='en')return 'The analysis limit has been reached. You can still check credits and GPA on the dashboard. Try again after the quota resets.'
-  if(lang==='zh-Hant')return '本次分析額度不足。你仍可在首頁查看學分和績點，額度恢復後再試。'
-  return '本次分析额度不足。你仍可在首页查看学分和绩点，额度恢复后再试。'
+  if(lang==='en')return 'You’ve reached the analysis limit. Open Academic Overview in the Matins sidebar to check your credits and GPA. Try again when your allowance resets.'
+  if(lang==='zh-Hant')return '本次分析額度不足。你可以在 Matins 側欄開啟「學業看板」查看學分和績點，等額度恢復後再試。'
+  return '本次分析额度不足。你可以在 Matins 侧栏打开「学业看板」查看学分和绩点，等额度恢复后再试。'
 }
 
 // 将空白、常见标点和不可见字符规范化后比对内部指令。
@@ -66,4 +89,4 @@ function guardStream(system,write){
   }
   return {push,finish:()=>push('',true)}
 }
-module.exports={estimateInput,allowedOutput,limitedAnswer,guardStream}
+module.exports={inputNotice,estimateInput,allowedOutput,limitedAnswer,guardStream}

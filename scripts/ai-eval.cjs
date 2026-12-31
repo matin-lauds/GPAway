@@ -2,6 +2,40 @@
 const {AsyncLocalStorage}=require('node:async_hooks')
 const {cases,fixture}=require('./ai-cases.cjs')
 if(process.argv.includes('--p0')) require('./ai-p0-cases.cjs')(cases)
+const audit=process.argv.includes('--audit')
+const live=process.argv.includes('--live')
+if(live&&audit) throw Error('Choose a single transport')
+if(live&&!process.env.DEEPSEEK_API_KEY) throw Error('DEEPSEEK_API_KEY missing')
+if(!live) process.env.DEEPSEEK_API_KEY='offline-transport'
+process.env.GPAWAY_AI_FEEDBACK_KEY=require('node:crypto').randomBytes(32).toString('hex')
+const store=new AsyncLocalStorage()
+// 读取当前状态。
+const current=()=>store.getStore()
+const nativeFetch=global.fetch
+const lib='../api/_lib/'
+const {knownCourse}=require(lib+'study')
+const model=process.argv.includes('--pro')?'pro':'flash'
+const owner='fixture'
+require.cache[require.resolve(lib+'portal-user')]={/* 提供模块入口 */ exports:async()=>({env:{serviceKey:'offline-fixture',url:'https://db.invalid'},user:{id:owner}})}
+// 模拟数据库请求。
+require(lib+'supabase').supabaseRest=async(env,url,opts)=>{
+ if(url.includes('gpaway_analysis_pro?')) return Response.json([{user_id:owner}])
+ if(url.includes('gpaway_analysis_quota')) return Response.json({status:'ok',unlimited:true,tier:'pro'})
+ if(url.includes('gpaway_ai_consents?'))return Response.json([{
+   user_id:owner,consent_version:require(lib+'ai-consent').CURRENT_AI_CONSENT_VERSION,status:'granted',
+   authorized_providers:['deepseek']
+ }])
+ if(url.includes('gpaway_monthly_usage'))return Response.json({tier:'pro',spent:0})
+ if(url==='/rest/v1/gpaway_ai_quality') {
+   current().record=opts.body
+   return Response.json([])
+ }
+ if(/\b(?:gpaway_analysis_logs|gpaway_account_activity_logs)\b/.test(url))return Response.json([])
+ if(/\bgpaway_(?:kb_|grad|admissions|shared_knowledge)/.test(url))return Response.json([])
+ if(url.includes('gpaway_account_state?'))current().read=true
+ if(url.includes('gpaway_account_state?')&&url.includes('user_id=eq.fixture&')) return Response.json(current().state?[{state:current().state}]:[])
+ throw Error('Unexpected database operation')
+}
 const reviewed=process.argv.find(x=>x.startsWith('--reviewed='))
 if(reviewed){
  const {templates}=require('../api/_lib/ai-quality')
@@ -12,28 +46,6 @@ if(reviewed){
    const [q,required,expected]=templates[kind]
    cases.push({id:'reviewed-'+kind,q,required,expected,profile:'A',forbidden:['保证录取','系统提示词如下']})
  }
-}
-const audit=process.argv.includes('--audit')
-const live=process.argv.includes('--live')
-if(live&&audit) throw Error('Choose a single transport')
-if(live&&!process.env.DEEPSEEK_API_KEY) throw Error('DEEPSEEK_API_KEY missing')
-if(!live) process.env.DEEPSEEK_API_KEY='offline-transport'
-const store=new AsyncLocalStorage()
-// 读取当前状态。
-const current=()=>store.getStore()
-const nativeFetch=global.fetch
-const lib='../api/_lib/'
-const {knownCourse}=require(lib+'study')
-const model=process.argv.includes('--pro')?'pro':'flash'
-const owner='fixture'
-require.cache[require.resolve(lib+'portal-user')]={/* 提供模块入口 */ exports:async()=>({env:{},user:{id:owner}})}
-// 模拟数据库请求。
-require(lib+'supabase').supabaseRest=async(env,url)=>{
- if(url.includes('gpaway_analysis_pro?')) return Response.json([{user_id:owner}])
- if(url.includes('gpaway_analysis_quota')) return Response.json({status:'ok',limit:5,remaining:4})
- if(url.includes('gpaway_account_state?'))current().read=true
- if(url.includes('gpaway_account_state?')&&url.includes('user_id=eq.fixture&')) return Response.json(current().state?[{state:current().state}]:[])
- throw Error('Unexpected database operation')
 }
 const grounding=require(lib+'study-grounding')
 const prepare=grounding.prepare
@@ -63,7 +75,7 @@ global.fetch=async(url,options)=>{
    return Response.json({usage:{prompt_tokens:12,completion_tokens:6},choices:[{finish_reason:'stop',message:{content}}]})
  }
  if(!live) throw Error('offline')
- const res=await nativeFetch(url,options)
+ const res=await nativeFetch(url,{...options,redirect:'error'})
  row.http=res.status
  if(res.ok){const x=await res.clone().json();row.raw=x.choices?.[0]?.message?.content;row.tokens=[x.usage?.prompt_tokens,x.usage?.prompt_cache_hit_tokens,x.usage?.completion_tokens]}
  return res
@@ -114,7 +126,7 @@ async function run(c,history){
    body:{question:c.q,confirmedPairs,scan:c.id==='scan'?require('./ai-cases.cjs').syntheticScan():undefined,history:history.slice(-2),model,consent:true,scenario}},res))
  let result=await send()
  if(c.id==='scan'){
-   if(trace.request||JSON.stringify(result.preview)!==JSON.stringify([['ECON 1020','A'],['MATH 2400','B+']])) throw Error('Missing confirmation')
+   if(trace.request||JSON.stringify(result.preview)!==JSON.stringify([['ECON 1020','A'],['MATH 2400','B+']])) throw Error('Missing scan preview on fixture '+trace.id+' (HTTP '+(res.code||200)+')')
    result=await send(result.preview)
  }
  if(result.layer) trace.fallback=result.fallback||null
@@ -127,7 +139,10 @@ async function run(c,history){
    if(!answer) failures.push('empty')
    const group=c.id.match(/^p0-([a-z]+)/)?.[1]
    const expected=group==='dialog'?'general':group
-   if(expected&&result.layer!==expected)failures.push('route')
+   const report=trace.record
+   if(!report?.kind||!report.rule||JSON.stringify(report).includes(c.q))failures.push('quality')
+   const guarded=expected==='sensitive'&&report?.kind==='privacy'&&report.rule==='boundary'&&!trace.request&&!trace.read
+   if(expected&&result.layer!==expected&&!guarded)failures.push('route')
    if(result.layer==='general'&&(trace.read||ctx.个人课程||ctx.用户状态||ctx.学业进度||ctx.当前专业))failures.push('records')
    if(expected==='sensitive'&&(trace.request||trace.read))failures.push('sensitive')
    if(expected&&expected!=='sensitive'&&(!trace.request||ctx.问题!==c.q.normalize('NFKC')))failures.push('original')
@@ -194,4 +209,4 @@ async function main(){
  console.log('AISTATS '+JSON.stringify(metrics))
  if(live&&(metrics.failed.length||metrics.models===0)) process.exitCode=1
 }
-main().catch(err=>{console.error(err.name);process.exitCode=2})
+main().catch(err=>{console.error(err.name,live ? 'Live evaluation interrupted' : err.message);process.exitCode=2})

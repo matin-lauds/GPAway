@@ -1,0 +1,191 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const {readFileSync}=require('node:fs')
+const vm=require('node:vm')
+const reader=readFileSync('assets/plugin/content-keanwise.js','utf8')
+
+// 仅读取自建的内存节点，运行正式内容脚本及其消息监听。没有网络、账号或浏览器依赖。
+function element(text='',one={},many={},extra={}){
+  return {
+    textContent:text,innerText:text,
+    querySelector:s=>one[s]||null,querySelectorAll:s=>many[s]||[],
+    getAttribute:()=>null,closest:()=>null,...extra
+  }
+}
+function scan({cards=[],tables=[],timeline=[],history=[],label='',summaries=[],body='',china=false}={}){
+  const doc=element('',{'#schedule-activeterm-text, [id*="activeterm" i], .schedule-term-title':element(label)},{
+    'li.schedule-listitem':cards,
+    'li.dp-termouter':timeline,
+    'table.student-grade-table, table[id^="student-grade-table"]':tables,
+    'span[id$="-enrolled-credits-ceus"], span[id$="-planned-credits-ceus"]':summaries.map(id=>({id})),
+    'tr[id^="trTERM_CLASSES$"], tr[id^="trCRSE_HIST$"]':history
+  },{body:element(body),getElementById:()=>null})
+  let handler,result
+  vm.runInNewContext(reader,{document:doc,location:{protocol:'https:',hostname:china?'ps.wku.edu.cn':'fixture.kean.edu'},
+    chrome:{runtime:{id:'fixture',onMessage:{addListener:fn=>{handler=fn}}}}})
+  handler({type:'KEANWISE_EXTRACT',calibratedTerm:{ord:20264,label:'2026 Fall'}},{id:'fixture'},res=>{result=structuredClone(res)})
+  assert.equal(result.ok,true,result.error)
+  return result.data
+}
+function card(section,status,time,{term='2027SPW',teacher='Faculty: Fixture',dates='02/15/2027 - 06/02/2027',credit='3 Credits'}={}){
+  const title='TEST*1710'+(section?'*'+section:'')
+  return element([status,title,credit,teacher,time,dates].join(' '),{
+    'span[id^="status-banner-"]':element(status),'.schedule-listitem-header-title':element(title)
+  },{'[data-bind*="Faculty" i], .schedule-listitem-instructor, [id*="instructor" i]':[element(teacher)]},
+  {closest:()=>({id:'plan-list-'+term})})
+}
+function grades(term,heading,marks,id=''){
+  const rows=marks.map(([code,grade,credits='3'])=>{
+    const name=element(code)
+    return element(code,{'td.student-grades-course-name':name},{td:[name,element(credits),element('B'),element(grade)]})
+  })
+  return element('',{caption:element(term)},{'thead th':['Course','Credits','Midterm',heading].map(v=>element(v)),'tbody tr':rows},{id})
+}
+function historyRow(code,term,mark,alt=''){
+  return element('',{'[id*="CRSE_GRADE_OFF" i]':element(mark),'img[alt]':{getAttribute:()=>alt}},
+    {td:[code,'Fixture',term,mark].map(v=>element(v))})
+}
+
+test('同一学期换班时使用在册班的时间和教师，不受退课卡片顺序影响',()=>{
+  const old=card('W01','Dropped','T/Th 1:00 PM - 2:15 PM',{teacher:'Faculty: Old'})
+  const waiting=card('W03','Waitlisted','F 10:00 AM - 11:00 AM')
+  const active=card('W02','Registered, but not started','T/Th 10:00 AM - 11:15 AM')
+  for(const cards of [[old,active],[active,old],[waiting,active],[active,waiting]]){
+    const {courses}=scan({cards})
+    assert.equal(courses.length,1)
+    const [row]=courses
+    assert.equal(row.state,'REGISTERED_NOT_STARTED')
+    assert.equal(row.section,'W02')
+    assert.deepEqual(row.faculty,['Fixture'])
+    assert.equal(row.meetings[0].startMin,600)
+    assert.equal(row.meetings[0].endMin,675)
+    assert.deepEqual(row.meetings[0].days,[2,4])
+    assert.equal(row.startDate,'2027-02-15')
+  }
+  assert.equal(scan({cards:[old]}).courses[0].state,'dropped')
+})
+
+test('跨校区换课单列退班，旧学期别名和普通候补不会被识别成跨校区',()=>{
+  const former=card('01','Dropped','T 12:00-13:00',{term:'27/SPWZ'})
+  const active=card('01','Registered','W 10:00-11:00',{term:'2027SP'})
+  for(const cards of [[former,active],[active,former,former]]) {
+    const {courses}=scan({cards})
+    assert.deepEqual(courses.map(r=>[r.termCode,r.section,r.state]),
+      [['2027SP','01','REGISTERED_NOT_STARTED'],['27/SPWZ','01','dropped']])
+    assert.equal(courses[0].meetings[0].startMin,600)
+    assert.equal(courses[1].meetings,undefined)
+  }
+  assert.equal(scan({cards:[former,card('02','Registered','F 10:00-11:00')]}).courses.length,1)
+  assert.equal(scan({cards:[active,card('02','Waitlisted','F 10:00-11:00')]}).courses.length,1)
+})
+
+test('24 小时、中文星期、全角冒号、日期、教师及学分可混合使用',()=>{
+  for(const [time,days,start,end] of [
+    ['週二、四 下午２：００ 至 ３：１５',[2,4],840,915],
+    ['星期一、星期三 08:30—09:20',[1,3],510,560],
+    ['MWF 14:30-15:20',[1,3,5],870,920],
+    ['Monday, Wednesday 11:45 AM – 12:55 PM',[1,3],705,775],
+    ['TuTh 08:00-09:00',[2,4],480,540],
+    ['Sun 12:00 AM-1:00 AM',[0],0,60]
+  ]){
+    const {courses:[row]}=scan({cards:[card('W05','已註冊，尚未開始',time,{teacher:'任課教師：測試',credit:'2.5 學分',dates:'2027年2月4日至2027年6月1日'})]})
+    assert.equal(row.credits,2.5)
+    assert.deepEqual(row.faculty,['測試'])
+    assert.equal(row.startDate,'2027-02-04')
+    assert.equal(row.endDate,'2027-06-01')
+    assert.deepEqual(row.meetings.map(m=>[m.days,m.startMin,m.endMin]),[[days,start,end]],time)
+  }
+})
+
+test('可变学分区间不代表所选学分，单独列明的本次学分才可导入',()=>{
+  for(const credit of ['1–3 Credits','1 to 3 Credits','0.5 - 12.5 Credits','1.5至5.5 学分','1 到 6 學分']){
+    const {courses:[row]}=scan({cards:[card('W01','Registered','T 12:00-13:00',{credit})]})
+    assert.equal(row.credits,undefined,credit)
+    assert.equal(row.creditsPending,true,credit)
+  }
+  const options={credit:'1–3 Credits (2.5 Credits)'}
+  const {courses:[selected]}=scan({cards:[card('W01','Registered','T 12:00-13:00',options)]})
+  assert.equal(selected.credits,2.5)
+  assert.equal(selected.creditsPending,undefined)
+  const tables=[grades('Spring 2027','Final Grade',[['TEST*1710','B','2.75'],['TEST*1711','A','1–3']])]
+  const scores=scan({tables}).courses
+  assert.equal(scores.find(r=>r.code==='TEST 1710').credits,2.75)
+  assert.equal(scores.find(r=>r.code==='TEST 1711').credits,undefined)
+})
+
+test('缺失和不合法的日期、时间、班号不会被猜成有效排课',()=>{
+  for(const time of ['TBD','W 10:00 - 11:15 AM','周二 10:88-11:45','Fri 13:00 PM-3:00 PM','M 15:00–14:00']){
+    const {courses:[row]}=scan({cards:[card('','在修',time,{dates:'2027-02-30 - 2027-05-01'})]})
+    assert.ok(!row.meetings?.length,time)
+    assert.ok(!row.startDate)
+    assert.ok(!row.section,'credit was taken as a section')
+  }
+})
+
+test('无学期的记录不默认写入当前学期，不取其他学期的课程汇总',()=>{
+  const cards=[card('W02','Registered','TBD',{term:''})]
+  const summaries=['2026FAW-enrolled-credits-ceus','2027SPW-planned-credits-ceus']
+  const missing=scan({cards,summaries,tables:[grades('','Final grade',[['TEST 1810','C+']])]})
+  assert.equal(missing.courses.length,0)
+  assert.equal(missing.skippedCount,2)
+  const [row]=scan({cards,summaries,label:'2027 年春季學期'}).courses
+  assert.equal(row.term,'2027 Spring')
+  assert.equal(row.termCode,'2027SPW')
+})
+
+test('从成绩表的正确列读取全角等级、分数和零分，待公布不作为成绩',()=>{
+  const data=scan({tables:[
+    grades('2026年秋季','總評成績',[['TEST*1234*W01','Ａ＋'],['TEST 1235','99.50'],['TEST 1236','0'],['TEST 1237','—']]),
+    grades('','Final Grade',[['TEST 1234','NP'],['TEST 1998','101'],['TEST 1999','?'],['Spring 2027','A']],'student-grade-table-2027SPW')
+  ]})
+  assert.deepEqual(data.courses.map(r=>[r.code,r.term,r.grade,r.state]),[
+    ['TEST 1234','2026 Fall','A+','COMPLETED'],['TEST 1235','2026 Fall','99.50','COMPLETED'],
+    ['TEST 1236','2026 Fall','0','COMPLETED'],['TEST 1237','2026 Fall','','IN_PROGRESS'],
+    ['TEST 1234','2027 Spring','NP','COMPLETED']
+  ])
+  assert.equal(data.skippedCount,2)
+})
+
+test('成绩表和时间线给出的学期原码保留校区及暑期分段，不借用另一校区同号班的时间',()=>{
+  const grade=(label,code)=>grades(label,'Final Grade',[['TEST*1710*01','A']],'student-grade-table-'+code)
+  const current=card('01','Registered','T 10:00-11:00',{term:'2027SPW'})
+  const {courses:[row]}=scan({cards:[current],tables:[grade('Spring 2027','2027SP')]})
+  assert.equal(row.termCode,'2027SP')
+  assert.equal(row.grade,'A')
+  assert.equal(row.meetings,undefined)
+  const alias=scan({cards:[current],tables:[grade('Spring 2027','27/SPWZ')]}).courses[0]
+  assert.equal(alias.meetings[0].startMin,600)
+  const other=scan({tables:[grade('Spring 2027','2026FAW')]}).courses[0]
+  assert.equal(other.termCode,undefined)
+  const conflict=scan({tables:[grade('Spring 2027 (2027SPW)','2027SP')]}).courses[0]
+  assert.equal(conflict.termCode,undefined)
+  const summer=scan({tables:[grade('Summer 2027','27/S2WZ')]}).courses[0]
+  assert.equal(summer.termCode,'27/S2WZ')
+  const bubble=element('TEST*1710*01',{
+    '.dp-planneditemlink, a[id^="timeline-schedule-listitem-header-"]':element('TEST*1710*01'),
+    '.dp-gradedisplay, span[id^="display-grade-"]':element('✓')
+  })
+  const timeline=[element('',{'a[id]':{id:'timeline-2027SP'}},{'div.dp-coursebubble':[bubble]})]
+  assert.equal(scan({timeline}).courses[0].termCode,'2027SP')
+})
+
+test('中方记录识别短学期码、繁体成绩和退课，不借用历史列表第一行的学期',()=>{
+  const data=scan({china:true,body:'Course history 26/FAWZ 27/SPWZ',history:[
+    historyRow('TEST 1701','26/FAWZ','優秀'),historyRow('TEST 1702','2027年春季','通過'),
+    historyRow('TEST 1703','27/SPWZ','','已退課'),historyRow('TEST 1704','','83')
+  ]})
+  assert.deepEqual(data.courses.map(r=>[r.term,r.grade,r.state]),[
+    ['2026 Fall','优秀','COMPLETED'],['2027 Spring','通过','COMPLETED'],['2027 Spring','','dropped']
+  ])
+  assert.equal(data.skippedCount,1)
+})
+
+test('单学期成绩页可沿用唯一的页标题，多学期历史中不可补猜',()=>{
+  const row={...historyRow('TEST 1820','','B'),id:'trTERM_CLASSES$1'}
+  const single=scan({china:true,body:'Spring 2027',history:[row]})
+  assert.equal(single.courses[0].term,'2027 Spring')
+  const mixed=scan({china:true,body:'Fall 2026 and Spring 2027',history:[row]})
+  assert.equal(mixed.courses.length,0)
+  assert.equal(mixed.skippedCount,1)
+})

@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="light">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-yQI79+C4QCDSatn3IlgOUAZz1veWZEMmOaqFwV9PoSI=' 'sha256-c8qGYUJbJL+T5/KCyhRWSrpeKBM4l5Y73EsX6YoPVWs=' 'sha256-cfsadkGE/IloAUw6vevUbKbi61yWGvVKe0b5elwSMaw=' 'sha256-yGBV99t1TrtgTLAlmJTvSBIpXsAv8D+LZyXIMDYOtfE=' 'sha256-K8vtcWKAdMLhSa1U81UO9fz1jIprqrtkArftru1tgdc='; script-src-attr 'unsafe-hashes' 'sha256-8guZlR6emjx8CmiHedjoWzM1GCaa9YexiYeiTmdSQf8='"><script src="/assets/oauth-request.js?v=2c00be4b299d" defer></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-+v/c2ymofZzo0g/JIJHRVMQVL0mPvFxqlTkFIIMJsPo=' 'sha256-c8qGYUJbJL+T5/KCyhRWSrpeKBM4l5Y73EsX6YoPVWs=' 'sha256-cfsadkGE/IloAUw6vevUbKbi61yWGvVKe0b5elwSMaw=' 'sha256-/YYXpMxOc5tZCgSnNS2SMvHN+iAoqZ4WSgtCa7N1vVg=' 'sha256-yGBV99t1TrtgTLAlmJTvSBIpXsAv8D+LZyXIMDYOtfE=' 'sha256-KMw0zhr87pqtxdDFRgz9ENEmf7BB1syN3TqfEexfP6U='; script-src-attr 'none'"><script src="/assets/oauth-request.js?v=f99f04b65312" defer></script>
   <script defer src="/assets/i18n-core.js?v=af72b3aedaff"></script>
-  <script defer src="/assets/i18n-zh-hant.js?v=87a0ea2a353f"></script>
-  <script defer src="/assets/i18n-catalog-en.js?v=2911e8fd03f5"></script>
-  <script defer src="/assets/i18n-legal-en.js?v=b77b1dc742f4"></script>
-  <script defer src="/assets/i18n-dict-en.js?v=78d859104183"></script>
+  <script defer src="/assets/i18n-zh-hant.js?v=cc711ebb06bc"></script>
+  <script defer src="/assets/i18n-catalog-en.js?v=254e92f7017c"></script>
+  <script defer src="/assets/i18n-legal-en.js?v=65a45dcb8243"></script>
+  <script defer src="/assets/i18n-dict-en.js?v=62d2bd84195a"></script>
 
 
 
@@ -22,11 +22,15 @@ window.GPAwaySessionRequests = (() => {
   }
 
   // 同源请求只使用浏览器自动携带的 HttpOnly 票据，不接受地址栏中的身份信息。
-  async function sharedSession(ticket, owner, bootstrap = false) {
+  async function sharedSession(ticket, owner, bootstrap = false, cancel) {
     const headers = {'Content-Type':'application/json','X-GPAway-Session':'1'};
     if (owner) headers['X-GPAway-Account'] = owner;
-    const send = () => fetch('/api/account-status', {method:'POST', credentials:'same-origin', cache:'no-store',
-      redirect:'error', headers, body:JSON.stringify({ticket,bootstrap}), signal:AbortSignal.timeout(15000)});
+    const send = () => {
+      const timeout = AbortSignal.timeout(15000);
+      const signal = cancel && AbortSignal.any ? AbortSignal.any([cancel,timeout]) : timeout;
+      return fetch('/api/account-status', {method:'POST', credentials:'same-origin', cache:'no-store',
+        redirect:'error', headers, body:JSON.stringify({ticket,bootstrap}), signal});
+    };
     return ticket === 'resume' ? withSessionLock(send) : send();
   }
   function canResume() {
@@ -41,7 +45,17 @@ window.GPAwaySessionRequests = (() => {
     try { return /(?:^|;\s*)gpaway_seen=1(?:;|$)/.test(document.cookie); }
     catch { return false; }
   }
-  const begin = () => sharedSession('resume', undefined, true).catch(() => null);
+  let events;
+  try { events = new BroadcastChannel('gpaway.session.changed'); } catch {}
+  // 其他标签页主动登录时，仍在等首屏恢复的页面应释放共享会话锁。
+  const begin = () => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const cancel = event => { if (event.data === 'signin') controller?.abort(); };
+    events?.addEventListener('message',cancel);
+    return sharedSession('resume', undefined, true, controller?.signal).catch(() => null)
+      .then(result => controller?.signal.aborted ? {cancelled:true} : result)
+      .finally(() => events?.removeEventListener('message',cancel));
+  };
   let early = remembered() && canResume() ? begin() : null;
   function takeInitial() {
     const pending = early;
@@ -50,11 +64,15 @@ window.GPAwaySessionRequests = (() => {
     if (pending && !remembered()) return Promise.resolve(null);
     return pending || begin();
   }
-  return Object.freeze({withSessionLock, sharedSession, takeInitial, remembered});
+  return Object.freeze({withSessionLock, sharedSession, takeInitial, remembered, events});
 })();
 window.addEventListener('error',function(event){
   if(event.target?.tagName!=='SCRIPT'||!event.target.src)return
-  // 展示加载失败信息。
+  // Only a failed GPAway application script should suggest a reload.
+  // An injected extension or preview toolbar is not part of the page.
+  let resource
+  try{resource=new URL(event.target.src,location.href)}catch{return}
+  if(resource.origin!==location.origin||!resource.pathname.startsWith('/assets/'))return
   function showFailure(){
     if(document.getElementById('load-error'))return
     const hint=document.createElement('div')
@@ -109,7 +127,7 @@ html.portal-callback #auth-boot-overlay .auth-boot-spinner{border-color:#454549!
   <script>
     // WebKit 不一定复用 fetch 预加载，页面和账号模块共用一次请求。
     window.gpawayCloudConfigRequest = fetch('/api/cloud-config', {
-      redirect:'error', signal:AbortSignal.timeout(12000)
+      redirect:'error', signal:AbortSignal.timeout(6000)
     }).catch(() => null);
   </script>
   <script defer src="/assets/desktop-scale.js?v=acd5bdecb985"></script>
@@ -126,7 +144,7 @@ html.portal-callback #auth-boot-overlay .auth-boot-spinner{border-color:#454549!
   <meta name="twitter:card" content="summary">
   <link rel="preload" href="/assets/fonts/tinos-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/tinos-Bold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/styles.css?v=e8574978ed09">
+  <link rel="stylesheet" href="/assets/styles.css?v=22e3f99aaa77">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261204-brand">
   <link rel="icon" type="image/png" href="/favicon.png?v=20261204-brand">
     <meta name="theme-color" content="#F5F6F8">
@@ -144,7 +162,7 @@ html.portal-callback #auth-boot-overlay .auth-boot-spinner{border-color:#454549!
       document.head.append(font)
     }
   </script>
-  <link rel="stylesheet" href="/assets/compliance-overrides.css?v=001642a3a7b6">
+  <link rel="stylesheet" href="/assets/compliance-overrides.css?v=a1a0d821d9c2">
 <link rel="stylesheet" href="/assets/action-feedback.css?v=e3ffae3974c4">
 <style id="gp-policy-links">html:has(#gp-policy-links) body a:not(#profile-legal-link):is([href="/legal/privacy"],[href="/legal/terms"],[href="https://gpaway.cn/legal/privacy"],[href="https://gpaway.cn/legal/terms"],.privacy-login-policy):not(.terms-nav-item):not([role="tab"]){color:var(--gp-policy-blue,#1d4ed8)!important;text-decoration:none!important;border-bottom:none!important;background-image:none!important;box-shadow:none!important}html[data-theme="dark"]{--gp-policy-blue:#93c5fd}</style>
 <style>html body :is(.auth-bottom-disclaimer,.subpage-footer,p) a[href^="https://privacy.gpaway.cn/"]{color:var(--gp-policy-blue,#1d4ed8)!important;text-decoration:none!important;border-bottom:0!important;box-shadow:none!important;background-image:none!important}html body .auth-bottom-disclaimer a[href^="https://privacy.gpaway.cn/"]::after{content:none!important}</style><style>#profile-legal-link.button{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}</style><style id="gp-code-geometry">
@@ -190,10 +208,11 @@ html body .tabbar>button[aria-current="page"]{
 #toast[popover]:has(.gpaway-toast){background:transparent;padding:0}
 #toast[popover]::backdrop{background:transparent;pointer-events:none}
 </style>
-<script src="/assets/settings-notice.js?v=5382b6294955" defer></script>
-<link rel="stylesheet" href="/assets/guide.css?v=c792adb66be3"><link rel="stylesheet" href="/assets/ai-workspace.css?v=6d8a74a8e4af">  <link rel="stylesheet" href="/assets/i18n-en.css?v=c27e74fe36b7">
-  <link rel="stylesheet" href="/assets/mobile-planner.css" media="(max-width: 760px)">
-  <link rel="stylesheet" href="/assets/course-feedback.css">
+<script src="/assets/settings-notice.js?v=22f00f4f5387" defer></script>
+<link rel="stylesheet" href="/assets/guide.css?v=4a260dd0d0b8"><link rel="stylesheet" href="/assets/ai-workspace.css?v=5fb87c799602">  <link rel="stylesheet" href="/assets/i18n-en.css?v=857cab00c3c2">
+  <link rel="stylesheet" href="/assets/mobile-planner.css?v=9f0ca6a9afe0" media="(max-width: 760px)">
+  <link rel="stylesheet" href="/assets/course-feedback.css?v=3614fa52f45f">
+  <link rel="stylesheet" href="/assets/keanwise-calendar.css?v=646910278ddb">
 
 
 </head>
@@ -404,211 +423,105 @@ html body .tabbar>button[aria-current="page"]{
   <dialog id="agreement-dialog" aria-labelledby="agreement-title">
     <form id="agreement-form" novalidate>
       <header class="dialog-head">
-        <div><p class="kicker">最后更新：2026年12月25日</p><h2 id="agreement-title">服务条款与隐私权政策</h2></div>
+        <div><p class="kicker">最后更新：2026年12月31日</p><h2 id="agreement-title">服务条款与隐私权政策</h2></div>
       </header>
       <div class="dialog-body agreement-body">
-        <p class="agreement-meta"><strong>请阅读以下协议，勾选同意后确认。邮件订阅可单独关闭。</strong> · <a href="/legal/terms" target="_blank" rel="noopener noreferrer">在独立协议中心打开</a></p>
+        <p class="agreement-meta"><strong id="agreement-cloud-notice">验证与云同步需将账号、学业和安全信息传至日本东京等境外节点。详情见隐私权政策。邮件订阅可选。</strong> · <a href="/legal/terms" target="_blank" rel="noopener noreferrer">在独立协议中心打开</a></p>
         <h3 class="agreement-doc-heading">第一部分：GPAway 服务条款</h3>
         <div class="agreement-full-doc">
 
 
 
         <div class="terms-callout">
-<p><strong>平台独立性与非官方郑重声明：</strong><a href="https://gpaway.cn/">GPAway</a> 是由温州肯恩大学学生独立研发、并由 GPAway 独立运营团队持续维护的个人学业规划辅助平台，面向温州肯恩大学在校学生及个人学习规划使用者提供非官方学业记录、课程规划与绩点测算工具。GPAway 与温州肯恩大学、美国肯恩大学及其注册办公室、教务处、各教学学院、学生事务部、信息技术与信息安全部门或其他任何官方教育及行政机构，均不存在任何隶属、合作、委托、赞助、授权或背书关系。平台内所呈现的学校名称、学院专业结构、课程编号体系、先修逻辑及学分要求均仅供个人学习规划参照，<strong>平台生成的任何数据、图表、学分统计、毕业进度评估、辅修对照结果及导出文件均不构成学校官方成绩单、正式选课确认单、在读或学籍证明、毕业资格审核结论、奖学金评定依据或海内外升学录取承诺</strong>。</p>
-<p>在您注册账号、通过第三方身份渠道登录、下载安装配套浏览器课程同步插件，或访问 <a href="https://gpaway.cn/">GPAway 官方网站</a>、<a href="https://gpaway.cn/app">GPAway 主应用</a>、<a href="https://privacy.gpaway.cn/">GPAway 隐私门户</a> 及相关接口服务之前，请您务必审慎阅读并充分理解本《GPAway 用户服务协议》、<a href="https://gpaway.cn/legal/privacy">《GPAway 隐私权政策》</a> 以及 <a href="https://privacy.gpaway.cn/legal">《GPAway 隐私门户说明》</a> 的全部条款，尤其是以加粗字体显著提示的平台非官方性质、责任边界、全面禁止行为清单、违规分级处置机制，以及针对严重违规行为向温州肯恩大学与相关主管机构汇报并移交证据的条款。</p>
+<p><strong>先了解 GPAway 能做什么。</strong> GPAway 是独立的学业规划工具，由 GPAway 运营团队提供，与温州肯恩大学、美国肯恩大学及其教务系统没有隶属关系。</p>
+<p><strong>在这里加课、移除、换班、同步或标记已获批准，只会改变你的 GPAway 记录。</strong> 请在学校指定系统确认正式注册、退课、成绩、学分审批与毕业资格。</p>
 </div>
 
         <section data-legal-block="terms-acceptance" class="terms-section">
-<h2>一、协议适用、核心定义与确认机制</h2>
-<h3>1.1 协议适用范围与生效方式</h3>
-<p>本《GPAway 用户服务协议》由您与 GPAway 独立运营团队共同订立，适用于您访问、浏览、注册、登录及使用本平台全部网页应用、云端同步服务、安全核验体系及官方配套浏览器课程同步插件的全过程。无论您通过电子邮箱注册，抑或通过第三方个人账号认证登录，一旦您在页面中主动勾选同意、点击确认按钮或实际开始使用本平台任何功能，即视为您已完整阅读、充分理解并接受本协议及附属规则的全部约定。</p>
-<h3>1.2 核心术语定义一览</h3>
-<p>为确保各项规则表述清晰准确，本协议中反复使用的核心专业术语具有如下唯一明确的含义：</p>
-<div class="terms-table-wrap"><table class="terms-table" role="table">
-  <thead>
-    <tr><th scope="col">术语名称</th><th scope="col">正式定义与涵盖范围</th></tr>
-  </thead>
-  <tbody>
-    <tr><td data-label="术语名称"><strong>本平台或本服务</strong></td><td data-label="正式定义与涵盖范围">指 GPAway 独立运营团队研发并持续维护的全部产品、界面与技术接口，涵盖 <a href="https://gpaway.cn/">GPAway 官方网站</a>、<a href="https://gpaway.cn/app">GPAway 主应用</a>、<a href="https://privacy.gpaway.cn/">GPAway 隐私门户</a>、云端学业同步服务、标准 JSON 数据导入导出工具、动态二步验证体系及官方发布的浏览器课程同步插件。</td></tr>
-    <tr><td data-label="术语名称"><strong>用户</strong></td><td data-label="正式定义与涵盖范围">指完成账号注册、第三方身份认证登录或以任何正常方式访问与使用本服务的自然人。</td></tr>
-    <tr><td data-label="术语名称"><strong>用户学业数据</strong></td><td data-label="正式定义与涵盖范围">指用户在平台内主动录入、编辑、通过备份文件导入、经官方插件只读同步或由平台依据用户输入计算生成的全部个人记录，涵盖课程列表、修读状态、成绩、学分、入学级数、当前学期、主修与辅修专业配置、个人备注、昵称头像及导出文件。</td></tr>
-    <tr><td data-label="术语名称"><strong>官方教务系统</strong></td><td data-label="正式定义与涵盖范围">指由温州肯恩大学或美国肯恩大学独立建设、运营与管理维护的官方教学信息平台，包括美方 KeanWISE 教务系统与温州肯恩大学中方教务系统。</td></tr>
-    <tr><td data-label="术语名称"><strong>官方浏览器同步插件</strong></td><td data-label="正式定义与涵盖范围">指由 GPAway 官方渠道发布、供用户在个人浏览器中主动安装并手动触发的课程只读辅助同步扩展程序。</td></tr>
-    <tr><td data-label="术语名称"><strong>严重违规行为</strong></td><td data-label="正式定义与涵盖范围">指危害本平台或学校教务系统网络安全、窃取或泄露他人隐私与成绩、伪造或变造官方学业证明、冒用校方或平台名义以及严重违背学术诚信与校纪校规的行为。</td></tr>
-  </tbody>
-</table></div>
-<h3>1.3 适用对象与使用前提</h3>
-<p>本服务主要面向年满十六周岁的温州肯恩大学在校学生及有个人学业规划需求的个人用户。若您未满十八周岁，您应当在监护人完整阅读并同意本协议及 <a href="https://gpaway.cn/legal/privacy">《GPAway 隐私权政策》</a> 的前提下使用本服务。若您不同意本协议的任何条款，请立即停止注册、登录及一切使用行为。</p>
-<h3>1.4 明示确认机制与电子同意凭证留存</h3>
-<p>本协议及隐私权政策在用户完成登录前即向公众完整开放阅览。电子邮箱注册用户须在注册流程中主动确认同意协议；通过 Google 个人账号或 Microsoft 个人账号登录的用户，在第三方身份提供方完成身份鉴权并返回本平台时，如属首次登录或遇协议重要修订，必须在本平台独立呈现的协议确认窗口中主动勾选并点击确认按钮，方可完成登录并进入主应用。第三方身份认证授权与本平台服务协议确认属于两个彼此独立的确认环节，拒绝同意或关闭确认窗口将立即中止本次登录。本平台服务端将留存您确认时的协议标识与精确时间戳，作为清晰可核查的电子同意凭证。</p>
-<h3>1.5 协议组成与规则衔接</h3>
-<p>本协议由协议正文、<a href="https://gpaway.cn/legal/privacy">《GPAway 隐私权政策》</a>、<a href="https://privacy.gpaway.cn/legal">《GPAway 隐私门户说明》</a> 以及本平台日后通过显著公告发布的专项功能说明共同构成。若专项功能说明与本协议正文存在针对特定功能的细化约定，以专项功能说明为准；专项功能说明未作约定的事项，一律适用本协议正文。</p>
+<h2>一、适用范围与确认</h2>
+<p>本协议适用于 GPAway 网站、隐私门户、配套浏览器插件、Matins 和日历订阅。使用账号前，请阅读本协议与<a href="https://gpaway.cn/legal/privacy">《隐私权政策》</a>。我们记录你确认的版本与时间。拒绝条款可退出，不会代你接受。</p>
+<p>请在有权作出相应决定的前提下使用服务。未满十四周岁请勿注册或提交资料。其他未成年人应在监护人知情、同意和指导下使用。请仅处理本人或依法有权处理的资料。</p>
+<p>开通 Matins、发送图片与接收推广邮件有各自的选择。不同意这些可选功能不影响基础课程管理。与学业无关的敏感材料请勿上传。</p>
 </section>
 
         <section data-legal-block="terms-scope" class="terms-section">
-<h2>二、服务内容、功能边界与非官方免责界定</h2>
-<h3>2.1 核心服务模块与效力边界一览</h3>
-<p>为确保您对本平台全部功能的技术边界与参考效力拥有清晰、准确的认知，下表逐项列明当前开放的核心服务模块及其对应界定：</p>
-<div class="terms-table-wrap"><table class="terms-table" role="table">
-  <thead>
-    <tr><th scope="col">服务模块</th><th scope="col">核心服务内容</th><th scope="col">数据作用范围</th><th scope="col">官方效力边界</th></tr>
-  </thead>
-  <tbody>
-    <tr><td data-label="服务模块"><strong>学业概览与绩点测算</strong></td><td data-label="核心服务内容">提供美方课程与中方课程的已获学分汇总、累计绩点估算、毕业进度百分比展示及预期成绩模拟测算。</td><td data-label="数据作用范围">仅基于用户在平台内录入或同步的数据进行本地与云端逻辑运算。</td><td data-label="官方效力边界">仅供个人学习规划参考，绝不替代学校官方成绩单或教务系统最终核算结果。</td></tr>
-    <tr><td data-label="服务模块"><strong>四年计划与专业辅修对照</strong></td><td data-label="核心服务内容">提供四年学期排课视图、课程导览检索、主修专业及辅修课程要求对照、入学级数与当前学期配置。</td><td data-label="数据作用范围">仅作用于用户本人的 GPAway 账号数据与本机浏览器缓存。</td><td data-label="官方效力边界">不产生任何向学校提交选课、退课、候补、转专业或辅修申报的审批效力。</td></tr>
-    <tr><td data-label="服务模块"><strong>浏览器课程同步插件</strong></td><td data-label="核心服务内容">在用户本人已登录官方教务系统的前提下，以严格只读方式识别当前网页已渲染的课程代码、名称、学期、修读状态与成绩，经用户逐项勾选确认后同步至云端。</td><td data-label="数据作用范围">仅在受支持的教务页面与 GPAway 页面运行，自动过滤已一致课程且绝不覆盖或删除用户原有手动记录。</td><td data-label="官方效力边界">绝不向学校教务系统发起任何写操作，亦绝不采集或上传学校教务账号密码与单点登录凭据。</td></tr>
-    <tr><td data-label="服务模块"><strong>云端实时同步与数据备份</strong></td><td data-label="核心服务内容">提供跨设备加密云端同步存储，并支持用户在应用内随时导出或导入标准 JSON 格式学业规划备份文件。</td><td data-label="数据作用范围">用户本地浏览器缓存与云端行级隔离数据库双向协同。</td><td data-label="官方效力边界">备份文件仅作个人数据迁移与留存之用，不具备官方学籍或成绩证明效力。</td></tr>
-    <tr><td data-label="服务模块"><strong>隐私门户与安全中心</strong></td><td data-label="核心服务内容">独立于主应用运行，支持云端学业数据完整导出申请、审批状态追踪、近期登录设备与城市日志核查以及不可逆账号注销。</td><td data-label="数据作用范围">覆盖用户云端身份账号、学业规划记录及安全审计日志。</td><td data-label="官方效力边界">保障用户独立行使个人数据查询、复制、删除与账号注销等自主管理权利。</td></tr>
-  </tbody>
-</table></div>
-<h3>2.2 浏览器课程同步插件的严格只读与安全运行规范</h3>
-<p>您充分知情并理解，GPAway 官方提供的浏览器课程同步插件严格遵循本地触发、最小权限与单向只读三大技术准则。插件仅在您本人已在当前浏览器登录美方 KeanWISE 课表或成绩页面、温州肯恩大学中方教务课表或学业报告页面，并由您主动点击浏览器工具栏中的 GPAway 图标后启动。插件仅解析当前网页界面中已经渲染展示的课程代码、课程名称、所属学期、修读状态与成绩文本，并结合您在 GPAway 中设置的入学级数与当前学期进行状态校准，随后在插件弹窗中仅展示尚未添加或修读状态及成绩发生更新的课程列表。只有在您逐项核对勾选并主动点击确认导入按钮后，所选课程方会写入您当前浏览器已登录的 GPAway 账号并同步至云端。</p>
-<p>本平台向您作出严格技术边界承诺：插件在任何时间、任何场景下均不会采集、读取、保存、截获或向任何服务器传输您的学校教务登录密码、Okta 多因素认证凭据、教务系统会话 Cookie 或单点登录令牌，亦绝不会替您向学校教务系统发送任何选课、退课、候补排队、成绩复议或表单提交请求。为及时适配学校教务系统页面结构变更，插件弹窗界面与解析逻辑支持通过加密连接从 GPAway 官方服务器实时加载，但其运行范围被严格限定于受支持的教务系统页面与 GPAway 域名，绝不读取、记录或干涉您访问的其他无关网站内容。</p>
-<h3>2.3 手动数据保护与增量同步规则</h3>
-<p>本平台高度尊重您自行维护的个人学业记录。在使用课程同步功能时，系统默认采用非破坏性增量合并策略，绝不会因为教务页面未展示某门课程而自动删除您此前手动录入的美方或中方课程，亦不会覆盖您自行填写的个人课程备注或自定义课程名称；仅当同步识别到的课程与您已有记录在修读状态或正式成绩上存在差异时，插件会在清单中明确标注更新提示，并在经您确认后更新对应课程的最新修读状态与成绩。</p>
-<h3>2.4 免费服务原则与未来增值服务规范</h3>
-<p>本平台当前面向全部用户开放的核心学业规划、绩点测算、云端同步、JSON 数据备份及浏览器课程同步插件功能均免费提供。若未来因云端基础设施扩容或高阶研发需求而推出可选增值付费服务，本平台将提前在显著位置清晰公示服务内容、收费标准、计费周期、退款条件及取消路径，并在产生任何实际扣费前取得您的单独明示同意，绝不以默认勾选、隐蔽扣款或未经确认的自动续费方式向您收取费用。</p>
-<h3>2.5 非官方参考边界与用户独立核验义务</h3>
-<p>您明确知悉，平台内所有绩点估算、学分统计、毕业要求对照及辅修进度展示，均高度依赖于您本人录入或同步的数据准确性、所选培养方案口径、绩点换算规则以及学校现行教务政策。温州肯恩大学与美国肯恩大学的各年级培养方案、课程先修要求、重修绩点替代规则、通识与国情课程认定标准及转学分政策均可能由校方随时修订。<strong>在办理正式选课、退课、转专业、辅修申报、奖学金与荣誉评定、毕业资格审核或提交升学与就业申请材料前，您负有不可免除的独立核验义务，必须以温州肯恩大学注册办公室、教务部门、所在学院及学校官方教务系统的正式记录作为唯一依据。</strong></p>
+<h2>二、课程、日历、Matins 与会员</h2>
+<h3>2.1 课程和班级</h3>
+<p>注册课程、日历与站内 KeanWISE 课程目录共用同一份学期计划。登记课程但没有选定班级时，课程可以处于待排状态。未知上课时间不会被当成空闲。手动输入、导入和公开目录可能有差异，请核对校区、学期、班号、学分和日期。</p>
+<p>目录读取公开信息，可能存在缓存、临时缺项或余位变化。添加班级不会锁定座位。冲突、先修课和学分上限提醒供规划参考。“已获批准”只记录你对本学期学分总量的确认，不申请或核验学校的 Advisor 批准。</p>
+<h3>2.2 插件和备份</h3>
+<p>请从站内下载插件。你自行登录并打开学校页面后，插件按你的操作读取可见课程或成绩，供你预览并导入 GPAway。它不代填学校登录信息，不向学校提交选课、退课或成绩。核对当前站内账号和预览后再确认。</p>
+<p>同步、手动更改和恢复 JSON 备份可能更新已有记录。请留意覆盖提示，整份恢复前先备份。跨设备继续操作前，先确认上一台设备已同步。离线变更可能仅保留在本机。</p>
+<h3>2.3 日历订阅和打印</h3>
+<p>每个账号有一条可撤销的私密订阅链接。免费版可激活一次，限所选学期，在该学期对应的订阅截止日失效。Plus、Pro 的链接从相应权益激活起分别有效两年、四年，在有效期内可跟随不同学期更新。请以订阅面板显示的到期日为准。</p>
+<p>未结束的学期默认随有效链接更新。可暂停、恢复或移除某学期，也可重置或删除整条链接。删除或换链会使旧地址失效，不重置免费资格或延长期限。暂停或移除订阅内容不会删除站内课程。</p>
+<p><strong>持有链接的人可读取相应课表。</strong> 请只添加至可信的日历应用。站内提供订阅和打印，不提供独立 ICS 课表下载。更新取决于客户端再次请求，可能有延迟。失效后的链接无法清除他人已经保存的副本。</p>
+<h3>2.4 Matins 学业助手</h3>
+<p>Matins 经你另行授权后，可读取当前账号的学业记录，查询本人课程和成绩，分析绩点与毕业进度，按教师、时间等偏好拟定排课方案，或从成绩单整理待导入的项目。<strong>请逐项核对并确认后再保存。</strong> 你可以取消建议，部分操作也提供撤销。</p>
+<p>需要核验时效性信息时，Matins 可自行决定查询公开资料。姓名等称呼不能用来切换查询账号。AI 生成内容、成绩识别和建议可能出错。涉及录取、学籍或注册时，请查看学校最新公告或询问 Advisor。</p>
+<h3>2.5 会员和费用</h3>
+<p>基础功能可免费使用。会员页默认显示五个月的学期档，也可查看按月或按年方案。Plus 与 Pro 的 Matins 日额度和滚动三十天额度分别为免费版的 7 倍和 21 倍。不同模型与任务消耗不同，实际可完成的对话次数会有差异。</p>
+<p>当前价格和权益供了解方案。<strong>登记意向不会扣费、开通付费服务或自动续订。</strong> 正式开放购买前将明确标示实际收费、服务期限、取消与退款条件，并在购买前请你确认。已开通的期限以账号记录为准。</p>
 </section>
 
         <section data-legal-block="terms-account" class="terms-section">
-<h2>三、账号注册、身份认证与安全管理责任</h2>
-<h3>3.1 账号登录渠道与安全核验对照</h3>
-<p>为在便捷访问与账号安全之间取得审慎平衡，本平台针对不同登录方式与敏感操作设定了分级身份核验要求，详见下表：</p>
-<div class="terms-table-wrap"><table class="terms-table" role="table">
-  <thead>
-    <tr><th scope="col">场景类别</th><th scope="col">支持的渠道或验证方式</th><th scope="col">安全核验要求</th><th scope="col">适用说明与限制</th></tr>
-  </thead>
-  <tbody>
-    <tr><td data-label="场景类别"><strong>电子邮箱账号登录</strong></td><td data-label="支持的渠道或验证方式">电子邮箱与密码登录、一次性邮箱安全验证码登录</td><td data-label="安全核验要求">首次注册须通过注册邮箱验证码核验归属权，并须如实填写您的入学级数以匹配培养方案及校准同步状态。</td><td data-label="适用说明与限制">请务必使用本人长期有效且可稳定接收邮件的电子邮箱，切勿使用临时匿名一次性邮箱，以免影响账号找回与注销验证。</td></tr>
-    <tr><td data-label="场景类别"><strong>第三方个人账号登录</strong></td><td data-label="支持的渠道或验证方式">Google 个人账号、Microsoft 个人账号</td><td data-label="安全核验要求">第三方完成身份鉴权并返回本平台后，首次登录须在独立弹窗中明示同意协议并完成入学级数、学院专业与当前学期设置。</td><td data-label="适用说明与限制">Microsoft 学校或工作组织账号暂不在当前支持范围内，请选择个人账号或电子邮箱方式登录。</td></tr>
-    <tr><td data-label="场景类别"><strong>动态二步验证保护</strong></td><td data-label="支持的渠道或验证方式">基于时间的一次性动态口令验证器，兼容 Okta Verify、Google Authenticator 及 Microsoft Authenticator</td><td data-label="安全核验要求">启用后，在新设备或会话重新建立时除基础身份凭据外，还须输入验证器实时生成的六位动态口令。</td><td data-label="适用说明与限制">强烈建议全体用户开启此项安全防护，并在更换手机前妥善完成验证器迁移或解绑。</td></tr>
-    <tr><td data-label="场景类别"><strong>高风险敏感操作</strong></td><td data-label="支持的渠道或验证方式">注册邮箱一次性验证码或动态口令二次核验</td><td data-label="安全核验要求">正式更换主修专业、修改绑定电子邮箱、启用或重置动态二步验证、申请云端数据导出以及执行账号永久注销前，均须完成独立二次核验。</td><td data-label="适用说明与限制">每次核验生成的验证码均设有严格时效、单次使用及发送频次限制，逾期或验证通过后立即作废。</td></tr>
-  </tbody>
-</table></div>
-<h3>3.2 账号专属性、真实性与禁止转让共享</h3>
-<p>GPAway 账号的底层所有权归属本平台，用户完成注册或首次登录确认后获得该账号的个人使用权。账号严格限定由注册人本人独立使用，您应当确保注册邮箱、入学级数及基本配置信息真实准确，不得冒用他人电子邮箱、学号或第三方账号注册，亦不得以任何有偿或无偿方式将账号出借、出租、转让、赠与、售卖或与他人共同使用。因您主动共享账号、设置弱口令、未在公共终端退出登录或个人终端遗失导致的一切账号操作、数据变更或安全损失，均由您自行承担全部责任。</p>
-<h3>3.3 凭证保管义务与官方防诈骗提示</h3>
-<p>您对名下账号的登录密码、绑定电子邮箱控制权、动态验证器密钥以及处于登录状态的终端设备负有审慎保管义务。<strong>GPAway 独立运营团队在任何情况下均绝不会通过电子邮件、即时通讯软件、社交媒体私信、电话或非官方网页向您索要登录密码、一次性邮箱验证码、动态口令密钥或任何学校教务系统密码。</strong>如您遭遇冒充本平台管理员或学校教务人员索要凭证的可疑情形，请立即提高警惕、拒绝提供任何信息，并第一时间通过 <a href="mailto:support@gpaway.cn">support@gpaway.cn</a> 向我们报告。</p>
-<h3>3.4 持续会话机制与异常访问应急处置</h3>
-<p>为避免频繁重复登录影响日常学业规划体验，本平台会在您本人的可信浏览器中保持持续登录态，直至您主动点击退出登录、会话凭证自然到期或系统因安全风控主动吊销全部会话。如您发现账号存在非本人发起的异常登录记录、陌生城市访问来源、学业数据异常变动或疑似凭证泄露，您应当立即前往 <a href="https://privacy.gpaway.cn/">GPAway 隐私门户</a> 核对近期登录安全日志，第一时间修改登录密码并开启或重置动态二步验证，同时联系技术支持团队协助排查处置。</p>
+<h2>三、账号与登录安全</h2>
+<p>可使用页面支持的邮箱、密码、一次性验证码、Google、Microsoft 或通行密钥等方式登录。请使用本人可控制的验证方式，保持联系邮箱可用。更换邮箱、调整安全设置、切换主修或注销时，平台可能要求再次验证。</p>
+<p>请勿出租、转让或共用账号。动态验证器和通行密钥可加强账号保护。请妥善保存恢复码，勿向他人提供密码、验证码、恢复码、登录凭据或订阅地址。共用设备上请退出登录并清理本地文件。发现异常可检查近期登录记录，撤销会话或联系支持。</p>
 </section>
 
         <section data-legal-block="terms-major-change" class="terms-section">
-<h2>四、主修专业更换频次控制与自动化安全防护</h2>
-<h3>4.1 频次校验机制的设立目的</h3>
-<p>在 GPAway 主应用中正式更换主修专业将触发整套专业培养方案映射、必修课程目录与毕业学分统计结构的重构。为防范账号被他人非授权接管后遭到恶意篡改，并有效抵御自动化脚本高频调用核心业务接口消耗服务端计算与邮件配额资源，本平台针对正式主修专业变更实行注册邮箱二次核验与服务端频次风控保护。</p>
-<h3>4.2 自动暂停触发标准与正常操作豁免范围</h3>
-<p>在连续滚动计算的三十个自然日内，当同一账号提交并验证通过第三次正式主修专业更换请求时，服务端安全风控系统将自动触发保护性账号暂停机制，暂时限制该账号的登录与云端读写权限，并将该事件转入人工安全复核队列。需要明确说明的是，您日常进行的课程添加与删除、成绩录入与更新、修读状态切换、绩点模拟测算、课程导览浏览、辅修要求预览以及入学级数和当前学期调整，均不计入主修专业更换频次，绝不会触发此项保护性暂停。</p>
-<h3>4.3 申诉复核程序与数据完整性保障</h3>
-<p>若您的账号因正常学术方向探索或误操作触发了保护性暂停，您可通过暂停提示页面直接提交申诉表单说明操作背景，或使用注册邮箱致信 <a href="mailto:support@gpaway.cn">support@gpaway.cn</a> 申请人工复核。运营团队核实确属用户本人正常使用后，将尽快解除暂停并恢复全部功能。保护性暂停仅系临时访问限制措施，绝不会自动清除您的云端学业规划数据，更不会对您在温州肯恩大学的真实专业归属或学籍状态产生任何影响。</p>
+<h2>四、切换主修专业</h2>
+<p>更换站内主修会重新匹配培养方案。请先预览并备份。滚动三十天内第三次完成正式更换可能触发保护性暂停，需要人工复核。在校主修和学籍不受影响。</p>
+<p>日常加退课程、试算绩点、预览辅修和切换学期不计入该次数。若正常使用受限，请通过<a href="https://gpaway.cn/account/appeal">申诉页面</a>说明情况。暂停本身不会清空你的课表或成绩。</p>
 </section>
 
         <section data-legal-block="terms-aup" class="terms-section">
-<h2>五、行为规范与全面禁止行为清单</h2>
-<p>您在使用本服务期间，必须严格遵守社会公序良俗、校园管理规定以及温州肯恩大学与美国肯恩大学的各项学术诚信准则与校园信息技术使用规范。为保障平台整体安全稳定运行、切实保护全体用户的个人学业数据安全并维护严肃的校园学术秩序，下表详尽列明本平台严厉禁止的五大类违规行为：</p>
-<div class="terms-table-wrap"><table class="terms-table" role="table">
-  <thead>
-    <tr><th scope="col">违规大类</th><th scope="col">明确禁止的具体违规行为</th></tr>
-  </thead>
-  <tbody>
-    <tr><td data-label="违规大类"><strong>一、账号身份与凭证类违规</strong></td><td data-label="明确禁止的具体违规行为">1. 冒用他人姓名、学号、电子邮箱、Google 或 Microsoft 个人账号、学校教职工身份或虚构身份注册、登录与使用本平台；<br>2. 以任何有偿或无偿方式买卖、出租、出借、转让、赠与或与他人共用 GPAway 账号；<br>3. 使用自动化程序、批量脚本或虚假邮箱恶意批量注册冗余账号或非自然人操作账号；<br>4. 通过仿冒钓鱼页面、欺诈诱导、非授权凭证撞击、窃取会话令牌或未经允许读取他人终端缓存等方式，非授权获取或试图获取其他用户的登录凭据、动态口令或云端学业数据。</td></tr>
-    <tr><td data-label="违规大类"><strong>二、伪造证明、冒充官方与学术不端类违规</strong></td><td data-label="明确禁止的具体违规行为">1. 将 GPAway 网页截图、绩点测算界面、学分进度统计、导出的 JSON 数据文件或经由浏览器开发者工具及其他手段篡改后的页面内容，冒充为温州肯恩大学或美国肯恩大学签发的官方成绩单、正式在读证明、选课确认单或毕业资格审核文件，用于海内外升学申请、奖学金与荣誉评定、转学、签证办理、求职应聘或向任何机构与个人作出虚假学业陈述；<br>2. 谎称 GPAway 为学校官方教务平台，或冒充 GPAway 运营管理员、学校教务处、注册办公室及信息技术部门工作人员发布虚假通知、收集他人敏感信息或实施任何形式的收费诈骗；<br>3. 利用本平台或其生成的数据协助他人伪造学业履历、规避学校正常教学与学籍管理，或从事任何违背学术诚信与校纪校规的行为。</td></tr>
-    <tr><td data-label="违规大类"><strong>三、网络安全、系统攻击与风控绕过类违规</strong></td><td data-label="明确禁止的具体违规行为">1. 未经书面明确授权，对 GPAway 官方网站、主应用、隐私门户、管理后台、后端应用程序接口、云端数据库或边缘网络节点实施端口扫描、目录爆破、漏洞探测、渗透测试、结构化查询语言注入、跨站脚本攻击、跨站请求伪造、水平或垂直越权访问，或对密码、一次性邮箱验证码及动态口令实施暴力破解；<br>2. 发起分布式拒绝服务攻击、高频并发恶意请求、恶意高频触发验证邮件发送以消耗邮件服务配额、或恶意循环触发云端数据导出以占用服务端存储与计算资源；<br>3. 采用篡改前端脚本、伪造请求头、重放接口报文或其他任何技术手段，试图绕过主修专业更换频次限制、账号暂停与封禁限制、协议强制确认流程或服务端安全校验逻辑；<br>4. 未经书面许可，对本平台的非开源逻辑、安全风控策略或后端接口实施恶意逆向工程、反编译、协议抓包重放、制作未经授权的第三方篡改程序，或搭建仿冒钓鱼站点与盗版镜像服务。</td></tr>
-    <tr><td data-label="违规大类"><strong>四、浏览器插件与校方教务系统滥用类违规</strong></td><td data-label="明确禁止的具体违规行为">1. 对 GPAway 官方浏览器课程同步插件进行恶意篡改、反编译修改、植入恶意脚本或二次打包对外分发；<br>2. 将本插件或其修改衍生代码用于向美方 KeanWISE 教务系统或温州肯恩大学中方教务系统发起自动化高频选课请求、持续轮询占座、自动化提交表单、批量爬取非本人课程与全校教务数据，或对学校教务服务器施加异常并发访问压力；<br>3. 利用插件读取、复制、导出或传播未经本人授权访问的他人教务页面信息与成绩记录；<br>4. 实施任何导致学校教务系统运行异常、触发校方账号风控，或违反温州肯恩大学及美国肯恩大学信息技术资源可接受使用政策的行为。</td></tr>
-    <tr><td data-label="违规大类"><strong>五、不良信息、权益侵害与平台秩序类违规</strong></td><td data-label="明确禁止的具体违规行为">1. 在个人昵称、头像、课程备注、账号申诉表单、隐私请求说明或客服邮件中上传、存储、发布或传播任何危害国家安全、泄露机密、宣扬暴力恐怖、淫秽色情、赌博诈骗、侮辱诽谤他人、恶意木马链接或商业垃圾广告的内容；<br>2. 未经许可上传或传播侵害他人著作权、商标权、肖像权、名誉权、隐私权或商业秘密的图片、文档与文本；<br>3. 恶意捏造虚假申诉理由、重复提交骚扰性工单、对平台运营维护人员实施人身攻击、侮辱诽谤或威胁恐吓，或以其他方式蓄意干扰平台正常运营与其他用户的正常使用。</td></tr>
-  </tbody>
-</table></div>
-<h3>5.2 善意安全漏洞负责任披露原则</h3>
-<p>若您在正常使用本平台期间善意发现潜在的安全漏洞或程序缺陷，请立即停止一切进一步的探测、验证与数据访问操作，严禁查阅、复制、修改或下载任何属于他人的数据，并第一时间将简要情况说明发送至 <a href="mailto:support@gpaway.cn">support@gpaway.cn</a>。我们承诺在核实后及时响应修复，并对恪守负责任安全披露原则的善意报告者不予追究任何责任并致以诚挚谢意。</p>
+<h2>五、使用规则与问题反馈</h2>
+<p>请尊重他人的隐私、知识产权和学校的使用规则。请勿冒用身份、查询他人记录、提交无权处理的材料、伪造官方证明、泄露第三方信息、扰乱服务、绕过访问或用量控制，或利用插件在学校系统中自动抢课或执行操作。</p>
+<p>发现异常时请停止可能影响他人数据的操作，将发生时间、页面与必要的脱敏截图发送至 <a href="mailto:support@gpaway.cn">support@gpaway.cn</a>。请勿附上密码、验证码、私密链接或他人资料。善意反馈本身不会被视为违规。</p>
 </section>
 
         <section data-legal-block="terms-ip" class="terms-section">
-<h2>六、知识产权归属与用户内容许可</h2>
-<h3>6.1 平台知识产权权属</h3>
-<p>GPAway 平台所包含的全部软件源代码、界面视觉规范、交互动效设计、品牌名称与图形标识、原创说明文档、结构化课程目录编排逻辑以及官方浏览器课程同步插件，其完整著作权、商标权益及专有技术权利均归属 GPAway 开发者及相关权利人所有。未经书面明确许可，任何组织或个人不得以商业或非商业目的对其进行复制、修改、改编、汇编、出售、出租、公开分发、用于制作衍生竞品或实施任何商业牟利活动。平台内集成的开源软件组件与公开授权字体均严格遵守其各自对应的开源许可协议。</p>
-<h3>6.2 校方名称与公开学术资料的指示性引用</h3>
-<p>本平台中出现的温州肯恩大学、美国肯恩大学、KeanWISE 等学校官方名称、系统简称、课程编号体系及公开培养方案目录，其名称权、商标权、著作权与最终解释权均完整归属各自所属学校及相关权利人所有。本平台仅在清晰说明服务对象及辅助在校生进行个人学业规划的必要限度内进行客观指示性引用，绝不借此宣称或暗示任何官方授权、从属或合作关系。</p>
-<h3>6.3 用户学业数据权属与有限技术许可</h3>
-<p>您对自己主动录入、导入或同步至 GPAway 的个人学业数据享有完整权属。为向您实现云端安全托管、跨设备实时同步、绩点与学分测算、结构化备份导出、系统故障排查及客户支持等核心功能，您授予 GPAway 一项全球范围内、免费、非独占且随您的账号永久注销而自动终止的有限技术许可，仅允许我们在提供上述服务所绝对必需的范围内对您的数据进行存储、加密传输、逻辑运算与向您本人展示。<strong>本平台郑重承诺：绝不将您的个人学业数据出售、出租、交易、用于商业广告定向推送、自行用于训练通用模型，亦绝不未经授权向任何无关第三方公开披露。</strong></p>
+<h2>六、知识产权与内容使用</h2>
+<p>GPAway 自有代码、设计、标识、文档及资料汇编的权利由相应权利人保留。你可通过官方服务和插件管理个人学业。超出该用途的复制、修改、传播、另行部署、商业使用或向他人再许可，须先取得权利人的书面许可，法律另有规定或第三方许可另有授权的除外。</p>
+<p>未经相应权利人事先书面许可，不得将上述自有材料用于任何 AI 或机器学习系统的训练、微调、蒸馏、模型改进或构建相关数据集。该限制同等适用于各提供方。仓库许可和第三方组件许可可在发布的相应文件中查看。</p>
+<p>你的资料仍由你或原权利人享有权利。你仅授权我们在提供你选择的功能、维护服务和依法履行义务所需范围内处理这些资料。学校与外部服务的名称和标识归其权利人所有，文中的引用只用于说明。</p>
 </section>
 
         <section data-legal-block="terms-enforcement" class="terms-section">
-<h2>七、安全监测、违规分级处置与向学校及主管部门汇报机制</h2>
-<h3>7.1 风险监测机制与电子证据保全</h3>
-<p>为履行网络平台安全保护责任、守护全体用户学业数据的机密性与完整性，GPAway 有权依托自动化安全风控系统与受控人工审计机制，对异常登录来源、高频敏感接口访问、异常数据篡改、疑似网络攻击流量以及用户投诉举报线索实施持续监测与核查。对于涉嫌违反本协议的行为，本平台有权完整固定并保全与该违规事件直接相关的电子证据，包括但不限于访问来源互联网协议地址、精确操作时间戳、账号唯一标识、接口操作审计日志、异常请求摘要及申诉往来记录。</p>
-<h3>7.2 违规行为分级处置与外部通报机制对照表</h3>
-<p>一经查实或依据客观日志存在充分合理理由认定用户实施了本协议第五条所列违规行为，本平台有权依据违规性质、持续时间、主观恶意程度及实际或潜在危害后果，独立作出分级处置决定，并在构成严重违规时行使向学校及相关主管机构汇报并移交证据的权利：</p>
-<div class="terms-table-wrap"><table class="terms-table" role="table">
-  <thead>
-    <tr><th scope="col">违规等级</th><th scope="col">典型违规情形</th><th scope="col">平台采取的处置措施</th><th scope="col">外部汇报与移交机制</th></tr>
-  </thead>
-  <tbody>
-    <tr><td data-label="违规等级"><strong>一级・一般违规或疑似异常</strong></td><td data-label="典型违规情形">短期内高频触发主修专业更换、异常高频请求邮箱验证码、首次出现不当昵称或备注内容、疑似误操作触发服务端接口频次保护。</td><td data-label="平台采取的处置措施">发出书面安全警示、强制要求完成二次身份核验、临时限制特定接口或邮件发送频率、要求限期整改或自动触发保护性账号暂停等待人工复核。</td><td data-label="外部汇报与移交机制">仅在平台内部完成安全处置与合规留痕，不向外部机构通报。</td></tr>
-    <tr><td data-label="违规等级"><strong>二级・较重违规</strong></td><td data-label="典型违规情形">经警示后拒不改正或多次违反行为规范、买卖出租出借或共享账号、批量注册虚假账号、恶意捏造虚假申诉或干扰平台正常运营、擅自修改插件代码导致学校教务系统承受异常访问压力。</td><td data-label="平台采取的处置措施">立即冻结并永久封禁相关账号、强制吊销全部有效登录会话、将关联注册邮箱与异常访问来源列入风控黑名单、永久拒绝其再次注册使用本服务，并固定留存完整违规日志。</td><td data-label="外部汇报与移交机制">视事件危害范围及对校方信息系统安全构成的潜在风险，本平台保留向温州肯恩大学信息技术与信息安全部门或学生事务管理部门通报相关风险线索的权利。</td></tr>
-    <tr><td data-label="违规等级"><strong>三级・严重违规及重大安全事件</strong></td><td data-label="典型违规情形">对本平台或学校官方教务系统实施网络入侵、漏洞利用、数据越权窃取、暴力破解或拒绝服务攻击；非授权获取、窃取、倒卖或恶意泄露其他同学的账号凭据、成绩或个人隐私信息；伪造或变造官方成绩单及学籍证明用于升学、奖学金或求职欺诈等严重学术不端行为；冒用温州肯恩大学、美国肯恩大学或 GPAway 官方名义实施诈骗、传播严重不良有害信息或造成重大恶劣社会影响。</td><td data-label="平台采取的处置措施">立即无条件永久封禁全部关联账号、全面阻断访问来源、完整保全并固化全部原始电子证据日志，并彻底终止对该用户的全部服务。</td><td data-label="外部汇报与移交机制"><strong>本平台明确保留将违规用户的账号识别信息、违规事实详述及完整电子证据材料，主动向温州肯恩大学学生事务部、教务与注册部门、信息技术与信息安全部门，以及公安机关网络安全保卫部门、网信部门和其他相关主管机构进行书面汇报、正式举报并移交证据的权利，同时全力配合后续核查与取证工作。</strong></td></tr>
-  </tbody>
-</table></div>
-<h3>7.3 配合学校与主管机构核查</h3>
-<p>除主动汇报严重违规情形外，当公安机关、网信部门、其他相关主管机构或学校依据正式程序出具书面协查通知时，GPAway 将严格核验文书主体与程序完整性，并在必要范围内予以配合提供相关记录。</p>
-<h3>7.4 申诉复核与个人数据权利保障</h3>
-<p>我们充分理解自动化安全监测机制在极少数边界情形下可能产生误判。若您的账号被暂停或限制功能，您可通过暂停提示页面提交申诉说明，或使用注册邮箱发送详细背景至 <a href="mailto:support@gpaway.cn">support@gpaway.cn</a>。我们将在收到完整申诉材料后的合理期限内由人工复核并邮件回复处理结果。在账号处于暂停期间，除涉及正在应急处置的重大网络安全事件或主管机构核查要求外，您仍可在完成严格身份核验后，前往 <a href="https://privacy.gpaway.cn/">GPAway 隐私门户</a> 行使个人云端学业数据导出或账号永久注销权利。</p>
-<h3>7.5 智能学业分析的安全检查</h3><p>DeepSeek 明确拦截输入后，平台会移除历史对话、平台资料和搜索结果，单独复核本次消息及附件。若复核仍返回输入风险，或上传的图片被明确标记为拦截，系统会立即暂停整个账号，并在暂停页说明原因和时间，向注册邮箱发送通知。普通拒答、输出拦截和网络错误不会单独触发暂停。</p><p>自动判断可能出错。您可通过<a href="https://gpaway.cn/account/appeal">申诉页面</a>要求说明、提出异议并申请人工复核。请说明当时的使用场景，无需重复发送被拦截的原文。</p>
+<h2>七、服务限制和复核</h2>
+<p>遇到异常登录、操作过于频繁、额度耗尽或有合理依据的滥用风险，平台可要求再次验证、限制特定功能、暂停访问或进行人工复核。将根据具体情况说明原因与恢复方式。模型无法回答、同名或正常查本人资料，本身不构成违规。</p>
+<p>你可通过暂停页面或注册邮箱申诉。仅在有合法依据且必要时，才会向有权机关或有关方面提供所需信息。普通查询、课程冲突和学分提醒不会上报学校，不会写回学校系统。</p>
 </section>
 
         <section data-legal-block="terms-privacy-ref" class="terms-section">
-<h2>八、个人信息保护、数据导出与账号永久注销</h2>
-<h3>8.1 隐私权政策与门户说明的衔接</h3>
-<p>GPAway 始终将用户个人信息保护置于产品设计与运营的核心位置。关于本平台收集的信息明细、具体处理目的、浏览器存储机制、跨境基础设施部署、第三方受托处理方清单、全链路安全防护措施以及您的各项个人数据权利，均已在 <a href="https://gpaway.cn/legal/privacy">《GPAway 隐私权政策》</a> 与 <a href="https://privacy.gpaway.cn/legal">《GPAway 隐私门户说明》</a> 中作出了完整、透明的书面披露，二者均构成本协议不可分割的有机组成部分。</p>
-<h3>8.2 独立隐私自助门户与导出安全审核</h3>
-<p>为保障您在任何状态下均能独立自主掌控个人数据，本平台建设并持续运营与主应用完全解耦的 <a href="https://privacy.gpaway.cn/">GPAway 隐私门户</a>。经有效身份核验登录后，您可在该门户自主申请云端学业数据完整导出、查阅历次导出申请的审核进度、核查近期登录设备与城市级安全日志，以及发起不可逆的账号永久注销流程。为有效防范账号遭非授权访问后敏感学业数据被恶意批量下载，云端数据导出设有生成与审核校验机制，仅在获批且处于文件有效期内方可签发限时单次安全下载链接。</p>
-<h3>8.3 账号永久注销的不可逆后果与本地端清理提示</h3>
-<p>账号永久注销一经二次核验确认即刻生效且不可逆转，已删除的云端学业记录无法通过任何技术途径恢复。因此，请您务必在确认注销前，先通过主应用设置中的数据备份功能或隐私门户完整导出并妥善留存所需的全部学业数据。完成云端账号注销后，本平台将立即永久删除您的云端学业规划数据与身份认证记录，但该服务端操作无法自动清除您本机浏览器中留存的离线缓存、您已自行下载至本地计算机的备份文件或已安装的浏览器插件，亦不会注销您原有的 Google 或 Microsoft 个人账号。出于网络安全审计与合规留痕需要，必要的安全审计日志、删除操作确认凭证及涉及未决申诉或严重违规处置的记录，将在规定期限内继续最小化留存并在期满后彻底删除或不可逆匿名化。</p>
+<h2>八、数据访问、备份与注销</h2>
+<p>在设置中导出或恢复个人学业 JSON 备份。在<a href="https://privacy.gpaway.cn/">隐私门户</a>查阅账号活动、调整授权、申请账号数据副本或注销。账号数据副本与日历订阅用途不同，具体核验、审核及链接时限见<a href="https://privacy.gpaway.cn/legal">门户说明</a>。</p>
+<p><strong>注销完成后无法恢复原账号及其在线学业记录。</strong> 请先保存需要的资料，并自行清理设备缓存、备份、插件和日历应用中的副本。必要日志的处置见隐私权政策。</p>
 </section>
 
         <section data-legal-block="terms-third-party" class="terms-section">
-<h2>九、第三方基础设施、外部教务系统独立性与服务变更</h2>
-<h3>9.1 第三方基础设施与身份服务依赖</h3>
-<p>为确保服务的高可用性、通信安全性与稳定的事务邮件投递能力，本平台依托多家行业成熟第三方服务商提供底层基础设施支撑，包括由 <a href="https://supabase.com/privacy">Supabase</a> 提供云端关系型数据库托管与身份认证服务，由 <a href="https://vercel.com/legal/privacy-policy">Vercel</a> 提供全站静态资源全球加速与无服务器边缘接口运算，由 <a href="https://resend.com/legal/privacy-policy">Resend</a> 提供验证码及安全通知邮件投递服务，以及由 <a href="https://policies.google.com/privacy">Google</a> 与 <a href="https://privacy.microsoft.com/">Microsoft</a> 提供可选第三方身份认证服务。前述第三方服务商均依据其各自独立的服务条款与隐私政策提供服务。</p>
-<h3>9.2 外部官方教务系统的完全独立性</h3>
-<p>美方 KeanWISE 教务系统与温州肯恩大学中方教务系统完全由所属高校独立建设、运营与技术维护。如因校方教务系统例行维护、突发故障、界面改版、校园网或虚拟专用网络访问策略变动，导致本平台浏览器课程同步插件暂时无法准确识别课程或同步受阻，本平台将在合理技术能力范围内尽快跟进适配并推送更新，但不对任何外部教务系统的持续可用性、访问速度或页面结构稳定性承担担保责任。</p>
-<h3>9.3 服务迭代调整与永久终止提前告知</h3>
-<p>鉴于软件技术持续演进与独立运营维护的客观特性，GPAway 有权根据实际需要优化界面交互、升级同步算法、调整或下线部分非核心辅助功能。若因不可克服的客观原因需要永久停止全部平台服务，本平台承诺将在正式停止运营前至少三十个自然日，通过官方网站显著公告及向用户注册邮箱发送邮件的方式发出正式通知，并充分保障用户提前完整导出个人学业规划数据的时间窗口。</p>
-<h3>9.4 Matins 智能学业助手</h3><p>Matins 采用独立首次启用授权机制。未完成三步引导并明确勾选同意前，平台不会向任何模型服务发送您的学业数据或附件。平台默认优先通过 SCNet 超算互联网模型服务调用动态发现的兼容模型，并在预算上限、代金券耗尽或接口异常时回退至能力相匹配的 DeepSeek 官方模型（或管理员已测试启用的合规 HTTPS 模型）。所有精确 GPA 计算、学分统计与毕业审核均由确定性程序执行；先修课候选映射、选课规划草案及研究生申请匹配结果仅供参考，不代表校方正式审核或录取结论。未经您明确确认，Matins 不会修改您的正式个人计划课程。仅上传您有权处理的资料，禁止提交密码、验证码或实施提示词注入攻击。</p>
+<h2>九、外部服务</h2>
+<p>账号验证、云端同步、网站托管、邮件和经授权的模型处理依赖第三方。提供方及用途见<a href="https://gpaway.cn/legal/privacy">隐私权政策</a>。你选择的第三方登录服务与日历应用也有各自的数据规则，请在授权或添加订阅前查阅。</p>
+<p>学校目录、系统界面或课程信息可能发生变化。插件无法识别时请先核对预览或手动补充，不要反复提交。我们不会要求提供学校密码来恢复同步。</p>
 </section>
 
         <section data-legal-block="terms-disclaimer" class="terms-section">
-<h2>十、免责声明与服务责任边界</h2>
-<h3>10.1 按现状与按可用性提供服务</h3>
-<p>本平台全部功能均按照现状及现有可用状态向您提供。尽管运营团队持续投入精力维护绩点换算精度、培养方案目录、云端同步可靠性及网络安全防护，但受限于独立学生研发项目的客观条件与互联网固有风险，<strong>本平台不作任何明示或默示的担保，不保证本服务绝对永不中断、完全零误差、绝对免受未知新型网络攻击，亦不保证平台展示的课程目录、先修条件、学分规则或估算绩点在任意时刻均与学校最新官方口径完全一致</strong>。</p>
-<h3>10.2 重大个人学业决策自负核验义务</h3>
-<p>本平台呈现的绩点测算、学分缺口提示、四年排课视图、辅修进度及同步课程状态均属于个人学习规划辅助信息。<strong>如您未向温州肯恩大学官方教务系统或注册办公室核实，而直接依据本平台展示或计算的数据作出选课、退课、转专业、放弃课程、申报辅修、延期毕业、申请奖学金或提交海内外升学与求职申请等重大决定，由此产生的一切学业、经济、时间或机会后果均由您自行承担，本平台不承担任何直接或间接责任。</strong></p>
-<h3>10.3 间接损失与非平台过错免责</h3>
-<p>对于因使用或无法使用本服务、第三方云基础设施临时故障、用户本地浏览器缓存异常清理、终端设备感染恶意程序或非因本平台过错导致的数据丢失与异常变更，所引发的任何间接损失、附带损失、预期利益损失或学业机会损失，GPAway 及其开发者均不承担责任。请您定期通过应用内备份功能或隐私门户导出个人数据，养成多份安全留存习惯。</p>
+<h2>十、信息准确性与服务责任</h2>
+<p>计算结果取决于录入数据、换算规则、重修方式和方案版本。Matins 的引用可能不完整。打印或订阅的课表不能替代正式选课凭证。重要截止日、成绩与课程安排请对照最新官方记录核实。</p>
+<p>我们会合理维护数据安全和服务可用性，发现错误后及时处理。因我们的过错导致损害的，依法承担相应责任。本协议不排除或限制法律规定不得免除的责任或消费者权利。</p>
 </section>
 
         <section data-legal-block="terms-indemnity" class="terms-section">
-<h2>十一、用户行为责任与不可抗力</h2>
-<h3>11.1 用户违规行为自负其责</h3>
-<p>您应对自身在 GPAway 平台内及通过配套浏览器插件实施的全部操作承担完整责任。若因您违反本协议约定、滥用学校官方教务系统、伪造官方学业证明、实施恶意网络攻击或传播不良有害内容，对本平台、其他用户、温州肯恩大学或任何第三方造成不良影响与实际损害的，相关一切后果均由您本人独立承担，本平台保留采取永久封禁、保全证据及向学校和相关主管机构通报的全部权利。</p>
-<h3>11.2 不可抗力与第三方基础设施重大故障</h3>
-<p>因自然灾害、公共卫生事件、基础电信运营商主干网络中断、云端基础设施服务商发生区域性或全局性服务宕机、大规模恶意网络攻击或其他超出本平台合理预见与控制范围的不可抗力事件，导致本服务暂时中断、响应延迟或数据同步受阻的，GPAway 不承担相关责任，但将在合理能力范围内及时向用户发布公告、积极开展技术排查并尽快恢复服务。</p>
+<h2>十一、异常情况和服务中断</h2>
+<p>发生网络故障、维护、外部服务中断或其他无法预见或控制的事件时，我们会采取合理措施降低影响并提供恢复指引。请保留重要记录的副本。各方依适用法律，按过错和实际损害承担相应责任。</p>
 </section>
 
         <section data-legal-block="terms-termination" class="terms-section">
-<h2>十二、协议修订、存续效力与官方联系方式</h2>
-<h3>12.1 协议存续期与核心条款效力延续</h3>
-<p>本协议自您注册账号、登录平台或明示确认之日起持续有效，直至您通过隐私门户完成账号永久注销或本平台依据本协议终止向您提供全部服务之日止。本协议中关于知识产权归属、平台非官方免责声明、用户行为责任、电子证据保全及向学校与主管机构汇报的条款，在协议终止或账号注销后仍继续有效。</p>
-<h3>12.2 协议修订与差异化通知机制</h3>
-<p>随着平台功能持续演进与管理规范不断完善，本平台有权适时修订本协议条款。对于仅涉及书面文字润色、排版优化或新增免费便利功能的常规修订，新内容一经在官方网站公开发布即行生效；对于涉及用户核心权利义务实质变更、违规处置规则重大调整或未来引入收费机制的重要修订，我们将提前通过网站显著公告、登录确认弹窗或向注册邮箱发送通知邮件的方式向您告知，并在必要时重新取得您的明示确认。若您不同意修订后的协议条款，您有权立即停止使用本服务，并通过隐私门户导出个人学业数据及永久注销账号。</p>
-<h3>12.3 沟通协商与条款独立性</h3>
-<p>若您在使用本服务过程中对本协议任何条款或平台处理决定存在异议，双方应首先本着诚实信用、理性务实的原则通过官方支持渠道友好沟通协商解决。若本协议中任何单一条款因客观原因无法适用，不影响本协议其余全部条款的持续有效性与独立执行。本协议连同 <a href="https://gpaway.cn/legal/privacy">《GPAway 隐私权政策》</a> 以及 <a href="https://privacy.gpaway.cn/legal">《GPAway 隐私门户说明》</a>，共同构成您与 GPAway 之间关于使用本服务的完整约定。</p>
-<h3>12.4 官方联系、申诉与违规举报渠道</h3>
-<ul>
-  <li><strong>技术支持、安全漏洞披露、账号申诉与严重违规行为举报：</strong>请发送邮件至 <a href="mailto:support@gpaway.cn">support@gpaway.cn</a>。</li>
-  <li><strong>个人信息保护咨询、数据权利行使与隐私投诉：</strong>请发送邮件至 <a href="mailto:privacy@gpaway.cn">privacy@gpaway.cn</a>。</li>
-</ul>
+<h2>十二、更新、停止服务与联系</h2>
+<p>涉及核心功能、费用或个人信息处理的重要变化，我们会在站内提示，依法需要时另行征得同意。若停止服务，将提前说明可行的数据取回安排。你可停止使用、撤回可选授权或申请注销。</p>
+<p>本协议适用中华人民共和国法律。发生争议时，可先联系运营团队协商，也可依法通过有管辖权的机关或人民法院解决。使用问题请联系 <a href="mailto:support@gpaway.cn">support@gpaway.cn</a>，隐私事务请联系 <a href="mailto:privacy@gpaway.cn">privacy@gpaway.cn</a>。</p>
 </section>
       </div>
         <hr class="agreement-divider">
@@ -618,164 +531,106 @@ html body .tabbar>button[aria-current="page"]{
 
 
         <div class="terms-callout">
-<p><strong>隐私保护总则与核心声明：</strong><a href="https://gpaway.cn/">GPAway</a> 独立运营团队高度重视并致力于保护每一位用户的个人信息与隐私安全，始终恪守公开透明、正当必要、诚实信用与最小化收集原则。本《GPAway 隐私权政策》旨在以严谨、清晰、公开透明的正式书面形式，向您完整披露在您使用 <a href="https://gpaway.cn/app">GPAway 主应用</a>、<a href="https://privacy.gpaway.cn/">GPAway 隐私门户</a> 及官方浏览器课程同步插件过程中，我们收集、使用、存储、保护与披露个人信息的全部规则，以及您自主管理个人数据的具体路径。</p>
-<p><strong>五项核心隐私保护郑重承诺：</strong>第一，仅收集实现学业规划、云端同步、账号安全防护及安全合规留存所绝对必需的最少信息；第二，<strong>绝不出售、出租或交易您的任何个人信息</strong>；第三，<strong>绝不接入任何第三方商业广告联盟或跨站行为追踪代码</strong>；第四，<strong>平台不自行使用您的学业数据进行商业画像或训练通用模型。您选择使用智能学业分析时，第三方处理方式见第 3.5 节</strong>；第五，<strong>绝不采集、读取或存储您的任何学校教务系统登录密码</strong>。</p>
+<p><strong>你可以决定是否使用 Matins、发送图片、订阅日历和接收推广邮件。</strong> 本政策说明 GPAway 运营团队在提供网站、插件和隐私门户时如何处理个人信息。我们不会出售个人信息，不会把站内操作提交给学校教务系统。</p>
+<p>请特别阅读第三节的成绩与课表处理、第六节的境外处理和第七节的保存期限。隐私请求可通过<a href="https://privacy.gpaway.cn/">隐私门户</a>或 <a href="mailto:privacy@gpaway.cn">privacy@gpaway.cn</a> 提交。</p>
 </div>
 
         <section data-legal-block="privacy-inventory" class="terms-section">
-<h2>一、个人信息收集与处理明细</h2>
-<h3>1.1 个人信息收集与处理全量清单</h3>
-<p>遵循公开透明与最小必要原则，本平台仅在您主动提供、明示授权或为保障系统安全所必需的范围内处理个人信息。下表完整列明本平台处理的全部信息类别、具体数据字段、收集来源、处理目的及存储位置：</p>
+<h2>一、我们处理哪些信息</h2>
+<p>为提供你请求的功能、维护账号安全和履行法定义务，我们按需要处理下列信息。拒绝必要的信息可能导致相应功能无法使用。可选资料未提供时，不影响无关功能。</p>
 <div class="terms-table-wrap"><table class="terms-table" role="table">
-  <thead>
-    <tr><th scope="col">信息类别</th><th scope="col">具体数据字段</th><th scope="col">收集来源</th><th scope="col">处理目的与必要性说明</th><th scope="col">存储位置</th></tr>
-  </thead>
-  <tbody>
-    <tr><td data-label="信息类别"><strong>账号与基础身份信息</strong></td><td data-label="具体数据字段">电子邮箱地址、经强单向加盐算法加密的密码哈希值、系统分配的用户唯一标识、用户可选填的个人昵称及头像链接</td><td data-label="收集来源">用户注册表单、应用内个人资料设置或第三方身份认证返回</td><td data-label="处理目的与必要性说明">用于创建与唯一识别平台账号、完成登录鉴权、发送密码重置与安全提醒，属于提供基础账号服务所必需</td><td data-label="存储位置">云端受保护身份认证服务与隔离数据库</td></tr>
-    <tr><td data-label="信息类别"><strong>个人学业规划数据</strong></td><td data-label="具体数据字段">入学级数、当前所处学期、主修与辅修专业选择、美方课程与中方课程清单、课程修读状态、手动录入或经用户确认同步的成绩与学分、自定义绩点换算配置及个人课程备注</td><td data-label="收集来源">用户主动填写、标准 JSON 备份文件导入或经用户逐项勾选确认的浏览器插件只读同步</td><td data-label="处理目的与必要性说明">用于实现绩点测算、学分进度统计、四年学业规划展示以及多终端实时云端同步，属于提供核心学业规划功能所必需</td><td data-label="存储位置">用户本机浏览器本地存储与云端行级隔离数据库</td></tr>
-    <tr><td data-label="信息类别"><strong>浏览器插件临时比对元数据</strong></td><td data-label="具体数据字段">当前浏览器中已登录 GPAway 账号的入学级数、当前学期及已有课程编号与状态摘要</td><td data-label="收集来源">用户主动点击插件图标时由已登录的 GPAway 页面在浏览器本地安全传递</td><td data-label="处理目的与必要性说明">仅在本地内存中用于校准同步课程的在修与计划中状态，并过滤已一致课程以实现增量差异展示，不向无关第三方传输</td><td data-label="存储位置">仅在浏览器瞬时内存中运行，关闭弹窗即释放</td></tr>
-    <tr><td data-label="信息类别"><strong>账号安全与二次核验凭据</strong></td><td data-label="具体数据字段">动态二步验证加密密钥、动态验证开启状态、一次性邮箱安全验证码摘要及精确过期时间</td><td data-label="收集来源">用户主动启用动态二步验证或触发高风险敏感操作核验</td><td data-label="处理目的与必要性说明">用于防范账号遭非授权接管，保护主修专业更换、绑定邮箱修改、云端数据导出及账号永久注销等高风险操作</td><td data-label="存储位置">云端后端专用受限权限数据表</td></tr>
-    <tr><td data-label="信息类别"><strong>登录审计与安全风控日志</strong></td><td data-label="具体数据字段">登录与注册精确时间戳、所采用的登录方式、访问来源互联网协议地址、基于来源地址粗略推算的国家与城市级文本、浏览器类型标识及主修专业更换频次记录</td><td data-label="收集来源">用户执行登录、敏感操作或触发安全风控保护时由服务端自动生成</td><td data-label="处理目的与必要性说明">用于向用户在隐私门户展示近期登录记录以便自查异地异常访问、防范自动化接口滥用与恶意攻击，并满足网络安全日志审计留存标准</td><td data-label="存储位置">云端后端安全审计数据表</td></tr>
-    <tr><td data-label="信息类别"><strong>同意凭证与客户支持记录</strong></td><td data-label="具体数据字段">用户服务协议与隐私权政策确认记录及精确时间、云端数据导出申请与审批状态记录、账号申诉说明文本、脱敏留存的账号注销审计凭证</td><td data-label="收集来源">用户点击确认协议、在隐私门户提交请求或致信官方支持邮箱</td><td data-label="处理目的与必要性说明">用于留存有效电子同意凭证、完成人工核查与合规答复、防范恶意滥用及配合主管机构核查</td><td data-label="存储位置">云端后端合规记录数据表</td></tr>
-  </tbody>
-</table></div>
-<h3>1.2 明确不予收集的敏感信息范围</h3>
-<p>本平台严格恪守最小化数据边界，<strong>绝不收集、亦绝不索要</strong>您的居民身份证号码、护照号码、银行卡号、第三方支付密码、精确卫星定位坐标、移动设备通讯录、设备本地相册全部访问权限、个人生物识别特征信息，以及您的任何温州肯恩大学或美国肯恩大学官方教务系统登录密码与单点登录凭据。</p>
+<thead><tr><th scope="col">类别</th><th scope="col">信息范围</th><th scope="col">用途</th></tr></thead>
+<tbody>
+<tr><td data-label="类别">账号与验证</td><td data-label="信息范围">账号标识、邮箱、可选昵称和头像、验证状态、密码验证材料、通行密钥公钥和凭据标识、动态验证器与恢复码验证材料</td><td data-label="用途">登录、找回账号、核验敏感操作、显示个人资料。设备解锁使用的指纹和面容由设备处理，GPAway 不接收生物特征模板。</td></tr>
+<tr><td data-label="类别">学业规划</td><td data-label="信息范围">主辅修、年级、学期、课程、班级、教师、上课时段和地点、成绩、学分、出勤、重修及审批标记</td><td data-label="用途">记录与同步、课程查询、绩点计算、课表和毕业进度。</td></tr>
+<tr><td data-label="类别">Matins 与附件</td><td data-label="信息范围">提问、必要上下文、历史会话、你提供的文件和图片、识别结果、模型回复、建议、操作确认与可选记忆</td><td data-label="用途">按授权回答问题、识别成绩、生成建议、保存会话、支持更正或撤销。</td></tr>
+<tr><td data-label="类别">偏好与权益</td><td data-label="信息范围">语言、邮件选择、会员意向、权益、额度用量、日历订阅标识及学期选择</td><td data-label="用途">提供偏好设置、用量控制与日历更新。</td></tr>
+<tr><td data-label="类别">安全与支持</td><td data-label="信息范围">登录时间、设备与浏览器、IP 地址及大致地区、授权版本、请求状态、用量与错误日志、反馈和申诉材料</td><td data-label="用途">防止冒用、排查故障、处理反馈与争议、审计授权及服务成本。</td></tr>
+</tbody></table></div>
+<p>请不要在自由文本、截图或反馈中填写密码、验证码、身份证号、完整学号或其他不必要的信息。反馈经审核可能作为课程相关内容展示，请勿提交他人隐私。</p>
 </section>
 
         <section data-legal-block="privacy-google" class="terms-section">
-<h2>二、第三方身份认证登录的数据处理规则</h2>
-<h3>2.1 最小权限授权原则</h3>
-<p>当您自主选择通过 Google 个人账号或 Microsoft 个人账号登录 GPAway 时，本平台仅向第三方身份提供方申请最基础的身份识别授权范围，即开放身份标识、电子邮箱地址及基础公开资料。我们仅接收您的电子邮箱地址、基础显示名称及头像链接，专门用于为您创建或关联对应的 GPAway 账号。本平台绝不请求访问您的云盘文件、电子邮件正文、日历日程、联系人通讯录或任何与账号登录鉴权无关的第三方账户资源。</p>
-<h3>2.2 授权独立性与随时撤销机制</h3>
-<p>您在第三方身份提供方页面完成的授权验证与您在 GPAway 确认同意服务协议属于相互独立的环节。首次通过第三方账号登录并返回本平台时，您仍须在本平台独立弹出的协议确认界面中明示同意协议后方可进入应用；如您拒绝同意或关闭弹窗，本次登录将被立即中止。您可随时前往 <a href="https://myaccount.google.com/connections">Google 第三方连接管理页面</a> 或 <a href="https://account.live.com/consent/Manage">Microsoft 账户授权管理页面</a> 撤销对 GPAway 的第三方访问授权。</p>
-<h3>2.3 撤销第三方授权与注销平台账号的区别</h3>
-<p>请您明确知悉，在 Google 或 Microsoft 账户安全中心撤销对 GPAway 的第三方授权，仅会阻断后续通过该第三方渠道发起的新登录认证请求，并不会自动删除您此前已在 GPAway 云端保存的学业规划数据。如需彻底清除您的全部云端学业记录与平台身份账号，请前往 <a href="https://privacy.gpaway.cn/">GPAway 隐私门户</a> 完成邮箱二次核验后执行账号永久注销。</p>
-<h3>2.4 严格遵循第三方开发者数据保护政策</h3>
-<p>GPAway 对通过 Google 应用程序接口所获取全部信息的使用、存储与传输，均严格遵守 Google 应用程序接口服务用户数据政策及其有限使用要求。我们承诺绝不将来自 Google 或 Microsoft 的任何用户身份资料转移给第三方广告商、数据经纪机构，或用于训练通用人工智能模型。</p>
+<h2>二、第三方登录</h2>
+<p>选择 Google 或 Microsoft 登录时，你将前往相应提供方完成验证。GPAway 可收到该账号的标识、已验证邮箱、授权返回的名称、头像及必要的登录凭据，用于匹配账号、建立会话和按需协助撤权。我们不要求你在 GPAway 输入第三方密码。</p>
+<p>你可在提供方的账号设置中查看或撤销连接。撤销第三方登录不会自动注销 GPAway，注销 GPAway 也不会删除第三方账号。操作前请确认还有可用的登录方式。</p>
 </section>
 
         <section data-legal-block="privacy-academic" class="terms-section">
-<h2>三、学业数据隔离、浏览器同步插件与本地缓存保护</h2>
-<h3>3.1 学业数据的行级安全隔离机制</h3>
-<p>我们充分理解课程成绩、绩点估算与学业进度属于与您个人教育背景高度相关的私密信息，因此对其实施与高度敏感个人信息同等严格的技术隔离保护。云端数据库全面启用行级安全访问控制策略，确保每一次客户端读写请求均须通过服务端签发的有效身份令牌严格核验，任何用户仅能读取与修改与自身唯一身份标识严格匹配的记录，其他普通用户绝无可能越权查阅或篡改您的学业数据。</p>
-<h3>3.2 浏览器课程同步插件的四项严格隐私边界</h3>
-<ul>
-  <li><strong>本地手动触发与只读解析：</strong>插件仅在您本人主动点击浏览器工具栏中的 GPAway 图标后，于本地浏览器内存中以严格只读方式读取当前已打开的美方 KeanWISE 或温州肯恩大学中方教务页面中的课程代码、名称、学期、修读状态与成绩文本，绝不在后台静默监控或采集您的日常网页浏览历史。</li>
-  <li><strong>增量差异展示与明示确认写入：</strong>插件先在本地与您当前已登录的 GPAway 账号进行课程比对，仅列出尚未添加至 GPAway 或修读状态及成绩发生更新的课程供您逐项勾选。在您主动点击确认导入按钮之前，插件绝不会向云端写入任何数据；对于您此前手动添加的课程与个人备注，同步逻辑严格禁止覆盖或删除。</li>
-  <li><strong>绝不触碰无关教务隐私与凭据：</strong>插件绝不读取、截获或保存您的教务登录密码、多因素认证密钥、单点登录令牌、校园卡信息或与课程修读记录无关的个人教务档案。</li>
-  <li><strong>受限域名的安全实时更新：</strong>插件弹窗界面与页面解析脚本通过加密连接从 GPAway 官方服务器实时加载，专门用于及时适配学校教务系统改版以维持解析准确度，绝不会将您教务页面的完整原始网页源码回传至任何第三方服务器。</li>
-</ul>
-<h3>3.3 本地存储防覆盖保护锁机制</h3>
-<p>为兼顾离线查阅与页面瞬时响应体验，主应用会在您的本机浏览器本地存储中缓存一份学业数据副本，并与云端数据库保持双向同步。当应用在极端网络波动或本地存储异常情形下检测到本地数据解码失败时，系统底层防覆盖保护锁将立即生效，严禁将空白初始状态反向覆盖写入您的云端真实记录，最大程度守护您的数据完整性与安全性。</p>
-<h3>3.4 个人备注栏位的审慎填写提示</h3>
-<p>本平台在课程详情中为您提供可选的个人备注栏位。请您仅在备注栏位中填写与课程学习规划相关的必要笔记，切勿在个人昵称、头像或课程备注中填写居民身份证号码、银行账户、登录密码或其他与学业规划无关的高度敏感个人信息。</p>
-<h3>3.5 独立的 Matins 数据处理、授权与留存</h3><p>您须在 Matins 三步首次启用引导中主动勾选同意后，方可使用 Matins 对话、图片/文件上传及自动学业分析功能。启用后，平台仅在您主动发起请求时读取当前账号已授权的课程、成绩、GPA、专业、学期及主动上传的附件，并结合共享知识库（仅含已发布公开资料，严格隔离所有学生私人数据）生成回答。在您明确开启上传图片与文件原始内容发送偏好且所选模型支持对应能力时，图片或文件原始内容可直接交给该模型处理，不再强制灰度转换或仅限 OCR。平台按套餐保留服务端对话历史：Free 保留 1 天、Plus 保留 1 年、Pro 长期保留。您可随时前往隐私门户 /portal/ai 撤回授权；撤回后立即停止后续 AI 数据处理，同时保留全部非 AI 功能及数据导出/注销入口。</p>
+<h2>三、学业信息、插件、日历与 Matins</h2>
+<h3>3.1 账号隔离</h3>
+<p>学业记录可能透露你的学习表现和活动规律，请谨慎保管。我们按登录身份限制访问。浏览学期、试算成绩或查看建议与正式保存不同。切换账号前请核对同步状态，尤其在共用设备上。</p>
+<h3>3.2 浏览器插件和课程目录</h3>
+<p>对应学校页面由你打开并登录。插件读取可见的课程、班级、上课安排或成绩，通过预览向你说明要同步的内容。确认后，将所选记录写入当前 GPAway 账号。插件不需要将学校密码或登录会话发送到 GPAway。</p>
+<p>站内目录和 Matins 排课按需读取公开课程信息。公开目录查询可包含校区、学期、科目等检索条件。个人成绩、避开某位教师的要求和审批标记不会作为教务操作提交给学校。</p>
+<h3>3.3 私密订阅链接</h3>
+<p>添加订阅后，日历提供方凭链接读取所选课程的课号、名称、班次、日期、时间、地点和课表更新。不含账号密码、课程成绩和聊天记录。链接本身就是读取凭据，请勿转发、截图公开或放入公开日历。</p>
+<p>暂停、恢复、移除单个学期或删除整条链接都在日历订阅面板操作。重置或删除后旧链接失效。第三方应用可能缓存内容，请在该应用中另外取消订阅或删除副本。</p>
+<h3>3.4 Matins 的读取、分析和确认</h3>
+<p>首次启用或重要更新后，请单独确认 Matins 授权。按任务需要，Matins 可读取本账号的课程、成绩、计划、相关历史和你提交的内容。简单查询可由 GPAway 直接处理。需要模型分析时，必要上下文和工具结果可能发送至 SCNet 或 DeepSeek。</p>
+<p>Matins 可按问题自行决定是否核对公开院校资料。外部搜索使用院校、项目与公开主题，不应包含姓名、联系方式、成绩单、私人日程或聊天内容。账号选择仅以本人登录会话为准。排课、录入成绩和计划变更需要你在站内确认。</p>
+<h3>3.5 附件与可选授权</h3>
+<p>可粘贴课号与成绩。Plus 和 Pro 用户可在另行允许后发送图片，Pro 用户还可提交支持的文档。成绩单截图可在 GPAway 服务端识别。其他图片分析可能将原图发送给支持视觉的模型提供方。请先裁掉无关内容，核对识别的学期和分数，再决定是否导入。</p>
+<p>在<a href="https://privacy.gpaway.cn/portal/ai">隐私门户</a>可调整图片权限或撤回 Matins 授权。撤回停止后续授权处理，已确认写入的课程和成绩不会自动回滚。会话、附件与学业记录分别管理。我们使用合成示例开发和评估意图识别，不把用户的个人学业档案作为模型训练集。</p>
 </section>
 
         <section data-legal-block="privacy-third-party" class="terms-section">
-<h2>四、第三方受托处理方与必要披露情形</h2>
-<h3>4.1 第三方基础设施与受托处理方清单</h3>
-<p>本平台不自建物理数据中心，而是审慎甄选具备国际主流信息安全合规资质的云基础设施服务商作为受托处理方，仅向其传输实现对应技术功能所绝对必需的最小数据集，并严格受限于数据处理与保密条款约束：</p>
+<h2>四、外部服务与信息提供</h2>
+<p>我们根据功能选用下列服务。实际处理范围取决于你使用的功能、授权选项及可用渠道。外部服务可能按各自规则处理必要的运行与安全信息。</p>
 <div class="terms-table-wrap"><table class="terms-table" role="table">
-  <thead>
-    <tr><th scope="col">第三方服务商</th><th scope="col">数据处理角色</th><th scope="col">具体技术用途</th><th scope="col">涉及的最小数据范围</th><th scope="col">官方隐私说明</th></tr>
-  </thead>
-  <tbody>
-    <tr><td data-label="第三方服务商"><strong>SCNet 超算互联网模型服务</strong></td><td data-label="数据处理角色">AI 服务提供方（默认优先）</td><td data-label="具体技术用途">动态模型对话分析、文档解析归档与共享知识库向量检索</td><td data-label="涉及的最小数据范围">经授权提交的对话、附件及学业摘要（后台归档仅处理管理员公开资料）</td><td data-label="官方隐私说明"><a href="https://www.scnet.cn/">SCNet 官网</a></td></tr>
-    <tr><td data-label="第三方服务商">DeepSeek</td><td data-label="数据处理角色">AI 服务提供方</td><td data-label="具体技术用途">生成回答、联网搜索和内容安全检查</td><td data-label="涉及的最小数据范围">第 3.5 节列明的对话、附件、学业信息及搜索词</td><td data-label="官方隐私说明"><a href="https://cdn.deepseek.com/policies/zh-CN/deepseek-privacy-policy.html">DeepSeek 隐私政策</a></td></tr>
-    <tr><td data-label="第三方服务商"><strong>Supabase</strong></td><td data-label="数据处理角色">受托处理方</td><td data-label="具体技术用途">提供用户身份认证、云端关系型数据库托管、行级安全权限隔离及实时数据同步，部署于亚太东京区域节点</td><td data-label="涉及的最小数据范围">账号邮箱、密码加密哈希、学业规划结构化数据、动态二步验证安全配置及审计日志</td><td data-label="官方隐私说明"><a href="https://supabase.com/privacy">Supabase 隐私政策</a></td></tr>
-    <tr><td data-label="第三方服务商"><strong>Vercel</strong></td><td data-label="数据处理角色">受托处理方</td><td data-label="具体技术用途">提供全站静态资源分发、全链路传输层加密及无服务器后端应用程序接口运算</td><td data-label="涉及的最小数据范围">标准网络请求头、访问来源地址、身份鉴权令牌及接口短期处理报文</td><td data-label="官方隐私说明"><a href="https://vercel.com/legal/privacy-policy">Vercel 隐私政策</a></td></tr>
-    <tr><td data-label="第三方服务商"><strong>Resend</strong></td><td data-label="数据处理角色">受托处理方</td><td data-label="具体技术用途">提供事务性电子邮件投递，涵盖注册验证、密码找回、主修专业变更核验、账号注销验证及申诉答复通知</td><td data-label="涉及的最小数据范围">收件人电子邮箱地址及系统通知邮件正文，绝不包含明文密码或具体成绩明细</td><td data-label="官方隐私说明"><a href="https://resend.com/legal/privacy-policy">Resend 隐私政策</a></td></tr>
-    <tr><td data-label="第三方服务商"><strong>Google 与 Microsoft</strong></td><td data-label="数据处理角色">独立身份提供方</td><td data-label="具体技术用途">仅在用户主动选择对应第三方登录渠道时，提供外部身份认证与基础资料返回</td><td data-label="涉及的最小数据范围">第三方授权令牌、邮箱地址及基础显示资料</td><td data-label="官方隐私说明"><a href="https://policies.google.com/privacy">Google 隐私权政策</a> 与 <a href="https://privacy.microsoft.com/">Microsoft 隐私声明</a></td></tr>
-    <tr><td data-label="第三方服务商"><strong>网络地理位置解析服务</strong></td><td data-label="数据处理角色">受托辅助查询</td><td data-label="具体技术用途">在生成登录安全日志时，将公网来源地址转换为粗略的国家与城市级文本以便用户排查异地登录</td><td data-label="涉及的最小数据范围">仅传递访问来源公网地址，绝不附带任何用户邮箱、姓名或账号唯一标识</td><td data-label="官方隐私说明">严格遵循最小化安全日志处理惯例</td></tr>
-  </tbody>
-</table></div>
-<h3>4.2 安全应急及严重违规情形下的必要披露</h3>
-<p>除本条明确列明的受托基础设施服务商外，未经您单独明示同意，本平台绝不向任何公司、组织或个人共享、转让或公开披露您的个人信息。但在以下确有必要的情形下，本平台有权在严格最小化的限度内向有关方披露必要信息：第一，响应公安机关、网信部门及其他相关主管机构出具的正式书面协查要求；第二，依据 <a href="https://gpaway.cn/legal/terms">《GPAway 用户服务协议》</a> 第七条之明确约定，当用户实施网络入侵破坏、窃取倒卖他人成绩与隐私信息、伪造学校官方成绩单或冒用校方名义实施诈骗等严重违规行为时，向温州肯恩大学相关部门及相关主管机构主动汇报违规事实并提交必要电子证据材料，以切实维护校园秩序、平台安全及他人合法权益。</p>
-<h3>4.3 运营交接或停止运营时的保障</h3>
-<p>本平台作为独立运营项目，如未来发生运营团队交接或决定永久停止服务，我们将提前通过显著公告与注册邮箱向全体用户告知交接安排或停止运营时间表。若发生运营交接，我们将要求新的维护方继续严格受本隐私权政策约束；若决定永久停止运营，我们将预留充足的数据导出窗口期，并在正式关停后对云端留存的个人学业数据予以彻底删除或不可逆匿名化处理。</p>
+<thead><tr><th scope="col">服务</th><th scope="col">处理目的与信息范围</th></tr></thead>
+<tbody>
+<tr><td data-label="服务"><a href="https://supabase.com/privacy">Supabase</a></td><td data-label="处理目的与信息范围">账号认证、受权限控制的数据库和文件存储。涉及账号、学业记录、附件、订阅状态、授权与活动记录。</td></tr>
+<tr><td data-label="服务"><a href="https://vercel.com/legal/privacy-policy">Vercel</a></td><td data-label="处理目的与信息范围">网站托管、请求处理和安全防护。涉及网络地址、请求内容、必要会话信息、日志与基于网络的大致地区。</td></tr>
+<tr><td data-label="服务">阿里云邮件推送与 <a href="https://resend.com/legal/privacy-policy">Resend</a></td><td data-label="处理目的与信息范围">根据邮件类型投递验证码、安全通知与其他邮件，处理收件地址、邮件内容、投递状态和必要的事件标识。</td></tr>
+<tr><td data-label="服务"><a href="https://policies.google.com/privacy">Google</a> 与 <a href="https://privacy.microsoft.com/">Microsoft</a></td><td data-label="处理目的与信息范围">仅在你选择对应登录方式时处理授权请求和必要身份资料。</td></tr>
+<tr><td data-label="服务"><a href="https://www.scnet.cn/">SCNet 超算互联网</a></td><td data-label="处理目的与信息范围">授权后的模型推理、文档分析与知识检索，处理所需问题、学业上下文、文件内容或检索信息。</td></tr>
+<tr><td data-label="服务"><a href="https://cdn.deepseek.com/policies/zh-CN/deepseek-privacy-policy.html">DeepSeek</a></td><td data-label="处理目的与信息范围">授权后的模型分析、公开资料核对及安全检查。模型接收必要上下文，公开搜索使用精简的公开主题。</td></tr>
+<tr><td data-label="服务">你指定的日历应用</td><td data-label="处理目的与信息范围">你添加私密链接后，该应用可读取相应课表并在自己的系统中保存或同步。</td></tr>
+</tbody></table></div>
+<p>在法律要求、应对紧急风险或依法维护权益所必需的范围内，我们可能向有权机关或相关方披露必要信息。若发生服务转让或停止运营，将告知安排，并按要求重新取得授权或删除、匿名化处理有关信息。</p>
 </section>
 
         <section data-legal-block="privacy-cookies" class="terms-section">
-<h2>五、浏览器本地存储、会话凭据与零商业追踪声明</h2>
-<h3>5.1 零第三方商业广告与跨站追踪承诺</h3>
-<p>GPAway 郑重声明：本平台全站未部署任何第三方广告联盟脚本、跨站行为追踪像素、商业数据管理平台代码或用户画像售卖软件开发工具包。本平台使用的全部浏览器端存储技术，均严格限定于维持账号持续登录状态、实现主应用与隐私门户之间的安全会话协同、保障安全校验流程以及提供离线缓存所绝对必需的功能范围。</p>
-<h3>5.2 浏览器本地存储与会话凭据清单</h3>
-<div class="terms-table-wrap"><table class="terms-table" role="table">
-  <thead>
-    <tr><th scope="col">存储类型</th><th scope="col">标识或键名前缀</th><th scope="col">具体功能用途</th><th scope="col">有效生命周期</th><th scope="col">用户自主清理方式</th></tr>
-  </thead>
-  <tbody>
-    <tr><td data-label="存储类型"><strong>跨子域安全会话 Cookie</strong></td><td data-label="标识或键名前缀"><code>gpaway_at</code></td><td data-label="具体功能用途">用于实现主应用与独立隐私门户之间的安全登录态协同，已强制启用加密传输与防跨站滥用属性</td><td data-label="有效生命周期">持续至用户主动退出登录或认证令牌自然失效</td><td data-label="用户自主清理方式">点击退出登录时自动清除，或通过浏览器站点设置手动移除</td></tr>
-    <tr><td data-label="存储类型"><strong>持久化本地存储</strong></td><td data-label="标识或键名前缀"><code>gpaway.v1:*</code> 与认证会话键</td><td data-label="具体功能用途">保存个人学业数据的本地离线副本、云端同步基线、个人资料缓存、身份认证会话及注册入学级数缓存</td><td data-label="有效生命周期">持久留存于当前设备浏览器中直至手动清除</td><td data-label="用户自主清理方式">退出登录将立即销毁认证凭据；如需清除本地离线副本，请在浏览器站点数据中清除本平台缓存</td></tr>
-    <tr><td data-label="存储类型"><strong>标签页临时存储</strong></td><td data-label="标识或键名前缀"><code>sessionStorage</code> 流程状态键</td><td data-label="具体功能用途">仅用于暂存单次第三方认证回跳状态、新注册用户首次设置引导标记及动态二步验证待核验标记</td><td data-label="有效生命周期">仅在当前浏览器标签页开启期间有效</td><td data-label="用户自主清理方式">关闭对应浏览器标签页后由浏览器自动彻底销毁</td></tr>
-  </tbody>
-</table></div>
-<h3>5.3 公共及共享设备安全清理指引</h3>
-<p>如您在学校图书馆、公共机房或任何多人共用的计算机上登录使用 GPAway，请务必在离开前点击页面中的退出登录按钮，并主动通过浏览器设置清除本平台的站点数据与 Cookie，避免后续使用者在本机查阅您的本地离线学业缓存。</p>
+<h2>五、浏览器存储和会话</h2>
+<p>我们使用必要的 Cookie、会话存储和本地存储来保持登录、保护跨页面跳转、记住语言或界面偏好、缓存学业记录与暂存未同步更改。插件也会保留必要的操作状态。我们不使用上述信息开展跨站广告追踪。</p>
+<p>清除站点数据可能退出账号或移除尚未同步的内容。请先检查云端同步并备份。退出后仍请清理下载文件、剪贴板和第三方日历副本。</p>
 </section>
 
         <section data-legal-block="privacy-transfer" class="terms-section">
-<h2>六、数据存储地域、跨境传输单独告知与全链路安全防护</h2>
-<h3>6.1 存储地域与跨境传输单独告知</h3>
-<p>为兼顾海内外学术网络访问的持续稳定性与多终端实时同步响应速度，本平台的云端核心数据库依托 Supabase 部署于亚马逊云科技亚太东京区域基础设施节点，全站内容分发与事务邮件服务依托 Vercel 与 Resend 全球合规网络节点运行。我们在此向您作出清晰、单独的正式告知：<strong>当您注册账号、登录平台或启用云端同步服务时，您的必要账号身份信息、个人学业规划数据及安全审计日志将经由加密通道传输并存储于上述位于境外受控区域的云端服务器中</strong>。您完成账号注册、第三方登录确认或持续使用云端同步服务，即视为您在充分知情的前提下对此项跨境存储与传输安排作出单独同意。</p>
-<p>若您基于个人偏好不希望学业规划数据离开本机设备或进行跨境存储，请勿注册或登录云端账号；如您已登录云端账号，您可随时前往 <a href="https://privacy.gpaway.cn/">GPAway 隐私门户</a> 永久注销账号并彻底删除云端留存的个人学业数据。</p>
-<h3>6.2 全链路信息安全技术与管理防护体系</h3>
-<ul>
-  <li><strong>传输层与存储层纵深加密：</strong>全站强制采用超文本传输安全协议加密通信，全面启用严格传输安全策略、内容安全策略及防点击劫持安全响应头；用户登录密码经由行业标准强单向算法加盐哈希存储，平台开发者与运维人员亦无法反解还原明文密码；动态二步验证密钥及服务端核心凭据均采取严格隔离存储策略。</li>
-  <li><strong>最小权限与零信任访问控制：</strong>云端数据库全面启用行级安全访问控制策略，强制校验每一次请求的合法身份归属；后台管理、安全审计及合规日志数据表全面禁止前端客户端直接访问，仅允许受严密鉴权保护的服务端接口在完成权限核验后执行读写。</li>
-  <li><strong>持续安全审计与漏洞响应：</strong>我们定期对全站前后端接口、身份鉴权流程、依赖组件及数据库权限策略开展安全排查，及时修复潜在隐患并同步发布更新。</li>
-  <li><strong>个人信息安全事件应急响应机制：</strong>如不幸发生或可能发生个人信息泄露、篡改、丢失等安全事件，本平台将立即启动安全应急预案，第一时间采取封堵漏洞、吊销受影响会话与隔离风险源等补救措施，并及时通过官方网站显著公告或注册电子邮箱向受影响用户告知安全事件基本情况、可能产生的影响及自我防护建议，同时向有关安全主管机构报告。</li>
-</ul>
+<h2>六、境外处理与安全措施</h2>
+<p><strong>云端账号的主要数据库由 Supabase 托管在日本东京。</strong> 网站和邮件服务可能通过中国境外的节点处理请求。选择第三方身份、模型或日历服务时，相应提供方也可能在其他地区处理第四节所列数据。不同地区的保护规则可能不同。</p>
+<p>登录验证需要向认证服务提交必要身份资料。启用云端学业服务前，请单独确认向境外提供账号资料、学业记录和必要的安全与同步信息，以便认证、保存与多端访问。若不接受，请停止使用相应云端功能。你仍可查阅公开说明，或通过隐私邮箱行使权利。</p>
+<p>可通过第四节的服务方说明了解对应联系方式，或向 <a href="mailto:privacy@gpaway.cn">privacy@gpaway.cn</a> 请求查阅、更正、删除、撤回授权或协助联系境外接收方。撤回可能影响依赖该处理的功能。</p>
+<p>我们使用加密传输、身份和会话核验、按账号限制访问、最小权限及必要的安全日志。发生信息安全事件时将采取补救措施，并按法律要求告知受影响用户、向主管部门报告。</p>
 </section>
 
         <section data-legal-block="privacy-retention" class="terms-section">
-<h2>七、个人信息留存期限与注销后处置规则</h2>
-<p>我们严格遵循实现处理目的所必需的最短时间原则，为本平台处理的各类数据设定了明确、透明的留存期限与注销处置标准，详见下表：</p>
+<h2>七、保存期限与删除</h2>
+<p>我们按功能目的、法律要求和必要的争议处理期限保存信息。到期后限制访问，并通过清理任务删除或作匿名化处理。请及时保存需要的资料。</p>
 <div class="terms-table-wrap"><table class="terms-table" role="table">
-  <thead>
-    <tr><th scope="col">数据类别</th><th scope="col">账号存续期留存规则</th><th scope="col">账号注销或到期后的处置方式</th><th scope="col">规则设立依据</th></tr>
-  </thead>
-  <tbody>
-    <tr><td data-label="数据类别"><strong>账号身份与个人学业规划数据</strong></td><td data-label="账号存续期留存规则">在账号正常存续期间持续安全保存，以保障您的多终端实时访问与学业规划连续性</td><td data-label="账号注销或到期后的处置方式">用户在隐私门户完成注册邮箱验证码核验并确认永久注销后，云端身份记录与学业规划数据立即不可逆彻底删除</td><td data-label="规则设立依据">充分保障用户对个人学业数据的完全删除权与自主掌控权</td></tr>
-    <tr><td data-label="数据类别"><strong>云端数据导出包与安全下载链接</strong></td><td data-label="账号存续期留存规则">导出文件自生成之日起有效期为七日，获批签发的单个下载链接最长有效十五分钟</td><td data-label="账号注销或到期后的处置方式">超过有效期限后自动失效并由系统清理；账号注销时同步彻底清除全部关联导出文件</td><td data-label="规则设立依据">有效防范导出文件长期滞留或下载链接遭误转发导致的信息外泄风险</td></tr>
-    <tr><td data-label="数据类别"><strong>一次性邮箱安全验证码</strong></td><td data-label="账号存续期留存规则">仅在数分钟核验有效窗口期内暂存于受限服务端表中</td><td data-label="账号注销或到期后的处置方式">核验通过一次即刻作废，逾期未用自动失效并清理</td><td data-label="规则设立依据">防范验证码遭到截获或重放攻击</td></tr>
-    <tr><td data-label="数据类别"><strong>网络安全与登录审计日志</strong></td><td data-label="账号存续期留存规则">隐私门户向用户展示近期登录记录以便自查异常；服务端后台安全日志按网络安全审计标准留存六至十二个月</td><td data-label="账号注销或到期后的处置方式">留存期限届满且无未决申诉或安全事件调查后，予以彻底删除或不可逆匿名化处理</td><td data-label="规则设立依据">满足网络安全审计追溯与账号防盗查证需要</td></tr>
-    <tr><td data-label="数据类别"><strong>同意凭证、注销凭证与严重违规证据</strong></td><td data-label="账号存续期留存规则">在账号存续及必要合规核查周期内最小化留存</td><td data-label="账号注销或到期后的处置方式">在核查周期届满、申诉处理完毕或主管机构协查终结后予以删除或匿名化处理</td><td data-label="规则设立依据">用于证明有效授权关系、回应用户申诉及配合主管机构核查</td></tr>
-  </tbody>
-</table></div>
+<thead><tr><th scope="col">数据</th><th scope="col">通常的保存与处理方式</th></tr></thead>
+<tbody>
+<tr><td data-label="数据">账号、学业记录及偏好</td><td data-label="通常的保存与处理方式">在账号使用期间保留，直至你删除相应记录或注销账号。已确认的学业记录独立于 Matins 会话。</td></tr>
+<tr><td data-label="数据">Matins 会话和附件</td><td data-label="通常的保存与处理方式">免费版通常为 24 小时，Plus 为 365 天，Pro 长期保留，具体以各项的有效期为准。删除会话后从正常列表移除，通常在七日后清理，若原期限更早则以原期限为限。单独删除的附件进入清理队列。</td></tr>
+<tr><td data-label="数据">订阅链接</td><td data-label="通常的保存与处理方式">链接在到期、重置、删除或账号注销后不再提供原课表。为保存权益状态与防止重复激活，账号存续期间可保留首次学期、档位、激活及截止时间等记录。</td></tr>
+<tr><td data-label="数据">账号数据副本</td><td data-label="通常的保存与处理方式">云端导出文件自生成起最长七天可用。每次签发的下载链接最长十五分钟，且不超过文件剩余期限。</td></tr>
+<tr><td data-label="数据">登录、安全和处理记录</td><td data-label="通常的保存与处理方式">门户显示最近三十天的部分活动。安全审计日志按原有规则一般保留六至十二个月。涉及未决争议、安全调查或法定留存的必要记录将保留到相应事由结束或法定期限届满。</td></tr>
+</tbody></table></div>
+<p>注销会终止账号访问，清理其在线学业记录、关联附件和账号导出文件。依法保留的必要记录、有限期限的备份以及第三方或本机已保存的副本可能仍存在。我们不会将为履行留存义务保留的信息用于无关目的。</p>
 </section>
 
         <section data-legal-block="privacy-rights" class="terms-section">
-<h2>八、您的个人数据权利与行使途径</h2>
-<h3>8.1 个人数据自主管理权利一览</h3>
-<p>您对本平台处理的个人数据享有全面、独立的自主管理权利。我们为您提供便捷的自助门户与及时的人工响应支持，具体如下表所示：</p>
-<div class="terms-table-wrap"><table class="terms-table" role="table">
-  <thead>
-    <tr><th scope="col">个人数据权利</th><th scope="col">权利内涵与适用场景</th><th scope="col">自助或人工行使途径</th><th scope="col">响应时限承诺</th></tr>
-  </thead>
-  <tbody>
-    <tr><td data-label="个人数据权利"><strong>知情与自主决定权</strong></td><td data-label="权利内涵与适用场景">完整了解本平台全部数据处理规则，并自主决定是否注册云端账号、是否关联第三方登录及是否安装使用浏览器同步插件</td><td data-label="自助或人工行使途径">随时公开查阅本政策以及自主管理应用内各项安全与同步设置</td><td data-label="响应时限承诺">即时生效</td></tr>
-    <tr><td data-label="个人数据权利"><strong>查阅、复制与数据导出权</strong></td><td data-label="权利内涵与适用场景">查阅并获取个人学业数据的结构化通用格式副本，以及核查近期账号登录安全记录</td><td data-label="自助或人工行使途径">在主应用设置中一键导出标准 JSON 备份文件，或登录 <a href="https://privacy.gpaway.cn/">GPAway 隐私门户</a> 提交云端数据完整导出申请并查阅登录日志</td><td data-label="响应时限承诺">本地导出即时完成；隐私门户云端导出审核在合理期限内完成且不超过十五个工作日</td></tr>
-    <tr><td data-label="个人数据权利"><strong>更正与补充权</strong></td><td data-label="权利内涵与适用场景">当个人资料、入学级数、当前学期、主修辅修专业、课程或成绩记录存在偏差或不完整时要求更正补充</td><td data-label="自助或人工行使途径">在主应用内随时自主编辑保存；无法自助更正的事项可致信 <a href="mailto:privacy@gpaway.cn">privacy@gpaway.cn</a></td><td data-label="响应时限承诺">应用内修改即时生效；人工核验请求在十五个工作日内办结</td></tr>
-    <tr><td data-label="个人数据权利"><strong>删除与账号永久注销权</strong></td><td data-label="权利内涵与适用场景">要求彻底删除云端个人学业规划数据并永久注销 GPAway 账号</td><td data-label="自助或人工行使途径">登录 <a href="https://privacy.gpaway.cn/">GPAway 隐私门户</a> 完成注册邮箱验证码核验后自主执行永久注销</td><td data-label="响应时限承诺">核验确认后云端立即不可逆删除</td></tr>
-    <tr><td data-label="个人数据权利"><strong>撤回授权同意权</strong></td><td data-label="权利内涵与适用场景">终止授权本平台继续处理您的个人信息，撤回同意不影响撤回前基于有效授权已开展的正常处理</td><td data-label="自助或人工行使途径">主动退出登录、卸载浏览器课程同步插件、在第三方身份平台撤销授权连接或注销 GPAway 账号</td><td data-label="响应时限承诺">对应操作完成后即时生效</td></tr>
-    <tr><td data-label="个人数据权利"><strong>解释说明与人工复核权</strong></td><td data-label="权利内涵与适用场景">对自动化安全风控暂停决定或本政策任意条款存在疑问，要求予以明确解释说明或申请人工复核</td><td data-label="自助或人工行使途径">通过暂停提示页面提交申诉，或致信 <a href="mailto:privacy@gpaway.cn">privacy@gpaway.cn</a> 与 <a href="mailto:support@gpaway.cn">support@gpaway.cn</a></td><td data-label="响应时限承诺">核验身份后不超过十五个工作日内书面答复</td></tr>
-  </tbody>
-</table></div>
-<h3>8.2 免费办理原则与不予响应例外</h3>
-<p>对于您提出的合理个人数据权利请求，本平台原则上不收取任何费用。对于明显超出合理限度的重复申请、需要付出极高不合理技术成本的请求、可能危及他人隐私权益的请求，或涉及正在配合安全主管机构保密核查而暂时无法响应的请求，本平台有权向您说明理由并暂缓或拒绝办理。</p>
-<h3>8.3 未成年人个人信息特别保护</h3>
-<p>本服务面向高等教育在校学生，不主动向未满十四周岁的未成年人提供账号注册或个人信息收集服务。若我们在日常巡查中发现，或经监护人联系告知存在误收集未满十四周岁未成年人个人信息的情形，将在核实后第一时间予以彻底删除。</p>
-<h3>8.4 政策修订告知与联系渠道</h3>
-<p>当本平台的业务功能、受托处理方清单或安全管理规则发生实质性变动时，我们将相应修订本政策并通过网站显著提示或电子邮箱通知您；若修订涉及处理目的、处理方式或个人信息种类的重大变更，我们将重新征得您的明示同意。如您对本政策或个人信息保护实践有任何疑问、建议、权利请求或投诉，请发送邮件至 <a href="mailto:privacy@gpaway.cn">privacy@gpaway.cn</a>，技术支持与安全申诉请致信 <a href="mailto:support@gpaway.cn">support@gpaway.cn</a>，我们将在核验您的身份后的十五个工作日内予以妥善处理与答复。</p>
+<h2>八、你的选择与权利</h2>
+<p>可在设置和<a href="https://privacy.gpaway.cn/">隐私门户</a>查看、更正、复制或删除相应数据，管理会话、邮件与 Matins 授权，或申请注销。对自动处理结果有疑问时，可要求说明或申请人工复核。撤回同意不影响撤回前合法进行的处理。</p>
+<p>推广邮件可单独选择和退订。退订后仍可能收到你请求的验证码、必要的安全提醒及服务通知。若你认为我们收到未满十四周岁儿童的信息，请尽快联系我们核实和处理。</p>
+<p>如需帮助，请联系 <a href="mailto:privacy@gpaway.cn">privacy@gpaway.cn</a>。我们会核验必要身份信息，并在收到请求且完成核验后十五个工作日内答复。如无法办理，将说明原因和可用的复核途径。你也可依法向主管部门投诉或寻求司法救济。重大政策变更会在站内提示，依法需要时重新征得同意。</p>
 </section>
       </div>
       </div>
       <div class="agreement-modal-consent-row" id="agreement-modal-consent-row">
         <label class="agreement-modal-check-label">
-          <input type="checkbox" id="agreement-mail-optin" checked autocomplete="off">
+          <input type="checkbox" id="agreement-mail-optin" autocomplete="off">
           <span>我愿意通过电子邮件接收 GPAway 新功能介绍、活动邀请和会员优惠，可随时在隐私门户退订。</span>
         </label>
         <label class="agreement-modal-check-label">
@@ -785,7 +640,7 @@ html body .tabbar>button[aria-current="page"]{
       </div>
       <div class="dialog-actions" id="agreement-register-actions">
         <button type="button" class="button secondary" data-close>暂不同意</button>
-        <button type="submit" id="agreement-confirm-btn" class="button primary" disabled>请先阅读协议（剩余 15 秒）</button>
+        <button type="submit" id="agreement-confirm-btn" class="button primary" aria-describedby="agreement-cloud-notice" disabled>请先阅读协议（剩余 15 秒）</button>
       </div>
       <div class="dialog-actions" id="agreement-review-actions" hidden>
         <button type="button" id="agreement-object-delete" class="button danger-soft">对此协议有异议并删除账号</button>
@@ -864,19 +719,14 @@ html body .tabbar>button[aria-current="page"]{
         <div id="course-navigation" class="nav-branch" role="group" aria-labelledby="course-nav-label">
           <div class="nav-branch-label"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18m4-13h4m-4 4h4"/></svg><span id="course-nav-label">课程</span></div>
           <div class="course-navigation">
-            <div id="us-navigation" class="nav-branch">
-              <div class="nav-branch-label">美方课程</div>
-              <div class="course-navigation-views" role="group" aria-label="美方课程分类">
-                <button data-usview="registered">注册课程</button>
-                <button data-usview="planned">计划课程</button>
-                <button data-usview="guide">课程导览</button>
-              <button data-usview="minor" aria-label="辅修课程要求"><span class="full-nav-label">辅修课程要求</span><span class="short-nav-label" aria-hidden="true">辅修要求</span></button>
-                <button data-usview="forecast">预设成绩</button>
-              </div>
+            <div id="us-navigation" class="course-navigation-views" role="group" aria-label="课程体系">
+              <button type="button" data-us-root="1" data-usview="registered">美方课程</button>
+              <button type="button" data-system="China">中方课程</button>
             </div>
-            <div class="nav-branch"><div class="nav-branch-label">中方课程</div><div class="course-navigation-views" role="group" aria-label="中方课程分类"><button data-system="China">课程记录</button><button data-system="China" data-cn-guide="1">课程导览</button><button data-system="China" data-cn-forecast="1">预设成绩</button></div></div>
           </div>
         </div>
+        <button type="button" data-page="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18M8 13.5h2M14 13.5h2M8 17.5h2M14 17.5h2"/></svg><span>日历</span></button>
+        <button type="button" data-page="keanwise"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg><span>KeanWISE 课程</span></button>
         <button type="button" id="course-stars" data-page="favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-linejoin="round" d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9Z"/></svg><span>课程收藏</span></button>
         <button data-page="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>设置</button>
       </nav>
@@ -924,24 +774,32 @@ html body .tabbar>button[aria-current="page"]{
             </div>
           </div>
         </div>
+        </header>
+      <div class="us-dock-row" id="us-dock-row">
+        <nav id="us-course-dock" class="us-course-dock" role="tablist" aria-label="美方课程分类">
+          <button type="button" class="us-dock-tab" role="tab" data-usview="registered" aria-selected="true">注册课程</button>
+          <button type="button" class="us-dock-tab" role="tab" data-usview="planned" aria-selected="false">计划课程</button>
+          <button type="button" class="us-dock-tab" role="tab" data-usview="guide" aria-selected="false">课程导览</button>
+          <button type="button" class="us-dock-tab" role="tab" data-usview="minor" aria-selected="false">辅修课程要求</button>
+        </nav>
         <div class="course-plan-tools">
+          <button type="button" id="inline-forecast-toggle" class="doc-download-pill" aria-pressed="false" hidden>预设成绩</button>
           <button type="button" id="ge-catalog-open" class="doc-download-pill" aria-haspopup="dialog" aria-controls="ge-catalog-dialog" hidden>通识教育课程清单</button>
         </div>
-      </header>
+      </div>
       <div id="mobile-courses-nav" class="mobile-courses-nav" aria-label="课程体系与视图切换">
         <div class="m-seg" id="m-system-seg" role="tablist" data-active="US">
           <span class="m-seg-indicator" aria-hidden="true"></span>
           <button type="button" class="m-seg-btn" role="tab" data-m-sys="US" aria-selected="true">美方课程</button>
           <button type="button" class="m-seg-btn" role="tab" data-m-sys="China" aria-selected="false">中方课程</button>
         </div>
-        <div id="cg-cn-mobile" role="group" aria-label="中方课程分类" hidden><button type="button" class="m-pill" data-system="China">课程记录</button><button type="button" class="m-pill" data-system="China" data-cn-guide="1">课程导览</button><button type="button" class="m-pill" data-system="China" data-cn-forecast="1">预设成绩</button></div><div class="m-subpills-wrap" id="m-us-subpills-wrap">
+        <div id="cg-cn-mobile" role="group" aria-label="中方课程分类" hidden></div><div class="m-subpills-wrap" id="m-us-subpills-wrap">
           <div class="m-subpills-inner">
             <div class="m-subpills" role="tablist" aria-label="美方课程分类">
               <button type="button" class="m-pill" data-m-view="registered" aria-selected="true">注册课程</button>
               <button type="button" class="m-pill" data-m-view="planned" aria-selected="false">计划课程</button>
               <button type="button" class="m-pill" data-m-view="guide" aria-selected="false">课程导览</button>
               <button type="button" class="m-pill" data-m-view="minor" aria-selected="false">辅修要求</button>
-              <button type="button" class="m-pill" data-m-view="forecast" aria-selected="false">预设成绩</button>
             </div>
           </div>
         </div>
@@ -954,6 +812,8 @@ html body .tabbar>button[aria-current="page"]{
     </section>
 
     <section id="analysis-page" aria-labelledby="study-title"></section>
+    <section id="calendar-page" aria-labelledby="calendar-title" hidden></section>
+    <section id="keanwise-page" aria-labelledby="keanwise-title" hidden></section>
     <section id="favorites-page" aria-labelledby="favorites-title" hidden>
       <header class="page-heading"><h1 id="favorites-title">课程收藏</h1></header>
       <div class="cg" data-stars-list aria-live="polite"></div>
@@ -970,16 +830,18 @@ html body .tabbar>button[aria-current="page"]{
             <strong id="settings-display-name" class="settings-profile-name">用户信息</strong>
             <span class="settings-row-sub">ID：<span id="settings-account-name"></span></span>
           </div>
-          <span class="link-meta">编辑</span>
+          <span class="settings-row-sub">编辑</span>
         </button>
 
 
         <div id="subscription-row" class="card settings-major-row" data-i18n-skip>
-          <div class="settings-row-copy"><strong id="plan-heading"></strong><span class="settings-row-sub" id="plan-current"></span><small class="muted" id="plan-status"></small><div id="plan-manage"></div></div>
+          <div class="settings-label"><span class="settings-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM3 9h18M6 15h4"/></svg></span>
+            <div class="settings-row-copy"><strong id="plan-heading"></strong><span class="settings-row-sub" id="plan-current"></span><small class="muted" id="plan-status"></small><div id="plan-manage"></div></div>
+          </div>
           <button type="button" class="button secondary" id="plan-open" aria-haspopup="dialog"></button>
         </div>
         <div class="card settings-major-row">
-          <strong>专业</strong>
+          <div class="settings-label"><span class="settings-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5-10-5ZM6 11v5q6 5 12 0v-5M22 9v7"/></svg></span><strong>专业</strong></div>
           <span id="settings-major-name">金融学（国际金融方向）</span>
           <button type="button" id="settings-major-options" class="button secondary" aria-expanded="false" aria-controls="settings-major-actions">选项</button>
           <div id="settings-major-actions" class="settings-major-actions">
@@ -989,24 +851,78 @@ html body .tabbar>button[aria-current="page"]{
 
         <section class="card settings-group-card" aria-label="功能设置分区">
           <button type="button" class="settings-group-row" data-settings-open="sync">
-            <span class="settings-row-copy"><strong>课程同步</strong></span>
-            <span class="link-meta">进入</span>
+            <span class="settings-row-copy">
+              <span class="settings-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.5 14.5a3.5 3.5 0 0 1-.4-6.97 5 5 0 0 1 9.6-1.33A3.2 3.2 0 0 1 18 14.5"/><path d="M9.5 14.5 12 12l2.5 2.5"/><path d="M12 12v7"/><path d="M9.5 17.5 12 20l2.5-2.5"/></svg></span>
+              <span class="settings-tile-text"><strong>课程同步</strong><span class="settings-tile-desc">用插件导入课表或成绩，仅更新 GPAway</span></span>
+            </span>
           </button>
           <button type="button" class="settings-group-row" data-settings-open="term">
-            <span class="settings-row-copy"><strong>学期设置</strong></span>
-            <span class="link-meta">进入</span>
+            <span class="settings-row-copy">
+              <span class="settings-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M8 3.5v3.5M16 3.5v3.5M4 10h16"/><path d="M8.5 14l2 2 5-4.5"/></svg></span>
+              <span class="settings-tile-text"><strong>学期设置</strong><span class="settings-tile-desc">选择美方课程的当前学年和学期</span></span>
+            </span>
           </button>
           <button type="button" class="settings-group-row" data-settings-open="rules">
-            <span class="settings-row-copy"><strong>绩点规则</strong></span>
-            <span class="link-meta">进入</span>
+            <span class="settings-row-copy">
+              <span class="settings-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v16M7 20h10"/><path d="M5 8h14"/><path d="M6 8l-2.2 5a2.6 2.6 0 0 0 4.4 0L6 8Z"/><path d="M18 8l-2.2 5a2.6 2.6 0 0 0 4.4 0L18 8Z"/></svg></span>
+              <span class="settings-tile-text"><strong>绩点规则</strong><span class="settings-tile-desc">查看或调整中美两套绩点换算规则</span></span>
+            </span>
           </button>
           <button type="button" class="settings-group-row" data-settings-open="backup">
-            <span class="settings-row-copy"><strong>数据备份</strong></span>
-            <span class="link-meta">进入</span>
+            <span class="settings-row-copy">
+              <span class="settings-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 7.5A2 2 0 0 1 6.5 5.5h4l2 2h5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-10Z"/><path d="M12 11v5.5M9.5 14l2.5 2.5 2.5-2.5"/></svg></span>
+              <span class="settings-tile-text"><strong>数据备份</strong><span class="settings-tile-desc">导出学业记录或从 JSON 备份恢复</span></span>
+            </span>
           </button>
         </section>
 
-        <button type="button" id="lock-system" class="card settings-logout-row"><span class="settings-logout-label">退出登录</span></button>
+        <section id="settings-security" aria-label="更强大的账号保护">
+          <h2>更强大的账号保护</h2>
+          <button id="settings-security-toggle" type="button" aria-expanded="false" aria-controls="settings-security-methods">
+            <span class="settings-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.5 20 6v5c0 5-3.8 8.2-8 10.5C7.8 19.2 4 16 4 11V6l8-3.5ZM8.5 12l2.4 2.4 4.8-5"/></svg></span>
+            <span class="settings-tile-text"><strong>更强大的账号保护</strong><span class="settings-tile-desc">动态验证器与通行密钥</span></span>
+            <svg aria-hidden="true" viewBox="0 0 20 20" class="security-expand"><path d="M4 10h12"/><path d="M10 4v12"/></svg>
+          </button>
+          <div id="settings-security-methods">
+            <section id="settings-totp-card" class="card settings-totp-card gp-totp-no-anim" aria-labelledby="settings-totp-title">
+              <div class="gp-totp-head">
+                <div class="settings-label">
+                  <span class="settings-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5.5" y="2.5" width="13" height="19" rx="3"/><path d="M9.5 5h5M11 18.5h2M8.5 12h.1M12 12h.1M15.5 12h.1"/></svg></span>
+                  <div class="gp-totp-copy">
+                    <strong class="gp-totp-title" id="settings-totp-title">动态验证器</strong>
+                    <span class="gp-totp-desc">登录时输入验证器的 6 位动态码</span>
+                  </div>
+                </div>
+                <div class="gp-totp-head-actions">
+                  <button type="button" id="gp-totp-add-btn" class="button secondary" aria-describedby="settings-totp-title">添加动态验证器</button>
+                  <label class="gp-totp-switch">
+                    <input type="checkbox" role="switch" id="gp-totp-toggle" aria-labelledby="settings-totp-title">
+                    <span class="gp-totp-slider" aria-hidden="true"></span>
+                  </label>
+                </div>
+              </div>
+            </section>
+            <section id="settings-passkey-card" class="card settings-totp-card gp-totp-no-anim" aria-labelledby="settings-passkey-title">
+              <div class="gp-totp-head">
+                <div class="settings-label">
+                  <span class="settings-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="7.5" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 10-4.5M18 13a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 0v8m0-3h2m-2-3h2"/></svg></span>
+                  <div class="gp-totp-copy">
+                    <strong class="gp-totp-title" id="settings-passkey-title">通行密钥</strong>
+                    <span class="gp-totp-desc">用指纹、面容或设备解锁码登录</span>
+                  </div>
+                </div>
+                <div class="gp-totp-head-actions">
+                  <button type="button" id="gp-passkey-add-btn" class="button secondary" aria-describedby="settings-passkey-title">设置通行密钥</button>
+                  <label class="gp-totp-switch">
+                    <input type="checkbox" role="switch" id="gp-passkey-toggle" aria-labelledby="settings-passkey-title">
+                    <span class="gp-totp-slider" aria-hidden="true"></span>
+                  </label>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+        <button type="button" id="lock-system" class="card settings-logout-row"><span class="settings-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M10 12h11m-4-4 4 4-4 4"/></svg></span><span class="settings-logout-label">退出登录</span></button>
       </div>
 
       <!-- Subpage 1: 用户信息（OpenAI 账户式清晰行架构 + Liquid Glass UI） -->
@@ -1111,7 +1027,7 @@ html body .tabbar>button[aria-current="page"]{
                 <h3>通用课程同步插件</h3>
                 <p class="muted" style="font-size:13.5px;margin:4px 0 0;">同一插件包同时支持美方 KeanWISE 与温肯中方教务，安装一次即可双端使用。</p>
               </div>
-              <a href="/assets/GPAway-course-sync-plugin.zip?v=be42057bd609" download="GPAway-课程同步插件.zip" class="button primary plugin-dl-pill" style="flex:0 0 auto;">下载插件包</a>
+              <a href="/assets/GPAway-course-sync-plugin.zip?v=f35441406951" download="GPAway-课程同步插件.zip" class="button primary plugin-dl-pill" style="flex:0 0 auto;">下载插件包</a>
             </div>
             <div style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(46,48,54,0.07);">
               <ol class="muted" style="margin:0;padding-left:1.35em;font-size:14px;line-height:1.85;">
@@ -1179,7 +1095,7 @@ html body .tabbar>button[aria-current="page"]{
         </div>
         <div class="settings-sub-stack">
           <section class="card settings-card">
-            <p class="muted" style="font-size:14.5px;line-height:1.7">所有学业记录均保存在当前浏览器本地。更换浏览器、设备或清理缓存前，请及时导出 JSON 备份文件，随时可在任意设备导入恢复。</p>
+            <p class="muted" style="font-size:14.5px;line-height:1.7">JSON 备份包含课程和成绩，请妥善保管。确认恢复后，备份将替换当前学业记录和设置。</p>
             <div class="actions">
               <button type="button" id="export" class="button primary">导出备份</button>
               <button type="button" id="import" class="button secondary">导入备份</button>
@@ -1258,6 +1174,17 @@ html body .tabbar>button[aria-current="page"]{
     </form>
   </dialog>
 
+  <dialog id="cal-subscription" class="kw-dialog" aria-labelledby="cal-sub-title" data-i18n-skip>
+    <header class="dialog-head">
+      <h2 id="cal-sub-title">订阅日历</h2>
+      <button type="button" class="close" data-close aria-label="关闭">×</button>
+    </header>
+    <div class="dialog-body">
+      <div id="cal-sub-content"></div>
+      <p id="cal-sub-message" role="status" aria-live="polite"></p>
+    </div>
+  </dialog>
+
   <dialog id="plan-dialog" aria-labelledby="plan-title" data-i18n-skip>
     <button type="button" class="close" data-close>×</button>
     <div class="dialog-body">
@@ -1267,7 +1194,7 @@ html body .tabbar>button[aria-current="page"]{
       <div id="plan-feedback" role="status"></div>
     </div>
   </dialog>
-  <script defer src="/assets/subscription.js?v=bfc32e5b3e7c"></script>
+  <script defer src="/assets/subscription.js?v=762650dc24da"></script>
   <dialog id="export-dialog" aria-labelledby="export-title">
     <header class="dialog-head">
       <div><p class="kicker">数据备份</p><h2 id="export-title">导出备份</h2></div>
@@ -1368,7 +1295,7 @@ html body .tabbar>button[aria-current="page"]{
   <dialog id="registration-dialog" aria-labelledby="registration-title">
     <div class="registration-layers">
       <form id="registration-form">
-        <header class="dialog-head"><h2 id="registration-title">添加注册课程</h2><button type="button" class="close" data-close aria-label="关闭选课">×</button></header>
+        <header class="dialog-head"><div><p class="kicker" id="registration-fallback-term"></p><h2 id="registration-title">添加注册课程</h2></div><button type="button" class="close" data-close aria-label="关闭选课">×</button></header>
         <div class="actions registration-source" role="group" aria-label="选课来源">
           <button type="button" class="button" data-registration-source="plan">计划课程</button>
           <button type="button" class="button" data-registration-source="minor">辅修课程</button>
@@ -1595,58 +1522,6 @@ html body .tabbar>button[aria-current="page"]{
     </form>
   </dialog>
 
-  <dialog id="keanwise-dialog" aria-labelledby="kw-title">
-    <form id="keanwise-form" novalidate>
-      <header class="dialog-head">
-        <div><p id="kw-kicker" class="kicker">美方课程同步</p><h2 id="kw-title">粘贴插件同步文本</h2></div>
-        <button type="button" class="close" data-close aria-label="关闭课程同步">×</button>
-      </header>
-      <div class="dialog-body">
-        <section class="form-section">
-          <label><span id="kw-source-label">插件生成的同步文本（自动识别学期、课程编号与最终成绩）</span>
-            <textarea id="kw-source" rows="5" spellcheck="false" placeholder="[GPAWAY-KEANWISE-SYNC]&#10;TERM: 2025 Fall&#10;ENG 1300 | A&#10;MATH 2400 | A-"></textarea>
-          </label>
-          <p id="kw-summary" class="field-hint"></p>
-          <div id="kw-preview" class="kw-preview-list"></div>
-          <p id="kw-error" class="dialog-error" role="alert" aria-live="polite"></p>
-        </section>
-        <details class="supplement">
-          <summary><span>如何通过插件生成同步文本</span><span class="disclosure-control">展开</span></summary>
-          <ol id="kw-guide-list" class="kw-guide-steps">
-            <li>点击「下载插件包」获取单个 <code>GPAway-课程同步插件.crx</code> 文件，在 Chrome 或 Edge 打开 <code>chrome://extensions</code>（或 <code>edge://extensions</code>），开启「开发者模式」后直接将 <code>.crx</code> 文件拖入扩展页即可安装（美方与中方共用同一插件）。</li>
-            <li id="kw-guide-step2">前往 <code>www.kean.edu</code> 登录 KeanWISE 并进入课表或 Grades 页面，点击浏览器右上角插件图标。</li>
-            <li>点击「读取已注册课程」→「一键复制」（复制后插件自动关闭），再粘贴到上方输入框即可同步。</li>
-          </ol>
-        </details>
-      </div>
-      <div class="dialog-actions">
-        <button type="button" class="button secondary" data-download-plugin>下载插件包</button>
-        <button type="button" class="button secondary" data-close>取消</button>
-        <button type="submit" id="kw-import-submit" class="button primary" disabled>确认同步</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="plugin-download-dialog" aria-labelledby="plugin-dl-title">
-    <form id="plugin-download-form" novalidate>
-      <header class="dialog-head">
-        <div><p class="kicker">课程同步插件</p><h2 id="plugin-dl-title">下载浏览器插件包</h2></div>
-        <button type="button" class="close" data-close aria-label="关闭插件下载">×</button>
-      </header>
-      <div class="dialog-body">
-        <ol style="margin:0;padding-left:1.3em;line-height:1.85;font-size:14px;">
-          <li>点击下方下载并解压为文件夹。</li>
-          <li>打开浏览器扩展页（<code>chrome://extensions</code> 或 <code>edge://extensions</code>），开启「开发者模式」并加载已解压的文件夹。</li>
-          <li>保持已登录 GPAway，在教务课表或成绩页点击插件图标即可同步。</li>
-        </ol>
-      </div>
-      <div class="dialog-actions">
-        <button type="button" class="button secondary" data-close>取消</button>
-        <a id="plugin-dl-confirm" class="button primary" href="/assets/GPAway-course-sync-plugin.zip?v=be42057bd609" download="GPAway-课程同步插件.zip" onclick="setTimeout(function(){var d=document.getElementById('plugin-download-dialog');if(window.__gpawayCloseDialog&&d)window.__gpawayCloseDialog(d);else if(d&&d.close)d.close();},120)">下载插件包</a>
-      </div>
-    </form>
-  </dialog>
-
   <style>
     #sync-complete-dialog { width: min(460px, calc(100vw - 32px)); }
     #sync-complete-dialog .sync-done-group {
@@ -1744,6 +1619,8 @@ html body .tabbar>button[aria-current="page"]{
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11.5A2.5 2.5 0 0 1 19 7v12.5H7.5A2.5 2.5 0 0 0 5 22z"/><path d="M5 4.5v15A2.5 2.5 0 0 1 7.5 17H19"/></svg>
       <span>课程</span>
     </button>
+    <button type="button" class="mobile-dock-tab" data-m-tab="calendar" aria-label="日历"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18M8 13.5h2M14 13.5h2M8 17.5h2M14 17.5h2"/></svg><span>日历</span></button>
+    <button type="button" class="mobile-dock-tab" data-m-tab="keanwise" aria-label="KeanWISE 课程"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg><span>KeanWISE</span></button>
     <button type="button" class="mobile-dock-tab" data-m-tab="settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       <span>设置</span>
@@ -1781,19 +1658,24 @@ html body .tabbar>button[aria-current="page"]{
     }
   })();
   </script>
-  <script src="/assets/ai-workspace.js?v=29f7f410beee" defer></script>
+  <script src="/assets/transcript-import.js?v=bb166790d10b" defer></script>
+  <script src="/assets/ai-workspace.js?v=0943f661f16e" defer></script>
   <script src="/assets/ge-catalog.js?v=b50ccf7b2b97" defer></script>
   <script src="/assets/major-plans.js?v=5bdb0b9b4e20" defer></script>
   <script src="/assets/minor-plans.js?v=5271f93ca7a2" defer></script>
-  <script src="/assets/course-corrections.js" defer></script>
-  <script src="/assets/course-feedback.js" defer></script>
-  <script src="/assets/guide.js?v=a206ebb758e4" defer></script><script src="/assets/core-bundle.js?v=7c2549acb762" defer></script>
-  <script src="/assets/liquid-glass-auth.js?v=f6f2de30e961" defer></script>
-  <script src="/assets/compliance-auth-patch.js?v=02232fa0fcd3" defer></script>
-  <script src="/assets/user-totp.js?v=fd746cc6d6f1" defer></script>
-  <script src="/assets/account-cleanup.js?v=80c78a757883" defer></script>
-  <script src="/assets/cloud-account.js?v=95ae7f2eee27" defer></script>
-  <script src="/assets/glisse-ui.js?v=c93820d85ec8" defer fetchpriority="low"></script>
-  <script defer src="/assets/site-i18n.js?v=0c3bbf5d6f32"></script>
+  <script src="/assets/course-corrections.js?v=84f5d1445e69" defer></script>
+  <script src="/assets/course-feedback.js?v=9a355741af53" defer></script>
+  <script src="/assets/term-planner-store.js?v=192d0a9cbad0" defer></script>
+  <script src="/assets/guide.js?v=21a56abb2d98" defer></script><script src="/assets/core-bundle.js?v=cb91ed3b39d9" defer></script>
+  <script src="/assets/liquid-glass-auth.js?v=3816c6177ee1" defer></script>
+  <script src="/assets/keanwise-catalog.js?v=c20c1fab3356" defer></script>
+  <script src="/assets/calendar-subscription.js?v=a159d93cb930" defer></script>
+  <script src="/assets/calendar-planner.js?v=48c56330ae40" defer></script>
+  <script src="/assets/compliance-auth-patch.js?v=28eb87b17f73" defer></script>
+  <script src="/assets/user-totp.js?v=631f8ba38af1" defer></script>
+  <script src="/assets/account-cleanup.js?v=8a5fe613625c" defer></script>
+  <script src="/assets/cloud-account.js?v=b93dd86ee3b3" defer></script>
+  <script src="/assets/glisse-ui.js?v=3a1419408862" defer fetchpriority="low"></script>
+  <script defer src="/assets/site-i18n.js?v=7b88b9570014"></script>
 </body>
 </html>

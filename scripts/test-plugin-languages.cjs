@@ -7,6 +7,14 @@ const vm = require('node:vm')
 const GPAwayI18n = require('../assets/i18n-zh-hant.js')
 const read = name => fs.readFileSync('assets/' + name, 'utf8')
 const popup = read('plugin-ui/popup.js')
+
+test('the embedded popup loads the script version shipped with the manifest',()=>{
+  const manifest = JSON.parse(read('plugin/manifest.json'))
+  const version = read('plugin-ui/popup.html').match(/src="\/assets\/plugin-ui\/popup\.js\?v=(\d+\.\d+\.\d+)-\d+"/)?.[1]
+  assert.equal(version,manifest.version)
+  assert.match(read('plugin/popup.js'),/frame\.src = uiOrigin \+ '\/assets\/plugin-ui\/popup\.html#'/)
+})
+
 const locales = [
   ['zh-CN', 'zh', 'zh_CN', '2026 秋季学期'],
   ['zh-TW', 'zh-Hant', 'zh_TW', '2026 秋季學期'],
@@ -49,6 +57,8 @@ test('course headings follow the site language without changing the sync term or
     assert.equal(labels.termLabel('2026 Special'), '2026 Special')
     assert.equal(course.term, '2026 Fall')
     assert.equal(labels.tr(course.code), course.code)
+    const issue=labels.tr('同学期有多条同课号登记，请先在 GPAway 注册课程中核对。')
+    assert.match(issue,lang==='en'?/Multiple registrations/:lang==='zh-Hant'?/多條同課號登記/:/多条同课号登记/)
   }
   assert.equal(labels.tr('导入完成 · 已实时同步 1 门课程至云端'), 'Synced 1 course to the cloud.')
   assert.equal(labels.tr('导入完成 · 已实时同步 2 门课程至云端'), 'Synced 2 courses to the cloud.')

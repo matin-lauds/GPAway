@@ -4,14 +4,14 @@ const { supabaseRest, getClientIp, formatBeijingTime } = require('./supabase')
 const { sendAutomatedEmail } = require('./email')
 const { requestLang } = require('./mail-locale')
 
-const CURRENT_AI_CONSENT_VERSION = 'ai-v1.0'
+const CURRENT_AI_CONSENT_VERSION = 'ai-v1.1'
 
 const AI_CONSENT_POLICY = {
   version: CURRENT_AI_CONSENT_VERSION,
-  effectiveDate: '2026-12-25',
+  effectiveDate: '2026-12-31',
   providers: [
-    { id: 'scnet', name: 'SCNet 超算互联网模型服务', purpose: '默认对话分析、文档解析归档与知识库向量检索', policyUrl: 'https://www.scnet.cn/' },
-    { id: 'deepseek', name: 'DeepSeek 官方模型服务', purpose: '备用对话分析、联网检索与内容安全检查', policyUrl: 'https://cdn.deepseek.com/policies/zh-CN/deepseek-privacy-policy.html' }
+    { id: 'scnet', name: 'SCNet 超算互联网模型服务', purpose: '授权的对话分析、文档处理与知识检索', policyUrl: 'https://www.scnet.cn/' },
+    { id: 'deepseek', name: 'DeepSeek 官方模型服务', purpose: '授权的对话分析、按需查询公开院校信息与安全检查', policyUrl: 'https://cdn.deepseek.com/policies/zh-CN/deepseek-privacy-policy.html' }
   ],
   links: {
     terms: 'https://gpaway.cn/legal/terms',
@@ -139,6 +139,10 @@ async function handleConsent(req, res, auth) {
     if (version !== CURRENT_AI_CONSENT_VERSION) {
       return res.status(409).json({ error: '条款版本已更新，请刷新后重新阅读确认。', currentVersion: CURRENT_AI_CONSENT_VERSION })
     }
+    if (scopes?.data_transfer_accepted !== true || scopes.disclaimer_accepted !== true ||
+        (allowVisionRawImage && scopes.original_media_upload !== true)) {
+      return res.status(400).json({ error: '请先开启所有必需的确认开关。' })
+    }
     const cleanScopes = {
       academic_context: true,
       shared_kb_search: true,
@@ -148,12 +152,8 @@ async function handleConsent(req, res, auth) {
       disclaimer_accepted: true,
       original_media_upload: allowVisionRawImage,
       vision_raw_image: allowVisionRawImage,
-      ...(scopes && typeof scopes === 'object' ? { web_search_opt_in: Boolean(scopes.web_search_opt_in) } : {})
-    }
-    if (scopes && typeof scopes === 'object') {
-      if (scopes.data_transfer_accepted === false || scopes.disclaimer_accepted === false) {
-        return res.status(400).json({ error: '请先开启所有必需的确认开关。' })
-      }
+      public_research: 'automatic',
+      account_changes: 'confirm_before_save'
     }
     const existing = await getConsentStatus(auth.env, auth.user.id)
     const auditAction = existing.record && existing.record.status === 'granted' ? 'reconfirm' : 'grant'
@@ -192,7 +192,7 @@ async function handleConsent(req, res, auth) {
       detail: { allowVisionRawImage },
       createdAt: nowIso
     }).catch(() => {})
-    if (auth.user?.email) {
+    if (auth.user?.email && !require('./qa-account').isQaAccount(auth.user)) {
       await sendAutomatedEmail(auth.env, {
         eventKey: `ai_consent_granted:${auth.user.id}:${CURRENT_AI_CONSENT_VERSION}:${nowIso}`,
         eventType: 'ai_consent_granted',
@@ -239,7 +239,7 @@ async function handleConsent(req, res, auth) {
       action: 'ai_consent_withdraw',
       createdAt: nowIso
     }).catch(() => {})
-    if (auth.user?.email) {
+    if (auth.user?.email && !require('./qa-account').isQaAccount(auth.user)) {
       await sendAutomatedEmail(auth.env, {
         eventKey: `ai_consent_withdrawn:${auth.user.id}:${nowIso}`,
         eventType: 'ai_consent_withdrawn',

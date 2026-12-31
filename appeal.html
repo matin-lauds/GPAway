@@ -1,22 +1,22 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="light">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-juQhCopyZzhkVcj5usveaR61MVrL4PP7jufnxu+iux0='; script-src-attr 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='"><script src="/assets/i18n-core.js?v=5f3d49dc5eb3"></script>
-  <script src="/assets/i18n-zh-hant.js?v=6117431a468e"></script>
-  <script defer src="/assets/action-feedback.js?v=ebe286d2e20c"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-qYfJ3WMuAsPOC1QQ0js5YTYCs+iaLCY1GVPI6+whcog='; script-src-attr 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='"><script src="/assets/i18n-core.js?v=af72b3aedaff"></script>
+  <script src="/assets/i18n-zh-hant.js?v=cc711ebb06bc"></script>
+  <script defer src="/assets/action-feedback.js?v=928d04a6aa08"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script src="/assets/desktop-scale.js?v=7034d7521018"></script>
+  <script src="/assets/desktop-scale.js?v=acd5bdecb985"></script>
   <meta name="robots" content="noindex">
   <title>账号申诉 · GPAway</title>
   <link rel="preload" href="/assets/fonts/tinos-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/tinos-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" type="image/png" href="/favicon.png?v=20261204-brand">
-  <link rel="stylesheet" href="/assets/styles.css?v=eda2e6f768df">
-  <link rel="stylesheet" href="/assets/compliance-overrides.css?v=d8994a29c533">
-  <link rel="stylesheet" href="/assets/subpages.css?v=ba21524ab478">
-  <script src="/assets/auth-sketch.js?v=64a2e84f24cf" defer></script>
-  <script src="/assets/oauth-request.js?v=2c00be4b299d" defer></script>
-  <script src="/assets/subpage-auth.js?v=cbe4458b7714" defer></script>
+  <link rel="stylesheet" href="/assets/styles.css?v=22e3f99aaa77">
+  <link rel="stylesheet" href="/assets/compliance-overrides.css?v=a1a0d821d9c2">
+  <link rel="stylesheet" href="/assets/subpages.css?v=ffe45572518a">
+  <script src="/assets/auth-sketch.js?v=a7e0f6f26af9" defer></script>
+  <script src="/assets/oauth-request.js?v=f99f04b65312" defer></script>
+  <script src="/assets/subpage-auth.js?v=f9fc35d45387" defer></script>
   <style>
     .subpage-boot { position: fixed; inset: 0; z-index: 99; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #f5f6f8; }
     .subpage-boot[hidden] { display: none !important; }
@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://gstatic.loli.net" crossorigin>
   <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap"></noscript>
-<link rel="stylesheet" href="/assets/action-feedback.css?v=a8ac1b913774">
+<link rel="stylesheet" href="/assets/action-feedback.css?v=e3ffae3974c4">
 <style id="gp-policy-links">html:has(#gp-policy-links) body a:is([href="/legal/privacy"],[href="/legal/terms"],[href="https://gpaway.cn/legal/privacy"],[href="https://gpaway.cn/legal/terms"],.privacy-login-policy):not(.terms-nav-item):not([role="tab"]){color:var(--gp-policy-blue,#1d4ed8)!important;text-decoration:none!important;border-bottom:none!important;background-image:none!important;box-shadow:none!important}html[data-theme="dark"]{--gp-policy-blue:#93c5fd}</style>
 <style>html body :is(.auth-bottom-disclaimer,.subpage-footer,p) a[href^="https://privacy.gpaway.cn/"]{color:var(--gp-policy-blue,#1d4ed8)!important;text-decoration:none!important;border-bottom:0!important;box-shadow:none!important;background-image:none!important}html body .auth-bottom-disclaimer a[href^="https://privacy.gpaway.cn/"]::after{content:none!important}</style><style id="gp-code-geometry">
 html body :is(.gp-totp-code-row,.delete-code-row,.admin-code-row,.gp-email-pair){
@@ -59,8 +59,8 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
 @media(max-width:420px){html body .gp-email-pair{gap:6px}html body .gp-email-pair .email-resend{padding-inline:6px!important;font-size:12px}}
 </style>
   <link rel="canonical" href="https://gpaway.cn/account/appeal">
-  <link rel="stylesheet" href="/assets/i18n-en.css?v=2f5f8468a560">
-  <script src="/assets/i18n-dict-en.js?v=90ee5ca09eef"></script>
+  <link rel="stylesheet" href="/assets/i18n-en.css?v=857cab00c3c2">
+  <script src="/assets/i18n-dict-en.js?v=62d2bd84195a"></script>
 </head>
 <body class="gpaway-subpage">
   <div class="lg-ambient-blobs" aria-hidden="true">
@@ -106,7 +106,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         </div>
       </div>
       <div id="appeal-existing" class="subpage-alert subpage-alert-success" hidden></div>
-      <div id="appeal-feedback" class="subpage-alert" hidden></div>
+      <div id="appeal-feedback" class="subpage-alert" role="alert" hidden></div>
       <form id="appeal-form" class="subpage-form" hidden novalidate>
         <div class="subpage-field">
           <label for="appeal-reason">申诉原因说明</label>
@@ -178,6 +178,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         feedbackEl.className = 'subpage-alert subpage-alert-' + type;
         feedbackEl.textContent = msg;
         feedbackEl.hidden = false;
+        if (!formEl.hidden) feedbackEl.scrollIntoView({ block: 'nearest' });
       }
       // 发送申诉请求。
       async function appealRequest(url, options = {}) {
@@ -279,6 +280,6 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       await loadAppeal();
     });
   </script>
-  <script defer src="/assets/site-i18n.js?v=de78330f8a75"></script>
+  <script defer src="/assets/site-i18n.js?v=7b88b9570014"></script>
 </body>
 </html>

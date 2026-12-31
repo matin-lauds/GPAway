@@ -1,0 +1,33 @@
+name: 产品问题 · Bug report
+description: 描述可复现的界面或功能问题。请私下报告安全与隐私问题。
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请使用虚构课程和姓名，隐藏地址栏里的查询参数。不要上传成绩单、个人信息、验证码、订阅地址和登录凭据。
+        账号隔离或隐私问题请按 [安全报告流程](https://github.com/matin-lauds/GPAway/blob/main/SECURITY.md) 联系。
+  - type: input
+    id: page
+    attributes:
+      label: 页面或功能
+      placeholder: /app/calendar
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 系统、浏览器版本和界面语言
+      description: 使用同步扩展时也请写明扩展版本。
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎样重现
+      description: 说明初始状态、操作顺序和是否每次都发生。学期问题可附校区和虚构班号。
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果与预期结果
+    validations:
+      required: true

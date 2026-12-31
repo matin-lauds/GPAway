@@ -88,7 +88,7 @@
 
     // 只接受本站实际开放的应用路径和订阅锚点，不保留查询串或完整 URL。
     function isAppDestination(path) {
-      return typeof path === 'string' && /^\/app(?:\/(?:ai(?:\/[A-Za-z0-9_-]{1,128})?|dashboard|courses(?:\/(?:us(?:\/(?:registered|planned|minor|guide|forecast))?|china(?:\/(?:guide|forecast))?)?)?|settings(?:\/(?:profile|sync|term|rules|backup|privacy))?)?)?(?:#subscription)?$/.test(path);
+      return typeof path === 'string' && /^\/app(?:\/(?:ai(?:\/[A-Za-z0-9_-]{1,128})?|dashboard|keanwise|calendar|favorites|courses(?:\/(?:us(?:\/(?:registered|planned|minor|guide|forecast))?|china(?:\/(?:guide|forecast))?)?)?|settings(?:\/(?:profile|sync|term|rules|backup|privacy))?)?)?(?:#subscription)?$/.test(path);
     }
 
     // 随本次授权请求保存入口，手机密码页临时使用 #login 时仍记得订阅入口。
@@ -116,6 +116,10 @@
       } catch {}
     }
 
+    window.__gpawaySetAppPath = path => {
+      if (isAppDestination(path)) setAppPath(path)
+    }
+
     /** 规范化路径（去掉尾斜杠，并将旧的 /courses/*、/settings/* 映射至 /app/*）。 */
     function normalizeAppPath(rawPath) {
       const trimmed = (rawPath || '/app').replace(/\/+$/, '') || '/';
@@ -135,31 +139,33 @@
       try {
         if (p === '/app/courses' || p === '/app/courses/us' || p === '/app/courses/us/registered') {
           canonical = '/app/courses/us/registered';
-          document.querySelector('[data-usview="registered"]')?.click();
+          document.querySelector('#us-course-dock [data-usview="registered"]')?.click();
         } else if (p === '/app/courses/us/planned') {
           document.querySelector('[data-usview="planned"]')?.click();
         } else if (p === '/app/courses/us/minor') {
           document.querySelector('[data-usview="minor"]')?.click();
         } else if (p === '/app/courses/us/forecast') {
-          document.querySelector('[data-usview="forecast"]')?.click();
+          window.__gpawayNavigateCourses?.('US','forecast');
         } else if (p === '/app/courses/us/guide') {
-          document.querySelector('#course-navigation [data-usview="guide"]')?.click();
+          document.querySelector('#us-course-dock [data-usview="guide"], #course-navigation [data-usview="guide"]')?.click();
         } else if (p === '/app/courses/china/forecast') {
-          document.querySelector('#course-navigation [data-cn-forecast]')?.click();
-        } else if (p === '/app/courses/china/guide') {
-          document.querySelector('#course-navigation [data-cn-guide]')?.click();
-        } else if (p === '/app/courses/china') {
+          window.__gpawayNavigateCourses?.('China','forecast');
+        } else if (p === '/app/courses/china' || p === '/app/courses/china/guide') {
+          canonical = '/app/courses/china';
           document.querySelector('[data-system="China"]')?.click();
+        } else if (['/app/keanwise','/app/calendar','/app/favorites'].includes(p)) {
+          window.__gpawayNavigatePage?.(p.slice(5));
         } else if (p === '/app/settings') {
           document.querySelector('[data-page="settings"]')?.click();
           document.querySelector('[data-settings-back]')?.click();
-        } else if (p.startsWith('/app/settings/')) {
+        } else if (p.startsWith('/app/settings/') && isAppDestination(p)) {
           const sub = p.slice('/app/settings/'.length);
           document.querySelector('[data-page="settings"]')?.click();
           document.querySelector(`[data-settings-open="${sub}"]`)?.click();
         } else {
           canonical = isAppDestination(p) ? p : '/app';
           document.querySelector('[data-page="analysis"]')?.click();
+          document.getElementById('analysis-page')?.firstElementChild?.__applyAppPath?.(canonical);
         }
       } finally {
         syncingFromPath = false;
@@ -171,8 +177,16 @@
       if (syncingFromPath || appShell.hidden) return;
       const t = e.target.closest('button, a');
       if (!t) return;
-      if (t.matches('[data-page="home"], [data-page="analysis"], [data-m-tab="analysis"]')) setAppPath('/app');
-      else if (t.matches('[data-page="settings"]')) setAppPath('/app/settings');
+      if (t.matches('[data-page="home"], [data-page="analysis"], [data-m-tab="analysis"]')) {
+        const workspace = document.getElementById('analysis-page')?.firstElementChild;
+        setAppPath(workspace?.__appPath?.() || '/app');
+      }
+      else if (t.matches('[data-page="settings"], [data-m-tab="settings"]')) setAppPath('/app/settings');
+      else if (t.matches('[data-us-root], [data-m-tab="courses"], [data-m-sys="US"]')) {
+        const cn = document.querySelector('#course-navigation [data-system="China"][aria-current="page"]');
+        const view = document.querySelector('#us-course-dock [aria-current="page"]')?.dataset.usview || 'registered';
+        setAppPath(cn ? '/app/courses/china' : '/app/courses/us/' + view);
+      }
       else if (t.matches('[data-usview="registered"], [data-m-view="registered"]')) setAppPath('/app/courses/us/registered');
       else if (t.matches('[data-usview="planned"], [data-m-view="planned"]')) setAppPath('/app/courses/us/planned');
       else if (t.matches('[data-usview="guide"], [data-m-view="guide"]')) setAppPath('/app/courses/us/guide');
@@ -181,7 +195,6 @@
       else if (t.matches('[data-usview="minor"], [data-m-view="minor"]')) setAppPath('/app/courses/us/minor');
       else if (t.matches('[data-usview="forecast"], [data-m-view="forecast"]')) setAppPath('/app/courses/us/forecast');
       else if (t.matches('[data-system="China"], [data-m-sys="China"]')) setAppPath('/app/courses/china');
-      else if (t.matches('[data-m-sys="US"]')) setAppPath('/app/courses/us/registered');
       else if (t.matches('[data-start="US"]')) setAppPath('/app/courses/us/registered');
       else if (t.matches('[data-settings-open]')) {
         const sub = t.getAttribute('data-settings-open');
@@ -236,7 +249,7 @@
     btn.disabled = true;
     btn.setAttribute('data-login-spinner', '');
     btn.setAttribute('aria-busy', 'true');
-    const wait = window.__gpawayCloudReady || new Promise(resolve => {
+    const wait = window.__gpawayEnsureCloud?.() || window.__gpawayCloudReady || new Promise(resolve => {
       const timer = setInterval(() => {
         if (window.__gpawayCloud) { clearInterval(timer); resolve(); }
       }, 50);
@@ -272,5 +285,38 @@
       window.__gpawayShowAuthError('登录失败');
     }
   });
+
+  // 7. 课程目录和日历共用主应用的导航、账号数据与保存入口。
+  (function mountPlannerBridge() {
+    if (typeof document.createElement !== 'function') return;
+    // 与主站共享同一份账号快照，未加载时绝不读写无账号前缀的存储键。
+    const readData = () => window.__gpawayReadCoreData?.() || {};
+    const showToast = (text, undo) => window.__gpawayAnnounce?.(text, undo);
+
+    function notifyDataChanged() {
+      window.GPAwayKeanwiseCatalog?.syncPlannedButtons?.();
+      window.GPAwayCalendarPlanner?.onDataChanged?.();
+    }
+
+    window.GPAwayPlannerBridge = {
+      getData: readData,
+      resolveTermKey: (data, code) => window.GPAwayTermPlanner.resolveTermKey(data, code),
+      updateData(change, opts = {}) {
+        try {
+          if (typeof window.__gpawayWriteCoreData !== 'function') throw new Error('请等待账号数据加载完成。');
+          window.__gpawayWriteCoreData(change, opts.targetTermKey);
+        } catch (err) {
+          showToast(err.message);
+          return false;
+        }
+        notifyDataChanged();
+        return true;
+      },
+      notifyDataChanged,
+      showToast,
+      openPage: (target, termCode) => window.__gpawayNavigatePage?.(target, termCode)
+    };
+
+  })();
 
 })();

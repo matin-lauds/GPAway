@@ -220,7 +220,7 @@ test('UI Redesign: standalone home nav removed and fused academic overview wired
   assert.ok(!/[✎↺📎⚠\uFFFD]/.test(wsJs), 'must not use rare Unicode symbol glyphs or replacement chars')
 
   // ChatGPT-style sidebar, quota popover, pill-track selector, clean messages & cards
-  assert.ok(wsJs.includes("web: '按需联网'") && wsJs.includes("webPriority: '优先联网'"), 'describe the two real web lookup modes')
+  assert.doesNotMatch(wsJs,/data-web-toggle|state\.online|webPriority/, 'the model selects public lookups')
   assert.equal(wsJs.includes('data-hist-search'), false, 'sidebar must not show history search input')
   assert.equal(wsJs.includes('data-toggle-deleted'), false, 'sidebar must not show deleted chats tab')
   assert.ok(wsJs.includes('data-nav-overview'), 'sidebar must include Academic Overview nav replacing right canvas')
@@ -567,7 +567,9 @@ test('Round 7: Matins rename, cross-subdomain SSO, Privacy Portal link, disclaim
   const privacyHtml = fs.readFileSync('privacy.html', 'utf8')
   assert.equal(privacyHtml.includes('media="print" onload="this.media=\'all\'"'), false, 'privacy.html Noto Serif SC must load eagerly')
   assert.ok(privacyHtml.includes('ai-consent-list'))
-  assert.ok(privacyHtml.includes('允许在上传图片与文件时发送原始内容'))
+  assert.ok(privacyHtml.includes('允许上传图片。其他读图请求可能将原图发送至模型服务商。'))
+  assert.ok(privacyHtml.includes('data.requiresReconsent'))
+  assert.ok(!privacyHtml.includes('已撤回 Matins 授权，并已发送确认邮件。'))
 
   // 6. Settings AI row removed
   const indexHtml = fs.readFileSync('index.html', 'utf8')

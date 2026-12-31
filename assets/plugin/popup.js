@@ -4,8 +4,8 @@
   const GPAWAY_APP_URL = 'https://gpaway.cn/app';
   const GPAWAY_PATTERNS = ['https://gpaway.cn/app*'];
   const frame = document.getElementById('gp-live-ui');
-  const uiOrigin = 'https://gpaway.cn'
-  // 外层扩展和站内弹窗是两个文档。先使用浏览器语言，收到站点语言后再对齐标题和读屏标签。
+  const uiOrigin = location.origin
+  // 外层扩展和内置弹窗是两个文档。先使用浏览器语言，收到站点语言后再对齐标题和读屏标签。
   function setPopupLanguage(language) {
     if (!language) return;
     const lang = !/^zh/i.test(language) ? 'en' : /TW|HK|MO|Hant/i.test(language) ? 'zh-Hant' : 'zh';
@@ -23,21 +23,35 @@
   function isAppTab(tab) {
     try {
       const url = new URL(tab.url);
-      return url.origin === uiOrigin && /^\/app(?:\/|$)/.test(url.pathname);
+      return url.origin === new URL(GPAWAY_APP_URL).origin && /^\/app(?:\/|$)/.test(url.pathname);
     } catch { return false; }
+  }
+
+  const rowKey = row => JSON.stringify([row.code, row.term, row.title, row.grade, row.termCode, row.section]);
+
+  // 教务页面可在不改变网址的情况下切换学期、用户或班级。只复核已勾选的原始行。
+  async function stillDisplayed(pending, courses) {
+    const result = await chrome.tabs.sendMessage(pending.sourceId, {
+      type:'KEANWISE_EXTRACT', calibratedTerm:pending.calibratedTerm
+    });
+    const fresh = result?.data;
+    if (!result?.ok || fresh?.mode !== pending.data.mode || !Array.isArray(fresh.courses)) return false;
+    const selected = new Set(courses.map(rowKey));
+    const current = new Map(fresh.courses.map(row => [rowKey(row), row]));
+    return pending.data.courses.every(row => !selected.has(rowKey(row)) ||
+      JSON.stringify(current.get(rowKey(row))) === JSON.stringify(row));
   }
 
   // 只有本次扫描返回的课程可供选择，校准只改变在读与已注册状态。
   function selectedRows(payload) {
     if (!scan || payload?.mode !== scan.data.mode || !Array.isArray(payload.courses) ||
         !payload.courses.length || payload.courses.length > scan.data.courses.length) return null;
-    const key = row => JSON.stringify([row.code, row.term, row.title, row.grade]);
-    const available = new Map(scan.data.courses.map(row => [key(row), row]));
+    const available = new Map(scan.data.courses.map(row => [rowKey(row), row]));
     const flexible = ['REGISTERED_NOT_STARTED', 'IN_PROGRESS'];
     const rows = [];
     for (const item of payload.courses) {
       if (!item || typeof item.code !== 'string') return null;
-      const id = key(item);
+      const id = rowKey(item);
       const original = available.get(id);
       if (!original) return null;
       available.delete(id);
@@ -100,6 +114,8 @@
   // 响应操作事件。
   async function handleAction(action, payload) {
     if (action === 'CLOSE_POPUP') {
+      ++revision;
+      scan = null;
       window.close();
       return { ok: true };
     }
@@ -138,7 +154,7 @@
         if (version !== revision) return {ok:false, loggedIn:false};
       }
       targetAccount = authRes?.loggedIn ? authRes.targetAccount : null;
-    if (['zh', 'zh-Hant', 'en'].includes(authRes?.language)) setPopupLanguage(authRes.language);
+      if (['zh', 'zh-Hant', 'en'].includes(authRes?.language)) setPopupLanguage(authRes.language);
       if (scan?.account !== targetAccount || scan?.tab !== gpawayTabId) scan = null;
       return authRes || { ok: true, loggedIn: false };
     }
@@ -156,14 +172,13 @@
       } catch {}
       // 判断页面归属。
       const belongs = suffix => host === suffix || host?.endsWith('.' + suffix)
-      const isUS = belongs('kean.edu') || belongs('elluciancloud.com')
-      const isCN = belongs('wku.edu.cn')
+      const isUS = belongs('kean.edu') || host === 'kean-ss.colleague.elluciancloud.com'
+      const isCN = host === 'ps.wku.edu.cn'
       if (!isUS && !isCN) {
         return { ok: false, message: '请打开 KeanWISE（美方课表/成绩）或温肯中方教务系统（My Class Schedule）后再点开插件。' };
       }
       const res = await sendWithInject(activeTab.id, 'content-keanwise.js', {
         type: 'KEANWISE_EXTRACT',
-        rules: payload?.rules || null,
         calibratedTerm: payload?.calibratedTerm || null
       });
       if (!res || !res.ok) return { ok: false, message: '读取失败，请刷新当前教务页面后重试。', warn: true };
@@ -172,7 +187,8 @@
         return {ok:false, error:'sync_failed'};
       if (res.data.recognized === false) return {ok:true, data:res.data};
       if (!Array.isArray(res.data.courses)) return {ok:false, error:'sync_failed'};
-      scan = {account:targetAccount, tab:gpawayTabId, sourceId:activeTab.id, url, data:res.data};
+      scan = {account:targetAccount, tab:gpawayTabId, sourceId:activeTab.id, url, data:res.data,
+        calibratedTerm:payload?.calibratedTerm || null};
       return { ok: true, data: scan.data };
     }
     if (action === 'SYNC_TO_GPAWAY') {
@@ -181,17 +197,38 @@
       const courses = selectedRows(payload);
       if (!courses) return {ok:false,error:'sync_failed'};
       syncing = true;
+      const pending = scan;
+      const version = revision;
+      let sent = false;
       try {
-        const pending = scan;
-        const version = revision;
+        const unchanged = await stillDisplayed(pending, courses);
         const [tab, source] = await Promise.all([chrome.tabs.get(pending.tab), chrome.tabs.get(pending.sourceId)]);
-        if (pending !== scan || revision !== version || !isAppTab(tab) || source.url !== pending.url)
-          return {ok:false,error:'sync_failed'};
+        if (pending !== scan || revision !== version) return {ok:false,error:'account_changed'};
+        if (!unchanged || !isAppTab(tab) || source.url !== pending.url) {
+          scan = null;
+          return {ok:false,error:'source_changed'};
+        }
         // 消息可能已写入后才丢失响应，不自动重试写操作。
+        sent = true;
         const res = await chrome.tabs.sendMessage(pending.tab, {
           type:'GPAWAY_AUTO_SYNC', payload:{mode:pending.data.mode, cohort:payload.cohort, currentTerm:payload.currentTerm, courses, targetAccount}
         });
+        if (pending !== scan || revision !== version) return {ok:false,error:'account_changed'};
+        if (res?.ok && (!Number.isInteger(res.imported) || res.imported < 0 || res.imported > courses.length)) {
+          scan = null;
+          return {ok:false,error:'timeout'};
+        }
+        if (res?.ok && res.imported > 0) {
+          // 部分成功也不重放该批。未勾选的课程仍可分批确认。
+          const consumed = new Set(courses.map(rowKey));
+          pending.data.courses = pending.data.courses.filter(row => !consumed.has(rowKey(row)));
+        } else if (!res?.ok && !['invalid_grade','cancelled'].includes(res?.error)) {
+          scan = null;
+        }
         return res || {ok:false,error:'sync_failed'};
+      } catch {
+        if (pending === scan) scan = null;
+        return {ok:false,error:sent ? 'timeout' : 'source_changed'};
       } finally { syncing = false; }
     }
     return { ok: false, error: 'unknown_action' };

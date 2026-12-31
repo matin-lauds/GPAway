@@ -39,8 +39,9 @@
     title:['升级订阅','升級訂閱','Upgrade plan'],
     intro:['加入等待名单免费，订阅上线时会通过账号邮箱通知你，不会自动扣费。价格以上线时为准。部分权益仍在开发中，正式上线时以页面实际提供的功能为准。','加入等候名單免費，訂閱上線時會透過帳號信箱通知你，不會自動扣款。價格以上線時為準。部分權益仍在開發中，正式上線時以頁面實際提供的功能為準。','Join for free. We’ll email you at launch. You won’t be charged automatically. Prices may change. Some features are still in development. See this page at launch for final availability.'],
     monthly:['月付','月付','Monthly'], semester:['学期','學期','Semester'],annual:['年付','年付','Annual'],
-    units:[['月','学期','年'],['月','學期','年'],['month','semester','year']],
-    popular:['最受欢迎','最受歡迎','Most popular'],
+    units:[['月','学期（5 个月）','年'],['月','學期（5 個月）','年'],['month','semester (5 months)','year']],
+    semesterMobile:['学期 · 5 个月','學期 · 5 個月','5 months'],
+    popular:['高额度','高額度','High usage'],
     freeTitle:['日常学业管理','日常學業管理','Everyday essentials'],
     plusTitle:['进阶选课规划','進階選課規劃','Smarter planning'],
     proTitle:['深度学业分析','深度學業分析','Deeper analysis'],
@@ -49,9 +50,11 @@
     proIntro:['适合高强度使用 AI 做深度规划的同学','適合高頻率使用 AI 深入規劃的同學','For intensive, in-depth planning with AI'],
     courses:['课程同步、学业规划与辅修对照','課程同步、學業規劃與輔修比對','Course sync, planning and minor comparisons'],
     backup:['GPA 试算、成绩记录与数据备份','GPA 試算、成績紀錄與資料備份','GPA projections, grades and backups'],
-    standard:['AI 基础额度','AI 基礎額度','Basic AI allowance'],
-    more:['更多的使用额度','更多的使用額度','Higher AI allowance'],
-    triple:['3 倍 Plus 使用额度','3 倍 Plus 使用額度','3× the Plus AI allowance'],
+    basic:['Matins 基础额度','Matins 基礎額度','Basic Matins allowance'],
+    multiple:['Matins 用量为免费版的 # 倍','Matins 用量為免費版的 # 倍','#× the Free Matins allowance'],
+    enhanced:['更高的 Matins 额度','更高的 Matins 額度','Higher Matins allowance'],
+    calendar:['日历订阅链接有效 # 年','日曆訂閱連結有效 # 年','Calendar link valid for # years'],
+    oneTerm:['日历订阅限 1 个学期','日曆訂閱限 1 個學期','Calendar link for one semester'],
     search:['联网搜索与图片识别','網路搜尋與圖片辨識','Web search and image recognition'],
     free:['包含免费计划全部功能','包含免費方案全部功能','Everything in Free'],
     thinking:['思考模式不限档位使用','可使用所有思考強度','All reasoning levels'],
@@ -78,6 +81,8 @@
     loading:['加载中…','載入中…','Loading…'],
     saving:['提交中…','提交中…','Saving…'],
     retry:['操作失败，请重试','操作失敗，請重試','Something went wrong. Retry'],
+    changed:['当前计划或等待名单已变更，请刷新后重试。','目前方案或等候名單已變更，請重新整理後再試。','Your plan or waitlist entry changed. Refresh and try again.'],
+    refresh:['刷新','重新整理','Refresh'],
     close:['关闭','關閉','Close']
   }
   // 获取界面语言。
@@ -101,37 +106,58 @@
     return el
   }
   let state, stateOwner, busy='', error=false, periods={}, generation=0
+  const visiblePlans = () => (state?.plans || []).filter(p => p.id !== 'free' || !phoneLayout.matches)
   // 切换等待状态。
   const waiting = () => state?.waitlist?.status==='waiting' ? state.waitlist.tier : null
   // 发送请求。
   async function request(operation='status',tier){
-    if(busy)return
     const owner=window.__gpawayActiveAccount?.keyId
+    if(busy&&stateOwner===owner)return
+    if(operation!=='status'&&(!state||stateOwner!==owner))return request()
     const seq=++generation
-    const changed=tier||(operation==='cancel'?waiting():null)
+    const expectedJoinedAt=operation!=='status'&&waiting()?state.waitlist.joined_at:undefined
+    stateOwner=owner
     busy=tier||operation
     error=false
-    refreshActions(changed)
+    if(operation==='status'){
+      state=null
+      render()
+    }else{
+      const controls=$('plan-cards').querySelectorAll('.plan-controls')
+      visiblePlans().forEach((p,i)=>controls[i]?.replaceWith(planControls(p)))
+    }
     try{
       const token=await window.__gpawayGetAccessToken()
       if(!token||!owner?.startsWith('cloud-')||owner!==window.__gpawayActiveAccount?.keyId)throw Error()
       const response=await fetch('/api/account-status',{
         method:'POST',cache:'no-store',signal:AbortSignal.timeout(12000),
         headers:{'X-GPAway-Account':owner.slice(6),Authorization:'Bearer '+token,'Content-Type':'application/json'},
-        body:JSON.stringify({ticket:'subscription',operation,tier,language:language()})
+        body:JSON.stringify({ticket:'subscription',operation,tier,language:language(),expectedJoinedAt})
       })
-      if(!response.ok)throw Error()
       const data=await response.json()
-      if(!data.plans?.length||!data.email)throw Error()
-      if(seq===generation&&owner===window.__gpawayActiveAccount?.keyId){state=data;stateOwner=owner}
+      if(seq!==generation||owner!==window.__gpawayActiveAccount?.keyId)return
+      if(response.status===409||data?.error==='already_included'){
+        state=null
+        error=data?.error==='account_changed'?true:'changed'
+        return
+      }
+      if(!response.ok||!data.plans?.length||!data.email)throw Error()
+      state=data
     }catch{
-      if(seq===generation)error=changed||true
+      if(seq===generation)error=tier||true
     }finally{
-      if(seq===generation){busy='';refreshActions(changed)}
+      if(seq===generation){
+        busy=''
+        if(owner!==window.__gpawayActiveAccount?.keyId){state=null;stateOwner=undefined;error=true}
+        render()
+      }
     }
   }
   // 生成权益说明。
   function feature(key,p){
+    if(key==='standard')return t('basic')
+    if(key==='more'||key==='triple')return p.multiple?t('multiple',p.multiple):t('enhanced')
+    if(key==='calendar')return p.years?t(key,p.years):t('oneTerm')
     if(key==='shortcuts')return p.shortcutLimit===null?t('unlimitedShortcuts'):t(key,p.shortcutLimit)
     return t(key).replace(/[（(][^（）()]*[）)]/g,'').trim()
   }
@@ -148,6 +174,7 @@
     thinking:'M9 17c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8zM10 21h4',
     early:'m4 18 14-14m-11 0h11v11'
   }
+  icons.calendar='M3 5h18v16H3zM3 10h18M8 3v4m8-4v4'
   icons.standard=icons.more=icons.flash
   icons.triple=icons.pro
   icons.dayHistory=icons.yearHistory=icons.permanent='M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2'
@@ -160,8 +187,9 @@
 
   // 更新价格。
   function updatePrices(){
+    const plans = visiblePlans()
     $('plan-cards').querySelectorAll('.plan-card').forEach((el,j)=>{
-      const p=state.plans[j], period=periods[p.id]??2
+      const p=plans[j], period=periods[p.id]??1
       if(el.dataset.period===String(period))return
       el.dataset.period=String(period)
       el.querySelectorAll('.auth-tab').forEach((b,i)=>b.setAttribute('aria-pressed',i===period))
@@ -214,31 +242,21 @@
   function planControls(p){
     const current=p.id===state.current, joined=p.id===waiting()
     const included=!current&&(p.id==='free'||(TIER_RANK[p.id]??0)<(TIER_RANK[state.current]??0))
-    const label=current?t('current'):included?t('included'):joined?t('cancel'):t('join')
-    const action=button(label,()=>joined?request('cancel'):request('join',p.id),(current||included)?'button secondary':'button primary')
-    action.disabled=current||included||busy===p.id||(joined&&busy==='cancel')
-    if(busy===p.id||(joined&&busy==='cancel')){
+    const covered=current||included
+    const label=joined?t('cancel'):current?t('current'):included?t('included'):t('join')
+    const action=button(label,()=>request(joined?'cancel':'join',p.id),covered?'button secondary':'button primary')
+    action.disabled=Boolean(busy)||(covered&&!joined)
+    if(busy===p.id){
       action.setAttribute('aria-label',t('saving'))
       action.setAttribute('aria-busy','true')
       action.replaceChildren(node('span','plan-spinner',''))
     }
     const controls=node('div','plan-controls')
+    // 已开通的权益与此前登记的上线通知相互独立。
+    if(joined&&covered)controls.append(node('small','muted',t(current?'current':'included')))
     controls.append(action)
     if(error===p.id)controls.append(node('small','muted',t('retry')))
     return controls
-  }
-  // 刷新操作按钮。
-  function refreshActions(id){
-    if(!state||!id)return render()
-    const cards=$('plan-cards').children
-    state.plans.forEach((p,i)=>{
-      const el=cards[i]
-      if(!el)return
-      const joined=p.id===waiting()
-      if(p.id!==id&&el.classList.contains('joined')===joined&&!el.querySelector('.plan-controls small'))return
-      el.classList.toggle('joined',joined)
-      el.querySelector('.plan-controls').replaceWith(planControls(p))
-    })
   }
   // 构建卡片。
   function card(p){
@@ -251,7 +269,7 @@
     tabs.ariaLabel=p.name[index()]
     tabs.append(node('span','auth-tab-indicator'))
     Object.keys(state.periods).forEach((key,i)=>{
-      const option=button(t(key),()=>{periods[p.id]=i;updatePrices()},'auth-tab')
+      const option=button(t(key==='semester'&&phoneLayout.matches?'semesterMobile':key),()=>{periods[p.id]=i;updatePrices()},'auth-tab')
       option.prepend(node('span','plan-option-price','¥'+p.prices[i]))
       tabs.append(option)
     })
@@ -294,25 +312,25 @@
     $('plan-status').hidden=true
     modal.querySelector('.close').ariaLabel=t('close')
     $('plan-intro').textContent=t('intro')
-    $('plan-cards').replaceChildren(...(state?.plans||[]).map(card))
+    $('plan-cards').replaceChildren(...visiblePlans().map(card))
     updatePrices()
     revealCards()
     const feedback=$('plan-feedback')
     feedback.replaceChildren()
+    if(error==='changed')feedback.append(node('span','muted',t('changed')),button(t('refresh'),()=>request()))
     if(error===true)feedback.append(button(t('retry'),()=>request(),'button secondary'))
     if(!state&&!error)feedback.textContent=t('loading')
   }
   // 打开套餐详情。
   $('plan-open').onclick=()=>{
-    const owner=window.__gpawayActiveAccount?.keyId
-    if(stateOwner&&stateOwner!==owner){state=null;stateOwner=undefined;busy=''}
     periods={}
     animateCards=true
-    render()
+    // 同一账号的其他设备可能修改了等待名单，或付费期限已经结束。
+    if(busy&&stateOwner===window.__gpawayActiveAccount?.keyId)render()
+    else request()
     window.__gpawayOpenDialog(modal)
     revealCards()
     modal.querySelector('.dialog-body').scrollTop=0
-    if(!state)request()
   }
   modal.addEventListener('click',e=>{
     if(e.target!==modal)return
@@ -326,11 +344,15 @@
       state=null
       stateOwner=undefined
       busy=''
+      error=false
       if(modal.open)window.__gpawayCloseDialog(modal)
       render()
     }else request()
   }
   new MutationObserver(sync).observe(page,{attributes:true,attributeFilter:['hidden']})
+  const refreshVisible=()=>{if(!document.hidden&&!page.hidden)request()}
+  document.addEventListener('visibilitychange',refreshVisible)
+  window.addEventListener('pageshow',event=>{if(event.persisted)refreshVisible()})
   window.addEventListener('gpaway:langchange',render)
   phoneLayout.addEventListener('change', () => { if(modal.open) render() })
   render()

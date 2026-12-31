@@ -3,13 +3,14 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const {readFileSync} = require('node:fs')
 const vm = require('node:vm')
-const origin = 'https://gpaway.cn'
+const appOrigin = 'https://gpaway.cn'
+const origin = 'chrome-extension://fixture'
 const script = name => readFileSync('assets/plugin/'+name, 'utf8')
 const row = {code:'ACCT 2200', title:'Accounting', term:'2026 Fall', grade:'A', state:'COMPLETED'}
 const payload = {mode:'US', courses:[row]}
 
 function bridge() {
-  const target = {id:2, url:origin+'/app/settings/sync'}
+  const target = {id:2, url:appOrigin+'/app/settings/sync'}
   const source = {id:3, url:'https://qa.kean.edu/grades'}
   const control = {target, source, writes:[], account:'student-one', scan:()=>({ok:true,data:payload})}
   let receive, sequence = 0
@@ -24,16 +25,17 @@ function bridge() {
     async sendMessage(id, msg) {
       if (msg.type === 'GPAWAY_CHECK_AUTH')
         return {ok:true, loggedIn:!!control.account, targetAccount:control.account}
-      if (msg.type === 'KEANWISE_EXTRACT') return control.scan()
+      if (msg.type === 'KEANWISE_EXTRACT') return structuredClone(await control.scan())
       if (msg.type === 'GPAWAY_AUTO_SYNC') {
         control.writes.push({id,...msg.payload})
         if (control.lost) throw Error('lost receipt')
-        return {ok:true}
+        if (control.receipt) return control.receipt()
+        return {ok:true,imported:msg.payload.courses.length}
       }
     }
   }
   vm.runInNewContext(script('popup.js'), {
-    window:{addEventListener(type,fn){if(type==='message') receive=fn}},
+    window:{addEventListener(type,fn){if(type==='message') receive=fn},close(){control.closed=true}},
     location:{origin:'chrome-extension://fixture'}, document:{getElementById:()=>frame},
     chrome:{tabs,scripting:{executeScript:async()=>{control.injected=true}}}, URL,setTimeout,clearTimeout
   })
@@ -49,15 +51,16 @@ function bridge() {
   return control
 }
 
-test('extension permissions are limited to the school systems and main site over HTTPS',()=>{
+test('only GPAway has permanent access, the course reader runs on explicit action with local selectors',()=>{
   const manifest = JSON.parse(script('manifest.json'))
-  assert.deepEqual(manifest.permissions,['scripting'])
-  assert.deepEqual(manifest.host_permissions.sort(),['https://*.elluciancloud.com/*','https://*.kean.edu/*','https://*.wku.edu.cn/*',origin+'/*'])
-  assert.deepEqual(manifest.content_scripts.flatMap(c=>c.matches).sort(), manifest.host_permissions)
-  for (const entry of manifest.content_scripts) {
+  assert.deepEqual(manifest.permissions,['activeTab','scripting'])
+  assert.deepEqual(manifest.host_permissions,[appOrigin+'/*'])
+  assert.deepEqual(manifest.content_scripts.flatMap(c=>c.matches),manifest.host_permissions)
+  assert.doesNotMatch(script('content-keanwise.js'),/\b(?:fetch|XMLHttpRequest|sendBeacon|msg\.rules)\b|\.(?:click|submit|requestSubmit)\s*\(/)
+  for (const entry of [...manifest.content_scripts,{js:['content-keanwise.js']}]) {
     const listeners=[]
     const context = vm.createContext({
-      window:{postMessage(){},addEventListener(){}}, location:new URL(entry.js[0]==='content-gpaway.js'?origin+'/app':'https://qa.kean.edu/'),
+      window:{postMessage(){},addEventListener(){}}, location:new URL(entry.js[0]==='content-gpaway.js'?appOrigin+'/app':'https://qa.kean.edu/'),
       chrome:{runtime:{getManifest:()=>manifest,id:'local',onMessage:{addListener:fn=>listeners.push(fn)}}}
     })
     for(let i=0;i<2;i++) vm.runInContext(script(entry.js[0]),context)
@@ -70,9 +73,9 @@ test('extension permissions are limited to the school systems and main site over
 test('popup accepts only the displayed frame and only original, distinct scanned rows',async()=>{
   const b = bridge()
   await b.start()
-  for(const from of [{source:{}},{origin:'https://privacy.gpaway.cn'}])
+  for(const from of [{source:{}},{origin:appOrigin}])
     assert.equal(await b.call('SYNC_TO_GPAWAY',payload,from),undefined)
-  for(const selection of [[], [row,row], [{...row,grade:'B'}], [{...row,state:'IN_PROGRESS'}], [{...row,title:'different'}]])
+  for(const selection of [[], [row,row], [{...row,grade:'B'}], [{...row,state:'IN_PROGRESS'}], [{...row,title:'different'}], [{...row,section:'W02'}], [{...row,termCode:'2027SPW'}]])
     assert.equal((await b.call('SYNC_TO_GPAWAY',{mode:'US',courses:selection})).ok,false)
   assert.equal((await b.call('SYNC_TO_GPAWAY',{...payload,mode:'CHINA'})).ok,false)
   assert.equal(b.writes.length,0)
@@ -92,7 +95,7 @@ test('switching accounts, changing either page or a failed scan prevents stale i
       await b.call('CHECK_AUTH')
     }
     if (scenario==='source') b.source.url+='?page=2'
-    if (scenario==='destination') b.target.url=origin+'/apple'
+    if (scenario==='destination') b.target.url=appOrigin+'/apple'
     if (scenario==='failed') b.scan=()=>({ok:false})
     if (scenario==='http') b.source.url='http://qa.kean.edu/'
     if (scenario==='unrelated') b.source.url='https://example.invalid/'
@@ -118,6 +121,86 @@ test('a late scan cannot replace a newer result and a lost sync response is neve
   assert.equal((await b.call('SYNC_TO_GPAWAY',payload)).ok,false)
   b.lost=true
   assert.equal((await b.call('SYNC_TO_GPAWAY',next)).ok,false)
+  b.lost=false
+  assert.equal((await b.call('SYNC_TO_GPAWAY',next)).ok,false)
   assert.equal(b.writes.length,1)
   assert.equal(b.injected,undefined)
+})
+
+test('分批确认只消耗已完成的一批，剩余课程绑定同一账号和页面',async()=>{
+  const b=bridge()
+  const other={...row,code:'ACCT 2210',section:'W01'}
+  b.scan=()=>({ok:true,data:{mode:'US',courses:[row,other]}})
+  await b.start()
+  assert.equal((await b.call('SYNC_TO_GPAWAY',payload)).imported,1)
+  assert.equal((await b.call('SYNC_TO_GPAWAY',payload)).ok,false)
+  assert.equal((await b.call('SYNC_TO_GPAWAY',{mode:'US',courses:[other]})).imported,1)
+  assert.deepEqual(b.writes.map(item=>item.courses[0].code),[row.code,other.code])
+})
+
+test('确认时原网址内的学期、分数、时间或用户内容变化会撤销扫描',async()=>{
+  for (const change of [[],[{...row,term:'2027 Spring'}],[{...row,grade:'C'}],
+    [{...row,meetings:[{days:[1],startMin:655,endMin:720}]}]]) {
+    const b=bridge()
+    await b.start()
+    b.scan=()=>({ok:true,data:{mode:'US',courses:change}})
+    assert.equal((await b.call('SYNC_TO_GPAWAY',payload)).error,'source_changed')
+    b.scan=()=>({ok:true,data:payload})
+    assert.equal((await b.call('SYNC_TO_GPAWAY',payload)).ok,false)
+    assert.equal(b.writes.length,0)
+  }
+})
+
+test('复核期间切换账号或者同时重复确认不会写入另一份扫描',async()=>{
+  const b=bridge()
+  await b.start()
+  let finish
+  b.scan=()=>new Promise(resolve=>{finish=resolve})
+  const first=b.call('SYNC_TO_GPAWAY',payload)
+  assert.equal((await b.call('SYNC_TO_GPAWAY',payload)).ok,false)
+  b.account='another-fixture'
+  await b.call('CHECK_AUTH')
+  finish({ok:true,data:payload})
+  assert.equal((await first).error,'account_changed')
+  assert.equal(b.writes.length,0)
+})
+
+test('明确取消或未通过分数校验后可重试，回执不明时必须重新扫描',async()=>{
+  for(const error of ['cancelled','invalid_grade','account_changed','timeout','sync_failed','sync_in_progress','missing']){
+    const b=bridge()
+    await b.start()
+    b.receipt=()=>error==='missing'?undefined:{ok:false,error}
+    assert.equal((await b.call('SYNC_TO_GPAWAY',payload)).ok,false)
+    b.receipt=null
+    const retry=['cancelled','invalid_grade'].includes(error)
+    assert.equal((await b.call('SYNC_TO_GPAWAY',payload)).ok,retry,error)
+    assert.equal(b.writes.length,retry?2:1)
+  }
+})
+
+test('部分写入后不重放原批次，未勾选课程仍可导入',async()=>{
+  const b=bridge()
+  const second={...row,code:'ART 1200'},third={...row,code:'ART 1400'}
+  b.scan=()=>({ok:true,data:{mode:'US',courses:[row,second,third]}})
+  await b.start()
+  b.receipt=()=>({ok:true,imported:1,skippedCount:1})
+  const selected={mode:'US',courses:[row,second]}
+  assert.equal((await b.call('SYNC_TO_GPAWAY',selected)).imported,1)
+  b.receipt=null
+  assert.equal((await b.call('SYNC_TO_GPAWAY',selected)).ok,false)
+  assert.equal((await b.call('SYNC_TO_GPAWAY',{mode:'US',courses:[third]})).imported,1)
+  assert.equal(b.writes.length,2)
+})
+
+test('复核尚未完成就关闭弹窗会取消待发送的数据',async()=>{
+  const b=bridge()
+  await b.start()
+  let finish
+  b.scan=()=>new Promise(resolve=>{finish=resolve})
+  const pending=b.call('SYNC_TO_GPAWAY',payload)
+  assert.equal((await b.call('CLOSE_POPUP')).ok,true)
+  finish({ok:true,data:payload})
+  assert.equal((await pending).ok,false)
+  assert.equal(b.closed,true)
+  assert.equal(b.writes.length,0)
 })

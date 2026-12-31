@@ -13,7 +13,7 @@ test('Admin AI quota validation, RPC forwarding, and safety usage capture', asyn
       usage: { prompt_tokens: 120, completion_tokens: 45, total_tokens: 165 }
     })
   }
-  const choice = await review(mockProviderRes, '测试', null, fetch, meta)
+  const choice = await review(mockProviderRes, meta)
   assert.equal(choice.message.content, 'ok')
   assert.equal(meta.usage.total_tokens, 165)
 

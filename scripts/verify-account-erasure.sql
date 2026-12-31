@@ -14,9 +14,9 @@ begin
   insert into auth.identities(provider_id,user_id,identity_data,provider,created_at,updated_at)
     select old_uid::text,old_uid,jsonb_build_object('sub',old_uid::text,'email',test_mail),p,now(),now()
     from unnest(array['google','azure']) p;
-  insert into public.gpaway_agreement_consents(user_id,terms_version,privacy_version) values(old_uid,'v2.4','v2.4');
-  insert into public.gpaway_ai_consents(user_id,consent_version,status,allow_vision_raw_image) values(old_uid,'ai-v1.0','granted',true);
-  insert into public.gpaway_ai_consent_audit(user_id,action,consent_version) values(old_uid,'grant','ai-v1.0');
+  insert into public.gpaway_agreement_consents(user_id,terms_version,privacy_version,cloud_transfer_accepted_at) values(old_uid,'v2.5','v2.5',now());
+  insert into public.gpaway_ai_consents(user_id,consent_version,status,allow_vision_raw_image) values(old_uid,'ai-v1.1','granted',true);
+  insert into public.gpaway_ai_consent_audit(user_id,action,consent_version) values(old_uid,'grant','ai-v1.1');
   delete from auth.users where id=old_uid and email=test_mail and raw_app_meta_data->>'gpaway_synthetic'='withdraw-test';
   if not found then raise exception 'test account missing';end if;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',old_uid,'session_id',sid)::text,true);

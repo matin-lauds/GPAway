@@ -6,8 +6,8 @@ const { readFileSync } = require('node:fs')
 const vm = require('node:vm')
 const origin = 'https://gpaway.cn'
 const source = readFileSync('assets/liquid-glass-auth.js', 'utf8')
-const validation = source.slice(source.indexOf('function validSyncGrade('), source.indexOf('function renderKwPreview('))
-const bridge = source.slice(source.indexOf('let scannedAccount ='), source.indexOf('const pluginDlDialog ='))
+const validation = source.slice(source.indexOf('function validSyncGrade('), source.indexOf('/* GPAway Extension Direct Auto-Sync Bridge'))
+const bridge = source.slice(source.indexOf('let scannedAccount ='), source.indexOf('/* Mobile navigation and course tabs */'))
 const row = {code:'ENG 1300', term:'2026 Fall', grade:'P', state:'COMPLETED'}
 const payload = {mode:'US', targetAccount:'one', cohort:2026, courses:[row]}
 
@@ -111,6 +111,85 @@ test('only the scanned account in the same visible app shell can accept an impor
   assert.equal(a.writes.length,0)
 })
 
+test('term calibration stays bound to the scan, including while class times are loading',async()=>{
+  const a=app()
+  let term='0-秋季',year=2026
+  a.window.__gpawayGetCurrentTerm=()=>term
+  a.window.__gpawayGetEnrollmentYear=()=>year
+  await a.scan()
+  term='0-春季'
+  assert.equal((await a.sync()).error,'source_changed')
+  await a.scan()
+  year=2025
+  assert.equal((await a.sync()).error,'source_changed')
+  await a.scan()
+  assert.equal((await a.sync()).error,'source_changed') // older popup still has the original entry year
+  const fresh={...payload,cohort:year,courses:[{...row,section:'W01'}]}
+  a.window.GPAwayCalendarPlanner={async preparePluginItems(){term='1-秋季'}}
+  assert.equal((await a.sync(fresh)).error,'source_changed')
+  assert.equal(a.writes.length,0)
+  assert.equal(a.flushes,0)
+  await a.scan()
+  assert.equal((await a.sync(fresh)).imported,1)
+})
+
+test('a legacy scan without a term cannot fall back to the displayed semester',async()=>{
+  const a=app()
+  await a.scan()
+  const unknown={...row,term:''}
+  const result=await a.sync({...payload,courses:[unknown,{...row,term:undefined},row]})
+  assert.equal(result.skippedCount,2)
+  assert.equal(result.imported,1)
+  assert.deepEqual(a.writes.map(r=>r.term),['2026 Fall'])
+  assert.equal((await a.sync({...payload,mode:'CHINA',courses:[unknown]})).imported,0)
+  assert.equal(a.flushes,1)
+})
+
+test('planned alternatives and unrelated section withdrawals leave saved registrations intact',async()=>{
+  const a=app()
+  const saved={status:0,schedules:[{section:'W01',termCode:'2026FAW'}]}
+  a.window.__gpawayGetExistingSummary=()=>({
+    byTerm:{'2026 Fall|ENG 1300':saved},us:{'CPS 1032':{status:1}},china:{critical:{status:1}}
+  })
+  a.window.GPAwayTermPlanner={canonicalTerm:code=>code}
+  a.window.GPAwayCalendarPlanner={async preparePluginItems(){}}
+  const planned={...row,state:'PLANNED',grade:'',section:'W02'}
+  const dropped={...planned,state:'dropped',section:'W01',termCode:'2026FAW'}
+  await a.scan()
+  for(const item of [planned,{...planned,code:'CPS 1032'},{...dropped,section:'W03'},
+    {...dropped,termCode:'2026FA'},{...dropped,section:''}]){
+    assert.equal((await a.sync({...payload,courses:[item]})).skippedCount,1)
+  }
+  assert.equal((await a.sync({...payload,mode:'CHINA',courses:[planned]})).skippedCount,1)
+  assert.equal(a.writes.length,0)
+  assert.equal(a.flushes,0)
+  for(const item of [dropped,{...planned,state:'REGISTERED_NOT_STARTED'},{...planned,code:'MATH 1010'}]){
+    assert.equal((await a.sync({...payload,courses:[item]})).imported,1)
+  }
+  assert.equal(a.flushes,3)
+})
+
+test('the bridge keeps both selected changes for a campus switch and protects manual sections',async()=>{
+  const a=app()
+  const schedules=[
+    {termCode:'2026FAW',section:'01',synced:true},
+    {termCode:'2026FAW',section:'02',synced:false},
+    {termCode:'2026FA',section:'01',synced:true}
+  ]
+  a.window.__gpawayGetExistingSummary=()=>({byTerm:{'2026 Fall|ENG 1300':{schedules}}})
+  a.window.GPAwayTermPlanner={canonicalTerm:code=>code}
+  a.window.GPAwayCalendarPlanner={async preparePluginItems(){}}
+  const active={...row,state:'REGISTERED_NOT_STARTED',grade:'',section:'01',termCode:'2026FA'}
+  const old={...active,termCode:'2026FAW',state:'dropped'}
+  await a.scan()
+  assert.equal((await a.sync({...payload,courses:[active,old]})).imported,2)
+  assert.deepEqual(a.writes.map(r=>r.termCode),['2026FA','2026FAW'])
+  for(const item of [{...old,section:'02'},{...old,termCode:''}]){
+    assert.equal((await a.sync({...payload,courses:[item]})).skippedCount,1)
+  }
+  assert.equal(a.writes.length,2)
+})
+
 test('invalid grades and incomplete scans fail before writes, without being called cancellations',async()=>{
   const a=app()
   await a.scan()
@@ -166,6 +245,49 @@ test('the app rejects concurrent imports and does not show a prior account’s r
   assert.equal(a.shown.length,0)
 })
 
+test('only the older hosted popup rechecks selected rows before passing them to the extension',async()=>{
+  const popup=readFileSync('assets/plugin-ui/popup.js','utf8')
+  const extensionOrigin='chrome-extension://fixture'
+  const location={origin}
+  const first={...row,grade:'',state:'REGISTERED_NOT_STARTED',section:'W01'}
+  const other={...row,code:'CPS 1032'}
+  const extractedData={mode:'US',courses:[first,other]}
+  const selected=[{...first,state:'IN_PROGRESS',isUpdate:true}]
+  let fresh,scans=0
+  const check=vm.runInNewContext(popup.slice(popup.indexOf('const rowKey ='),popup.indexOf('async function confirmImport('))+'\ncheckHostedSelection',{
+    location,extensionOrigin,extractedData,calibratedTerm:null,
+    rpc:async action=>{
+      assert.equal(action,'SCAN_ACTIVE_TAB')
+      scans++
+      return fresh
+    }
+  })
+  for(const changes of [{term:'2027 Spring'},{section:'W02'},{grade:'A'},{state:'dropped'}]){
+    fresh={ok:true,data:{mode:'US',courses:[{...first,...changes},other]}}
+    assert.equal(await check(selected),false)
+  }
+  fresh={ok:true,data:{mode:'US',courses:[{...other,grade:'A'},first]}}
+  assert.equal(await check(selected),true)
+  fresh={ok:false}
+  assert.equal(await check(selected),false)
+  location.origin=extensionOrigin
+  assert.equal(await check(selected),true)
+  assert.equal(scans,6)
+})
+
+test('the site receipt distinguishes a successful withdrawal from an active class',()=>{
+  const code=source.slice(source.indexOf('function showSyncCompleteDialog('),source.indexOf('let scannedAccount ='))
+  const element=()=>({children:[],appendChild(child){this.children.push(child)}})
+  const list=element()
+  const document={createElement:element,getElementById:id=>id==='sync-complete-list'?list:{open:true}}
+  const show=vm.runInNewContext(code+'\nshowSyncCompleteDialog',{document})
+  const rows=['dropped','IN_PROGRESS','REGISTERED_NOT_STARTED','PLANNED'].map(state=>({...row,grade:'',state}))
+  show([...rows,row],'US',true)
+  const pills=list.children.map(item=>item.children.at(-1).children[0])
+  assert.deepEqual(pills.map(p=>p.textContent),['已退课','在读','已注册未开课','计划中','成绩 P'])
+  assert.doesNotMatch(pills[0].className,/is-progress/)
+})
+
 test('a converted numeric grade is not proposed again on the next scan',()=>{
   const popup=readFileSync('assets/plugin-ui/popup.js','utf8')
   const diff=vm.runInNewContext(popup.slice(popup.indexOf('function resolveChinaId('),popup.indexOf('function termOrder('))+'\ncomputeSyncDiff')
@@ -175,7 +297,7 @@ test('a converted numeric grade is not proposed again on the next scan',()=>{
   assert.equal(diff([{...course,grade:'96'}],'CHINA',existing).length,1)
 })
 
-test('future registrations stay in their own terms without moving the current term forward',()=>{
+function syncFixture(){
   const core=readFileSync('assets/core-app.js','utf8')
   const source=core.slice(core.indexOf('const Retakes ='),core.indexOf('function courseFlags('))+
     core.slice(core.indexOf('const seasonRank ='),core.indexOf('window.__gpawayGetExistingSummary ='))+
@@ -184,9 +306,24 @@ test('future registrations stay in their own terms without moving the current te
     data:{US:{records:{}},registrations:{}},
     Core:{currentTermKey:d=>d.currentTerm,getRecord:(d,system,id)=>({...d[system].records[id]})},
     window:{__gpawayCatalogLookup:code=>({code,system:'US',id:code})},
-    saveData:d=>{ctx.data=d},render(){},registrationTerm:'0-秋季'
+    saveData:d=>{ctx.data=d},render(){},selectPlanningTerm:term=>{ctx.registrationTerm=term},registrationTerm:'0-秋季'
   }
   vm.runInNewContext(source,ctx)
+  return ctx
+}
+
+test('a legacy empty profile can infer its entry year by syncing the selected current semester only',()=>{
+  const ctx=syncFixture()
+  ctx.data.currentTerm='1-春季'
+  const current={code:'CPS 1032',term:'2027 Spring',grade:'',state:'REGISTERED_NOT_STARTED'}
+  assert.equal(ctx.window.__gpawaySyncKeanwise([current],null),1)
+  assert.equal(ctx.data.enrollmentYear,2025)
+  assert.equal(ctx.data.currentTerm,'1-春季')
+  assert.equal(ctx.data.registrations['1-春季'][0],current.code)
+})
+
+test('future registrations stay in their own terms without moving the current term forward',()=>{
+  const ctx=syncFixture()
   const sync=ctx.window.__gpawaySyncKeanwise
   const winter={code:'MATH 2415',term:'2027 Winter',grade:'',state:'REGISTERED_NOT_STARTED'}
   const spring={...winter,code:'CPS 1032',term:'2027 Spring'}

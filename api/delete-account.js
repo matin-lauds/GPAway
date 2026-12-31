@@ -192,27 +192,37 @@ module.exports = async function deleteAccountHandler(request, response) {
 
     const codeRes = await supabaseRest(
       env,
-      `/rest/v1/gpaway_deletion_codes?user_id=eq.${encodeURIComponent(user.id)}&limit=1`
+      `/rest/v1/gpaway_deletion_codes?user_id=eq.${encodeURIComponent(user.id)}&select=user_id,issued_at,digest,consumed,attempts&limit=1`
     );
-    const challenge = codeRes.ok ? (await codeRes.json())?.[0] : null;
+    // 读取故障不代表验证码失效。保留原验证码和尝试次数，允许网络恢复后重试。
+    if (!codeRes.ok) throw Error('Code lookup unavailable');
+    const rows = await codeRes.json();
+    if (!Array.isArray(rows) || rows.length > 1) throw Error('Invalid code lookup');
+    const [challenge] = rows;
+    const issuedAt = Date.parse(challenge?.issued_at);
+    if (rows.length && (challenge?.user_id !== user.id || typeof challenge.consumed !== 'boolean' ||
+        !Number.isSafeInteger(challenge.attempts) || challenge.attempts < 0 ||
+        typeof challenge.issued_at !== 'string' || !Number.isFinite(issuedAt) ||
+        typeof challenge.digest !== 'string' || !/^[a-f0-9]{64}$/.test(challenge.digest))) {
+      throw Error('Invalid code record');
+    }
     if (!challenge || challenge.consumed || challenge.attempts >= 5 ||
-        !(Date.parse(challenge.issued_at)>now-300000 && Date.parse(challenge.issued_at)<=now+5000)) {
+        issuedAt <= now - 300000 || issuedAt > now + 5000) {
       return response.status(400).json({ error: '验证码无效或已过期，请重新发送。' });
     }
 
     const submittedDigest = hashDeleteCode(secret, user.id, user.email, code.trim());
-    if (submittedDigest !== challenge.digest) {
-      const checked = await supabaseRest(env, `/rest/v1/gpaway_deletion_codes?user_id=eq.${encodeURIComponent(user.id)}&consumed=eq.false&attempts=eq.${challenge.attempts}&issued_at=eq.${encodeURIComponent(challenge.issued_at)}`, {
-      method:"PATCH", headers:{Prefer:"return=representation"},body:{ attempts: challenge.attempts+1 }
-    })
-    if(!checked.ok || !(await checked.json()).length) throw Error("Code already used or changed")
+    const matches = submittedDigest === challenge.digest;
+    const checked = await supabaseRest(env, `/rest/v1/gpaway_deletion_codes?user_id=eq.${encodeURIComponent(user.id)}&consumed=eq.false&attempts=eq.${challenge.attempts}&issued_at=eq.${encodeURIComponent(challenge.issued_at)}&select=user_id`, {
+      method: 'PATCH', headers: { Prefer: 'return=representation' },
+      body: matches ? { consumed: true } : { attempts: challenge.attempts + 1 }
+    });
+    const updated = checked.ok ? await checked.json() : null;
+    if (!Array.isArray(updated) || updated.length !== 1 || updated[0]?.user_id !== user.id)
+      throw Error('Code already used or changed');
+    if (!matches) {
       return response.status(400).json({ error: '验证码不正确，请重新输入。' });
     }
-
-    const checked = await supabaseRest(env, `/rest/v1/gpaway_deletion_codes?user_id=eq.${encodeURIComponent(user.id)}&consumed=eq.false&attempts=eq.${challenge.attempts}&issued_at=eq.${encodeURIComponent(challenge.issued_at)}`, {
-      method:"PATCH", headers:{Prefer:"return=representation"},body:{ consumed: true }
-    })
-    if(!checked.ok || !(await checked.json()).length) throw Error("Code already used or changed")
 
     // 在删除前从已验证的身份记录核对绑定；既不根据邮箱猜测，也不信任前端传入的身份。
     const identities = Array.isArray(user.identities) ? user.identities : [];
@@ -277,7 +287,7 @@ module.exports = async function deleteAccountHandler(request, response) {
     const googleRevokeNote = require('./_lib/mail-copy').deletionNotice({ googleLinked, googleStatus, microsoftLinked }, lang);
 
     // 验证码已原子核销，删除确认信不再按旧用户 ID 新建邮件跟踪记录。
-    const confirmation = await sendAutomatedEmail(env, {
+    const confirmation = inline ? null : await sendAutomatedEmail(env, {
       lang, eventType: 'account_deleted',
       to: user.email,
       variables: {

@@ -1,18 +1,26 @@
 name: GPAway checks
 on: [push, pull_request]
+concurrency:
+  group: gpaway-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --no-fund
       - run: npm run build
       - run: node --check assets/core-bundle.js
+      - name: Verify offline academic answers and account boundaries
+        run: node scripts/ai-eval.cjs --audit --p0
+      - name: Verify the packaged extension in offline Chrome
+        run: node scripts/check-plugin-chromium.cjs

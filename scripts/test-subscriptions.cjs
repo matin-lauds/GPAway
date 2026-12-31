@@ -8,12 +8,20 @@ async function call(body,headers={authorization:'Bearer synthetic','x-gpaway-acc
   return handle({headers,body:{ticket:'subscription',...body}},res,auth,async (env,path,{body:b})=>{
     assert.equal(b.p_user,auth.user.id)
     assert.ok(!JSON.stringify(b).includes('@'))
-    return Response.json({current:currentTier,waitlist:{status:'waiting',tier:b.p_tier,language:b.p_language}})
+    const allowances={
+      free:{multiple:1,years:0},
+      plus:{multiple:7,years:2},
+      pro:{multiple:21,years:4}
+    }
+    return Response.json({current:currentTier,allowances,waitlist:{status:'waiting',tier:b.p_tier,language:b.p_language}})
   })
 }
 test('catalog has display prices and features without monthly costs',async()=>{
   const {data}=await call({operation:'status'})
-  assert.deepEqual(data.plans.map(p=>p.prices),[[0,0,0],[3,12,20],[8,35,68]])
+  assert.deepEqual(data.plans.map(p=>p.prices),[[0,0,0],[6,24,54],[15,60,135]])
+  assert.ok(data.plans.every(p=>p.features.includes('calendar')&&!p.features.includes('exports')&&!('exports' in p)))
+  assert.deepEqual(data.plans.map(p=>[p.multiple,p.years]),[[1,0],[7,2],[21,4]])
+  assert.ok(data.plans.every(p=>!('daily' in p)&&!('monthly' in p)))
   assert.deepEqual(Object.values(periods),[1,5,12])
   assert.deepEqual(plans.map(p=>p.features.find(k=>['standard','more','triple'].includes(k))),['standard','more','triple'])
   assert.doesNotMatch(JSON.stringify(data),/budget|spent|cost/i)
@@ -34,6 +42,24 @@ test('credentials, account isolation, server email, lower-tier block, and closed
   assert.equal(data.waitlist.language,'zh-Hant')
   assert.equal((await call({operation:'checkout'})).data.error,'not_open')
 })
+test('cancel requires the displayed tier and forwards the exact timestamp without truncating it',async()=>{
+  const expectedJoinedAt='2026-03-21T01:02:03.123456+00:00'
+  const cancel={operation:'cancel',tier:'plus',expectedJoinedAt}
+  const headers={authorization:'Bearer synthetic','x-gpaway-account':'synthetic'}
+  for(const body of [{operation:'cancel'},{...cancel,tier:undefined},{...cancel,expectedJoinedAt:null},{...cancel,expectedJoinedAt:'invalid'}]){
+    const {status,data}=await call(body)
+    assert.equal(status,409)
+    assert.equal(data.error,'waitlist_changed')
+  }
+  const res={setHeader(){},status(n){this.code=n;return this},json(body){return {code:this.code,body}}}
+  const result=await handle({headers,body:cancel},res,auth,async(_,path,{body})=>{
+    assert.equal(body.p_tier,'plus')
+    assert.equal(body.p_expected_joined_at,expectedJoinedAt)
+    return Response.json({error:'waitlist_changed'})
+  })
+  assert.equal(result.code,409)
+  assert.equal((await call({operation:'join',language:'en',tier:'pro',expectedJoinedAt:'bad'})).status,400)
+})
 test('launch notice only for waiting users and uses bulletproof no-underline button',()=>{
   for(const language of ['zh','en','zh-Hant']){
     const html=launchNotice({tier:'plus',language,status:'waiting'}).html
@@ -50,7 +76,7 @@ test('cached, uncached, output and peak billing in nano CNY',()=>{
   assert.equal(cost('deepseek-v4-pro',100,50,10,monday-86400000),367500)
 })
 test('monthly threshold reflects paid entitlement only',async()=>{
-  for(const [tier,cap] of [['plus',9],['pro',24]]){
+  for(const [tier,cap] of [['plus',4],['pro',10]]){
     for(const n of [-1,0,1])assert.equal(await limited(auth,async()=>Response.json({tier,spent:cap*1e9+n})),n>=0)
   }
   assert.equal(await limited(auth,async()=>Response.json(null)),false)

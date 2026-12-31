@@ -1,0 +1,25 @@
+name: 课程资料更正 · Course correction
+description: 提供公开依据，帮助校对学分、课程名称、先修关系或适用学期。
+body:
+  - type: markdown
+    attributes:
+      value: 仅使用公开资料。请勿粘贴登录后的教务页面、个人课表、成绩单或带身份参数的链接。
+  - type: input
+    id: where
+    attributes:
+      label: 校区、适用年份、课程或专业
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: 当前显示与建议更正
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: 公开依据
+      description: 适用的课程目录网址或培养方案文件名、版本和页码。
+    validations:
+      required: true

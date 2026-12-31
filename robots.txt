@@ -1,3 +1,19 @@
+# GPAway reserves all AI training and text and data mining rights in its original work.
+# https://github.com/matin-lauds/GPAway/blob/main/LICENSE
+User-agent: __usage_ai-training
+User-agent: Amazonbot
+User-agent: Applebot-Extended
+User-agent: Bytespider
+User-agent: CCBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: GPTBot
+User-agent: meta-externalagent
+Disallow: /
+
 User-agent: *
+Content-Signal: search=yes, ai-train=no
 Allow: /
+Disallow: /api/
+Disallow: /app/
 Sitemap: https://gpaway.cn/sitemap.xml

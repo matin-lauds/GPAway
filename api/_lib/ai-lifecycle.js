@@ -32,6 +32,7 @@ async function cleanup(env,uid=null,read=supabaseRest,remove=fetch){
     const r=await read(env,path+'&select=id,user_id,file_name,storage_path&limit=100')
     if(!r.ok)throw Error('Attachment scan failed')
     const rows=await r.json()
+    if(!Array.isArray(rows))throw Error('Invalid attachment listing')
     if(!rows.length){
       if(!uid){
         const old=encodeURIComponent(new Date(Date.now()-7*86400000).toISOString())

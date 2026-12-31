@@ -231,51 +231,6 @@ async function starRequest(op,fields={}){
  if(owner!==accountKey())throw Error()
  return data
 }
-function openPlansDialog(){
- const btn=document.getElementById('plan-open')
- if(btn)btn.click()
-}
-function renderFavoritesNotice(container,opts){
- container.replaceChildren()
- const card=add(container,'section','','card cg-favorites-gate')
- const icon=add(card,'span','','cg-favorites-gate-icon')
- icon.setAttribute('aria-hidden','true')
- if(starsNav?.querySelector('svg'))icon.innerHTML=starsNav.querySelector('svg').outerHTML
- const copy=add(card,'div','','cg-favorites-gate-copy')
- add(copy,'h2',opts.title)
- add(copy,'p',opts.description,'muted')
- if(opts.actionLabel&&opts.onAction){
-  const actions=add(copy,'div','','cg-favorites-gate-actions')
-  const action=btn(actions,opts.actionLabel,opts.onAction)
-  action.className=opts.primary?'button primary':'button secondary'
- }
-}
-function showCourseStarNotice(body,membership,dismiss){
- if(!membership){
-  const msg=translate('无法读取或更新收藏，请重试。','Could not update favorites. Try again.')
-  if(typeof window.__gpawayAnnounce==='function')window.__gpawayAnnounce(msg)
-  return
- }
- let notice=body.querySelector('.cg-star-gate')
- if(!notice){
-  notice=document.createElement('div')
-  notice.className='cg-star-gate'
-  notice.setAttribute('role','status')
-  body.prepend(notice)
- }
- notice.replaceChildren()
- const cloud=Boolean(accountKey()?.startsWith('cloud-'))
- add(notice,'span',cloud
-  ?translate('课程收藏需要 Plus 或 Pro 会员。','Course favorites require Plus or Pro.')
-  :translate('请登录云端账号并升级至 Plus 或 Pro 后收藏课程。','Sign in with a cloud account and upgrade to Plus or Pro to save courses.'))
- if(cloud&&document.getElementById('plan-open')){
-  const link=btn(notice,translate('查看会员方案','View plans'),async()=>{
-   await dismiss()
-   openPlansDialog()
-  })
-  link.className='cg-star-gate-link'
- }
-}
 function paintStars(){
  document.querySelectorAll('[data-star-code]').forEach(el=>{
   const on=starsOwner===accountKey()&&stars.has(el.dataset.starCode)
@@ -294,27 +249,24 @@ async function loadStars(){
  loaded=true
  paintStars()
 }
-function personalCourse(header,code,close,body,dismiss){
- const star=btn(header,'',async()=>{
-  star.disabled=true
-  try{
-   if(!loaded||starsOwner!==accountKey())await loadStars()
-   const favorite=!stars.has(code)
-   await starRequest('save',{code,favorite})
-   if(favorite)stars.add(code)
-   else stars.delete(code)
-   body.querySelector('.cg-star-gate')?.remove()
-   paintStars()
-   document.querySelector('[data-stars-list]')?.dispatchEvent(new Event('refresh'))
-  }catch(e){showCourseStarNotice(body,e.message==='membership',dismiss)}finally{star.disabled=false}
- })
- star.className='cg-star'
- star.dataset.starCode=code
- star.innerHTML=starsNav.querySelector('svg').outerHTML
- header.insertBefore(star,close)
- paintStars()
+// 保留按课号收藏的兼容接口。当前收藏页按班级展示，由 KeanWISE 目录负责渲染。
+window.GPAwayFavorites={
+ load:()=>loadStars(),
+ has:code=>starsOwner===accountKey()&&stars.has(String(code||'').trim().toUpperCase().replace(/\s+/g,' ')),
+ async toggle(code){
+  const normCode=String(code||'').trim().toUpperCase().replace(/\s+/g,' ')
+  if(!normCode)return {ok:false}
+  if(!loaded||starsOwner!==accountKey())await loadStars()
+  const favorite=!stars.has(normCode)
+  await starRequest('save',{code:normCode,favorite})
+  if(favorite)stars.add(normCode)
+  else stars.delete(normCode)
+  paintStars()
+  document.querySelector('[data-stars-list]')?.dispatchEvent(new Event('refresh'))
+  return {ok:true,favorite}
+ }
 }
-// 渲染课程卡片（导览与收藏复用同一结构）。
+// 渲染课程导览卡片。
 function renderCourseTile(li,x,cs,china,en){
  const r=x[cs[0]],card=btn(li,'',()=>openCourse(x,cs,china))
  card.className='ge-entry cg-tile'
@@ -327,12 +279,12 @@ function renderCourseTile(li,x,cs,china,en){
  if(china&&international.has(x.id))add(card,'span',en?'International':loc('国际学生'),'cg-intl')
  const meta=add(card,'span','','ge-course-meta')
  add(meta,'span',r.code||x.id||(en?'Not listed':loc('未收录')),'course-code-block')
+ if(x.planCode)add(meta,'span',x.planCode,'course-code-block')
  if(!nonCredit(x))add(meta,'span',r.credit?(en?englishCredits(r.credit,true):loc(r.credit+' 学分')):(en?'Credits not listed':loc('学分未收录')))
  return card
 }
 if(starsNav){
  const body=document.querySelector('[data-stars-list]')
- let generation=0
  function localize(){
   starsNav.querySelector('span').textContent=starsTitle()
   document.getElementById('favorites-title').textContent=starsTitle()
@@ -343,54 +295,15 @@ if(starsNav){
   if(!document.getElementById('favorites-page').hidden)window.renderCourseFavorites()
  })
  window.renderCourseFavorites=async()=>{
-  const request=++generation
-  body.onrefresh=null
-  body.textContent=translate('正在加载…','Loading…')
-  try{
-   await loadStars()
-   const rows=correctedRows(await load(),false)
-   if(request!==generation||starsOwner!==accountKey())return
-   function draw(){
-    body.replaceChildren()
-    const items=rows.filter(x=>stars.has(x.id))
-    if(!items.length){
-     add(body,'p',translate('还没有收藏课程。点击课程详情中的星标即可收藏。','No favorites yet. Select the star in course details to save a course.'),'muted')
-     return
-    }
-    const wrap=add(body,'div','','cg')
-    const grid=add(wrap,'ul','','ge-grid')
-    const en=isEn()
-    for(const x of items){
-     const cs=['w','u'].filter(c=>x[c])
-     const li=add(grid,'li')
-     renderCourseTile(li,x,cs,false,en).classList.add('is-starred')
-    }
-   }
-   body.onrefresh=draw
-   draw()
-  }catch(e){
-   if(request!==generation)return
-   if(e.message==='membership'){
-    const cloud=Boolean(accountKey()?.startsWith('cloud-'))
-    renderFavoritesNotice(body,{
-     title:translate('课程收藏需要 Plus 或 Pro 会员','Course favorites require Plus or Pro'),
-     description:cloud
-      ?translate('升级至 Plus 或 Pro 后，可在课程导览中收藏感兴趣的课程，并在此集中查看与管理。','Upgrade to Plus or Pro to bookmark courses from the guide and view them here anytime.')
-      :translate('登录云端账号并升级至 Plus 或 Pro 后，即可收藏课程并跨设备同步查看。','Sign in with a cloud account and upgrade to Plus or Pro to save courses and sync them across devices.'),
-     actionLabel:cloud&&document.getElementById('plan-open')?translate('查看会员方案','View plans'):'',
-     onAction:openPlansDialog,
-     primary:true
-    })
-   }else{
-    renderFavoritesNotice(body,{
-     title:translate('暂时无法加载课程收藏','Could not load course favorites'),
-     description:translate('请检查网络连接后重试。','Check your connection and try again.'),
-     actionLabel:translate('重试','Retry'),
-     onAction:window.renderCourseFavorites,
-     primary:false
-    })
-   }
+  if(window.GPAwayKeanwiseCatalog?.renderFavoritesInto){
+   window.GPAwayKeanwiseCatalog.renderFavoritesInto(body)
+   return
   }
+  body.replaceChildren()
+  const wrap=add(body,'div','','cg')
+  const grid=add(wrap,'ul','','ge-grid')
+  grid.hidden=true
+  add(wrap,'p',translate('还没有收藏的课程。在「KeanWISE 课程」中点击任意班级前的星标即可收藏。','No favorites yet. Star any section in KeanWISE Courses to save it here.'),'muted')
  }
  body.addEventListener('refresh',()=>body.onrefresh?.())
 }
@@ -421,6 +334,7 @@ function openCourse(x,cs,china){
    add(dl,'dt',title);add(dl,'dd',value)
   }
   if((r.code||x.id)!==(first.code||x.id))line(en?'Course code':loc('课程编号'),r.code||x.id)
+  if(x.planCode)line(en?'Plan code':loc('计划课号'),x.planCode)
   if(r.cn!==first.cn||r.en!==first.en)line(en?'Course Title':loc('课程名称'),en?cleanEn(r.en):[loc(r.cn),r.en].filter(Boolean).join(' / '))
   if(china&&international.has(x.id))line(en?'Audience':loc('适用对象'),en?'International students (2022 cohort and later)':loc('国际学生（自 2022 级起）'))
   if(!nonCredit(x))line(en?'Credits':loc('学分'),r.credit?(en?englishCredits(r.credit,false):loc(r.credit)):(en?'Not listed':loc('未收录')))
@@ -432,7 +346,6 @@ function openCourse(x,cs,china){
   }
   line(en?'Recent Terms':loc('排课学期'),r.terms?(en?r.terms:loc(r.terms)):(en?'Not listed':loc('未收录')))
  }
- if(!china&&x.id)personalCourse(header,x.id,close,body,dismiss)
  if(window.GPAwayReports){
   const report=btn(body,window.GPAwayReports.feedbackLabel(),()=>window.GPAwayReports.open({
    section:'guide',code:first.code||x.id||'',
@@ -454,19 +367,28 @@ function openCourse(x,cs,china){
  window.__gpawayOpenDialog(dialog)
 }
 // 呈现课程指南。
-window.renderCourseGuide=async (list,china=false,query='')=>{
+window.renderCourseGuide=async (list,china=false,query='',opts={})=>{
  const en=isEn(),names=en?namesEn:{w:loc(namesZh.w),u:loc(namesZh.u)}
  const state=query?{q:query,page:0}:china?chinaState:usState
+ const hideInnerSearch=Boolean(opts&&opts.hideInnerSearch)
  const root=document.createElement('div');root.className='cg'
  list.replaceChildren(root)
  root.textContent=en?'Loading course guide…':loc('正在载入课程导览…')
  let rows
- if(!china)loadStars().catch(()=>{})
  try{rows=correctedRows(china?chinaRows:await load(),china)}catch{
   root.textContent=en?'Failed to load course catalog.':loc('课程资料载入失败。')
-  btn(root,en?'Retry':loc('重新载入'),()=>window.renderCourseGuide(list,china,query));return
+  btn(root,en?'Retry':loc('重新载入'),()=>window.renderCourseGuide(list,china,query,opts));return
  }
  if(!root.isConnected)return
+ // 中方课程清单和个人计划的国情课编号可能不同，按课程名匹配，同时保留两份原始课号。
+ if(china&&opts.chinaPlan){
+  const codes=new Map(opts.chinaPlan.filter(c=>c.code).map(c=>[c.name,c.code]))
+  rows=rows.map(row=>{
+   const planCode=row.subject==='国情'&&!international.has(row.id)&&codes.get(row.w.cn)
+   if(!planCode||planCode===(row.w.code||row.id))return row
+   return {...row,planCode,w:{...row.w,key:row.w.key+'|'+norm(planCode)}}
+  })
+ }
  root.replaceChildren()
  const finder=add(root,'div','','cg-search')
  finder.setAttribute('role','search')
@@ -491,7 +413,7 @@ window.renderCourseGuide=async (list,china=false,query='')=>{
  const search=add(finder,'input')
  search.type='search';search.placeholder=en?'Search by course code or title':loc('搜索课程名称或课号');search.value=state.q
  search.setAttribute('aria-label',en?'Search course guide':loc('搜索课程导览'))
- if(query)finder.remove()
+ if(query||hideInnerSearch)finder.remove()
  // 响应输入变化。
  search.oninput=()=>{state.q=search.value;state.page=0;draw(false)}
  const filters=china?document.createElement('div'):add(panel,'div','','cg-filters')
@@ -548,7 +470,7 @@ window.renderCourseGuide=async (list,china=false,query='')=>{
   const size=150,total=Math.max(1,Math.ceil(matches.length/size))
   state.page=Math.min(state.page,total-1)
   stats.textContent=en
-   ?(term?'Found ':(china?'Chinese-Side':names[state.campus])+' · ')+matches.length.toLocaleString('en-US')+' courses'
+   ?(term?'Found ':(china?'Chinese-Side':names[state.campus])+' · ')+matches.length.toLocaleString('en-US')+(matches.length===1?' course':' courses')
    :(term?loc('找到 '):(china?loc('中方课程'):names[state.campus])+' · ')+matches.length.toLocaleString('zh-CN')+loc(' 门课程')
   bar.querySelector('select')?.remove()
   results.replaceChildren();pager.replaceChildren();pager.hidden=true

@@ -3,12 +3,20 @@
 
   let lang = /^zh/i.test(navigator.language) ? (/TW|HK|MO|Hant/i.test(navigator.language)?'zh-Hant':'zh') : 'en'
   const english = {
+    '同学期有多条同课号登记，请先在 GPAway 注册课程中核对。':'Multiple registrations share a course code in this semester. Check Registered Courses in GPAway first.',
+    '正在同步注册课程与日历…':'Syncing registered courses and calendar…',
+    '部分班级的上课时间待定，可稍后重新同步。':'Some meeting times are still pending. Sync again later.',
+    '部分班级的上课日期待定，可稍后打开日历补齐。':'Some meeting dates are still pending. Open Calendar later to check again.',
+    '部分班级的时间或日期待定，可稍后打开日历补齐。':'Some meeting times or dates are still pending. Open Calendar later to check again.',
     '正在验证平台端登录状态…':'Checking your GPAway sign-in…','请先完成平台端登录':'Sign in to GPAway first.',
     '登录账号已变更，请核对 GPAway 账号后重新打开插件。':'Account changed. Check your GPAway account and reopen the extension.',
     '请刷新已打开的 GPAway 页面，再回到教务页面重新打开插件。':'Refresh open GPAway tabs, then reopen the extension on the course page.',
     ' 的成绩格式不支持，可取消勾选后导入其他课程。':' has an unsupported grade. Deselect it to import the other courses.',
     '导入结果尚未确认，请先在 GPAway 核对课程，再重新打开插件。':'Import pending. Check your courses in GPAway before reopening the extension.',
     '未能确认导入结果，请核对 GPAway 课程并重新扫描。':'Import unconfirmed. Check your GPAway courses and scan again.',
+    '页面或课程已变更，未导入。请回到教务页面重新打开插件。':'Page or course details changed. Nothing was imported. Reopen the extension on the course page.',
+    '已取消导入。核对所选课程后可重试。':'Import canceled. Review your selections and try again.',
+    '部分课程的学期或成绩不明确，已跳过。请核对教务页面后重新扫描。':'Some courses were skipped because the term or grade was unclear. Check the course page and scan again.',
     '没有可导入的课程，请核对课程和学期。':'No courses imported. Check the courses and terms.',
     '正在识别新增与状态变更的课程…':'Checking for new or updated courses…',
     '确认导入':'Import selected','取消全选':'Deselect all','全选':'Select all','已登录':'Signed in',
@@ -76,6 +84,8 @@
   const btnConfirm = document.getElementById('btn-confirm');
 
   let gpawayCohort = null;
+  let scannedAccount = '';
+  const skippedScan = '部分课程的学期或成绩不明确，已跳过。请核对教务页面后重新扫描。';
   let gpawayCurrentTerm = null;
   let existingSummary = { us: {}, china: {} };
   let calibratedTerm = null;
@@ -123,7 +133,7 @@
 
   // 确定课程目标状态。
   function targetStatusForItem(item) {
-    if (item.grade || item.state === 'COMPLETED') return 2;
+    if (item.grade && item.grade !== '-') return 2;
     if (item.state === 'REGISTERED_NOT_STARTED' || item.state === 'PLANNED') return 0;
     return 1;
   }
@@ -146,11 +156,22 @@
         const cnId = resolveChinaId(normCode, item.title, cnMap);
         if (cnId && cnMap[cnId]) prev = cnMap[cnId];
       } else {
-        prev = usMap[normCode] || null;
+        const key = item.term + '|' + normCode;
+        prev = existing?.byTerm && item.term && Object.keys(existing.byTerm).length
+          ? existing.byTerm[key] || null : usMap[normCode] || null;
       }
 
+      if (prev?.multipleRegistrations) {
+        result.push({ ...item, isUpdate: true });
+        continue;
+      }
+      const section = String(item.section || '').toUpperCase();
+      const termCode = String(item.termCode || '').toUpperCase().replace(/^(\d{2})\//, '20$1').replace(/WZ$/, 'W').replace('WB', 'WI');
+      const matches = prev?.schedules?.filter(s => s.section === section && (!termCode || s.termCode === termCode)) || [];
+      const saved = matches.length === 1 ? matches[0] : null;
       if (item.state === 'dropped') {
-        if (prev) result.push({...item,isUpdate:true})
+        const transfer = courses.some(other => other?.code === item.code && other.term === item.term && other.state !== 'dropped');
+        if (prev && (saved ? saved.synced !== false : !transfer && !prev.schedules?.length)) result.push({...item,isUpdate:true})
         continue
       }
       if (!prev) {
@@ -163,12 +184,37 @@
       const sameScore = /^\d+(?:\.\d+)?$/.test(targetGrade) && prev.score != null && prev.score !== '' && Number(targetGrade) === Number(prev.score);
       const gradeChanged = Boolean(targetGrade && targetGrade !== prevGrade && !sameScore);
       const statusChanged = targetStatus !== prevStatus && !(prevStatus === 2 && prevGrade && !targetGrade);
+      const times = (item.meetings || []).filter(m => !m.isTbd).map(m => [m.days.join(','),m.startMin,m.endMin].join(':')).sort();
+      // 旧站摘要不含这些字段。源页面没有提供的信息也不能清空已有记录。
+      const names = list => list.map(name => name.trim().replace(/\s+/g, ' ').toLowerCase()).sort();
+      // 未给校区且没有唯一同班时，只能比较已保存的成绩和独立学分，不重复请求补同一条空课表。
+      const only = prev.schedules?.length === 1 && prev.schedules[0];
+      const previousCredits = !prev.schedules?.length ? prev.credits : section ? saved?.credits :
+        only && (!termCode || only.termCode === termCode) ? prev.credits : undefined;
+      const creditsChanged = mode !== 'CHINA' && previousCredits !== undefined &&
+        Number.isFinite(item.credits) && previousCredits !== item.credits;
+      const detailsChanged = saved && (
+        ['startDate','endDate'].some(key => item[key] && saved[key] != null && item[key] !== saved[key]) ||
+        (item.faculty?.length && Array.isArray(saved.faculty) && JSON.stringify(names(item.faculty)) !== JSON.stringify(names(saved.faculty)))
+      );
+      const needsScheduleSync = mode !== 'CHINA' && Boolean(section && (termCode || saved)) && (prev.schedules
+        ? !saved || !saved.hasTime || saved.missingDates || detailsChanged || (times.length && JSON.stringify(times) !== JSON.stringify(saved.times))
+        : prev.hasSchedule === false);
 
-      if (gradeChanged || statusChanged) {
+      if (gradeChanged || statusChanged || needsScheduleSync || creditsChanged) {
         result.push({ ...item, isUpdate: true });
       }
     }
     return result;
+  }
+
+  function duplicateRegistrations(courses, existing) {
+    const codes = new Set();
+    for (const item of courses) {
+      const code = String(item.code || '').toUpperCase().replace(/\s+/g, ' ').trim();
+      if (existing?.byTerm?.[item.term + '|' + code]?.multipleRegistrations) codes.add(code);
+    }
+    return [...codes];
   }
 
   // 计算学期顺序。
@@ -216,9 +262,17 @@
     });
   }
 
-  // 获取课程显示标签。
+  // 获取课程显示标签（美方课程识别到班级号时严格按 SUBJECT*NUMBER*SECTION 显示）。
   function displayLabelForCourse(item, mode) {
-    if (lang==='en'||mode !== 'CHINA') return item.code;
+    if (mode !== 'CHINA') {
+      const norm = String(item.code || '').toUpperCase().replace(/\s+/g, ' ').trim();
+      const parts = norm.split(' ');
+      if (item.section && parts.length >= 2) {
+        return `${parts[0]}*${parts[1]}*${String(item.section).toUpperCase()}`;
+      }
+      return item.code;
+    }
+    if (lang === 'en') return item.code;
     const normCode = String(item.code || '').toUpperCase().replace(/\s+/g, ' ').trim();
     if (CN_CODE_LABELS[normCode]) return `${normCode} · ${CN_CODE_LABELS[normCode]}`;
     const t = String(item.title || '');
@@ -341,12 +395,13 @@
     if (!extractedCourses.length) {
       listWrap.hidden = true;
       btnConfirm.hidden = true;
+      if (data.skippedCount) return setStatus(skippedScan, 'warn');
       setStatus(`当前页面的 ${rawCourses.length} 门课程均已是最新状态，暂无新增或变更。`, 'ok');
       notifyHeight();
       return;
     }
 
-    setStatus('');
+    setStatus(data.skippedCount ? skippedScan : '', data.skippedCount ? 'warn' : '');
 
     const groups = new Map();
     extractedCourses.forEach((item, idx) => {
@@ -376,7 +431,10 @@
         const info = document.createElement('span');
         info.className = 'course-check-info';
         const codeEl = document.createElement('strong');
-        codeEl.textContent = tr(displayLabelForCourse(item, data.mode));
+        const label = tr(displayLabelForCourse(item, data.mode));
+        const multipleTerms = item.termCode && rawCourses.some(other => other.code === item.code &&
+          other.term === item.term && other.termCode && other.termCode !== item.termCode);
+        codeEl.textContent = multipleTerms || (item.state === 'dropped' && item.termCode) ? label + ' · ' + item.termCode : label;
         const meta = stateMeta(item);
         const pill = document.createElement('span');
         pill.className = 'state-pill ' + meta.cls;
@@ -406,13 +464,7 @@
     btnConfirm.hidden = true;
     showResult('');
 
-    let rules = null;
-    try {
-      const r = await fetch('/assets/plugin-ui/keanwise-rules.json?t=' + Date.now(), { cache: 'no-store' });
-      if (r.ok) rules = await r.json();
-    } catch {}
-
-    const res = await rpc('SCAN_ACTIVE_TAB', { rules, calibratedTerm });
+    const res = await rpc('SCAN_ACTIVE_TAB', { calibratedTerm });
     if (!res || !res.ok) {
       setStatus(res?.message || '请打开 KeanWISE（美方课表/成绩）或温肯中方教务系统（My Class Schedule）后再点开插件。', res?.warn ? 'warn' : '');
       return;
@@ -427,6 +479,7 @@
       return;
     }
     if (!Array.isArray(data.courses) || !data.courses.length) {
+      if (data.skippedCount) return setStatus(skippedScan, 'warn');
       if (data.mode === 'CHINA' && data.isCccReport) {
         setStatus('当前 CCC 报告尚无在修/已修记录，请切换至 My Class Schedule（我的课表）页面同步。');
       } else {
@@ -435,6 +488,20 @@
       return;
     }
     renderChecklist(data);
+  }
+
+  const rowKey = row => JSON.stringify([row.term, row.termCode, row.code, row.section]);
+
+  // 3.1.1–3.1.4 使用站点托管的弹窗。网址不变时，旧版外层扩展
+  // 无法判断源页面是否已切换学期。对照校准前的原始行，只核对已勾选项。
+  async function checkHostedSelection(selected) {
+    if (location.origin === extensionOrigin) return true;
+    const res = await rpc('SCAN_ACTIVE_TAB', { calibratedTerm });
+    if (!res?.ok || res.data?.mode !== extractedData.mode || !Array.isArray(res.data.courses)) return false;
+    const keys = new Set(selected.map(rowKey));
+    const original = extractedData.courses.filter(row => keys.has(rowKey(row)));
+    const current = new Set(res.data.courses.map(row => JSON.stringify(row)));
+    return original.length === selected.length && original.every(row => current.has(JSON.stringify(row)));
   }
 
   // 确认导入选中项。
@@ -446,10 +513,14 @@
     if (!selected.length) return;
 
     importing = true;
+    setStatus(selected.some(item => item.section) ? '正在同步注册课程与日历…' : '');
     showResult('');
     updateSelectionUI();
 
     try {
+      if (!await checkHostedSelection(selected)) {
+        return showUnauth('页面或课程已变更，未导入。请回到教务页面重新打开插件。');
+      }
       const syncRes = await rpc('SYNC_TO_GPAWAY', {
         mode: extractedData?.mode || 'US',
         cohort: gpawayCohort,
@@ -463,8 +534,10 @@
         if (error === 'account_changed' || error === '登录账号已变更，请重新扫描') {
           return showUnauth('登录账号已变更，请核对 GPAway 账号后重新打开插件。');
         }
-        if (error === 'cancelled' || error === 'app_not_ready') {
-          return showResult('请刷新已打开的 GPAway 页面，再回到教务页面重新打开插件。', true);
+        if (error === 'cancelled') return showResult('已取消导入。核对所选课程后可重试。', true);
+        if (error === 'source_changed') return showUnauth('页面或课程已变更，未导入。请回到教务页面重新打开插件。');
+        if (error === 'app_not_ready') {
+          return showUnauth('请刷新已打开的 GPAway 页面，再回到教务页面重新打开插件。');
         }
         if (error === 'invalid_grade') {
           return showResult(String(syncRes.code || '') + tr(' 的成绩格式不支持，可取消勾选后导入其他课程。'), true);
@@ -472,16 +545,38 @@
         if (error === 'timeout' || error === 'sync_in_progress') {
           return showUnauth('导入结果尚未确认，请先在 GPAway 核对课程，再重新打开插件。');
         }
-        return showResult('未能确认导入结果，请核对 GPAway 课程并重新扫描。', true);
+        return showUnauth('未能确认导入结果，请核对 GPAway 课程并重新扫描。');
       }
 
       // 新版主站直接返回写入后的摘要，旧页面仍可通过状态查询刷新。
-      const latest = syncRes.existingCourses || (await rpc('CHECK_AUTH')).existingCourses;
-      if (latest) {
-        existingSummary = latest;
-        renderChecklist(extractedData, false);
+      let latest = syncRes.existingCourses;
+      if (!latest) {
+        const auth = await rpc('CHECK_AUTH');
+        if (!auth?.loggedIn || auth.targetAccount !== scannedAccount)
+          return showUnauth('登录账号已变更，请核对 GPAway 账号后重新打开插件。');
+        latest = auth.existingCourses;
       }
       const skipped = Number(syncRes.skippedCount) || 0;
+      if (latest || syncRes.imported > 0) {
+        if (latest) existingSummary = latest;
+        const scannedCount = extractedData.scannedCount ||= extractedData.courses.length;
+        if (syncRes.imported > 0) {
+          if (skipped || syncRes.imported !== selected.length) extractedData.partial = true;
+          const done = new Set(selected.map(rowKey));
+          extractedData.courses = extractedData.courses.filter(row => !done.has(rowKey(row)));
+        }
+        if (extractedData.courses.length) renderChecklist(extractedData, false);
+        else {
+          extractedCourses = [];
+          checklistEl.replaceChildren();
+          listWrap.hidden = btnConfirm.hidden = true;
+          if (extractedData.skippedCount) setStatus(skippedScan, 'warn');
+          else if (syncRes.serverSynced && !extractedData.partial) setStatus(`当前页面的 ${scannedCount} 门课程均已是最新状态，暂无新增或变更。`, 'ok');
+        }
+      }
+      if (syncRes.pendingDates > 0) setStatus(syncRes.pendingTimes > 0
+        ? '部分班级的时间或日期待定，可稍后打开日历补齐。' : '部分班级的上课日期待定，可稍后打开日历补齐。', 'warn');
+      else if (syncRes.pendingTimes > 0) setStatus('部分班级的上课时间待定，可稍后重新同步。', 'warn');
       const messages = [];
       if (syncRes.imported > 0) {
         messages.push(syncRes.serverSynced
@@ -489,11 +584,14 @@
           : tr('已写入本机 ' + syncRes.imported + ' 门，云端待确认'));
       }
       if (skipped) messages.push(tr(skipped + ' 门未导入，请核对课程和学期'));
+      const duplicates = skipped && extractedData?.mode === 'US' ? duplicateRegistrations(selected, latest) : [];
+      if (duplicates.length) messages.push(duplicates.join(', ') + ' · ' + tr('同学期有多条同课号登记，请先在 GPAway 注册课程中核对。'));
       showResult(messages.join(' · ') || tr('没有可导入的课程，请核对课程和学期。'), !syncRes.serverSynced || skipped > 0 || !syncRes.imported);
     } catch {
-      showResult('未能确认导入结果，请核对 GPAway 课程并重新扫描。', true);
+      showUnauth('未能确认导入结果，请核对 GPAway 课程并重新扫描。');
     } finally {
       importing = false;
+      if (statusEl.textContent === tr('正在同步注册课程与日历…')) setStatus('');
       updateSelectionUI();
     }
   }
@@ -522,6 +620,7 @@
       return;
     }
     gpawayCohort = Number(auth.enrollmentYear) || null;
+    scannedAccount = auth.targetAccount;
     gpawayCurrentTerm = auth.currentTerm || null;
     existingSummary = auth.existingCourses || { us: {}, china: {} };
     calibratedTerm = computeCalibratedTerm(gpawayCohort, gpawayCurrentTerm);

@@ -8,7 +8,7 @@ const vm = require('node:vm')
 function page(path) {
   const location = new URL(path, 'https://gpaway.cn')
   const shell = { hidden: true }
-  const events = {}, observers = [], clicks = []
+  const events = {}, observers = [], clicks = [], workspace = {}
   const history = {
     // 仅更新当前文档，保证回跳没有触发第二次页面加载。
     replaceState(state, title, next) {
@@ -31,7 +31,7 @@ function page(path) {
     }
   }
   const document = {
-    getElementById: id => id === 'app-shell' ? shell : null,
+    getElementById: id => id === 'app-shell' ? shell : id === 'analysis-page' ? {firstElementChild:workspace} : null,
     querySelector: s => s.startsWith('.') ? null : find(s),
     querySelectorAll: () => [],
     /* 略过无关的文档事件。 */ addEventListener() {}
@@ -44,12 +44,12 @@ function page(path) {
   const notice = readFileSync('assets/subscription.js', 'utf8')
   vm.runInNewContext('(()=>{' + notice.slice(notice.indexOf("const shell=$('app-shell')")), sandbox)
   vm.runInNewContext(readFileSync('assets/compliance-auth-patch.js', 'utf8'), sandbox)
-  return { window, location, history, events, shell, clicks, noticeReady: observers[0] }
+  return { window, location, history, events, shell, clicks, workspace, noticeReady: observers[0] }
 }
 
 // 仅记录目的地，登录过程中的地址参数不进入下一次授权请求。
 test('app navigation keeps a course or settings deep link through an authenticated callback', () => {
-  for (const path of ['/app/courses/us/planned', '/app/courses/china/guide', '/app/settings/profile', '/app/settings/backup']) {
+  for (const path of ['/app/courses/us/planned', '/app/courses/china/guide', '/app/settings/profile', '/app/settings/backup', '/app/dashboard', '/app/ai/memory']) {
     const { window, location } = page(path + '?lang=en')
     const saved = window.__gpawayCurrentAppDestination()
     assert.equal(saved, path)
@@ -94,4 +94,17 @@ test('subscription email survives the mobile login hash and late OAuth return', 
   events.hashchange()
   assert.deepEqual(clicks, ['nav [data-page="settings"]', 'plan-open'])
   assert.equal(location.hash, '')
+})
+
+test('back and forward restore the workspace view without creating a conversation', () => {
+  const { shell, workspace, events, location, clicks } = page('/app')
+  shell.hidden = false
+  const applied = []
+  workspace.__applyAppPath = path => applied.push(path)
+  for (const path of ['/app/dashboard', '/app/ai/memory', '/app']) {
+    location.pathname = path
+    events.popstate()
+    assert.equal(applied.at(-1), path)
+  }
+  assert.deepEqual(clicks, Array(3).fill('[data-page="analysis"]'))
 })

@@ -939,9 +939,10 @@ html[data-lang="zh-Hant"] .gp-lang-switch-fixed {
   white-space: nowrap;
 }
 @media (max-width: 520px) {
+  .subpage-topbar { flex-wrap: wrap; row-gap: 10px; }
   .subpage-topbar .lang-label-full { display: none; }
   .subpage-topbar .lang-label-short { display: inline; }
-  .subpage-topbar-actions { gap: 8px; }
+  .subpage-topbar-actions { gap: 8px; margin-inline-start: auto; }
   .subpage-topbar .gp-topbar-lang .gp-lang-switch {
     height: 32px;
     padding: 0 10px;

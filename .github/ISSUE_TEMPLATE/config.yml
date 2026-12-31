@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 账号支持
+    url: https://gpaway.cn/account/appeal
+    about: 账号受限时使用站内申诉渠道。
+  - name: 隐私和安全问题
+    url: https://github.com/matin-lauds/GPAway/blob/main/SECURITY.md
+    about: 查看私下报告方式，避免公开个人资料。

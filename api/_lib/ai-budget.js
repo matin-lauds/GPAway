@@ -142,15 +142,6 @@ function estimateReserveUsdMicros(taskType = 'student_chat', maxTokens = 2000) {
   return Math.max(10_000, Math.min(250_000, Math.round((Number(maxTokens) || 2000) * 12)))
 }
 
-// 读取服务商状态。
-async function getProviderState(env, provider = 'scnet') {
-  if (!env?.serviceKey) return null
-  const r = await supabaseRest(env, `/rest/v1/gpaway_ai_provider_state?provider=eq.${encodeURIComponent(provider)}&limit=1`)
-  if (!r.ok) return null
-  const rows = await r.json()
-  return rows?.[0] || null
-}
-
 // 预留本次请求预算。
 async function reserveScnetBudget(env, { requestId = randomUUID(), taskType = 'student_chat', model = '', maxTokens = 2000, userId = null, admin = null }) {
   const budgetEnv = getScnetBudgetEnv()
@@ -278,7 +269,6 @@ module.exports = {
   getFxRateCnyPerUsd,
   resolveModelPricing,
   calculateCallCost,
-  getProviderState,
   reserveScnetBudget,
   settleScnetBudget,
   releaseScnetBudget,
