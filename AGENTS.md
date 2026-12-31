@@ -52,7 +52,7 @@ node scripts/check-plugin-chromium.cjs
 ## 站内署名与公开文档
 
 - 网站页脚和 Matins 通过构建与服务端共用的 [署名模块](api/_lib/site-attribution.js) 读取公开姓名。只在部署环境配置该值。GitHub 的代码、文档、截图和提交信息只使用维护者的 GitHub 署名。
-- 根目录 [README](README.md) 保持简短，使用英文介绍项目，[中文入口](docs/zh-CN.md) 与英文版逐段对应。LICENSE、SECURITY.md 和仓库简介用英文。中英文概览各展示三张主图，其余截图按功能折叠在同一页，顺序一致。操作步骤写在中英文使用指南。改动功能时同步更新对应的桌面截图和说明。用隔离的示例数据复现界面，核对账号、文件内容和日历订阅地址，避免截图带出个人资料。桌面插件弹窗保留浏览器原始比例。
+- 根目录 [README](README.md) 保持简短，使用英文介绍项目，[中文入口](docs/zh-CN.md) 与英文版逐段对应。LICENSE、SECURITY.md 和仓库简介用英文。中英文概览各展示三张主图，直接列出功能和简短说明。其余截图在每项说明下单独折叠，保持顺序和数量一致。操作步骤写在中英文使用指南。改动功能时同步更新对应的桌面截图和说明。原图在 `docs/screenshots/`，用含 libwebp 的 FFmpeg 运行 `node scripts/build-readme-previews.cjs --force` 重建 `docs/previews/`。README 内嵌预览，点击打开原图。用隔离的示例数据复现界面，核对账号、文件内容和日历订阅地址，避免截图带出个人资料。桌面插件弹窗保留浏览器原始比例。
 - 用 [文档测试](scripts/test-documentation.cjs) 核对文件、章节链接、图注和截图覆盖。在 GitHub 上展开分组核对排版，确认旧图没有残留。扩展打包时直接复用仓库的英文许可。
 
 ## 发布与交接
