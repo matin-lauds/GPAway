@@ -1,6 +1,6 @@
 'use strict';
 
-// Shared by the catalog, calendar, guide and public course examples.
+// Shared by the catalog, calendar and course guide.
 // [] is a verified empty list. null means the lookup needs another attempt.
 // The returned strings are plain text. Callers must escape them in HTML.
 window.GPAwayPrerequisiteLines = function prerequisiteLines(row, local) {

@@ -145,14 +145,31 @@ test('late responses cannot replace a newer class or follow a closed dialog or s
   }
 })
 
-test('the landing examples and app use the same prerequisite formatter before their entry points',()=>{
-  for (const [file,entry] of [['welcome.html','welcome-i18n'],['index.html','keanwise-catalog']]) {
-    const html=fs.readFileSync(file,'utf8')
-    const scripts=[...html.matchAll(/<script\b[^>]*\bsrc="\/assets\/([\w-]+)\.js\?v=[a-f0-9]{12}"[^>]*>/g)]
-    const order=scripts.map(s=>s[1])
-    const helper=order.indexOf('keanwise-prerequisites')
-    assert.ok(helper>=0 && helper<order.indexOf(entry),file)
-    assert.ok(scripts[helper][0].includes('defer'))
-    assert.match(fs.readFileSync('assets/'+entry+'.js','utf8'),/window\.GPAwayPrerequisiteLines\(/)
+test('the homepage ships its verified course examples without a catalog request', () => {
+  const html = fs.readFileSync('welcome.html', 'utf8')
+  const i18n = fs.readFileSync('assets/welcome-i18n.js', 'utf8')
+  const rows = [...html.matchAll(/<details name="finance"( open)?>([\s\S]*?)<\/details>/g)]
+  const examples = rows.map(([, open, body]) => {
+    const code = body.match(/class="course-code">([^<]+)</)?.[1]
+    const text = body.match(/<p data-i18n-skip translate="no">(.+?)<\/p>/)?.[1]
+    return [code, Boolean(open), text?.split('<br>')]
+  })
+  assert.deepEqual(examples, [
+    ['FIN 3310', false, ['ACCT*2200', 'ECON*1020 or ECON*1021', 'MATH*1044 or MATH*1054']],
+    ['FIN 3311', true, ['FIN*3310']],
+    ['FIN 4300', false, ['FIN*3311 or ACCT*3210']],
+    ['FIN 4310', false, ['FIN*3310']]
+  ])
+  for (const source of [html, i18n]) {
+    assert.doesNotMatch(source, /keanwise-prerequisites\.js|\/api\/keanwise-catalog|GPAwayPrerequisiteLines|courseSpin/)
   }
+})
+
+test('the signed-in catalog still loads its prerequisite formatter before the entry point', () => {
+  const html = fs.readFileSync('index.html', 'utf8')
+  const order = [...html.matchAll(/<script\b[^>]*\bsrc="\/assets\/([\w-]+)\.js\?v=[a-f0-9]{12}"[^>]*\bdefer\b[^>]*>/g)]
+    .map(m => m[1])
+  const helper = order.indexOf('keanwise-prerequisites')
+  assert.ok(helper >= 0 && helper < order.indexOf('keanwise-catalog'))
+  assert.match(fs.readFileSync('assets/keanwise-catalog.js', 'utf8'), /window\.GPAwayPrerequisiteLines\(/)
 })

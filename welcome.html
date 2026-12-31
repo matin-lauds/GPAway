@@ -515,15 +515,7 @@ sup.fn a:hover{opacity:1;text-decoration:underline;text-underline-offset:2px}
   transition:transform .34s var(--ease-keynote-in);
 }
 .courses details[open] .course-plus{transform:rotate(45deg)}
-.courses details p:empty{display:none}
-.courses details p[aria-busy="true"]{display:block}
-.courses details p[aria-busy="true"]::after{
-  content:"";display:block;width:18px;height:18px;margin-inline:auto;
-  border:2px solid var(--separator,rgba(128,128,128,.24));border-top-color:var(--ink);
-  border-radius:50%;animation:courseSpin .68s linear infinite
-}
-@keyframes courseSpin{to{transform:rotate(360deg)}}
-.courses details p{margin:0 0 22px 98px;font-size:14.5px;max-width:none;white-space:pre-line;overflow-wrap:anywhere}
+.courses details p{margin:0 0 22px 98px;font-size:14.5px;max-width:none;overflow-wrap:anywhere}
 
 /* ===== 02 Minor Ring Glass Panel ===== */
 .glass-panel--ring{
@@ -1486,19 +1478,19 @@ still.addEventListener('change',updateFilm);
     <div class="lg-body">
       <details name="finance">
         <summary><span class="course-code">FIN 3310</span><span class="course-title">基础金融 I</span><span class="course-credit">3 学分</span><span class="course-plus" aria-hidden="true">+</span></summary>
-        <p role="status" data-i18n-skip></p>
+        <p data-i18n-skip translate="no">ACCT*2200<br>ECON*1020 or ECON*1021<br>MATH*1044 or MATH*1054</p>
       </details>
       <details name="finance" open>
         <summary><span class="course-code">FIN 3311</span><span class="course-title">基础金融 II</span><span class="course-credit">3 学分</span><span class="course-plus" aria-hidden="true">+</span></summary>
-        <p role="status" data-i18n-skip></p>
+        <p data-i18n-skip translate="no">FIN*3310</p>
       </details>
       <details name="finance">
         <summary><span class="course-code">FIN 4300</span><span class="course-title">投资学</span><span class="course-credit">3 学分</span><span class="course-plus" aria-hidden="true">+</span></summary>
-        <p role="status" data-i18n-skip></p>
+        <p data-i18n-skip translate="no">FIN*3311 or ACCT*3210</p>
       </details>
       <details name="finance">
         <summary><span class="course-code">FIN 4310</span><span class="course-title">金融机构与市场</span><span class="course-credit">3 学分</span><span class="course-plus" aria-hidden="true">+</span></summary>
-        <p role="status" data-i18n-skip></p>
+        <p data-i18n-skip translate="no">FIN*3310</p>
       </details>
     </div>
   </figure>
@@ -2040,7 +2032,6 @@ still.addEventListener('change',updateFilm);
 })();
 </script>
   <script defer src="/assets/site-credit.js?v=b70eb1254afa"></script>
-  <script defer src="/assets/keanwise-prerequisites.js?v=5355f510a968"></script>
-  <script defer src="/assets/welcome-i18n.js?v=1f7430d450a6"></script>
+  <script defer src="/assets/welcome-i18n.js?v=894194c95829"></script>
 </body>
 </html>
