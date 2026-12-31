@@ -7,6 +7,8 @@
 | URL 跳错页面、资源版本、构建 | [入口与构建](#入口与构建) · [vercel.json](../vercel.json) | [路由与静态文件](../scripts/test-browser-controls.cjs)、[回访](../scripts/test-app-return.cjs) |
 | 登录、协议、会话续期、切换账号 | [账号与会话](#账号与会话) · [cloud-account-entry.js](../assets/cloud-account-entry.js) | [会话](../scripts/test-session-gates.cjs)、[协议](../scripts/test-agreement-renewal.cjs)、[跨页登录](../scripts/test-shared-login.cjs) |
 | 课程、GPA、备份、换专业、两端不同步 | [学业数据](#学业数据) · [core-app.js](../assets/core-app.js) | [学业回归](../scripts/test-regression.cjs)、[课程反馈](../scripts/test-course-feedback.cjs) |
+| 站内登记、目录、日历与选班 | [学期与教学班](#学期与教学班) · [学期状态](../assets/term-planner-store.js) | [三处联动](../scripts/test-planner-integration.cjs)、[移除](../scripts/test-planner-removal.cjs) |
+| 打印、订阅与失效链接 | [打印与日历订阅](#打印与日历订阅) · [订阅处理器](../api/_lib/calendar-feed.js) | [打印](../scripts/test-calendar-print.cjs)、[订阅](../scripts/test-calendar-subscriptions.cjs) |
 | 同步插件、扫描结果、导入缺课 | [课程同步插件](#课程同步插件) · [popup.js](../assets/plugin/popup.js) | [插件三语](../scripts/test-plugin-languages.cjs)、[插件通信](../scripts/test-plugin-bridge.cjs)、[导入](../scripts/test-plugin-sync.cjs) |
 | Matins 对话、模型、资料检索、计划撤销 | [Matins](#matins) · [ai-workspace.js](../assets/ai-workspace.js) | [计划](../scripts/test-lauds-beta.cjs)、[质量记录](../scripts/test-ai-quality.cjs)、[可用性](../scripts/test-model-availability.cjs) |
 | 隐私、导出、注销、暂停与申诉 | [隐私与账号状态](#隐私与账号状态) · [privacy.html](../privacy.html) | [近期验证](../scripts/test-recent-privacy-proof.cjs)、[注销](../scripts/test-deletion-flow.cjs)、[暂停](../scripts/test-suspended-privacy.cjs) |
@@ -51,6 +53,9 @@ flowchart TD
 2. [account-status](../api/account-status.js) 同时处理会话与多项业务。排查时先核对请求方法、`action`、请求体和调度分支。回访看 [browser-session](../api/_lib/browser-session.js)，Google 授权码交换看 [google-exchange](../api/google-exchange.js)，动态验证与通行密钥看 [user-totp](../api/user-totp.js) 和 [user-passkey](../api/_lib/user-passkey.js)。这里只定位代码，受保护配置遵循根目录规约。
 3. [supabase.js](../api/_lib/supabase.js) 负责服务端身份核验、REST 和跨域辅助。[portal-user.js](../api/_lib/portal-user.js) 校验当前协议并区分隐私门户请求。协议版本看 [consent-release.json](../api/_lib/consent-release.json)，正文由 [legal-documents](../api/legal-documents.js) 合并默认文档和 `gpaway_legal_documents`。Matins 的额外授权单独检查。
 
+4. [路由恢复](../assets/compliance-auth-patch.js)只允许已知站内页面。Matins 的会话、概览和记忆分别使用 `/app`、`/app/dashboard` 与 `/app/ai/memory`。浏览器历史恢复视图时保留原对话和草稿。不要在 URL 中放会话标识、姓名、课程或附件参数。
+5. 回访时先核对账号再接纳云端快照。区分尚未认证、正在恢复会话、暂时无法连接、凭证失效和账号已注销。短时异常不得触发其他账号的数据回填。切换账号、关闭界面或注销后，迟到的读取、撤销提示和上传回调须重新核对归属。
+
 ## 学业数据
 
 - [core-app.js](../assets/core-app.js) 的 `Core.load`、`courseViews`、`summarize` 负责学业记录与计算。源数据包括[主修](../assets/major-plans.js)、[辅修](../assets/minor-plans.js)、[美方辅修](../assets/kean-minors.json)、[通识](../assets/ge-catalog.js)和[课程导览](../assets/guide.js)。预设成绩只留在当前页面的内存中。
@@ -58,20 +63,39 @@ flowchart TD
 - [更换专业](../api/major-change.js) 通过验证码签发和 `gpaway_commit_verified_major_change` 完成。备份恢复走客户端 `decode`、专业检查、预览和确认。导入后重新计算，隐私门户下载的归档另作他用。
 - [课程反馈](../assets/course-feedback.js) 调用 `course-feedback` 和 `course-corrections`，经 [同名处理器](../api/_lib/course-feedback.js) 获取修正。[后台课程管理](../api/_lib/admin-courses.js) 维护修正和历史，[course-corrections.js](../assets/course-corrections.js) 将其应用到展示。先分清目录源数据、线上修正和个人记录。
 
+## 学期与教学班
+
+1. [学期状态](../assets/term-planner-store.js)处理站内学期键、目录学期代码、课号、教学班、上课时段和旧记录。用户正在看的学期可以与“当前学期”不同。在登记、目录和日历之间切换时沿用浏览学期。用户在 Matins 明确指定的学期优先。
+2. [注册课程](../assets/core-app.js)、[目录](../assets/keanwise-catalog.js)、[日历](../assets/calendar-planner.js)、插件和 Matins 共用这些记录。登记课程可以早于选定班次。显示待排班、待同步和时间待定时要保留这个差别，不能把未取得课时当成整门课不存在。
+3. `/api/keanwise-catalog` 由 [legal-documents.js](../api/legal-documents.js) 分发给[目录处理器](../api/_lib/keanwise-catalog.js)。站内只读取公开目录。缓存或后台补全结果到达时应核对学期、账号、班号、请求批次及用户随后作出的更改。
+4. 班次调整要在同一事务或本地快照中更新相关登记和日历，同时保护成绩与独立收藏。超过上限时显示 Advisor 提示，用户自行标记的批准只适用于站内计划。测试换班、跨校区同学期、重复导入、撤销和版本冲突。
+
+## 打印与日历订阅
+
+- 打印由[日历](../assets/calendar-planner.js)生成独立周表、班级明细与日期。空课表、时间待定、冲突叠放、周末和多页分别验收。打印预览应移除侧栏、操作按钮、提醒与订阅地址。
+- [订阅窗口](../assets/calendar-subscription.js)经 `/api/calendar` 访问 [export-data.js](../api/export-data.js) 内的日历分支。[处理器](../api/_lib/calendar-feed.js)检查当前用户及记录版本，通过 `gpaway_manage_calendar` 原子管理单条订阅。过期操作返回冲突，重新获取状态后再决定是否变更。
+- 只读入口 `/api/calendar/feed` 会校验签名和订阅状态，用 `gpaway_read_calendar` 读取允许的学期，再由[格式化模块](../api/_lib/calendar-format.js)生成日程。日历客户端自行决定刷新频率。保持原始订阅地址、签名和请求参数不进入报告、日志样例或分析事件。浏览器不提供静态 ICS 文件下载。
+- 学期暂停、移除与整条删除有不同效果。重置或删除使旧链接失效。重新启用不会重置原期限或免费学期。测试当前和未来学期、到期、时区、夏令时、取消、撤销与跨设备并发。
+
 ## 课程同步插件
 
-[扩展弹窗](../assets/plugin/popup.js) 加载[站内界面](../assets/plugin-ui/popup.js)与[扫描规则](../assets/plugin-ui/keanwise-rules.json)。扩展调用 [content-keanwise.js](../assets/plugin/content-keanwise.js) 读取用户选定的教务页，经预览与确认，把选中项交给 [content-gpaway.js](../assets/plugin/content-gpaway.js)。
+[扩展弹窗](../assets/plugin/popup.js) 加载随 ZIP 一起分发的[弹窗界面](../assets/plugin-ui/popup.js)。站内仍向旧版插件提供相同的弹窗文件。扩展只对 gpaway.cn 保留常驻站点权限。用户点开扩展后，浏览器临时授予当前标签页访问权。扩展核对 HTTPS 主机后，使用扩展包内置的选择器，通过 [content-keanwise.js](../assets/plugin/content-keanwise.js) 读取用户选定的教务页，经预览与确认，把选中项交给 [content-gpaway.js](../assets/plugin/content-gpaway.js)。
 
-在 [liquid-glass-auth.js](../assets/liquid-glass-auth.js) 搜 `GPAWAY_AUTO_SYNC_REQ`。核对账号、页面和扫描批次后进入 [__gpawaySyncKeanwise](../assets/core-app.js)。本地保存与 `flushNow` 云端确认是两步，查看 `serverSynced` 区分结果。改扩展包与改线上弹窗影响不同，须保留旧版本消息兼容。
+在 [liquid-glass-auth.js](../assets/liquid-glass-auth.js) 搜 `GPAWAY_AUTO_SYNC_REQ`。核对账号、页面和扫描批次后进入 [__gpawaySyncKeanwise](../assets/core-app.js)。本地保存与 `flushNow` 云端确认是两步，查看 `serverSynced` 区分结果。修改新版弹窗也需要重新打包。保留旧版消息兼容，避免在同一次导入中重复写入。
 
 插件包的清单、扩展外壳和站内弹窗是三个入口。检查简中、繁中和英文时，在 [测试](../scripts/test-plugin-languages.cjs) 中同时覆盖版本提示、读屏名称和学期显示。协议里的学期和成绩原值用于同步，不随界面语言变化。
+
+构建后运行 `node scripts/check-plugin-chromium.cjs`。脚本在隔离的离线 Chrome 中加载生成的 ZIP，使用虚构教务页面复核读取、选择部分记录、换账号后拒绝旧批次和站内导入。学校端不得发起写请求或代理表单提交。
 
 ## Matins
 
 1. [学生端](../assets/core-app.js) 用 `GPAwayAiWorkspace.mount` 挂载[工作区](../assets/ai-workspace.js)。`/api/account-status?action=analysis` 进入 [analysis.js](../api/_lib/analysis.js)。其中 `stream=1` 或 `stream: true` 交给 [handleStreamChat](../api/_lib/ai-orchestrator.js) 通过 SSE 返回。非流式请求还有独立逻辑。
 2. 先检查登录账号、[AI 同意](../api/_lib/ai-consent.js)和额度。单次请求的额度由 `gpaway_analysis_quota` 管理。模型注册、能力、调用和预算分别看 [ai-models](../api/_lib/ai-models.js)、[ai-provider](../api/_lib/ai-provider.js)、[ai-budget](../api/_lib/ai-budget.js)。切换模型时仍要记录真实的回退状态。
 3. [ai-tools](../api/_lib/ai-tools.js) 从 [academic-state](../api/_lib/academic-state.js) 与生成的 `dashboard.cjs` 取得学业事实。[ai-research](../api/_lib/ai-research.js) 连接[升学资料](../api/_lib/graduate-index.js)与[知识库检索](../api/_lib/kb-search.js)。会话和消息看 [ai-sessions](../api/_lib/ai-sessions.js)，附件看 [ai-attachments](../api/_lib/ai-attachments.js)。质量记录同时检查流式处理器和 [ai-quality](../api/_lib/ai-quality.js)。
-4. 计划修改有独立的 `action=ai-plan-apply`。[处理器](../api/_lib/ai-plan-apply.js) 调用[规则](../api/_lib/plan-rules.js)校验。`preview` 返回变化、警告和版本。`apply` 需要确认、匹配版本及必要的警告复核。保存与 `undo` 经 `gpaway_plan_change` 完成，关联 `gpaway_ai_plan_snapshots`。发生 409 时重新读取档案再预览。
+4. [账号问题识别](../api/_lib/account-question.js)解析自称、同名和上下文。账号来自已验证会话。姓名不会改变查询范围。[意图分类](../api/_lib/advisor-intent.js)和[离线权重](../api/_lib/matins-classifier.js)辅助分流。只有符合公开检索条件且模型选择检索时才使用网页资料，禁止按模型提供的任意 URL 发请求。
+5. [班次约束](../api/_lib/matins-constraints.js)区分需要更换和只作参照的课程。[排课](../api/_lib/matins-schedule.js)与[学业路径](../api/_lib/matins-study.js)产生不同草稿。`action=ai-plan-apply` 进入[计划处理器](../api/_lib/ai-plan-apply.js)，按原始消息、警告、预览凭据和数据版本重验。分别通过 `gpaway_schedule_change` 与 `gpaway_study_plan_change` 提交。冲突时重新预览，旧记录的撤销继续按兼容规则处理。
+6. [成绩识别](../api/_lib/transcript.js)先返回可复核条目。图片、附件和解析结果仅在已授权范围内处理，覆盖原成绩前需要明确选择。记忆与附件均属于当前账号。记忆摘要的编辑带上读取时间戳，空结果、读取失败、其他设备已修改须分别处理。
+7. 模型训练和验收方法见 [Matins 验收](../scripts/ai-eval.md)。离线检查使用合成数据，营销授权、Matins 同意、图片授权和日历订阅分别管理。
 
 ## 隐私与账号状态
 
@@ -94,11 +118,11 @@ flowchart TD
 | 收件箱和回复 | [admin.js](../api/admin.js) 调用 Resend 收件及发信接口。应用内回复和隐藏状态见 `gpaway_inbox_replies`、`gpaway_hidden_inbox_emails`。 |
 | 普通通知和认证模板 | [sendAutomatedEmail](../api/_lib/email.js) 使用应用模板、事件记录和邮件路由。普通通知走阿里云邮件推送。另有 [Supabase 认证模板](../supabase/templates/)，与 Resend 控制台模板分开。 |
 | 群发、邮件偏好及退订 | [admin-campaigns](../api/_lib/admin-campaigns.js) 调用 `gpaway_mail_*` RPC 选择收件人和领取发送任务，使用阿里云邮件推送。[mail-preferences](../api/_lib/mail-preferences.js) 处理 `mail-preference` 与 `mail-unsubscribe`，站内退订页见 [mail-unsubscribe.js](../assets/mail-unsubscribe.js)。 |
-| Plus 和 Pro 等候名单 | [subscription.js](../assets/subscription.js) 经账号接口进入 [subscriptions.js](../api/_lib/subscriptions.js) 和 `gpaway_subscription_state`。套餐等候名单与营销邮件同意是两份独立状态。 |
+| Plus 和 Pro 等候名单 | [subscription.js](../assets/subscription.js) 经账号接口进入 [subscriptions.js](../api/_lib/subscriptions.js) 和 `gpaway_subscription_state`。旧页面提交变更前须匹配名单版本。套餐等候名单与营销邮件同意是两份独立状态。 |
 
 ## 数据库与定时任务
 
-- [迁移](../supabase/migrations/)描述表、行级安全、触发器和 RPC。[手工维护脚本](../supabase/maintenance/)不参与自动迁移。检索对象名时，同时检查客户端直连、服务端 REST、RPC、SQL 触发器及兼容入口。没有显式 JS 调用不能证明对象无用。
+- [迁移](../supabase/migrations/)描述表、行级安全、触发器和 RPC。退役清理放在全部相关历史迁移之后。检索对象名时，同时检查客户端直连、服务端 REST、RPC、SQL 触发器及兼容入口。没有显式 JS 调用不能证明对象无用。
 - [Vercel Cron](../vercel.json) 按 UTC 每天 18 时 13 分计划请求 `/api/export-data`。由调度身份区分维护请求和用户导出请求。执行时刻以实际日志为准。
 - [ai-lifecycle.cleanup](../api/_lib/ai-lifecycle.js) 先处理到期或已标记删除的附件，再处理到期会话、删除已满七天的会话以及七天前的计划快照。[导出接口](../api/export-data.js) 接着处理过期归档、解除已清理对象的路径关联并移除使用超过一天的链接凭据。传入用户 ID 的注销路径另有范围，不能与定时任务混用。
 - 只用隔离数据验证写入、外发、计费、删除和时限边界。线上复查观察现有计划与汇总状态，不手动触发生产清理。变更调用关系时，在同一任务里更新相应小节和首表。

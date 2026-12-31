@@ -1,0 +1,57 @@
+GPAway 专有使用许可
+GPAway Proprietary License
+
+Copyright © 2026 黄兴翊 (matin-lauds) and respective rights holders.
+保留所有权利。All rights reserved.
+
+中文
+
+1. 适用范围
+
+本许可适用于本仓库及其发行物中权利人有权许可的 GPAway 原创内容，包括源代码、编译产物、浏览器扩展、设计、图形、文档、测试材料、数据的原创选择与编排、模型参数及其受保护的片段。公开展示仓库不构成开源授权。
+
+2. 允许的使用
+
+用户可以依照 GPAway 服务条款访问官方服务，并在本人设备上为个人学业管理安装、运行官方发布的未修改扩展。允许为这些用途进行必要的技术性复制。用户可按服务提供的功能保存、打印、备份及订阅自己的学业资料。
+
+3. 其他使用须取得事先书面许可
+
+除本许可明确允许、法律强制允许或另有有效授权的情形外，未经相关权利人事先明确书面同意，不得复制、修改、改编、合并、汇编、发布、再分发、部署、托管、出售、出租、再许可本作品，不得据此制作或提供衍生作品、镜像或服务。此限制适用于商业和非商业用途。未授予任何商标使用权或代表 GPAway 的权利。
+
+4. 禁止用于任何 AI 或机器学习训练
+
+本许可不授予任何人、组织、服务或自动化代理将本作品用于任何人工智能或机器学习系统训练的权利。禁止直接或间接将全部或部分内容用于预训练、继续训练、微调、蒸馏、强化学习、偏好优化、嵌入模型训练或其他模型参数更新。不得为上述目的抓取、挖掘、标注、转换、合成、构建或分发数据集，亦不得提供给第三方用于上述目的。此项保留适用于所有模型、提供方和用途，包括科研和非营利用途。普通使用许可不包含训练许可。权利人在适用法律允许的范围内明确保留文本与数据挖掘权利。
+
+5. 例外及第三方权利
+
+本许可不限制适用法律规定不得排除的权利，也不撤销已另行有效授予的权利，包括 GitHub 服务条款规定的仓库查看和平台内 Fork 权利。第三方软件、字体、商标、学校资料和其他独立作品遵循各自的授权。本许可不主张对用户记录、成绩、上传资料或公共事实本身的所有权，不授权任何人收集或处理他人个人信息。
+
+6. 联系方式
+
+授权申请请发送至 support@gpaway.cn，并说明拟使用内容、目的、期限和范围。未获回复不代表同意。
+
+English
+
+1. Scope
+
+This license applies to original GPAway material in this repository and its releases to the extent the respective rights holders can license it. This includes source and compiled code, the extension, designs, artwork, documentation, test materials, original selection and arrangement of data, model parameters and protected portions of those materials. Public visibility does not grant an open-source license.
+
+2. Permitted use
+
+Users may access the official service under the GPAway Terms of Service and install and run the official unmodified extension on their devices for personal academic management. Necessary technical copies are permitted for those purposes. Users may save, print, back up and subscribe to their own academic information using the available service features.
+
+3. Prior written permission for other uses
+
+Except as expressly allowed here, required by applicable law or separately authorized, the rights holders' prior express written permission is required to reproduce, modify, adapt, merge, compile, publish, redistribute, deploy, host, sell, rent or sublicense the work or to create or provide derivative works, mirrors or services from it. This applies to commercial and noncommercial use. No trademark rights or authority to represent GPAway are granted.
+
+4. No AI or machine learning training
+
+No person, organization, service or automated agent receives permission under this license to train any artificial intelligence or machine learning system on the work. Direct and indirect use of all or part of the work for pretraining, continued training, fine-tuning, distillation, reinforcement learning, preference optimization, training embedding models or other model parameter updates is prohibited. Do not scrape, mine, label, transform or synthesize material, make or distribute datasets, or supply third parties with material for these purposes. This reservation covers every model and provider, including research and nonprofit uses. Ordinary use permission excludes training. All text and data mining rights are expressly reserved to the extent permitted by law.
+
+5. Exceptions and third-party rights
+
+This license preserves nonwaivable rights under applicable law and valid rights independently granted, including rights to view and fork on GitHub under GitHub's terms. Third-party software, fonts, trademarks, institutional materials and other independent works remain subject to their own terms. No ownership of user records, grades, uploads or public facts is claimed. This license grants no permission to collect or process other people's personal information.
+
+6. Contact
+
+For permission, contact support@gpaway.cn with the proposed material, purpose, duration and scope. Silence is not consent.

@@ -1,0 +1,91 @@
+# GPAway
+
+[Open the app](https://gpaway.cn/app) · [中文](../README.md) · [Privacy portal](https://privacy.gpaway.cn/) · [Terms](https://gpaway.cn/legal/terms) · [Privacy policy](https://gpaway.cn/legal/privacy)
+
+GPAway is an independent, student-maintained planner for Wenzhou-Kean students. Track grades under two curricula, compare sections, check degree progress and keep a weekly timetable in one account. The app supports English, Simplified Chinese and Traditional Chinese.
+
+> **All changes stay in GPAway.** Adding or removing a course, recording advisor approval, importing records and accepting a Matins proposal only affect your personal plan. Use the university system for official enrollment, withdrawals and approval requests.
+
+## Plan your semester
+
+1. Check your [current academic year and semester](https://gpaway.cn/app/settings/term). Add courses in [Registered courses](https://gpaway.cn/app/courses/us/registered), or start from the [in-app KeanWISE catalog](https://gpaway.cn/app/keanwise).
+2. Check the semester and campus before comparing sections. Choose a section to associate meeting times with your record. A favorite is a bookmark.
+3. Open the [calendar](https://gpaway.cn/app/calendar). Review overlapping classes, travel time, pending schedules and credits. If your advisor has approved an overload, mark it on the notice. Review the approval again when the plan changes.
+4. Print your weekly timetable or subscribe on your devices. To keep a restorable copy of your academic records, save a JSON file from [Data backup](https://gpaway.cn/app/settings/backup).
+
+![Landscape timetable with meeting times, room numbers and a section directory](calendar.png)
+
+*Sample printout with fictional courses and instructors.*
+
+**Missing a meeting?** A course code alone does not identify a section. Check the term, campus and section in the catalog. Let any sync in progress finish. Classes awaiting a meeting time or date stay pending until the schedule is available. If your official timetable changes, review your plan or import the updated page again.
+
+For variable-credit courses, check the number of credits selected for this particular section. If two terms have the same label, check their codes. A grade can be recorded separately when the campus is missing and there is no unique section match.
+
+### Calendar subscriptions
+
+Choose **Subscribe** in the calendar, then paste the read-only link into your calendar app’s subscription field. Updates follow your calendar app’s refresh schedule. GPAway offers no one-time ICS download.
+
+- Free covers the single term selected on first activation. Plus and Pro links run for two and four years respectively. Check the subscription window for coverage and expiry.
+- Pause, resume, remove or re-add individual terms. Deleting a subscription invalidates the link and keeps your GPAway courses. Remove the old subscription and any cached events in your calendar app as well.
+- Anyone with the URL can read meeting details. If you accidentally share it, reset the link and replace it on your devices.
+
+Print layout defaults to A4 landscape. Check page breaks and device margins in print preview.
+
+## Start with existing records
+
+Download the [official extension](https://gpaway.cn/assets/GPAway-course-sync-plugin.zip) from [Course sync](https://gpaway.cn/app/settings/sync). Extract the archive and load the unpacked extension in a supported Chromium browser. Sign in to GPAway and the university portal in the same browser profile. Open your own timetable or grades, click the extension and select the records to import. Check the import summary and the cloud sync status before switching devices.
+
+### Work with Matins
+
+After you enable Matins, try a specific request in the [workspace](https://gpaway.cn/app).
+
+- “Schedule MATH 1010 and CPS 1032 next term. Keep Thursdays free and avoid 8 a.m. classes.”
+- “Move this section to the afternoon. Keep my current instructor and leave my other classes alone.”
+- “What was my ENG 1430 grade last term?” Follow up with “What about this term?” to check a repeat attempt.
+- “Please remember that I prefer afternoon classes.” Check the suggestion before saving it to [Memory](https://gpaway.cn/app/ai/memory).
+- “Show me what you can import from this transcript. Keep the grades I already entered.”
+- “Which prerequisites do I still need? Spread them over two semesters.”
+
+Review proposed changes before confirming. Check each term, course code and grade against the original. Anyone can paste course codes and grades, one per line. With image permission, Plus and Pro users can attach screenshots. Pro supports document uploads. Matins may look up public sources where relevant. It uses the signed-in account for personal records. A name in a prompt cannot select another student’s account.
+
+## Credits and GPA
+
+For a three-credit A and a four-credit B, a scale of 4.0 for A and 3.0 for B gives **(3 × 4.0 + 4 × 3.0) ÷ 7 ≈ 3.43**. An additional two-credit P that earns credit but carries no grade points brings the earned total to nine. Seven credits still count toward this GPA. Repeat attempts, course exceptions and [custom grade scales](https://gpaway.cn/app/settings/rules) can change the calculation.
+
+The [major plans](../assets/major-plans.js), [minor requirements](../assets/minor-plans.js) and [reference documents](./) support planning. The static catalog and live section listings update separately. Confirm graduation requirements for your entering class with the university.
+
+## Accounts and support
+
+- [Settings](https://gpaway.cn/app/settings) includes passkeys and authenticator codes. Review activity and request a [personal data export](https://privacy.gpaway.cn/portal/export) or view [request history](https://privacy.gpaway.cn/portal/history) in the privacy portal.
+- Promotional email is preselected on first use. You can clear it before confirming, or change your [email subscription](https://privacy.gpaway.cn/portal/email) later. Verification and essential security messages still work.
+- [Membership](https://gpaway.cn/app#subscription) opens on the five-month semester option. The waitlist records your interest. It does not charge you or activate paid access.
+- Use the [appeals page](https://gpaway.cn/account/appeal) for account restrictions. Contact [support](mailto:support@gpaway.cn) for product questions and [privacy](mailto:privacy@gpaway.cn) for personal data requests.
+- Submit reproducible, non-sensitive [issues](https://github.com/matin-lauds/GPAway/issues) with steps and expected behavior. For course corrections include the campus, course code, applicable year and a public reference. Keep names, grades, student IDs, subscription URLs, credentials and verification codes private. Follow the [security reporting guide](../SECURITY.md) for sensitive concerns.
+
+## Development and verification
+
+Authorized maintainers can reproduce the [CI checks](../.github/workflows/ci.yml) in an isolated checkout with Node.js 24.
+
+```sh
+npm ci
+npm run build
+node --check assets/core-bundle.js
+node scripts/ai-eval.cjs --audit --p0
+node scripts/check-plugin-chromium.cjs
+```
+
+The [build](../scripts/build.cjs) generates browser assets, course data, server helpers and the extension ZIP. It also synchronizes static policy text and HTML integrity values before running the tests. The final command opens the packaged extension in offline Chrome. Set `CHROME_BIN` if autodetection fails. These checks require no production credentials, school account or paid model access.
+
+| Area | Start here |
+| --- | --- |
+| Registered courses and sections | [App state](../assets/core-app.js) · [Term planner](../assets/term-planner-store.js) · [Catalog](../assets/keanwise-catalog.js) |
+| Calendar and extensions | [Calendar](../assets/calendar-planner.js) · [Subscriptions](../assets/calendar-subscription.js) · [Extension source](../assets/plugin/) |
+| Matins | [Workspace](../assets/ai-workspace.js) · [Orchestration](../api/_lib/ai-orchestrator.js) · [Offline evaluation](../scripts/ai-eval.md) |
+| Accounts and privacy | [Cloud client](../assets/cloud-account-entry.js) · [Account API](../api/account-status.js) · [Privacy portal](../privacy.html) |
+| Deployment | [Architecture](architecture.md) · [Operations](operations.md) · [Migrations](../supabase/migrations/) · [Maintainer guide](../AGENTS.md) |
+
+The fresh database test replays migrations in an isolated Postgres-compatible environment. For an existing project, compare migration history, function signatures, grants and extension schemas before applying a reviewed delta. Match the released production commit to `main`, then verify the actual domains and authenticated flows.
+
+## Rights
+
+GPAway is independent of Wenzhou-Kean University and Kean University. The [proprietary license](../LICENSE) requires prior written permission for uses outside the stated grant and reserves all AI training rights. Academic materials, trademarks, [fonts](../assets/fonts/) and other third-party components remain subject to their respective terms.

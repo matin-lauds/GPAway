@@ -1,140 +1,95 @@
 # GPAway
 
-GPAway helps Wenzhou-Kean University undergraduates compare their academic records with a four-year degree plan. Students can check prerequisites across two campuses, forecast their GPA, explore minors, and review a proposed semester with Matins.
+[打开 GPAway](https://gpaway.cn/app) · [English](docs/README.en.md) · [隐私中心](https://privacy.gpaway.cn/) · [服务条款](https://gpaway.cn/legal/terms) · [隐私政策](https://gpaway.cn/legal/privacy)
 
-[Website](https://gpaway.cn/) · [Open the app](https://gpaway.cn/app) · [Privacy portal](https://privacy.gpaway.cn/) · [Terms of service](https://gpaway.cn/legal/terms) · [Privacy policy](https://gpaway.cn/legal/privacy)
+GPAway 是由学生独立维护的学业规划工具。你可以在同一份计划里核对学分、试排下学期的课、跟踪中美两套绩点，再把确定的上课时间订阅到手机日历。界面支持简体中文、繁体中文和英语。
 
-> **GPAway is an independent, student-maintained project.** It manages personal academic records and proposed plans. Wenzhou-Kean University and Kean University retain authority over registration, grades, credit recognition, minor applications, and graduation decisions.
+> **站内操作只会修改你的 GPAway 记录。** 选班、移除、导入、标记 Advisor 已批准和 Matins 保存方案都不会向学校提交申请。正式选退课、成绩和学分认定以学校记录为准。
 
-**Working on the repository?** Start with the [contributor and AI rules](AGENTS.md), then follow the relevant path in the [runtime guide](docs/architecture.md) or the [operations and recovery guide](docs/operations.md). These guides are in Chinese.
+## 排好第一张课表
 
-## Plan a semester
+1. 打开[学期设置](https://gpaway.cn/app/settings/term)，确认当前学年和学期。在[注册课程](https://gpaway.cn/app/courses/us/registered)里登记准备修读的课。
+2. 在[站内 KeanWISE 目录](https://gpaway.cn/app/keanwise)选同一学期，搜索课号或教师。选中具体教学班后，登记记录、目录状态和日历会一起更新。也可以从目录直接加入。
+3. 打开[日历](https://gpaway.cn/app/calendar)检查上课日、地点、时间冲突和总学分。已有 Advisor 批准时可以在提醒右侧标记。更改计划后请重新核对批准范围。
+4. 确定班次后，可以打印周课表，或使用只读订阅。需要保存可恢复的学业记录时，另在[数据备份](https://gpaway.cn/app/settings/backup)导出 JSON。
 
-1. **Check your academic profile.** Confirm your entry year, major, concentration, and current term. Select the degree plan that applies to your cohort.
-2. **Review your courses.** Check the course code, term, credit value, completion status, and grade for each course. Review courses from the U.S. curriculum and the corresponding records for the Chinese curriculum in their respective sections.
-3. **Try a grade forecast.** Open the forecast in the U.S. or Chinese curriculum. Check which courses count toward the GPA before comparing the result with your transcript. Hypothetical grades disappear on refresh and leave recorded grades unchanged.
-4. **Choose possible courses.** Start with an outstanding requirement. Look up the campus, credits, prerequisites, and corequisites by course code. Check the requirements for any proposed minor before adding a course to your plan.
-5. **Review and back up the plan.** Check the workload and course sequence, then export a JSON backup from the data backup section of Settings. Confirm current offerings and complete registration through the university.
+![含 GPAway 标志、周一至周五上课时段和班级明细的横向打印样张](docs/calendar.png)
 
-The desktop and mobile interfaces support English, Simplified Chinese, and Traditional Chinese. Account features depend on the active deployment and the permissions on your account.
+*以上为虚构课程数据生成的打印样张。*
 
-## How credits and GPA differ
+### 登记了课程，为什么还看不到时间？
 
-A course can earn credit toward a degree without contributing to the GPA. GPAway converts eligible grades to points and weights them by the credits included in the calculation. The [academic calculation module](assets/core-app.js) implements these rules.
-
-Consider three courses under the default grading scale.
-
-| Course | Credits earned | Grade | Credits in GPA | Grade points |
-| --- | ---: | :---: | ---: | ---: |
-| A | 3 | A | 3 | 12 |
-| B | 4 | B | 4 | 12 |
-| C | 2 | P | 0 | 0 |
-| **Total** | **9** | | **7** | **24** |
-
-The passing grade earns two credits toward the degree. The two letter grades contribute 24 grade points across seven credits. The resulting GPA is **(3 × 4.0 + 4 × 3.0) ÷ 7 ≈ 3.43**.
-
-If no credits qualify, there is no GPA to report. Custom grade conversions, repeat attempts, and course-specific rules can change the result. Each curriculum has its own records and grading rules.
-
-## Catalog and source materials
-
-| Coverage | Count | Source |
-| --- | ---: | --- |
-| Wenzhou-Kean undergraduate majors and concentrations | 21 | [Four-year plans](assets/major-plans.js) |
-| Distinct U.S. curriculum course codes across both campuses | 4,553 | [Catalog builder](scripts/build-catalog.cjs) |
-| Chinese curriculum guide entries, including arts options without a course code | 68 | [Course guide](assets/guide.js) |
-| Wenzhou-Kean minors | 20 | [Minor requirements](assets/minor-plans.js) |
-| Additional Kean University minors | 54 | [Kean minor data](assets/kean-minors.json) |
-| Reference PDFs for degree plans and minors | 76 | [Source documents](docs/) |
-
-These counts describe the bundled catalog. A U.S. code offered at both campuses counts once. The Chinese guide counts entries, including options that have no code. Check the university system for current sections, seats, and restrictions. Requirements for a course can vary by campus and entry year.
-
-### Import records with the browser extension
-
-Download the [course sync extension](https://gpaway.cn/assets/GPAway-course-sync-plugin.zip) from [Settings → Course sync](https://gpaway.cn/app/settings/sync). Sign in to GPAway and your university portal in the same browser profile. Open the course or grade page in KeanWISE or the academic portal, then start the extension. Review new courses, status changes, and grade differences. Select the rows to import and confirm once in the extension.
-
-Check whether the result says the records were saved locally or synced to the cloud. If a term is missing, check the portal filters and the original course code. Official enrollment and withdrawal take place in the university system.
-
-### Review a draft with Matins
-
-After separate authorization, Matins can look up courses, review degree progress, and draft a proposed course selection. A useful starting question is “Which required courses could I take next term based on my completed courses, and which prerequisites still need confirmation?”
-
-For drafts that support saving, preview the proposed changes, review any warnings, and confirm the selection. If the underlying record changes, preview again. Saving updates the plan in GPAway. Undo is available while the saved snapshot and record revision still allow it. See the [course rules](api/_lib/plan-rules.js) and [draft application process](api/_lib/ai-plan-apply.js).
-
-The application shows model availability, usage limits, and available features. Joining a Plus or Pro waitlist records your interest. It does not activate a subscription.
-
-## Account and personal records
-
-| Task | Where to begin |
+| 看到的情况 | 下一步 |
 | --- | --- |
-| Sign in and verify identity | The account interface supports email, Google, Microsoft, authenticator codes (TOTP), passkeys (WebAuthn), recovery codes, and security notifications. |
-| Move or restore academic records | Use [Settings → Data backup](https://gpaway.cn/app/settings/backup) to export JSON. Save a current copy before importing. Check the major and the preview, then confirm to replace your academic records and settings. |
-| Review personal data and security activity | Use the [privacy portal](https://privacy.gpaway.cn/) to request an export, view export and sign-in history, or request account deletion. Save any records you need before deletion. |
-| Appeal an account restriction | Submit details through the [appeals page](https://gpaway.cn/account/appeal). Authorized staff review cases in the [admin console](https://admin.gpaway.cn/). |
+| 已登记，但没有班号 | 在同一学期选择具体教学班。仅凭课号无法确定教师和时间。 |
+| 学分待核对 | 可变学分课程以该班实际选定的学分为准。核对前请先检查学分范围和本学期计划。 |
+| 正在同步 | 等待本轮同步结束。离线时恢复连接，再核对云端状态。 |
+| 时间待定或缺少日期 | 检查目录中的班次详情。缺少排课依据时，日历不会编造时间。 |
+| 课程或班次与预期不同 | 先核对学期、校区和班号，再确认是否要换班。收藏只记录感兴趣的班次。 |
+| 官方系统已经变更 | 手动更新站内计划，或重新读取准备导入的学校页面。 |
 
-The app restores academic backups. The privacy portal handles a separate [personal data export](https://privacy.gpaway.cn/portal/export) and [request history](https://privacy.gpaway.cn/portal/history). The [privacy policy](https://gpaway.cn/legal/privacy) and [terms of service](https://gpaway.cn/legal/terms) describe data processing, third-party services, and retention.
+### 订阅与打印
 
-## How the application runs
+在日历里点“订阅日历”，复制链接，在日历客户端选择“订阅日历”并粘贴。站内课表变更会更新订阅内容，实际刷新时间由客户端决定。网站没有单次 ICS 下载入口。
 
-GitHub holds the source. [Vercel routing](vercel.json) serves the public site, student app, privacy portal, and admin console from one project. The host and path select an HTML entry point. The browser loads the built assets, then checks the session and permissions required by each feature.
+- 免费版首次选定一个学期，Plus 和 Pro 的链接有效期分别为两年和四年。以订阅窗口显示的范围和到期日为准。
+- 可以按学期暂停、恢复、移除或重新添加。删除整条订阅会让原链接失效，站内课程仍保留。请在客户端另行移除旧订阅及其缓存。
+- **持有链接的人能读取日程。** 请勿公开链接或带链接的截图。泄露时立即重置，并在自己的设备上替换旧链接。
 
-| Starting point | What happens next |
+打印默认采用 A4 横向。周表列出上课时间、班号和地点，下方列出课名、教师和起止日期。打印前可在预览里检查分页和打印机边距。
+
+## 从已有记录开始
+
+**课程同步扩展**　从[设置 → 课程同步](https://gpaway.cn/app/settings/sync)获取[官方安装包](https://gpaway.cn/assets/GPAway-course-sync-plugin.zip)，解压后在支持的 Chromium 浏览器中加载。在同一浏览器登录 GPAway 和学校系统，打开本人课表或成绩页面，点击扩展，核对学期并勾选要导入的项目。导入后检查结果是否已同步到云端。扩展不会代办选退课。若两个校区使用相同的学期名称，请再核对学期代码。来源页缺少校区且没有唯一匹配时，成绩可以单独更新，课表不会自动新增一个猜测的班级。
+
+**Matins**　在[工作区](https://gpaway.cn/app)单独启用。可以直接提问，也可以要求它根据本人记录准备一份可核对的方案。
+
+- “下学期帮我排 MATH 1010 和 CPS 1032，周四留空，避开早八。”
+- “把这门课换到下午，保留原老师，其他课不要动。”
+- “上学期 ENG 1430 的成绩是多少？这学期重修后呢？”
+- “请记住我偏好下午上课。” 先检查建议，再决定是否存入[记忆](https://gpaway.cn/app/ai/memory)。
+- “这是我的成绩单，先列出可以导入的课程，已有成绩先不覆盖。”
+- “按我的已修课程看，还差哪些先修课？分两个学期安排。”
+
+所有人都可以按“课号 成绩”逐行粘贴。Plus 和 Pro 用户授权后还可以上传成绩截图，Pro 支持文档。请对照原件检查学期、课号、成绩和重复项。需要写入的方案会先展示预览，确认后才更新站内记录。Matins 可以按问题选择是否查公开资料，不能借助姓名切换账号或读取其他学生的档案。
+
+## 学分和绩点怎么算
+
+假设两门计入 GPA 的课程分别为 3 学分 A 和 4 学分 B，另有一门 2 学分 P 只计已获学分。按 A 为 4.0、B 为 3.0 的规则，已获学分合计 9，GPA 为 **(3 × 4.0 + 4 × 3.0) ÷ 7 ≈ 3.43**。没有符合条件的学分时，GPA 暂无结果。重修、课程例外和[自定义换算规则](https://gpaway.cn/app/settings/rules)会影响计算。
+
+[专业培养计划](assets/major-plans.js)、[辅修要求](assets/minor-plans.js)和[参考文件](docs/)用于规划修读顺序。静态课程目录和某一学期实际开放的教学班有不同的更新时间。请按入学年和学校最新文件核实毕业要求。
+
+## 账号、权益和支持
+
+| 需要做什么 | 去哪里 |
 | --- | --- |
-| [Student app](index.html) | [Academic logic](assets/core-app.js) calculates results locally. The [cloud account client](assets/cloud-account-entry.js) synchronizes each account’s records directly with Supabase, checking the saved revision to detect conflicting updates. |
-| [Matins](assets/ai-workspace.js) | [Account actions](api/account-status.js) dispatch chat to [analysis](api/_lib/analysis.js). The [streaming handler](api/_lib/ai-orchestrator.js) checks consent, uses academic tools, and routes requests to available models, including SCNet and DeepSeek. Applying a plan is a separate confirmed operation. |
-| [Privacy portal](privacy.html) | [Portal authentication](assets/subpage-auth.js) and server-side verification guard [exports](api/export-data.js) and [deletion](api/delete-account.js). |
-| [Admin console](admin.html) | [Admin actions](api/admin.js) check a separate administrator session before accessing protected operations such as course corrections, knowledge management, and mail. |
-| [Email delivery](api/_lib/email.js) | Resend handles inbox access, replies, and configured account-deletion mail. Aliyun DirectMail handles routine notifications and [campaigns](api/_lib/admin-campaigns.js). The app stores preferences and delivery state in Supabase. |
+| 设置通行密钥或动态验证器 | [设置 → 更强大的账号保护](https://gpaway.cn/app/settings) |
+| 查看 Free、Plus、Pro 权益 | [升级订阅](https://gpaway.cn/app#subscription)，默认展示五个月学期档。加入候补仅记录意向，不会扣款或开通会员。 |
+| 管理推广邮件 | 首次选择时默认勾选，可取消。之后可随时到[邮件订阅](https://privacy.gpaway.cn/portal/email)退订。验证码和必要安全通知不受影响。 |
+| 管理个人信息和账号安全 | [隐私中心](https://privacy.gpaway.cn/)、[个人信息导出](https://privacy.gpaway.cn/portal/export)、[请求记录](https://privacy.gpaway.cn/portal/history) |
+| 账号受限或需要帮助 | [申诉](https://gpaway.cn/account/appeal) · [产品支持](mailto:support@gpaway.cn) · [隐私联系](mailto:privacy@gpaway.cn) |
+| 反馈普通问题或课程更正 | [GitHub Issues](https://github.com/matin-lauds/GPAway/issues) 可附页面、复现步骤、校区、适用年份和公开资料页码。安全问题请按[私下报告流程](SECURITY.md)联系。 |
 
-The [runtime guide](docs/architecture.md) maps individual pages, actions, tables, and tests. The [operations guide](docs/operations.md) covers deployment checks, scheduled work, retention, and recovery.
+请勿在公开反馈里贴出真实成绩单、学号、姓名、个人邮箱、订阅链接、验证码、恢复码或会话信息。
 
-## Development and verification
+## 开发与验证
 
-### Reproduce the CI build
-
-Use Node.js 24 and npm to match the [GitHub Actions workflow](.github/workflows/ci.yml). Use an isolated copy for verification. A full build updates static policy documents, asset versions, and script policies in HTML. Keep generated changes out of source commits.
+以下步骤供已获授权的维护者使用。在独立工作副本中使用 Node.js 24 和仓库锁文件，执行与 [CI](.github/workflows/ci.yml) 相同的检查。
 
 ```sh
-git -c core.autocrlf=false clone https://github.com/matin-lauds/GPAway.git
-cd GPAway
 npm ci
 npm run build
 node --check assets/core-bundle.js
+node scripts/ai-eval.cjs --audit --p0
+node scripts/check-plugin-chromium.cjs
 ```
 
-Use the repository’s LF line endings when comparing asset hashes with a Linux build. The [build script](scripts/build.cjs) generates browser assets, server-side academic data, and the course sync extension. The [package scripts](package.json) run `npm test` automatically after generation. In an existing build, run `npm test` to repeat the regression tests.
+构建会生成前端资源、服务端课程数据和扩展 ZIP，更新静态条款及 HTML 资源校验值，并运行测试。最后一项用离线 Chrome 验证实际安装包，必要时通过 `CHROME_BIN` 指定浏览器路径。常规验证无需学校账号、生产数据库或付费模型。
 
-### Source and generated files
+[运行架构](docs/architecture.md) · [维护与发布](docs/operations.md) · [Matins 验收](scripts/ai-eval.md) · [维护者指南](AGENTS.md) · [English development notes](docs/README.en.md#development-and-verification)
 
-| Area | Source | Output or responsibility |
-| --- | --- | --- |
-| Pages and interaction | [Main app](index.html), [welcome page](welcome.html), [assets](assets/) | HTML, CSS, and JavaScript, with selected interfaces built using React and esbuild |
-| Courses and calculations | [Catalog build](scripts/build-catalog.cjs), [academic logic](assets/core-app.js) | `assets/course-data.json` and `assets/core-bundle.js` |
-| Academic analysis | [Data extraction](scripts/build-study.cjs), [calculation build](scripts/build-academics.cjs) | `api/_lib/study-public.json` and `api/_lib/dashboard.cjs` |
-| Cloud accounts and components | [Account entry point](assets/cloud-account-entry.js), [React components](assets/glisse-ui.jsx) | `assets/cloud-account.js` and `assets/glisse-ui.js` |
-| Browser extension | [Packaged source](assets/plugin/), [hosted popup](assets/plugin-ui/), [packaging script](scripts/build-plugin.cjs) | `assets/GPAway-course-sync-plugin.zip` plus a separately served interface |
-| Services and data | [Vercel Functions](api/), [routing](vercel.json), [Supabase migrations](supabase/migrations/) | Authentication, academic records, privacy requests, and AI services |
-| Tests and utilities | [Scripts](scripts/) | Data preparation, build checks, and regression tests |
+## 许可
 
-A static preview covers only part of the interface. Sign-in, cloud sync, email, privacy requests, and model calls require server configuration and the corresponding external services. Use an isolated test project and synthetic data. Keep production credentials, student records, and personal backups out of the repository.
+GPAway 独立于温州肯恩大学与 Kean University。原创内容受[专有使用许可](LICENSE)保护。超出许可范围的使用须取得事先书面授权，未授权任何 AI 训练用途。学校材料、商标及第三方组件的权利归各自权利人。
 
-### Database and release checks
-
-For an isolated database, apply [versioned migrations](supabase/migrations/) in order. Keep [optional maintenance SQL](supabase/maintenance/) outside that sequence. The historical retirement script would remove objects that later migrations still reference. Compare migration history and actual objects before any production work. The Vercel build does not apply database migrations.
-
-Work on a dedicated branch. Check open pull requests and file ownership first. Merge verified changes one at a time, then match the production deployment to the commit on `main`. See the [collaboration rules](AGENTS.md), [release checks](docs/operations.md), and [deployment archive](docs/deployments/README.md).
-
-## Feedback and support
-
-| Contact | Purpose |
-| --- | --- |
-| [support@gpaway.cn](mailto:support@gpaway.cn) | Product questions, course corrections, and account support |
-| [privacy@gpaway.cn](mailto:privacy@gpaway.cn) | Personal data, privacy, and rights requests |
-| [GitHub Issues](https://github.com/matin-lauds/GPAway/issues) | Reproducible bugs and documentation feedback for contributors with repository access |
-
-For a course correction, include the campus, course code, applicable year, and a public source link or PDF page number. For a bug report, identify the page, steps to reproduce, expected result, and observed behavior. Remove names, student IDs, email addresses, grades, and other personal information from public reports. Keep passwords, verification codes, authenticator secrets, and recovery codes private.
-
-## Rights and acknowledgments
-
-GPAway is maintained by students independently of Wenzhou-Kean University and Kean University. Names, academic plans, and related materials belong to their respective rights holders. Third-party components and fonts remain subject to their own licenses and terms of use.
-
-Font licenses are included for [Fraunces](assets/fonts/fraunces-ofl.txt), [Noto Sans SC](assets/fonts/noto-sans-sc-ofl.txt), [Noto Serif](assets/fonts/noto-serif-ofl.txt), [Source Han Serif](assets/fonts/source-han-serif-ofl.txt), and [Tinos](assets/fonts/tinos-ofl.txt).
+字体许可见 [Fraunces](assets/fonts/fraunces-ofl.txt)、[Noto Sans SC](assets/fonts/noto-sans-sc-ofl.txt)、[Noto Serif](assets/fonts/noto-serif-ofl.txt)、[思源宋体](assets/fonts/source-han-serif-ofl.txt)与 [Tinos](assets/fonts/tinos-ofl.txt)。
