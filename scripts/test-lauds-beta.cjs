@@ -85,7 +85,7 @@ function response(){
 }
 test('Free cannot use pinning, preset editing, signed uploads or manual member notes',async t=>{
   t.mock.method(global,'fetch',async url=>{
-    if(String(url).includes('ai_consents'))return Response.json([{status:'granted',consent_version:'ai-v1.0',allow_vision_raw_image:true}])
+    if(String(url).includes('ai_consents'))return Response.json([{status:'granted',consent_version:require('../api/_lib/ai-consent').CURRENT_AI_CONSENT_VERSION,allow_vision_raw_image:true}])
     assert.match(String(url),/gpaway_subscriptions.*expires_at=gt/)
     return Response.json([])
   })
@@ -103,16 +103,21 @@ test('Free cannot use pinning, preset editing, signed uploads or manual member n
 test('plan generation and preview are read-only and apply revalidates changed grades',async t=>{
   const record={status:2,grade:'A'}
   const account={...state,US:{records:{'FIN 3310':record}}}
+  const session=crypto.randomUUID(),message=crypto.randomUUID()
   let writes=0
   t.mock.method(global,'fetch',async (url,opts)=>{
-    if(String(url).includes('ai_consents'))return Response.json([{status:'granted',consent_version:'ai-v1.0'}])
+    if(String(url).includes('ai_consents'))return Response.json([{status:'granted',consent_version:require('../api/_lib/ai-consent').CURRENT_AI_CONSENT_VERSION}])
     if(String(url).includes('account_state'))return Response.json([{state:account,revision:9}])
-    assert.match(String(url),/rpc\/gpaway_plan_change/)
+    if(String(url).includes('ai_messages'))return Response.json([{id:message,session_id:session,cards:[card]}])
+    if(String(url).includes('ai_sessions'))return Response.json([{id:session}])
+    assert.match(String(url),/rpc\/gpaway_study_plan_change/)
     assert.equal(JSON.parse(opts.body).p_user,uid)
+    assert.equal(JSON.parse(opts.body).p_message,message)
     writes++
     return Response.json({revision:10})
   })
   const {card}=await executeTool('generate_study_plan_draft',{focusCourses:['FIN 3311'],targetTerms:['1-春季']},{auth})
+  delete card.receiptVersion // Pre-receipt card, including tabs still sending the old request format.
   const call=async body=>{
     const res=response()
     await handlePlanApply({method:'POST',body:{terms:card.terms,...body}},res,auth)

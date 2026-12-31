@@ -89,3 +89,7 @@
   #admin-dashboard-section #cc-draft, #admin-dashboard-section .course-admin .cf-entry { padding: 16px; }
   .course-admin .ca-page { justify-content: center; }
 }
+@media (max-width: 900px) {
+  /* Keep the selected record and restored drafts below the sticky navigation. */
+  #cc-draft, #cc-draft .cc-form { scroll-margin-top: 116px; }
+}

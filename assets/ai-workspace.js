@@ -12,7 +12,6 @@
     newChat: '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     overview: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
     plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
-    globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>',
     send: '<svg viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>',
     stop: '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></svg>',
     copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
@@ -210,7 +209,7 @@
         quotaTitleExhausted: dt => `Usage limit reached. Resets on ${dt}.`,
         // 生成套餐额度标题。
         quotaTitlePlan: tier => `Current plan: ${tier}`,
-        quotaSubExhausted: 'Upgrade your subscription to get higher limits, or wait for your allowance to reset.',
+        quotaSubExhausted: 'Try again when your allowance resets. Joining the waitlist won’t increase your current allowance.',
         // 生成有效订阅说明。
         quotaSubActive: tier => tier === 'pro'
           ? 'You have our highest shared AI allowance and long-term history.'
@@ -228,7 +227,7 @@
         feedbackSent: 'Thanks for your feedback',
         feedbackClose: 'Close',
         feedbackSavedBadge: 'Feedback submitted',
-        // Onboarding — Continuous-morph 3-step copy (single 《》 agreement row, no dots/back/duplicate footer)
+        // Onboarding reuses the middle animation for examples and actions.
         bubbles: [
           'Hi!',
           'Need help planning your next term?',
@@ -246,32 +245,36 @@
         onboard1TitleRe: 'Updated terms for Matins',
         onboard1Title: 'Meet Matins',
         onboard1Lead: 'Your personal academic assistant, built around your courses, grades, and degree plan.',
-        cap1Title: 'Grades and GPA analysis',
-        cap1Desc: 'Calculates your current GPA, target grade requirements, and scenario impact.',
-        cap2Title: 'Term-by-term course planning',
-        cap2Desc: 'Considers degree requirements, prerequisites, and credit limits to draft schedules.',
-        cap3Title: 'Graduation progress audit',
-        cap3Desc: 'Reviews major, minor, and general education progress clearly.',
-        cap4Title: 'Graduate admissions guidance',
-        cap4Desc: 'Organizes program requirements, candidate prerequisite references, and checklists.',
+        examplesTitle: 'Ask about your progress',
+        examplesLead: 'Try a question about your own grades, degree plan or next steps.',
+        examples: [
+          ['calc', 'Check your GPA', '“What grades would I need next term to reach 3.5?”'],
+          ['book', 'Plan your degree', '“Which requirements do I still need for my major and minor?”'],
+          ['cap', 'Explore graduate programs', '“Check the prerequisites for this program.” Matins can look up public information when needed.']
+        ],
+        actionsTitle: 'Build a plan together',
+        actionsLead: 'Review changes before saving them to GPAway. Matins cannot change university records.',
+        actions: [
+          ['calendar', 'Find sections that fit', '“Schedule MATH 1010 after 9 a.m. and avoid Professor Lee.” Check times before confirming.'],
+          ['checkCircle', 'Keep your courses in sync', 'A confirmed schedule updates your course list, calendar and KeanWISE catalog in GPAway.'],
+          ['file', 'Bring in grades', 'Paste course codes and grades, or upload a screenshot with Plus or Pro. Review each row before saving.']
+        ],
         next: 'Continue',
-        onboard2Title: 'How Matins helps you',
-        onboard2Lead: 'Reads authorized academic records only when you ask, keeping everything strictly isolated.',
         onboard3Title: 'Confirm and get started',
         onboard3LeadHtml: 'You can adjust preferences or withdraw consent anytime in the <a class="gp-ai-inline-link" href="https://privacy.gpaway.cn/portal/ai" target="_blank" rel="noopener noreferrer" data-privacy-sso-link>Privacy Portal</a>.',
-        visionToggleMain: 'Send original images and files for clearer analysis',
-        visionToggleSub: 'Applies only when you upload images or documents to compatible models.',
+        visionToggleMain: 'Allow image uploads',
+        visionToggleSub: 'GPAway can read transcript screenshots. For other image analysis, a compatible provider may receive the original. You can turn this off in the Privacy Portal.',
         dataToggleMain: 'Authorize reading academic records and third-party processing',
-        dataToggleSub: 'Allows Matins to read your saved courses, grades, and uploaded attachments when you ask and process them via third-party AI providers.',
+        dataToggleSub: 'Matins may send relevant chat, courses, grades and attachments to SCNet or DeepSeek. It can check public university information when needed. Confirm changes before saving.',
         disclaimerToggleMain: 'I understand AI results are for reference only, not official determinations',
-        disclaimerToggleSub: 'Course plans, GPA projections, degree audits, prerequisite matches, and admissions guidance may contain errors. Always verify with official university systems; academic and application decisions remain solely your responsibility.',
+        disclaimerToggleSub: 'Course plans, GPA projections, degree audits, prerequisite matches, and admissions guidance may contain errors. Check important details with your university before deciding.',
         acceptToggleHtml: 'I have read and agree to the <a class="gp-ai-inline-link" href="/legal/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a> and <a class="gp-ai-inline-link" href="/legal/privacy" target="_blank" rel="noopener noreferrer">Privacy\u00a0Policy</a>.',
         acceptErr: 'Please enable all required confirmation toggles before continuing.',
         startAi: 'Start using Matins',
         startingAi: 'Starting…',
         // 判断模型额度是否耗尽。
         quotaModelExhausted: dt => `Usage limit reached. Resets on ${dt}.`,
-        quotaModelExhaustedPlain: 'Usage limit reached. Please wait for reset or upgrade.',
+        quotaModelExhaustedPlain: 'Usage limit reached. Try again when your allowance resets.',
         cancel: 'Cancel',
         confirmBtn: 'Confirm',
         withdrawTitle: 'Withdraw Matins consent',
@@ -283,7 +286,7 @@
         quickPrompts: [
           'Analyze my current academic status.',
           'How can I raise my GPA effectively?',
-          'Plan my courses for next semester.',
+          'Schedule my registered courses for next semester.',
           'Audit my remaining graduation requirements.',
           'Check gaps for my target graduate programs.'
         ],
@@ -333,9 +336,6 @@
         imgTitleOff: 'Available on Plus and Pro plans',
         fileTitleOn: 'Upload a document for analysis',
         fileTitleOff: 'Available on Pro plan',
-        web: 'Auto search',
-        webPriority: 'Prefer web',
-        webTitle: 'Check public academic information when needed. Turn on to prioritize web checks. Your grades and files are excluded from web searches.',
         chooseModel: 'Select model',
         noModels: 'No available models',
         resetDefault: 'Reset to default',
@@ -345,7 +345,7 @@
         send: 'Send',
         stop: 'Stop',
         // 提示视觉识别限制。
-        visionWarn: name => `${name} does not support image recognition. Sending will try a compatible model or prompt you to switch.`,
+        visionWarn: 'Send a transcript screenshot on its own for a grade preview. Other images need a compatible model.',
         statusReady: 'Ready',
         statusFailed: 'Failed',
         statusUploading: 'Uploading',
@@ -374,6 +374,8 @@
         imgTierToast: 'Image uploads are available on Plus and Pro plans',
         fileTierToast: 'File uploads are available on the Pro plan',
         sessionErr: 'Unable to load this conversation',
+        waitForReply: 'Stop the current reply before switching conversations.',
+        deleteFailed: 'Couldn’t delete this conversation. Try again.',
         uploadErr: 'Attachment upload failed',
         consentErrDefault: 'Unable to save consent. Please try again.',
         consentNeed: 'Please complete Matins confirmation first',
@@ -390,7 +392,8 @@
         gradedCredits: 'Graded Credits',
         targetGpa: 'Target GPA',
         // 计算所需平均分。
-        avgNeeded: n => `Needed avg across ${n} credits`,
+        avgNeeded: n => `GPA needed over ${n} credits`,
+        uniformGrade: 'If every grade is the same',
         auditTag: 'Live audit',
         metCourses: 'Met',
         inProgCourses: 'In progress',
@@ -409,6 +412,9 @@
         graduationNote: 'Formal graduation eligibility is determined by the university.',
         draftSaved: 'Saved to plan',
         draftPending: 'Draft pending confirmation',
+        draftEmpty: 'Empty draft',
+        draftEmptyNote: 'No courses to save. Ask Matins to prepare a new draft.',
+        draftSavedNote: 'Saved to GPAway only. No enrollment request was sent to the university.',
         creditsShort: 'cr',
         scale4: '4.0 scale',
         userFallback: 'Account'
@@ -471,7 +477,7 @@
       quotaTitleExhausted: dt => `你的使用额度已用完，将于 ${dt} 重置`,
       // 生成套餐额度标题。
       quotaTitlePlan: tier => `当前套餐：${tier}`,
-      quotaSubExhausted: '升级订阅即可立即获得更多用量，或等待额度重置。',
+      quotaSubExhausted: '请等额度恢复后再试。加入等待名单不会增加当前额度。',
       // 生成有效订阅说明。
       quotaSubActive: tier => tier === 'pro'
         ? '你当前享有最高档共享 AI 额度与长期历史记录。'
@@ -489,7 +495,7 @@
       feedbackSent: '感谢你的反馈',
       feedbackClose: '关闭',
       feedbackSavedBadge: '已提交反馈',
-      // Onboarding — Continuous-morph 3-step copy (single 《》 agreement row, no dots/back/duplicate footer)
+      // Onboarding reuses the middle animation for examples and actions.
       bubbles: [
         '嗨！',
         '有什么学业规划需要我帮忙吗？',
@@ -507,23 +513,27 @@
       onboard1TitleRe: 'Matins 条款已更新',
       onboard1Title: '认识 Matins',
       onboard1Lead: '你的专属学业规划助手，结合课程记录与培养方案提供清晰分析。',
-      cap1Title: '学业成绩与 GPA 分析',
-      cap1Desc: '精准计算当前 GPA、目标所需成绩及不同方案的影响。',
-      cap2Title: '分学期选课规划',
-      cap2Desc: '结合培养方案、先修要求与学分上限，拟定可确认的选课安排。',
-      cap3Title: '毕业要求核查',
-      cap3Desc: '对照主修、辅修与通识要求，清晰呈现已完成学分与待修项目。',
-      cap4Title: '研究生申请参考',
-      cap4Desc: '整理目标项目申请门槛、先修课参考及准备建议。',
+      examplesTitle: '可以这样问 Matins',
+      examplesLead: '从你的成绩和培养方案出发，一起看看下一步。',
+      examples: [
+        ['calc', '算算目标 GPA', '“下学期每门课要拿多少分，GPA 才能到 3.5？”'],
+        ['book', '核对毕业进度', '“我的主修、辅修和通识课还差哪些？”'],
+        ['cap', '了解申研要求', '“帮我查一下这个项目的先修要求。”需要时，Matins 会查询公开资料。']
+      ],
+      actionsTitle: '让 Matins 帮你安排',
+      actionsLead: '你确认后才会改动当前 GPAway 账号，学校教务系统不受影响。',
+      actions: [
+        ['calendar', '按偏好排课', '“帮我排 MATH 1010，避开李老师，上午 9 点以后上课。”先看班级和时间，再决定是否加入。'],
+        ['checkCircle', '同步站内课表', '确认排课后，注册课程、日历和站内 KeanWISE 目录会一起更新。'],
+        ['file', '导入成绩单', '粘贴课程编号和成绩，Plus 和 Pro 也能上传截图。逐行核对后再导入。']
+      ],
       next: '继续',
-      onboard2Title: '让 Matins 了解你的学业',
-      onboard2Lead: '仅在你发起对话时按需读取授权记录，个人资料与附件严格隔离。',
       onboard3Title: '确认并开始使用',
       onboard3LeadHtml: '你可随时在<a class="gp-ai-inline-link" href="https://privacy.gpaway.cn/portal/ai" target="_blank" rel="noopener noreferrer" data-privacy-sso-link>隐私门户</a>调整偏好或撤回授权。',
-      visionToggleMain: '上传图片与文件时发送原始内容',
-      visionToggleSub: '仅在你主动上传图片或文件时，向当前所选模型发送原图或文档内容以提升解析效果。',
+      visionToggleMain: '允许上传图片',
+      visionToggleSub: '成绩单截图可由 GPAway 识别。其他读图请求可能把原图发给支持读图的模型服务商。可随时在隐私门户关闭。',
       dataToggleMain: '授权读取学业记录并传输至第三方模型服务',
-      dataToggleSub: '允许 Matins 在你发起对话时按需读取已保存的课程、成绩与主动上传的附件，并发送至第三方大模型接口完成分析。',
+      dataToggleSub: '按需向 SCNet 或 DeepSeek 发送相关对话、课程、成绩和附件。Matins 可自行查询公开院校资料，站内修改由你确认。',
       disclaimerToggleMain: '我知晓 AI 分析仅供参考，不构成官方认定或录取承诺',
       disclaimerToggleSub: '选课建议、GPA 测算、毕业核查、先修课对照及申研评估可能存在偏差，最终请以学校教务系统与目标院校官网为准，相关学业与申请决策由本人自行承担责任。',
       acceptToggleHtml: '我已阅读并同意<a class="gp-ai-inline-link" href="/legal/terms" target="_blank" rel="noopener noreferrer">《服务条款》</a>和<a class="gp-ai-inline-link" href="/legal/privacy" target="_blank" rel="noopener noreferrer">《隐私权政策》</a>。',
@@ -532,7 +542,7 @@
       startingAi: '正在进入…',
       // 判断模型额度是否耗尽。
       quotaModelExhausted: dt => `你的使用额度已用尽，将于 ${dt} 恢复。`,
-      quotaModelExhaustedPlain: '你的使用额度已用尽，请升级订阅或等待恢复。',
+      quotaModelExhaustedPlain: '使用额度已用尽，请等额度恢复后再试。',
       cancel: '取消',
       confirmBtn: '确认',
       withdrawTitle: '撤回 Matins 授权',
@@ -544,7 +554,7 @@
       quickPrompts: [
         '分析我目前的学业情况。',
         '我应该如何提高 GPA？',
-        '帮我规划下学期选课。',
+        '按已注册课程帮我排下学期课表。',
         '检查我距离毕业还有哪些要求。',
         '分析我申请目标院校的条件缺口。'
       ],
@@ -594,9 +604,6 @@
       imgTitleOff: '仅 Plus 及 Pro 用户可用',
       fileTitleOn: '上传文档进行解析分析',
       fileTitleOff: '仅 Pro 用户可用',
-      web: '按需联网',
-      webPriority: '优先联网',
-      webTitle: '资料不足时按需查询公开院校信息，开启后优先联网核对。搜索词不包含个人成绩和附件。',
       chooseModel: '选择模型',
       noModels: '暂无可用模型',
       resetDefault: '恢复默认设置',
@@ -606,7 +613,7 @@
       send: '发送',
       stop: '停止生成',
       // 提示视觉识别限制。
-      visionWarn: name => `当前模型 ${name} 不支持图片识别，发送时将尝试切换至兼容模型或提示你更换。`,
+      visionWarn: '单独发送成绩单截图即可预览成绩，其他图片需要支持读图的模型。',
       statusReady: '已解析',
       statusFailed: '解析失败',
       statusUploading: '上传中',
@@ -635,6 +642,8 @@
       imgTierToast: '上传图片仅 Plus 及 Pro 用户可用',
       fileTierToast: '上传文件仅 Pro 用户可用',
       sessionErr: '无法读取该会话',
+      waitForReply: '回复还在生成，停止回复后就能切换会话。',
+      deleteFailed: '删除会话失败，请稍后重试。',
       uploadErr: '附件上传失败',
       consentErrDefault: '授权保存失败，请重试。',
       consentNeed: '请先完成 Matins 使用确认',
@@ -651,7 +660,8 @@
       gradedCredits: '已计入绩点学分',
       targetGpa: '目标 GPA',
       // 计算所需平均分。
-      avgNeeded: n => `未来 ${n} 学分需均达`,
+      avgNeeded: n => `未来 ${n} 学分所需平均绩点`,
+      uniformGrade: '若每门课等级相同',
       auditTag: '实时核对',
       metCourses: '已满足课程',
       inProgCourses: '在修课程',
@@ -670,6 +680,9 @@
       graduationNote: '正式毕业以学校审核为准。',
       draftSaved: '已保存至计划',
       draftPending: '草案待确认',
+      draftEmpty: '空草案',
+      draftEmptyNote: '暂无可保存的课程，可请 Matins 重新生成草案。',
+      draftSavedNote: '已保存至 GPAway，未向学校提交选课。',
       creditsShort: '学分',
       scale4: '4.0 换算',
       userFallback: '当前账号'
@@ -867,7 +880,11 @@
       return
     }
 
+    host.firstElementChild?.dispose?.()
+    const viewForPath = path => path === '/app/dashboard' ? 'overview' : path === '/app/ai/memory' ? 'memory' : 'chat'
     const bootCacheKey = 'gpaway.ai.boot.v1:' + String(owner || 'anon')
+    const currentPolicy = 'ai-v1.1'
+    const isCurrentOwner = () => !!bridge.getUserId() && 'cloud-' + bridge.getUserId() === owner
     // 注销后即使账号切换或网络请求晚到，也不能恢复这个工作区的授权与对话摘要。
     const ownerErased = () => window.GPAwayAccountErased?.(String(owner).replace(/^cloud-/, ''))
     // 读取启动缓存。
@@ -877,8 +894,11 @@
         const raw = sessionStorage.getItem(bootCacheKey)
         if (!raw) return null
         const parsed = JSON.parse(raw)
-        if (!parsed || typeof parsed !== 'object') return null
-        if (Date.now() - Number(parsed.at || 0) > 10 * 60_000) return null
+        if (!isCurrentOwner() || !parsed || parsed.owner !== owner || parsed.consentVersion !== currentPolicy ||
+            parsed.consentValid !== true || !Number.isFinite(parsed.at) || parsed.at > Date.now() || Date.now() - parsed.at > 10 * 60_000) {
+          clearBootCache()
+          return null
+        }
         return parsed
       } catch { return null }
     }
@@ -886,8 +906,9 @@
     function writeBootCache() {
       try {
         if (ownerErased() || !state.consentValid) { clearBootCache(); return }
+        if (!root.isConnected || !isCurrentOwner() || state.consentVersion !== currentPolicy) return
         sessionStorage.setItem(bootCacheKey, JSON.stringify({
-          at: Date.now(),
+          owner, at: Date.now(),
           consentValid: true,
           consentVersion: state.consentVersion,
           tier: state.tier,
@@ -906,23 +927,26 @@
     }
 
     const cached = readBootCache()
+    const freshMemory = () => ({
+      loaded:false, loading:false, loadFailed:false, saving:false, conflict:false,
+      enabled:false, summary:'', draft:'', updatedAt:null, maxLength:1500
+    })
     const state = {
-      activeView: 'chat', // 'chat' | 'overview'
-      sidebarOpen: window.innerWidth > 1080,
+      activeView: viewForPath(window.location?.pathname),
+      sidebarOpen: false,
       consentLoaded: Boolean(cached?.consentValid),
       consentValid: Boolean(cached?.consentValid),
       requiresReconsent: false,
-      consentVersion: cached?.consentVersion || 'ai-v1.0',
+      consentVersion: cached?.consentVersion || currentPolicy,
       onboardStep: 1,
       onboardDir: 0,
       enteringWorkspace: false,
-      allowVisionRawImage: true,
+      allowVisionRawImage: false,
       tier: cached?.tier || 'free',
       models: [],
       defaultChatSlug: cached?.defaultChatSlug || '',
       selectedModel: cached?.selectedModel || cached?.defaultChatSlug || '',
       effort: 'off',
-      online: false,
       sessions: Array.isArray(cached?.sessions) ? cached.sessions : [],
       currentSessionId: null,
       messages: [],
@@ -948,22 +972,52 @@
       editingSessionId: null,
       openFeedbackIdx: null,
       feedbackDraft: { reason: '', note: '' },
-      memory: {
-        loaded: false,
-        enabled: false,
-        summary: '',
-        draft: '',
-        updatedAt: null,
-        saving: false,
-        maxLength: 1500
-      }
+      memory: freshMemory()
     }
 
     const root = document.createElement('div')
+    root.__appPath = () => state.activeView === 'overview' ? '/app/dashboard' : state.activeView === 'memory' ? '/app/ai/memory' : '/app'
+    // Never persist a session identifier, a prompt, or the user's identity in history.
+    function selectView(view) {
+      state.activeView = view
+      if (!host.hidden && root.isConnected && isCurrentOwner()) window.__gpawaySetAppPath?.(root.__appPath())
+    }
+    root.__applyAppPath = path => {
+      const view = viewForPath(path)
+      if (state.activeView === view || !isCurrentOwner()) return
+      ++sessionRequest
+      state.activeView = view
+      if (window.innerWidth <= 960) state.sidebarOpen = false
+      render()
+    }
     root.className = 'gp-ai-shell is-onboarding'
     root.setAttribute('data-i18n-skip', '')
     root.studyOwner = owner
     host.replaceChildren(root)
+    // Pin only readers who were at the end before the dock or keyboard changed size.
+    let sessionRequest=0
+    let layoutScroll, followEnd=true, layoutWidth=0, layoutHeight=0
+    const layoutObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
+      if(!layoutScroll?.isConnected || !layoutScroll.clientHeight || !bridge.getUserId())return
+      if(followEnd)layoutScroll.scrollTop=layoutScroll.scrollHeight
+      layoutWidth=layoutScroll.clientWidth
+      layoutHeight=layoutScroll.clientHeight
+    }):null
+    const trackEnd=()=>{
+      if(layoutScroll && layoutScroll.clientWidth===layoutWidth && layoutScroll.clientHeight===layoutHeight)
+        followEnd=layoutScroll.scrollHeight-layoutScroll.clientHeight-layoutScroll.scrollTop<35
+    }
+    function observeConversation(scroller) {
+      layoutObserver?.disconnect()
+      layoutScroll?.removeEventListener('scroll',trackEnd)
+      layoutScroll=scroller
+      if(!scroller)return
+      layoutWidth=scroller.clientWidth
+      layoutHeight=scroller.clientHeight
+      trackEnd()
+      scroller.addEventListener('scroll',trackEnd,{passive:true})
+      layoutObserver?.observe(scroller)
+    }
 
     // In-place popover closers (NEVER re-render full DOM on outside click!)
     // 收起额度浮层。
@@ -1142,19 +1196,33 @@
             <button type="button" class="gp-ai-btn ${danger ? 'gp-ai-btn-danger' : 'gp-ai-btn-primary'}" data-cm-ok>${esc(confirmText)}</button>
           </div>
         </div>`
-        // 完成收尾并返回结果。
+        const lastFocus = document.activeElement
+        const watcher = new MutationObserver(()=>{
+          if (!root.isConnected || host.hidden || !bridge.getUserId()) finish(false)
+        })
         const finish = val => {
+          watcher.disconnect()
           document.removeEventListener('keydown', onKey)
           backdrop.remove()
+          if (lastFocus?.isConnected) lastFocus.focus({preventScroll:true})
           resolve(val)
         }
         // 处理按键。
-        const onKey = e => { if (e.key === 'Escape') finish(false) }
+        const onKey = e => {
+          if (e.key === 'Escape') finish(false)
+          if (e.key==='Tab') {
+            const buttons=backdrop.querySelectorAll('button')
+            e.preventDefault()
+            buttons[document.activeElement===buttons[0]?1:0].focus()
+          }
+        }
         document.addEventListener('keydown', onKey)
         backdrop.addEventListener('click', e => { if (e.target === backdrop) finish(false) })
         backdrop.querySelector('[data-cm-cancel]')?.addEventListener('click', () => finish(false))
         backdrop.querySelector('[data-cm-ok]')?.addEventListener('click', () => finish(true))
         document.body.appendChild(backdrop)
+        watcher.observe(host,{childList:true,attributes:true,attributeFilter:['hidden']})
+        backdrop.querySelector('[data-cm-cancel]')?.focus()
       })
     }
 
@@ -1327,17 +1395,12 @@
     // 聚焦时同步状态。
     const onFocusSync = () => {
       syncUserChipInPlace()
-      if (!state.consentValid && state.onboardStep === 3) warmSsoCookie()
+      if (!state.consentValid && state.onboardStep === 4) warmSsoCookie()
+      if (state.consentValid && !host.hidden && Date.now()-consentCheckedAt>15000) bootstrap(true)
     }
     // 处理页面指针按下。
     const onDocPointerDown = e => {
-      if (!root.isConnected) {
-        document.removeEventListener('pointerdown', onDocPointerDown, true)
-        document.removeEventListener('keydown', onDocKeyDown)
-        window.removeEventListener('storage', syncUserChipInPlace)
-        window.removeEventListener('focus', onFocusSync)
-        return
-      }
+      if (!root.isConnected) { root.dispose(); return }
       const target = e.target
       if (state.plusOpen && !target.closest('.gp-ai-add-wrap')) closePlusMenu()
       if (state.modelPopOpen && !target.closest('.gp-ai-model-wrap')) closeModelPop()
@@ -1347,7 +1410,9 @@
     // 处理页面按键。
     const onDocKeyDown = e => {
       if (!root.isConnected) return
+      if (handleDrawerKey(e)) return
       if (e.key === 'Escape') {
+        if (closeAttachment) { closeAttachment(); return }
         if(state.customizing){state.customizing=false;state.editingShortcut=null;updateQuickPromptsInPlace()}
         else if (state.modelPopOpen && state.modelView === 'list') { state.modelView = 'slider'; syncModelPopView({ animate: true }) }
         else if (state.openFeedbackIdx !== null) { state.openFeedbackIdx = null; syncFeedbackBoxInPlace(Number(root.querySelector('[data-feedback-box]')?.dataset.feedbackBox ?? -1)) }
@@ -1358,6 +1423,79 @@
     document.addEventListener('keydown', onDocKeyDown)
     window.addEventListener('storage', syncUserChipInPlace)
     window.addEventListener('focus', onFocusSync)
+    const drawer=window.matchMedia('(max-width: 960px)')
+    let drawerModal = false
+    function syncDrawer(event) {
+      if (event) scheduleAutosize()
+      const side = root.querySelector('.gp-ai-sidebar')
+      const main = root.querySelector('.gp-ai-main')
+      if (!side || !main) return
+      const restore = drawerModal && !state.sidebarOpen
+      drawerModal = drawer.matches && state.sidebarOpen
+      const toggle = main.querySelector('[data-toggle-sidebar]')
+      toggle?.setAttribute('aria-expanded', String(state.sidebarOpen))
+      root.querySelector('.gp-ai-sidebar-backdrop').hidden = !drawerModal
+      main.inert = drawerModal
+      side.inert = !state.sidebarOpen
+      if (drawerModal) {
+        side.setAttribute('role', 'dialog')
+        side.setAttribute('aria-modal', 'true')
+      } else {
+        side.removeAttribute('role')
+        side.removeAttribute('aria-modal')
+      }
+      // 保留已有的侧栏焦点，不抢走确认弹窗或其他页面的焦点。
+      const active = document.activeElement
+      const returning = active?.matches('[data-page="analysis"], [data-m-tab="analysis"]')
+      if (host.hidden || (!returning && active !== document.body && !root.contains(active))) return
+      if (drawerModal && !side.contains(active)) side.querySelector('[data-nav-chat]')?.focus({ preventScroll: true })
+      if (restore) toggle?.focus({ preventScroll: true })
+    }
+    function setSidebarOpen(open) {
+      state.sidebarOpen = open
+      closeAllPopovers()
+      root.classList.toggle('sidebar-open', open)
+      syncDrawer()
+    }
+    function handleDrawerKey(e) {
+      if (!drawerModal || host.hidden || e.defaultPrevented || e.isComposing || !['Tab', 'Escape'].includes(e.key)) return
+      const side = root.querySelector('.gp-ai-sidebar')
+      // 删除对话后的撤销提示位于遮罩上方，但不在侧栏的 DOM 内。
+      const undo = document.querySelector('#toast button:not(:disabled):not([inert])')
+      if (!side || (e.target !== document.body && e.target !== undo && !side.contains(e.target))) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        if (state.openHistMenuId || state.quotaPopOpen) {
+          const trigger = side.querySelector('[data-hist-menu-toggle][aria-expanded=true], [data-quota-toggle][aria-expanded=true]')
+          closeAllPopovers()
+          trigger?.focus()
+        } else setSidebarOpen(false)
+        return true
+      }
+      const controls = Array.from(side.querySelectorAll('button, input, a[href], [tabindex]'))
+      const available = el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length
+      const first = controls.find(available), last = controls.reverse().find(available)
+      if (first && (e.target === document.body || e.target === undo || e.target === (e.shiftKey ? first : last))) {
+        e.preventDefault()
+        const next = undo && undo !== e.target && available(undo) ? undo : (e.shiftKey ? last : first)
+        next.focus()
+        return true
+      }
+    }
+    drawer.addEventListener('change',syncDrawer)
+    root.dispose=()=>{
+      closeAttachment?.()
+      ++sessionRequest
+      observeConversation(null)
+      drawer.removeEventListener('change',syncDrawer)
+      document.removeEventListener('pointerdown', onDocPointerDown, true)
+      document.removeEventListener('keydown', onDocKeyDown)
+      window.removeEventListener('storage', syncUserChipInPlace)
+      window.removeEventListener('focus', onFocusSync)
+      state.abortCtrl?.abort()
+      stopBubbleCycle()
+      clearBootCache()
+    }
 
     // 渲染进度明细。
     function renderTrackDetails(trackData, isUS, t, en) {
@@ -1446,6 +1584,12 @@
     // 渲染记忆设置与摘要页。
     function renderMemoryView(t, en) {
       const mem = state.memory
+      if (!mem.loaded) return `<div class="gp-ai-overview-view"><div class="gp-ai-memory-inner">
+        <div class="gp-ai-ov-head"><div><h1>${esc(t.memoryTitle)}</h1><p>${esc(t.memorySub)}</p></div></div>
+        <section class="gp-ai-ov-card gp-ai-memory-card" role="status">
+          ${mem.loadFailed ? `<p>${archiveText('暂时无法读取记忆设置，已保留未保存的编辑。','暫時無法讀取記憶設定，已保留未儲存的編輯。','Could not load memory. Any unsaved edits have been kept.')}</p>
+            <button type="button" class="gp-ai-btn gp-ai-btn-secondary" data-memory-retry>${archiveText('重试','重試','Retry')}</button>` : esc(t.memoryLoading)}
+        </section></div></div>`
       const maxLen = Number(mem.maxLength) || 1500
       const curLen = String(mem.draft || '').length
       const updatedLabel = mem.updatedAt ? t.memoryUpdated(formatResetDate(mem.updatedAt, en)) : t.memoryNotSaved
@@ -1477,7 +1621,13 @@
               <span class="gp-ai-memory-badge ${mem.enabled ? 'is-on' : 'is-off'}">${esc(mem.enabled ? t.memoryStatusOn : t.memoryStatusOff)}</span>
             </div>
             <p class="gp-ai-memory-hint">${esc(t.memorySummaryHint)}</p>
-            ${mem.loaded ? `<textarea class="gp-ai-memory-textarea" data-memory-input maxlength="${maxLen}" placeholder="${esc(t.memoryPlaceholder)}" ${mem.saving ? 'disabled' : ''}>${esc(mem.draft)}</textarea>` : `<p class="gp-ai-memory-hint">${esc(t.memoryLoading)}</p>`}
+            ${mem.suggested && dirty ? `<p role="status" class="gp-ai-memory-hint">${archiveText('偏好已添加到草稿，尚未保存。','偏好已新增至草稿，尚未儲存。','Preference added to the draft. It hasn’t been saved yet.')}</p>` : ''}
+            ${mem.conflict && dirty ? `<div role="status" class="gp-ai-memory-hint">
+              <p>${archiveText('其他页面更改了记忆。请对照云端内容再保存下方草稿。','其他頁面更改了記憶。請對照雲端內容再儲存下方草稿。','Memory changed on another device. Compare the cloud version before saving your draft below.')}</p>
+              <p class="gp-ai-memory-remote">${esc(mem.summary || archiveText('云端为空','雲端為空','No text in the cloud'))}</p>
+              <button type="button" class="gp-ai-btn gp-ai-btn-secondary" data-memory-use-remote ${mem.saving ? 'disabled' : ''}>${archiveText('使用云端内容','使用雲端內容','Use cloud version')}</button>
+            </div>` : ''}
+            <textarea class="gp-ai-memory-textarea" data-memory-input maxlength="${maxLen}" placeholder="${esc(t.memoryPlaceholder)}" ${mem.saving ? 'disabled' : ''}>${esc(mem.draft)}</textarea>
             <div class="gp-ai-memory-foot">
               <div class="gp-ai-memory-meta">
                 <span data-memory-count>${curLen} / ${maxLen}</span>
@@ -1594,7 +1744,7 @@
       if (Date.now() - ssoWarmupAt < 60_000) return
       ssoWarmupAt = Date.now()
       Promise.resolve(bridge.getAccessToken?.()).then(tok => {
-        if (!tok) return
+        if (!tok || !root.isConnected || !bridge.getUserId()) return
         fetch('/api/account-status', {
           method: 'POST',
           credentials: 'same-origin',
@@ -1632,6 +1782,8 @@
       }, 2600)
     }
 
+    // Both discovery pages share the orbit, panel and transition of the original tour.
+    const onboardingPose = step => step === 1 ? 1 : step === 4 ? 3 : 2
     // 渲染引导步骤内容。
     function renderOnboardStepContent(t) {
       const step = state.onboardStep
@@ -1644,16 +1796,18 @@
           <button type="button" class="gp-ai-btn gp-ai-btn-primary gp-ai-onboard-cta" data-onboard-next>${esc(t.next)}</button>
         </div>`
       }
-      if (step === 2) {
+      if (step === 2 || step === 3) {
+        const page = step === 2 ? 'examples' : 'actions'
         return `<div class="gp-ai-onboard-hero">
-          <h1 class="gp-ai-onboard-title">${esc(t.onboard2Title)}</h1>
-          <p class="gp-ai-onboard-lead">${esc(t.onboard2Lead)}</p>
+          <h1 class="gp-ai-onboard-title">${esc(t[page+'Title'])}</h1>
+          <p class="gp-ai-onboard-lead">${esc(t[page+'Lead'])}</p>
         </div>
         <div class="gp-ai-onboard-sheet">
-          <div class="gp-ai-onboard-row"><div class="gp-ai-row-icon" aria-hidden="true">${ICONS.calc}</div><div class="gp-ai-row-copy"><strong>${esc(t.cap1Title)}</strong><span>${esc(t.cap1Desc)}</span></div></div>
-          <div class="gp-ai-onboard-row"><div class="gp-ai-row-icon" aria-hidden="true">${ICONS.calendar}</div><div class="gp-ai-row-copy"><strong>${esc(t.cap2Title)}</strong><span>${esc(t.cap2Desc)}</span></div></div>
-          <div class="gp-ai-onboard-row"><div class="gp-ai-row-icon" aria-hidden="true">${ICONS.checkCircle}</div><div class="gp-ai-row-copy"><strong>${esc(t.cap3Title)}</strong><span>${esc(t.cap3Desc)}</span></div></div>
-          <div class="gp-ai-onboard-row"><div class="gp-ai-row-icon" aria-hidden="true">${ICONS.cap}</div><div class="gp-ai-row-copy"><strong>${esc(t.cap4Title)}</strong><span>${esc(t.cap4Desc)}</span></div></div>
+          ${t[page].map(([icon, title, description]) => `
+            <div class="gp-ai-onboard-row">
+              <div class="gp-ai-row-icon" aria-hidden="true">${ICONS[icon]}</div>
+              <div class="gp-ai-row-copy"><strong>${esc(title)}</strong><span>${esc(description)}</span></div>
+            </div>`).join('')}
         </div>
         <div class="gp-ai-onboard-cta-stack">
           <button type="button" class="gp-ai-btn gp-ai-btn-primary gp-ai-onboard-cta" data-onboard-next>${esc(t.next)}</button>
@@ -1676,30 +1830,30 @@
         </label>
         <div class="gp-ai-switch-row" data-switch-row="gp-ai-data-check">
           <div class="gp-ai-switch-copy">
-            <strong>${esc(t.dataToggleMain)}</strong>
+            <strong id="gp-ai-data-check-caption">${esc(t.dataToggleMain)}</strong>
             <span>${esc(t.dataToggleSub)}</span>
           </div>
           <span class="gp-ai-switch">
-            <input type="checkbox" id="gp-ai-data-check">
+            <input type="checkbox" id="gp-ai-data-check" aria-labelledby="gp-ai-data-check-caption">
             <span class="gp-ai-switch-track" aria-hidden="true"></span>
           </span>
         </div>
         <div class="gp-ai-switch-row" data-switch-row="gp-ai-disclaimer-check">
           <div class="gp-ai-switch-copy">
-            <strong>${esc(t.disclaimerToggleMain)}</strong>
+            <strong id="gp-ai-disclaimer-check-caption">${esc(t.disclaimerToggleMain)}</strong>
             <span>${esc(t.disclaimerToggleSub)}</span>
           </div>
           <span class="gp-ai-switch">
-            <input type="checkbox" id="gp-ai-disclaimer-check">
+            <input type="checkbox" id="gp-ai-disclaimer-check" aria-labelledby="gp-ai-disclaimer-check-caption">
             <span class="gp-ai-switch-track" aria-hidden="true"></span>
           </span>
         </div>
         <div class="gp-ai-switch-row" data-switch-row="gp-ai-accept-check">
           <div class="gp-ai-switch-copy">
-            <strong>${t.acceptToggleHtml}</strong>
+            <strong id="gp-ai-accept-check-caption">${t.acceptToggleHtml}</strong>
           </div>
           <span class="gp-ai-switch">
-            <input type="checkbox" id="gp-ai-accept-check">
+            <input type="checkbox" id="gp-ai-accept-check" aria-labelledby="gp-ai-accept-check-caption">
             <span class="gp-ai-switch-track" aria-hidden="true"></span>
           </span>
         </div>
@@ -1714,7 +1868,7 @@
     function renderOnboardingShell(t) {
       const step = state.onboardStep
       const firstBubble = Array.isArray(t.bubbles) && t.bubbles[0] ? t.bubbles[0] : ''
-      return `<div class="gp-ob-scroll is-opening" data-step="${step}">
+      return `<div class="gp-ob-scroll is-opening" data-step="${onboardingPose(step)}" data-page="${step}">
         <div class="gp-ob-aura" aria-hidden="true"></div>
         <button type="button" class="gp-ob-back" data-onboard-back aria-label="${esc(t.backAria)}" title="${esc(t.backAria)}">${ICONS.chevLeft}</button>
         <div class="gp-ob-stage">
@@ -1755,7 +1909,7 @@
       const mascot = scrollEl.querySelector('[data-ob-mascot]')
       // 触发吉祥物互动。
       const pokeMascot = () => {
-        if (!mascot || state.onboardStep === 3) return
+        if (!mascot || state.onboardStep === 4) return
         mascot.classList.remove('is-poked')
         void mascot.offsetWidth
         mascot.classList.add('is-poked')
@@ -1816,11 +1970,13 @@
         const beforeRect = (!reduced && orbZone) ? orbZone.getBoundingClientRect() : null
         const beforeCenterY = beforeRect ? beforeRect.top + beforeRect.height / 2 : null
         state.onboardStep = nextStep
-        scrollEl.dataset.step = String(nextStep)
+        scrollEl.dataset.page = String(nextStep)
+        scrollEl.dataset.step = String(onboardingPose(nextStep))
+        scrollEl.scrollTop = 0
         bubbleEl?.classList.remove('is-fading-out')
         if (nextStep === 1) startBubbleCycle(t)
         else stopBubbleCycle()
-        if (nextStep === 3) warmSsoCookie()
+        if (nextStep === 4) warmSsoCookie()
         contentEl.classList.remove('is-leaving')
         contentEl.classList.add('is-staged')
         contentEl.innerHTML = renderOnboardStepContent(t)
@@ -1844,6 +2000,11 @@
           void contentEl.offsetHeight
           contentEl.classList.remove('is-staged')
           contentEl.classList.add('is-revealing')
+          const title=contentEl.querySelector('h1')
+          if(title&&scrollEl.isConnected) {
+            title.tabIndex=-1
+            title.focus({preventScroll:true})
+          }
         }
         if (contentDelay === 0) reveal()
         else setTimeout(reveal, contentDelay)
@@ -1867,17 +2028,18 @@
     function bindOnboardContentEvents(container, t) {
       if (!container) return
       container.querySelector('[data-onboard-next]')?.addEventListener('click', () => {
-        const next = Math.min(3, state.onboardStep + 1)
+        const next = Math.min(4, state.onboardStep + 1)
         if (next !== state.onboardStep) transitionOnboardStep(next, t)
       })
       container.querySelector('[data-privacy-sso-link]')?.addEventListener('click', () => {
         warmSsoCookie()
       })
+      container.querySelector('#gp-ai-vision-toggle')?.addEventListener('change',e=>{state.allowVisionRawImage=e.target.checked})
       container.querySelectorAll('[data-switch-row]').forEach(row => {
         row.addEventListener('click', e => {
           if (e.target.closest('a, input, .gp-ai-switch')) return
           const cb = document.getElementById(row.dataset.switchRow)
-          if (cb) { cb.checked = !cb.checked }
+          if (cb) cb.click()
         })
       })
       container.querySelector('[data-consent-submit]')?.addEventListener('click', async e => {
@@ -1935,21 +2097,258 @@
       })
     }
 
+    function scheduleDay(day) {
+      return archiveText(['周日','周一','周二','周三','周四','周五','周六'][day],
+        ['週日','週一','週二','週三','週四','週五','週六'][day],
+        ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][day])
+    }
+
+    function scheduleTime(value) {
+      return String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0')
+    }
+
+    function scheduleLine(meeting) {
+      return [meeting.days.map(scheduleDay).join(isEn()?', ':'、'),
+        scheduleTime(meeting.startMin)+'–'+scheduleTime(meeting.endMin), meeting.room].filter(Boolean).join(' · ')
+    }
+
+    function scheduleDetails(c) {
+      const name=c.previous?c.previous.name+' → '+c.name:c.name
+      const faculty=c.faculty.join(', ')||archiveText('教师待定','教師待定','Instructor TBA')
+      return [name,faculty,...c.meetings.map(scheduleLine)]
+    }
+
+    const transcriptViews=new WeakMap()
+    function transcriptTerm(key,year) {
+      const [i,season]=key.split('-')
+      const n=Number(i)
+      const calendarYear=Number.isInteger(year)?year+n+Number(season!=='秋季'):null
+      if(isEn()) return ({秋季:'Fall',春季:'Spring',冬季:'Winter',夏季:'Summer'})[season]+' '+(calendarYear||'Y'+(n+1))
+      return (calendarYear || '大'+['一','二','三','四'][n])+season
+    }
+    function transcriptCard(card,mi,ci) {
+      const msg=state.messages[mi]
+      if(!msg || msg.streaming || !msg.id || !bridge.transcript)return ''
+      const t=archiveText
+      let view=transcriptViews.get(card)
+      if(!view) {
+        try {
+          const preview=bridge.transcript.preview(card.rows)
+          view={preview,rows:preview.rows.map(r=>({...r,selected:!r.reason&&!r.existing&&!r.duplicate}))}
+          transcriptViews.set(card,view)
+        }catch{return ''}
+      }
+      const blocked=state.readOnly || view.saved || view.cancelled
+      const disabled=blocked?'disabled':''
+      const {terms,year}=view.preview
+      const reasons={
+        unknown:t('请在课程页核对课号','請在課程頁核對課號','Check the course code in Courses'),
+        outside:t('学期超出入学年份范围','學期超出入學年份範圍','Outside your enrollment years'),
+        retake:t('请在课程页核对重修学期','請在課程頁核對重修學期','Review the retake term in Courses'),
+        registered:t('与已登记学期不符','與已登記學期不符','Different registered term')
+      }
+      const rows=view.rows.map((r,i)=>{
+        if(view.saved&&!r.selected)return ''
+        const title=esc(r.code)
+        const termOptions=terms.map(k=>`<option value="${k}" ${k===r.term?'selected':''}>${esc(transcriptTerm(k,year))}</option>`).join('')
+        const review=r.existing&&!view.saved?t('已有 ','已有 ','Existing ')+r.existing+t('，勾选后将替换','，勾選後將替換','. Select to replace'):''
+        const duplicate=r.duplicate&&!view.saved?t('课号重复，只选一行','課號重複，只選一行','Duplicate course. Pick one row.'):''
+        const hint=[r.reason?reasons[r.reason]:'',review,duplicate].filter(Boolean).join(' · ')
+        return `<div class="gp-ai-grade-row" data-grade-row="${i}">
+          <label><input type="checkbox" data-grade-choice ${r.selected?'checked':''} ${disabled} ${r.reason?'disabled':''}>
+            <strong>${title}</strong></label>
+          <select aria-label="${title} ${t('学期','學期','term')}" data-grade-term ${disabled} ${r.locked||r.reason?'disabled':''}>
+            <option value="">${esc(t('选择学期','選擇學期','Term'))}</option>${termOptions}
+          </select>
+          <input data-grade-mark type="text" autocomplete="off" maxlength="6" spellcheck="false" aria-label="${title} ${t('成绩','成績','grade')}" value="${esc(r.mark)}" ${disabled} ${r.reason?'disabled':''}>
+          ${hint?`<small>${esc(hint)}</small>`:''}
+        </div>`
+      }).join('')
+      const confirm=t('确认导入','確認匯入','Import selected')
+      const status=view.cancelled?t('已取消','已取消','Cancelled'):view.saved?(view.pending?t('已存本机，等待同步','已存本機，等待同步','Saved locally. Sync pending.'):t('已导入','已匯入','Imported')):t('待核对','待核對','Review')
+      return `<div class="gp-ai-card gp-ai-schedule gp-ai-grades" data-transcript="${mi}:${ci}">
+        <div class="gp-ai-card-head"><strong>${t('成绩单','成績單','Transcript')}</strong>
+          <span class="gp-ai-card-tag ${view.saved&&!view.pending?'is-ok':'is-warn'}">${status}</span></div>
+        ${view.cancelled?'':rows}
+        ${card.omitted&&!blocked?`<small>${t('有未匹配的行，请对照原件。','有未符合的列，請對照原件。','Some lines could not be matched. Check the original.')}</small>`:''}
+        ${blocked?'':`<small>${t('只导入勾选项。核对学期和成绩后，保存到当前账号。','只匯入勾選項。核對學期和成績後，儲存到目前帳號。','Check the terms and grades. Only selected entries will be saved to this account.')}</small>`}
+        <small data-grade-hint role="status" hidden></small>
+        <div class="gp-ai-plan-actions">
+          ${blocked?'':`<button type="button" class="gp-ai-btn gp-ai-btn-secondary" data-grade-cancel>${t('取消','取消','Cancel')}</button>
+            <button type="button" class="gp-ai-btn gp-ai-btn-primary" data-grade-apply>${confirm}</button>`}
+          ${view.saved&&!state.readOnly?`<button type="button" class="gp-ai-btn gp-ai-btn-secondary" data-grade-undo>${t('撤销导入','復原匯入','Undo import')}</button>`:''}
+        </div>
+      </div>`
+    }
+
+    function bindTranscript(el){
+      const [mi,ci]=el.dataset.transcript.split(':').map(Number)
+      const msg=state.messages[mi],card=msg?.cards?.[ci],view=transcriptViews.get(card)
+      if(!view||state.readOnly||view.cancelled)return
+      const t=archiveText
+      const active=()=>root.isConnected&&el.isConnected&&bridge.getUserId()&&state.messages[mi]===msg&&msg.cards[ci]===card&&!state.readOnly
+      const hint=el.querySelector('[data-grade-hint]')
+      const say=text=>{hint.hidden=!text;hint.textContent=text}
+      const apply=el.querySelector('[data-grade-apply]')
+      const stale=t('记录已变动，请重新核对。','紀錄已變動，請重新核對。','Records changed. Review them again.')
+      const validate=()=>{
+        const selected=view.rows.flatMap((row,index)=>row.selected?[{index,term:row.term,mark:row.mark}]:[])
+        const duplicate=new Set(selected.map(({index})=>view.rows[index].system+'/'+view.rows[index].id)).size<selected.length
+        const invalid=selected.some(r=>!r.term||!window.GPAwayTranscript.grade.test(r.mark))
+        if(apply) {
+          apply.disabled=invalid||duplicate||!selected.length
+          say(duplicate?t('同一门课请只选一行。','同一門課請只選一行。','Select one row per course.'):
+            invalid?t('请选好学期，并填写等级或 0 至 100 分。','請選好學期，並填寫等級或 0 至 100 分。','Choose the term and enter a letter grade or a score from 0 to 100.'):'')
+        }
+        return selected
+      }
+      if(!view.saved) {
+        for(const field of el.querySelectorAll('[data-grade-row]')){
+          const row=view.rows[Number(field.dataset.gradeRow)]
+          const change=()=>{
+            if(view.busy)return
+            row.selected=field.querySelector('[data-grade-choice]').checked
+            row.term=field.querySelector('[data-grade-term]').value
+            row.mark=field.querySelector('[data-grade-mark]').value.trim().toUpperCase()
+            validate()
+          }
+          field.addEventListener('input',change)
+          field.addEventListener('change',change)
+        }
+        validate()
+      }
+      el.querySelector('[data-grade-cancel]')?.addEventListener('click',()=>{
+        if(!view.busy&&active()){view.cancelled=true;render()}
+      })
+      const save=async undo=>{
+        if(!active()||view.busy||state.savingPlan||state.busy||!msg.id)return
+        const selected=validate()
+        if(!undo&&(!selected.length||apply.disabled))return
+        view.busy=state.savingPlan=true
+        el.inert=true
+        el.setAttribute('aria-busy','true')
+        try{
+          const sync=await bridge.flushNow().catch(()=>null)
+          if(!active())return
+          if(!sync?.synced)return say(t('请等云同步完成后再试。','請等雲端同步完成後再試。','Wait for cloud sync and try again.'))
+          if(undo)bridge.transcript.undo(view.preview)
+          else bridge.transcript.apply(view.preview,selected)
+          view.saved=!undo
+          const done=await bridge.flushNow().catch(()=>null)
+          view.pending=!done?.synced
+          if(undo)transcriptViews.delete(card)
+          if(active())render()
+        }catch(e){
+          if(active()) {
+            if(e.message==='stale')transcriptViews.delete(card)
+            bridge.toast(e.message==='stale'?stale:t('保存失败，请核对后重试。','儲存失敗，請核對後重試。','Could not save. Check the entries and try again.'))
+            render()
+          }
+        }finally{
+          view.busy=state.savingPlan=false
+          el.inert=false
+          el.removeAttribute('aria-busy')
+        }
+      }
+      apply?.addEventListener('click',()=>save(false))
+      el.querySelector('[data-grade-undo]')?.addEventListener('click',()=>save(true))
+    }
+
+    function scheduleCard(card,mi,ci,t) {
+      const msg=state.messages[mi]
+      const saved=card.confirmed
+      const filters=scheduleFilters(card.prefs)
+      for(const {code,previous} of card.choices){
+        const rule=card.prefs.courseRules?.[code]
+        const local=scheduleFilters(rule)
+        if(rule?.sameInstructor&&previous?.faculty?.length){
+          local.push(archiveText('保留原教师 ','保留原教師 ','Keep instructor ')+previous.faculty.join(', '))
+        }
+        if(local.length)filters.push(code+' · '+local.join(' · '))
+      }
+      const status=saved?archiveText('已保存','已儲存','Saved'):archiveText('待确认','待確認','Draft')
+      const canAct=!msg?.streaming && msg?.id && !state.readOnly
+      const courses=card.choices.map((c,i)=>{
+        const [name,faculty,...meetings]=scheduleDetails(c)
+        return `<label class="gp-ai-schedule-course">
+          <span><strong>${esc(name)}</strong> · ${esc(c.credits)} ${esc(planLabel(t.creditsShort))}
+          <span>${esc(c.title)}</span><span>${esc(faculty)}</span>
+          ${meetings.map(line=>`<span>${esc(line)}</span>`).join('')}</span>
+          ${saved || !canAct?'':`<input type="checkbox" data-schedule-choice="${i}" aria-label="${esc(name)}" checked>`}
+        </label>`
+      }).join('')
+      return `<div class="gp-ai-card gp-ai-schedule" data-schedule="${mi}:${ci}">
+        <div class="gp-ai-card-head"><strong>${esc(card.termLabel)}</strong><span class="gp-ai-card-tag ${saved?'is-ok':'is-warn'}">${esc(status)}</span></div>
+        ${filters.length ? `<small>${esc(filters.join(' · '))}</small>` : ''}
+        ${courses}
+        <small>${esc(archiveText('只更新 GPAway 注册课程和日历，不会向学校提交选课。','只更新 GPAway 註冊課程與日曆，不會向學校提交選課。','Changes apply to GPAway only. No enrollment request is sent to the university.'))}</small>
+        <div class="gp-ai-plan-actions">
+          ${canAct&&saved&&card.snapshotId?`<button type="button" class="gp-ai-btn gp-ai-btn-secondary" data-schedule-undo>${esc(planLabel(t.undoSavePlan))}</button>`:''}
+          ${saved?`<button type="button" class="gp-ai-btn gp-ai-btn-primary" data-schedule-open>${esc(archiveText('查看日历','查看日曆','View calendar'))}</button>`:
+            canAct?`<button type="button" class="gp-ai-btn gp-ai-btn-primary" data-schedule-preview>${esc(archiveText('核对课表','核對課表','Review schedule'))}</button>`:''}
+        </div>
+      </div>`
+    }
+
+    function scheduleFilters(prefs) {
+      if(!prefs)return []
+      const days=list=>list.map(scheduleDay).join(isEn()?', ':'、')
+      const windows=new Map()
+      for(const {day,start,end} of prefs.blockedTimes||[]){
+        const time=scheduleTime(start)+'–'+scheduleTime(end)
+        if(!windows.has(time))windows.set(time,[])
+        windows.get(time).push(day)
+      }
+      return [
+        prefs.requiredInstructors?.length && archiveText('指定教师 ','指定教師 ','Required instructor ')+prefs.requiredInstructors.join(archiveText(' 或 ',' 或 ',' or ')),
+        prefs.avoidInstructors.length && archiveText('避开 ','避開 ','Avoid ')+prefs.avoidInstructors.join(', '),
+        prefs.preferInstructors.length && archiveText('优先 ','優先 ','Prefer ')+prefs.preferInstructors.join(', '),
+        prefs.onlyDays?.length && archiveText('仅限 ','僅限 ','Only on ')+days(prefs.onlyDays),
+        prefs.meetingDays?.length && archiveText('含上课日 ','含上課日 ','Meets on ')+days(prefs.meetingDays),
+        prefs.avoidDays.length && archiveText('空出 ','空出 ','Keep free ')+days(prefs.avoidDays),
+        ...Array.from(windows,([time,list])=>archiveText('空出 ','空出 ','Keep free ')+
+          (list.length===7?archiveText('每天','每天','daily'):days(list))+' '+time),
+        (prefs.start || prefs.end!==1440) && scheduleTime(prefs.start)+'–'+scheduleTime(prefs.end)
+      ].filter(Boolean)
+    }
+
+    // A fresh preview may include new checks. Only reuse translations for exact matches.
+    function planLabel(value,card) {
+      if(isEn())return card?.warningLabels && Object.hasOwn(card.warningLabels,value) ? card.warningLabels[value] : value
+      const i18n=window.GPAwayI18n
+      return i18n?.getLang?.()==='zh-Hant' && i18n.toTraditional ? i18n.toTraditional(value||'') : value
+    }
+
     // 渲染卡片。
     function renderCard(card, msgIdx, cardIdx, t) {
       if (!card || typeof card !== 'object') return ''
       const lang=window.GPAwayI18n?.getLang?.()||(isEn()?'en':document.documentElement.lang==='zh-Hant'?'zh-Hant':'zh')
       const local=s=>lang==='zh-Hant'&&window.GPAwayI18n?.toTraditional?window.GPAwayI18n.toTraditional(String(s||'')):String(s??'')
+      if (card.type==='site_navigation') {
+        const destinations={
+          registered:['注册课程','註冊課程','Registered courses'],removal:['核对并移除','核對並移除','Review removal'],
+          calendar:['查看日历','查看日曆','View calendar'],catalog:['KeanWISE 课程','KeanWISE 課程','KeanWISE courses'],
+          memory:card.suggestion===true?['核对记忆草稿','核對記憶草稿','Review memory draft']:['打开记忆','打開記憶','Open Memory'],
+          subscription:['管理日历订阅','管理日曆訂閱','Manage calendar subscription'],
+          favorites:['课程收藏','課程收藏','Saved sections'],settings:['打开设置','開啟設定','Open Settings']
+        }
+        if(!Object.hasOwn(destinations,card.target)||state.readOnly)return ''
+        const label=archiveText(...destinations[card.target])+(card.course?' · '+card.course:'')
+        return `<div class="gp-ai-plan-actions"><button type="button" class="gp-ai-btn gp-ai-btn-secondary" data-site-link="${msgIdx}:${cardIdx}">${esc(label)}</button></div>`
+      }
       if (card.type === 'gpa_analysis') {
+        const track=card.system==='US'?t.usTrack:card.system==='China'?t.cnTrack:''
+        const title=[track,t.gpaTitle].filter(Boolean).join(' · ')
         const comps = Array.isArray(card.comparisons) && card.comparisons.length
-          ? `<div style="display:grid;gap:5px;">${card.comparisons.map(c => `<div class="gp-ai-plan-course"><span>${esc(c.label)} (+${c.extraCredits} ${esc(t.creditsShort)})</span><strong>${c.projectedGpa != null ? c.projectedGpa.toFixed(2) : '—'}${c.delta != null ? ` (${c.delta >= 0 ? '+' : ''}${c.delta.toFixed(2)})` : ''}</strong></div>`).join('')}</div>` : ''
+          ? `<div style="display:grid;gap:5px;">${card.comparisons.map(c => `<div class="gp-ai-plan-course"><span>${esc(c.label)} (+${c.extraCredits} ${esc(local(t.creditsShort))})</span><strong>${c.projectedGpa != null ? c.projectedGpa.toFixed(2) : '—'}${c.delta != null ? ` (${c.delta >= 0 ? '+' : ''}${c.delta.toFixed(2)})` : ''}</strong></div>`).join('')}</div>` : ''
         return `<div class="gp-ai-card">
-          <div class="gp-ai-card-head"><strong>${esc(local(t.gpaTitle))}</strong></div>
+          <div class="gp-ai-card-head"><strong>${esc(local(title))}</strong></div>
           <div class="gp-ai-card-grid">
-            <div class="gp-ai-kv"><small>${esc(t.curGpaLabel)}</small><b>${card.currentGpa != null ? card.currentGpa.toFixed(2) : '—'}</b></div>
-            <div class="gp-ai-kv"><small>${esc(t.gradedCredits)}</small><b>${card.gradedCredits ?? 0}</b></div>
-            ${card.targetGpa != null ? `<div class="gp-ai-kv"><small>${esc(t.targetGpa)}</small><b>${card.targetGpa.toFixed(2)}</b></div>` : ''}
-            ${card.achievable===false ? `<div class="gp-ai-kv"><small>${esc(local(t.targetImpossible(card.plannedCredits)))}</small><b style="font-size:14px;">${card.requiredAvg!=null?esc(Number(card.requiredAvg).toFixed(2)):''}</b></div>` : card.requiredLetter ? `<div class="gp-ai-kv"><small>${esc(local(t.avgNeeded(card.plannedCredits)))}</small><b style="font-size:14px;">${esc(local(card.requiredLetter))}</b></div>` : ''}
+            <div class="gp-ai-kv"><small>${esc(local(t.curGpaLabel))}</small><b>${card.currentGpa != null ? card.currentGpa.toFixed(2) : '—'}</b></div>
+            <div class="gp-ai-kv"><small>${esc(local(t.gradedCredits))}</small><b>${card.gradedCredits ?? 0}</b></div>
+            ${card.targetGpa != null ? `<div class="gp-ai-kv"><small>${esc(local(t.targetGpa))}</small><b>${card.targetGpa.toFixed(2)}</b></div>` : ''}
+            ${card.requiredAvg!=null ? `<div class="gp-ai-kv"><small>${esc(local((card.achievable===false?t.targetImpossible:t.avgNeeded)(card.plannedCredits)))}</small><b>${esc(card.requiredAvg)}</b></div>` : ''}
+            ${card.requiredAvg>0 && card.achievable && card.requiredLetter ? `<div class="gp-ai-kv"><small>${esc(local(t.uniformGrade))}</small><b style="font-size:14px;">${esc(local(card.requiredLetter))}</b></div>` : ''}
             ${card.targetGpa!=null&&card.plannedCreditsAssumed ? `<div class="gp-ai-kv"><small>${esc(local(t.targetAssumed))}</small><b>${esc(card.plannedCredits)} ${esc(local(t.creditsShort))}</b></div>` : ''}
           </div>
           ${comps}
@@ -1959,9 +2358,9 @@
         return `<div class="gp-ai-card">
           <div class="gp-ai-card-head"><strong>${esc(local(card.title))}</strong></div>
           <div class="gp-ai-card-grid">
-            <div class="gp-ai-kv"><small>${esc(t.metCourses)}</small><b>${card.metCount ?? 0}</b></div>
-            <div class="gp-ai-kv"><small>${esc(t.inProgCourses)}</small><b>${card.inProgressCount ?? 0}</b></div>
-            <div class="gp-ai-kv"><small>${esc(t.unmetCourses)}</small><b>${card.unmetCount ?? 0}</b></div>
+            <div class="gp-ai-kv"><small>${esc(local(t.metCourses))}</small><b>${card.metCount ?? 0}</b></div>
+            <div class="gp-ai-kv"><small>${esc(local(t.inProgCourses))}</small><b>${card.inProgressCount ?? 0}</b></div>
+            <div class="gp-ai-kv"><small>${esc(local(t.unmetCourses))}</small><b>${card.unmetCount ?? 0}</b></div>
           </div>
           <div style="font-size:11.5px;color:var(--ink-secondary);">${esc(local(t.graduationNote))}</div>
         </div>`
@@ -1996,25 +2395,40 @@
           ${prereqs?`<div style="font-size:12.5px;font-weight:700;color:var(--ink-strong);">${esc(local(t.prereqHead))}</div>${prereqs}`:''}
         </div>`
       }
+      if (card.type === 'transcript_draft') return transcriptCard(card,msgIdx,cardIdx)
+      if (card.type === 'schedule_draft') return scheduleCard(card,msgIdx,cardIdx,t)
       if (card.type === 'plan_draft') {
-        const termsHtml = (card.terms || []).map((tm, ti) => `
+        const msg=state.messages[msgIdx]
+        const canAct=msg?.id&&!msg.streaming&&!state.readOnly
+        const hasCourses=card.terms?.some(tm=>tm.courses?.length)
+        const status=card.confirmed?t.draftSaved:hasCourses?t.draftPending:t.draftEmpty
+        const note=card.confirmed?t.draftSavedNote:hasCourses?card.note:t.draftEmptyNote
+        const termName=tm=>card.termLabels?.[tm.term] || (/^[0-3]-[春夏秋冬]季$/.test(tm.term)?transcriptTerm(tm.term):tm.term)
+        const details=c=>{
+          const offering=lang!=='en'?local(c.offeringLabel):c.offeringStatus==='historical_record'
+            ? 'Previously offered, unconfirmed for this term' : 'Offering unconfirmed for this term'
+          const check=planLabel(c.conflict,card)||''
+          const rule=check.startsWith(c.code+' ')?check.slice(c.code.length+1).replace(/^· /,''):check
+          return [offering,rule].filter(Boolean).join(' · ')
+        }
+        const termsHtml = (card.terms || []).map((tm, ti) => !tm.courses?.length?'':`
           <div>
-            <div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">${esc(tm.term)} · ${tm.totalCredits} ${esc(t.creditsShort)}</div>
+            <div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">${esc(termName(tm))} · ${esc(tm.totalCredits)} ${esc(local(t.creditsShort))}</div>
             <div style="display:grid;gap:4px;">
               ${(tm.courses || []).map((c, ci) => `
                 <div class="gp-ai-plan-course">
-                  <span><strong>${esc(c.code)}</strong> ${esc(c.cn)} · ${c.credits} ${esc(t.creditsShort)} · <small style="color:var(--ink-secondary);">${esc([c.offeringLabel,c.conflict].filter(Boolean).join(' · '))}</small></span>
-                  ${card.confirmed ? '' : `<button type="button" data-remove-plan-course="${msgIdx}:${cardIdx}:${ti}:${ci}" title="${esc(t.remove)}" aria-label="${esc(t.remove)}">${ICONS.close}</button>`}
+                  <span><strong>${esc(c.code)}</strong> ${esc(lang==='en'?c.en||c.cn:local(c.cn||c.en))} · ${esc(c.credits)} ${esc(local(t.creditsShort))} · <small style="color:var(--ink-secondary);">${esc(details(c))}</small></span>
+                  ${!canAct||card.confirmed ? '' : `<button type="button" data-remove-plan-course="${msgIdx}:${cardIdx}:${ti}:${ci}" title="${esc(local(t.remove))}" aria-label="${esc(local(t.remove)+' '+c.code)}">${ICONS.close}</button>`}
                 </div>`).join('')}
             </div>
           </div>`).join('')
-        return `<div class="gp-ai-card">
-          <div class="gp-ai-card-head"><strong>${esc(card.title)}</strong><span class="gp-ai-card-tag ${card.confirmed ? 'is-ok' : 'is-warn'}">${esc(card.confirmed ? t.draftSaved : t.draftPending)}</span></div>
+        return `<div class="gp-ai-card" data-study="${msgIdx}:${cardIdx}">
+          <div class="gp-ai-card-head"><strong>${esc(card.title)}</strong><span class="gp-ai-card-tag ${card.confirmed ? 'is-ok' : 'is-warn'}">${esc(local(status))}</span></div>
           ${termsHtml}
           <div class="gp-ai-plan-actions">
-            <span style="font-size:11.5px;color:var(--ink-secondary);margin-right:auto;">${esc(card.note || '')}</span>
-            ${card.snapshotId ? `<button type="button" class="gp-ai-btn gp-ai-btn-secondary" data-undo-plan="${esc(card.snapshotId)}" data-msg-card="${msgIdx}:${cardIdx}">${esc(t.undoSavePlan)}</button>` : ''}
-            ${card.confirmed ? '' : `<button type="button" class="gp-ai-btn gp-ai-btn-primary" data-apply-plan="${msgIdx}:${cardIdx}">${esc(t.confirmSavePlan)}</button>`}
+            <span style="font-size:11.5px;color:var(--ink-secondary);margin-right:auto;">${esc(local(note))}</span>
+            ${canAct&&card.confirmed&&card.snapshotId ? `<button type="button" class="gp-ai-btn gp-ai-btn-secondary" data-undo-plan="${esc(card.snapshotId)}" data-msg-card="${msgIdx}:${cardIdx}">${esc(local(t.undoSavePlan))}</button>` : ''}
+            ${!canAct || card.confirmed || !hasCourses ? '' : `<button type="button" class="gp-ai-btn gp-ai-btn-primary" data-apply-plan="${msgIdx}:${cardIdx}">${esc(local(t.confirmSavePlan))}</button>`}
           </div>
         </div>`
       }
@@ -2110,7 +2524,6 @@
       if (!hasSteps) return ''
       const userOverride = state.userToggledSteps.has(idx) ? state.userToggledSteps.get(idx) : null
       const stepsOpen = userOverride !== null ? userOverride : (m.streaming ? true : state.openSteps.has(idx))
-      const lastStep = m.steps?.length ? m.steps[m.steps.length - 1] : null
       const thinkLabel = m.streaming
         ? t.thinkingLabel
         : t.stepsLabel(m.steps?.length || 0)
@@ -2155,12 +2568,112 @@
       </div>${fbBoxHtml}`
     }
 
+    // A viewer belongs to this mount and this message. Never attach it to
+    // document.body, where it could outlive a sign-out or account switch.
+    let closeAttachment = null
+    root.addEventListener('click', viewAttachment)
+    async function viewAttachment(event) {
+      const target = event.target.closest('button[data-view-attachment]')
+      if (!target || !root.contains(target) || !isCurrentOwner() || !state.consentValid || target.closest('[hidden]')) return
+      const id = target.dataset.viewAttachment
+      const source = state.messages.flatMap(m => m.role === 'user' ? m.attachments || [] : []).find(a => a.id === id)
+      if (!source || !['image', 'file'].includes(source.kind)) return
+      closeAttachment?.()
+      const ctrl = new AbortController()
+      const { signal } = ctrl
+      const viewer = source.kind === 'image' ? document.createElement('div') : null
+      const current = () => !signal.aborted && isCurrentOwner() && state.consentValid &&
+        root.contains(target) && target.isConnected && !target.closest('[hidden]')
+      const close = () => {
+        if (signal.aborted) return
+        const restoreFocus = viewer && document.activeElement === viewer && current()
+        ctrl.abort()
+        watcher.disconnect()
+        viewer?.remove()
+        target.removeAttribute('aria-busy')
+        closeAttachment = null
+        if (restoreFocus) target.focus({preventScroll:true})
+      }
+      const watcher = new MutationObserver(() => { if (!current()) close() })
+      closeAttachment = close
+      for (const node of [host, host.closest('#app-shell')]) {
+        if (node) watcher.observe(node, { attributes: true, attributeFilter: ['hidden'], childList: true })
+      }
+      window.addEventListener('pagehide', close, { signal })
+      document.addEventListener('fullscreenchange', close, { signal })
+      target.setAttribute('aria-busy', 'true')
+      if (viewer) {
+        viewer.className = 'gp-ai-lightbox'
+        viewer.tabIndex = 0
+        viewer.setAttribute('role', 'button')
+        viewer.setAttribute('aria-label', archiveText('关闭图片预览','關閉圖片預覽','Close image preview'))
+        viewer.innerHTML = '<span class="gp-ai-spinner"></span>'
+        viewer.onclick = close
+        viewer.onkeydown = e => {
+          if (e.key === 'Tab') e.preventDefault()
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close() }
+        }
+        root.appendChild(viewer)
+        viewer.focus({preventScroll:true})
+      }
+      const failed = () => {
+        if (current()) bridge.toast(archiveText('附件暂时无法查看，可能已过期或被移除。','附件暫時無法查看，可能已過期或被移除。','Attachment unavailable. It may have expired or been removed.'))
+        close()
+      }
+      try {
+        // Sent images already have a local preview for this page. History
+        // stores metadata only. Request a short-lived link only on a click.
+        let url = viewer && target.querySelector('img')?.getAttribute('src')
+        if (!url) {
+          const r = await apiFetch(bridge, 'ai-attachments', { query: { op: 'signed-url', id }, signal })
+          if (!r.ok) return failed()
+          const data = await r.json()
+          url = safeUrl(data.url)
+          if (data.attachment?.id !== id || data.attachment.kind !== source.kind || !url?.startsWith('https://')) return failed()
+        }
+        if (!current()) return close()
+        if (viewer) {
+          const img = new Image()
+          img.alt = source.fileName
+          img.referrerPolicy = 'no-referrer'
+          img.onerror = failed
+          img.onload = () => {
+            if (!current()) return close()
+            target.removeAttribute('aria-busy')
+            viewer.replaceChildren(img)
+          }
+          signal.addEventListener('abort', () => { img.onload = img.onerror = null; img.removeAttribute('src') })
+          img.src = url
+        } else {
+          const link = document.createElement('a')
+          link.href = url
+          link.download = source.fileName
+          link.rel = 'noreferrer noopener'
+          link.click()
+          close()
+        }
+      } catch { failed() }
+    }
+
     // 生成单条用户消息。
     function renderSingleUserMsgHtml(m) {
-      const thumbs = (m.attachments || []).filter(a => a.kind === 'image' && a.previewUrl)
-      const files = (m.attachments || []).filter(a => a.kind === 'file')
-      const thumbsHtml = thumbs.length ? `<div class="gp-ai-msg-thumbs">${thumbs.map(th => `<img src="${esc(th.previewUrl)}" alt="${esc(th.fileName)}" data-lightbox="${esc(th.previewUrl)}">`).join('')}</div>` : ''
-      const filesHtml = files.length ? `<div class="gp-ai-msg-files">${files.map(f => `<span class="gp-ai-card-tag"><span class="gp-ai-inline-icon">${ICONS.file}</span>${esc(f.fileName)}</span>`).join('')}</div>` : ''
+      const images = []
+      const files = []
+      for (const item of m.attachments || []) {
+        if (!item.id || !['image','file'].includes(item.kind)) continue
+        const id = esc(item.id)
+        const name = esc(item.fileName)
+        const image = item.kind === 'image'
+        const action = image ? archiveText('查看图片','查看圖片','View image') : archiveText('下载文件','下載文件','Download file')
+        const attrs = `type="button" data-view-attachment="${id}" title="${action}" aria-label="${action} ${name}"`
+        if (image && /^data:image\/(?:jpeg|png|webp);base64,/.test(item.previewUrl)) {
+          images.push(`<button ${attrs} data-lightbox><img src="${esc(item.previewUrl)}" alt="${name}"></button>`)
+        } else {
+          files.push(`<button ${attrs} class="gp-ai-card-tag"><span class="gp-ai-inline-icon">${image ? ICONS.image : ICONS.file}</span>${name}</button>`)
+        }
+      }
+      const thumbsHtml = images.length ? `<div class="gp-ai-msg-thumbs">${images.join('')}</div>` : ''
+      const filesHtml = files.length ? `<div class="gp-ai-msg-files">${files.join('')}</div>` : ''
       return `<div class="gp-ai-msg-user">${thumbsHtml}${filesHtml}<div class="gp-ai-msg-user-text">${esc(m.content)}</div></div>`
     }
 
@@ -2536,7 +3049,7 @@
       const canFile = state.tier === 'pro'
       const hasImageAttached = state.attachments.some(a => a.kind === 'image')
       const visionWarning = hasImageAttached && selected && !selected.capabilities?.vision
-        ? `<div class="gp-ai-fallback-note">${esc(t.visionWarn(selected.display_name))}</div>` : ''
+        ? `<div class="gp-ai-fallback-note">${esc(t.visionWarn)}</div>` : ''
       const sendDisabled = !state.busy && !draft.trim() && !state.attachments.some(a => a.id)
       const trackLevels = supportedEfforts.length > 1 ? supportedEfforts : ['off', 'low', 'high', 'max']
 
@@ -2566,7 +3079,6 @@
                 </button>
               </div>
             </div>
-            <button type="button" class="gp-ai-tool-pill" data-web-toggle aria-label="${esc(state.online ? t.webPriority : t.web)}" aria-pressed="${state.online}" title="${esc(t.webTitle)}">${ICONS.globe}<span>${esc(state.online ? t.webPriority : t.web)}</span></button>
             <span class="gp-ai-spacer"></span>
             <div class="gp-ai-model-wrap">
               <button type="button" class="gp-ai-tool-pill gp-ai-model-trigger" data-model-toggle aria-expanded="${state.modelPopOpen}">
@@ -2622,10 +3134,13 @@
     // 渲染当前视图。
     let renderedLanguage
     function render() {
+      closeAttachment?.()
       renderedLanguage = document.documentElement.lang
       const en = isEn()
       const t = tr(en)
       const prevScroller = root.querySelector('.gp-ai-scroll')
+      const pinned = prevScroller && followEnd
+      observeConversation(null)
       const prevSessionKey = root.dataset.sessionKey || ''
       const nextSessionKey = state.activeView === 'chat' ? (state.currentSessionId || '__new__') : state.activeView === 'memory' ? '__memory__' : '__overview__'
       const prevScrollTop = (prevScroller && prevSessionKey === nextSessionKey) ? prevScroller.scrollTop : null
@@ -2649,7 +3164,8 @@
           bindOnboardShellEvents(root.querySelector('.gp-ob-scroll'), t)
           bindOnboardContentEvents(root.querySelector('.gp-ob-content'), t)
         } else {
-          existingOb.dataset.step = String(state.onboardStep)
+          existingOb.dataset.page = String(state.onboardStep)
+          existingOb.dataset.step = String(onboardingPose(state.onboardStep))
           const contentEl = existingOb.querySelector('.gp-ob-content')
           if (contentEl) {
             contentEl.innerHTML = renderOnboardStepContent(t)
@@ -2658,7 +3174,7 @@
         }
         if (state.onboardStep === 1) startBubbleCycle(t)
         else stopBubbleCycle()
-        if (state.onboardStep === 3) warmSsoCookie()
+        if (state.onboardStep === 4) warmSsoCookie()
         return
       }
       stopBubbleCycle()
@@ -2668,6 +3184,14 @@
       state.enteringWorkspace = false
       root.className = 'gp-ai-shell' + (state.sidebarOpen ? ' sidebar-open' : '')
 
+      const mem = state.memory
+      if (state.activeView === 'memory' && !mem.loaded && !mem.loading && !mem.loadFailed) {
+        mem.loading = true
+        loadMemory().finally(() => {
+          mem.loading = false
+          if (state.memory === mem && root.isConnected && isCurrentOwner() && state.activeView === 'memory') render()
+        })
+      }
       const mainBodyHtml = state.activeView === 'overview'
         ? renderOverviewView(t, en)
         : state.activeView === 'memory'
@@ -2701,11 +3225,11 @@
         </div>`
 
       bindEvents(t)
+      syncDrawer()
       autosizeTextarea()
-      if (prevScrollTop !== null) {
-        const nextScroller = root.querySelector('.gp-ai-scroll')
-        if (nextScroller) nextScroller.scrollTop = prevScrollTop
-      }
+      const nextScroller = root.querySelector('.gp-ai-scroll')
+      if (nextScroller) nextScroller.scrollTop = pinned || prevScrollTop===null ? nextScroller.scrollHeight : prevScrollTop
+      observeConversation(nextScroller)
     }
 
     let autosizeRaf = 0
@@ -2798,17 +3322,24 @@
 
     // 按编号删除会话。
     async function deleteSessionById(id, t) {
+      if (state.busy) return bridge.toast(t.waitForReply)
+      ++sessionRequest
+      const response = await apiFetch(bridge, 'ai-sessions', { method: 'POST', body: { op: 'delete', id } }).catch(() => null)
+      if (!root.isConnected || !bridge.getUserId()) return
+      if (!response?.ok) return bridge.toast(t.deleteFailed)
+      ++historyRequest[0]
+      ++historyRequest[1]
       const removed = state.sessions.find(s => s.id === id)
       state.sessions = state.sessions.filter(s => s.id !== id)
       if (state.currentSessionId === id) {
         state.currentSessionId = null
         state.readOnly=false
         state.messages = []
+        state.attachments = []
         render()
       } else {
         updateHistoryListInPlace()
       }
-      await apiFetch(bridge, 'ai-sessions', { method: 'POST', body: { op: 'delete', id } }).catch(() => {})
       bridge.toast(t.deletedToast, async () => {
         try {
           const r = await apiFetch(bridge, 'ai-sessions', { method: 'POST', body: { op: 'restore', id } })
@@ -2948,23 +3479,13 @@
         updateHistoryListInPlace()
         if(state.showArchive)await loadSessions(false,true)
       })
-      root.querySelector('[data-toggle-sidebar]')?.addEventListener('click', () => {
-        state.sidebarOpen = !state.sidebarOpen
-        closeAllPopovers()
-        root.classList.toggle('sidebar-open', state.sidebarOpen)
-        const bd = root.querySelector('.gp-ai-sidebar-backdrop')
-        if (bd) bd.hidden = !(state.sidebarOpen && window.innerWidth <= 960)
-      })
-      root.querySelector('[data-close-sidebar]')?.addEventListener('click', () => {
-        state.sidebarOpen = false
-        closeAllPopovers()
-        root.classList.remove('sidebar-open')
-        const bd = root.querySelector('.gp-ai-sidebar-backdrop')
-        if (bd) bd.hidden = true
-      })
+      root.querySelector('[data-toggle-sidebar]')?.addEventListener('click', () => setSidebarOpen(!state.sidebarOpen))
+      root.querySelector('[data-close-sidebar]')?.addEventListener('click', () => setSidebarOpen(false))
       // 新建对话。
       const startNewChat = () => {
-        state.activeView = 'chat'
+        if (state.busy) return bridge.toast(t.waitForReply)
+        ++sessionRequest
+        selectView('chat')
         state.currentSessionId = null
         state.readOnly=false
         state.messages = []
@@ -2980,44 +3501,32 @@
       root.querySelector('[data-new-chat]')?.addEventListener('click', startNewChat)
       root.querySelector('[data-nav-chat]')?.addEventListener('click', startNewChat)
       root.querySelector('[data-nav-overview]')?.addEventListener('click', () => {
-        state.activeView = 'overview'
+        ++sessionRequest
+        selectView('overview')
         if (window.innerWidth <= 960) state.sidebarOpen = false
         render()
       })
       root.querySelector('[data-nav-memory]')?.addEventListener('click', () => {
-        state.activeView = 'memory'
+        ++sessionRequest
+        selectView('memory')
         if (window.innerWidth <= 960) state.sidebarOpen = false
         warmSsoCookie()
         render()
-        if (!state.memory.loaded) loadMemory().then(() => { if (state.activeView === 'memory') render() })
       })
       root.querySelectorAll('[data-privacy-sso-link]').forEach(a => a.addEventListener('pointerdown', warmSsoCookie))
-      root.querySelector('[data-memory-toggle]')?.addEventListener('change', async e => {
-        const nextEnabled = Boolean(e.currentTarget.checked)
-        const prev = state.memory.enabled
-        const prevSummary = state.memory.summary
-        state.memory.enabled = nextEnabled
-        state.memory.saving = true
+      root.querySelector('[data-memory-retry]')?.addEventListener('click', () => {
+        state.memory.loadFailed = false
         render()
-        try {
-          const r = await apiFetch(bridge, 'ai-memory', { method: 'POST', body: { enabled: nextEnabled } })
-          const d = await r.json().catch(() => ({}))
-          if (!r.ok) throw new Error(d.error || t.memoryErr)
-          const wasDirty = state.memory.draft !== prevSummary
-          state.memory.enabled = Boolean(d.enabled)
-          state.memory.summary = String(d.summary || '')
-          if (!wasDirty) state.memory.draft = state.memory.summary
-          state.memory.updatedAt = d.updatedAt || state.memory.updatedAt
-          state.memory.maxLength = Number(d.maxLength) || state.memory.maxLength
-          state.memory.loaded = true
-          bridge.toast(state.memory.enabled ? t.memoryEnableOk : t.memoryDisableOk)
-        } catch (err) {
-          state.memory.enabled = prev
-          bridge.toast(err?.message || t.memoryErr)
-        } finally {
-          state.memory.saving = false
-          if (state.activeView === 'memory') render()
-        }
+      })
+      root.querySelector('[data-memory-use-remote]')?.addEventListener('click', () => {
+        state.memory.draft = state.memory.summary
+        state.memory.suggested = false
+        state.memory.conflict = false
+        render()
+      })
+      root.querySelector('[data-memory-toggle]')?.addEventListener('change', e => {
+        const enabled = e.currentTarget.checked
+        persistMemory({enabled},enabled ? t.memoryEnableOk : t.memoryDisableOk,t)
       })
       root.querySelector('[data-memory-input]')?.addEventListener('input', e => {
         const val = e.currentTarget.value
@@ -3029,53 +3538,18 @@
         const clearBtn = root.querySelector('[data-memory-clear]')
         if (clearBtn) clearBtn.disabled = state.memory.saving || (!state.memory.summary && !val)
       })
-      root.querySelector('[data-memory-save]')?.addEventListener('click', async () => {
-        if (state.memory.saving) return
-        state.memory.saving = true
-        render()
-        try {
-          const r = await apiFetch(bridge, 'ai-memory', { method: 'POST', body: { summary: state.memory.draft } })
-          const d = await r.json().catch(() => ({}))
-          if (!r.ok) throw new Error(d.error || t.memoryErr)
-          state.memory.enabled = Boolean(d.enabled)
-          state.memory.summary = String(d.summary || '')
-          state.memory.draft = state.memory.summary
-          state.memory.updatedAt = d.updatedAt || new Date().toISOString()
-          state.memory.maxLength = Number(d.maxLength) || state.memory.maxLength
-          state.memory.loaded = true
-          bridge.toast(t.memorySaveOk)
-        } catch (err) {
-          bridge.toast(err?.message || t.memoryErr)
-        } finally {
-          state.memory.saving = false
-          if (state.activeView === 'memory') render()
-        }
-      })
+      root.querySelector('[data-memory-save]')?.addEventListener('click', () =>
+        persistMemory({summary:state.memory.draft},t.memorySaveOk,t))
       root.querySelector('[data-memory-clear]')?.addEventListener('click', async () => {
-        if (state.memory.saving) return
+        const mem = state.memory
+        if (mem.saving || !mem.loaded) return
         const ok = await openConfirmModal({
           title: t.memoryClearTitle,
           message: t.memoryClearConfirm,
           confirmText: t.confirmBtn,
           cancelText: t.cancel
         })
-        if (!ok) return
-        state.memory.saving = true
-        render()
-        try {
-          const r = await apiFetch(bridge, 'ai-memory', { method: 'POST', body: { op: 'clear' } })
-          const d = await r.json().catch(() => ({}))
-          if (!r.ok) throw new Error(d.error || t.memoryErr)
-          state.memory.summary = ''
-          state.memory.draft = ''
-          state.memory.updatedAt = d.updatedAt || new Date().toISOString()
-          bridge.toast(t.memoryClearOk)
-        } catch (err) {
-          bridge.toast(err?.message || t.memoryErr)
-        } finally {
-          state.memory.saving = false
-          if (state.activeView === 'memory') render()
-        }
+        if (ok && mem === state.memory && state.activeView === 'memory') await persistMemory({op:'clear'},t.memoryClearOk,t)
       })
 
       // Quota triggers (sidebar footer & collapsed topbar)
@@ -3100,11 +3574,14 @@
       root.querySelectorAll('[data-open-settings]').forEach(b => b.addEventListener('click', () => bridge.openSettings?.()))
       root.querySelectorAll('[data-analyze-overview]').forEach(b => b.addEventListener('click', () => {
         if (!state.consentValid) return
+        if (state.busy) return bridge.toast(t.waitForReply)
+        ++sessionRequest
         const q = t.analyzeOverviewPrompt(b.dataset.analyzeOverview)
-        state.activeView = 'chat'
+        selectView('chat')
         state.currentSessionId = null
         state.readOnly=false
         state.messages = []
+        state.attachments = []
         if (window.innerWidth <= 960) state.sidebarOpen = false
         sendMessage(q)
       }))
@@ -3134,13 +3611,6 @@
       root.querySelector('[data-send-or-stop]')?.addEventListener('click', () => {
         if (state.busy) { state.abortCtrl?.abort(); return }
         sendMessage(ta?.value || '')
-      })
-      root.querySelector('[data-web-toggle]')?.addEventListener('click', e => {
-        state.online = !state.online
-        e.currentTarget.setAttribute('aria-pressed', String(state.online))
-        const label=state.online ? t.webPriority : t.web
-        e.currentTarget.setAttribute('aria-label',label)
-        e.currentTarget.querySelector('span').textContent = label
       })
       root.querySelector('[data-plus-toggle]')?.addEventListener('click', e => {
         e.stopPropagation()
@@ -3228,9 +3698,26 @@
       })
 
       // Uploads
-      root.querySelector('[data-upload-image]')?.addEventListener('click', () => {
+      root.querySelector('[data-upload-image]')?.addEventListener('click', async () => {
         closePlusMenu()
         if (!['plus', 'pro'].includes(state.tier)) { bridge.toast(t.imgTierToast); return }
+        if(!state.allowVisionRawImage){
+          const accept=await openConfirmModal({title:t.visionToggleMain,message:t.visionToggleSub,
+            confirmText:archiveText('允许上传','允許上傳','Allow uploads'),cancelText:t.cancel})
+          if(!accept || !bridge.getUserId() || !root.isConnected || !state.consentValid)return
+          try {
+            const r=await apiFetch(bridge,'ai-consent',{method:'POST',body:{op:'update-privacy',allowVisionRawImage:true}})
+            const cd=await r.json()
+            if(!r.ok||!cd.consentValid||cd.record?.allowVisionRawImage!==true)throw Error(t.consentErrDefault)
+            if(!root.isConnected || !bridge.getUserId())return
+            ++consentRead
+            state.allowVisionRawImage=true
+            if(navigator.userActivation&&!navigator.userActivation.isActive) {
+              bridge.toast(archiveText('已开启，再点一次上传图片即可。','已開啟，再點一次上傳圖片即可。','Enabled. Select Upload image again.'))
+              return
+            }
+          } catch {bridge.toast(t.consentErrDefault);return}
+        }
         root.querySelector('#gp-ai-img-input')?.click()
       })
       root.querySelector('[data-upload-file]')?.addEventListener('click', () => {
@@ -3242,20 +3729,11 @@
       root.querySelector('#gp-ai-file-input')?.addEventListener('change', e => handleUpload(e.target.files?.[0], 'file', t))
       root.querySelectorAll('[data-rm-att]').forEach(b => b.addEventListener('click', () => {
         const [removed]=state.attachments.splice(Number(b.dataset.rmAtt), 1)
-        if(removed?.id)apiFetch(bridge,'ai-attachments',{method:'POST',body:{op:'delete',id:removed.id}})
-          .then(r=>{if(!r.ok)throw Error()}).catch(()=>bridge.toast(t.sessionErr))
+        discardUpload(removed)
         render()
       }))
 
-      // Message actions & lightbox
-      root.querySelectorAll('[data-lightbox]').forEach(img => img.addEventListener('click', () => {
-        const lb = document.createElement('div')
-        lb.className = 'gp-ai-lightbox'
-        lb.innerHTML = `<img src="${esc(img.dataset.lightbox)}" alt="Preview">`
-        // 关闭图片预览。
-        lb.onclick = () => lb.remove()
-        document.body.appendChild(lb)
-      }))
+      // Message actions
       bindAssistantActionEvents(root, t)
       bindPlanCardEvents(root)
     }
@@ -3302,84 +3780,243 @@
       }))
     }
 
-    // 绑定方案卡片操作。
-    function bindPlanCardEvents(scope) {
-      const t = tr(isEn())
-      scope.querySelectorAll('[data-remove-plan-course]').forEach(b => b.addEventListener('click', () => {
-        const [mi, ci, ti, pi] = b.dataset.removePlanCourse.split(':').map(Number)
-        const term = state.messages[mi]?.cards?.[ci]?.terms?.[ti]
-        if (!term) return
-        term.courses.splice(pi, 1)
-        term.totalCredits = term.courses.reduce((s, c) => s + (Number(c.credits) || 0), 0)
-        render()
-      }))
-      scope.querySelectorAll('[data-apply-plan]').forEach(b => b.addEventListener('click', async () => {
-        const [mi, ci] = b.dataset.applyPlan.split(':').map(Number)
-        const card = state.messages[mi]?.cards?.[ci]
-        if (!card) return
-        const sync=await bridge.flushNow().catch(()=>null)
-        if(!sync?.synced)return bridge.toast(t.savePlanFail)
-        const terms = structuredClone(card.terms)
-        const preview = await apiFetch(bridge, 'ai-plan-apply', {method:'POST', body:{op:'preview',terms}})
-        const review = await preview.json().catch(()=>({}))
-        if (!preview.ok) return bridge.toast(review.error || t.savePlanFail)
-        if(sync.revision!==review.revision)return bridge.toast(t.savePlanFail)
-        const ok = await openConfirmModal({
-          title: t.savePlanTitle,
-          message: [t.savePlanConfirm, ...review.warnings].join('\n'),
-          confirmText: t.confirmBtn,
-          cancelText: t.cancel
-        })
-        if (!ok) return
-        const r = await apiFetch(bridge, 'ai-plan-apply', {
-          method: 'POST',
-          body: { op: 'apply', confirmed: true, terms, reviewed:true, revision:review.revision }
-        })
-        const d = await r.json().catch(() => ({}))
-        if (!r.ok) { bridge.toast(d.error || t.savePlanFail); return }
-        card.confirmed = true
-        card.snapshotId = d.snapshotId
-        if(!bridge.refreshState(d))return bridge.toast(archiveText('云端已更新，请刷新','雲端已更新，請重新整理','Cloud updated. Reload to sync.'))
-        bridge.toast(t.savePlanOk)
-        render()
-      }))
-      scope.querySelectorAll('[data-undo-plan]').forEach(b => b.addEventListener('click', async () => {
-        const sync=await bridge.flushNow().catch(()=>null)
-        if(!sync?.synced)return bridge.toast(t.undoPlanFail)
-        const [mi, ci] = b.dataset.msgCard.split(':').map(Number)
-        const r = await apiFetch(bridge, 'ai-plan-apply', { method: 'POST', body: { op: 'undo', snapshotId: b.dataset.undoPlan } })
-        const d = await r.json().catch(() => ({}))
-        if (!r.ok) { bridge.toast(d.error || t.undoPlanFail); return }
-        const card = state.messages[mi]?.cards?.[ci]
-        if (card) { card.confirmed = false; card.snapshotId = null }
-        if(!bridge.refreshState(d))return bridge.toast(archiveText('云端已更新，请刷新','雲端已更新，請重新整理','Cloud updated. Reload to sync.'))
-        bridge.toast(t.undoPlanOk)
-        render()
-      }))
+    function bindSchedule(el) {
+      const [mi,ci]=el.dataset.schedule.split(':').map(Number)
+      const msg=state.messages[mi]
+      const card=msg?.cards?.[ci]
+      if (!card || el.dataset.bound) return
+      el.dataset.bound='1'
+      const preview=el.querySelector('[data-schedule-preview]')
+      const undo=el.querySelector('[data-schedule-undo]')
+      const active=()=>root.isConnected && bridge.getUserId() && state.messages[mi]===msg && msg.cards[ci]===card
+      const choices=()=>Array.from(el.querySelectorAll('[data-schedule-choice]:checked'),b=>card.choices[Number(b.dataset.scheduleChoice)])
+      el.addEventListener('change',()=>{ if(preview)preview.disabled=!choices().length })
+      el.querySelector('[data-schedule-open]')?.addEventListener('click',()=>{
+        if(active())bridge.openCalendar(card.termCode)
+      })
+      const save=async reverting=>{
+        if(!active() || state.readOnly || state.savingPlan || !msg.id) return
+        const ids=choices().map(c=>c.sectionId)
+        if(!reverting && !ids.length)return
+        const t=tr(isEn())
+        const schedule={messageId:msg.id,index:ci,sectionIds:ids}
+        const conflict=archiveText('课表尚未同步，请刷新后重试。','課表尚未同步，請重新整理後再試。','Your schedule is not in sync. Refresh and try again.')
+        const call=async body=>{
+          const r=await apiFetch(bridge,'ai-plan-apply',{method:'POST',body:{...body,schedule}})
+          const data=await r.json().catch(()=>({}))
+          if (!r.ok) throw Error(data.error || conflict)
+          return data
+        }
+        state.savingPlan=true
+        el.inert=true
+        el.setAttribute('aria-busy','true')
+        try {
+          const sync=await bridge.flushNow()
+          if (!active()) return
+          if (!sync?.synced || !Number.isSafeInteger(sync.revision)) throw Error(conflict)
+          let result
+          if(reverting){
+            result=await call({op:'undo',snapshotId:card.snapshotId,revision:sync.revision})
+          } else {
+            const {warnings,choices:verified,totalCredits,receipt,expires,revision}=await call({op:'preview'})
+            if (!active() || !el.isConnected) return
+            if (revision!==sync.revision) throw Error(conflict)
+            const summary=verified.map(c=>scheduleDetails(c).join(' · '))
+            const warningText=warnings.map(m=>planLabel(m,card))
+            const ok=await openConfirmModal({
+              title:archiveText('更新站内课表','更新站內課表','Update GPAway schedule'),
+              message:[card.termLabel+' · '+archiveText('共 ','共 ','')+totalCredits+' '+planLabel(t.creditsShort),
+                ...summary,...warningText,
+                archiveText('仅更新 GPAway，不会向学校提交选课。','僅更新 GPAway，不會向學校提交選課。','This only updates GPAway. It will not enroll you at the university.')].join('\n\n'),
+              confirmText:archiveText('确认保存','確認儲存','Save schedule'), cancelText:t.cancel
+            })
+            if (!ok || !active() || !el.isConnected) return
+            result=await call({op:'apply',revision,receipt,expires,confirmed:true,reviewed:true})
+          }
+          if (!root.isConnected || !bridge.getUserId()) return
+          if(!bridge.refreshState(result)) return bridge.toast(archiveText('云端已更新，请刷新','雲端已更新，請重新整理','Cloud updated. Reload to sync.'))
+          if (active()) {
+            msg.cards[ci]=result.card
+            render()
+          }
+          bridge.toast(reverting?planLabel(t.undoPlanOk):archiveText('已同步注册课程和日历','已同步註冊課程與日曆','GPAway courses and calendar updated'))
+        } catch(e) {
+          if(active())bridge.toast(e.message || conflict)
+        } finally {
+          state.savingPlan=false
+          el.inert=false
+          el.removeAttribute('aria-busy')
+        }
+      }
+      preview?.addEventListener('click',()=>save(false))
+      undo?.addEventListener('click',()=>save(true))
     }
 
+    // 绑定方案卡片操作。
+    function bindPlanCardEvents(scope) {
+      if(scope.matches('[data-transcript]'))bindTranscript(scope)
+      else scope.querySelectorAll('[data-transcript]').forEach(bindTranscript)
+      scope.querySelectorAll('[data-schedule]').forEach(bindSchedule)
+      for(const link of scope.querySelectorAll('[data-site-link]')){
+        link.onclick=()=>{
+          if(!isCurrentOwner() || state.readOnly || !state.consentValid || !link.isConnected)return
+          const [mi,ci]=link.dataset.siteLink.split(':').map(Number)
+          const msg=state.messages[mi]
+          if(msg?.role!=='assistant'||msg.streaming||!msg.id)return
+          const card=msg.cards?.[ci]
+          if(card?.type==='site_navigation'&&card.target==='memory'){
+            const mem=state.memory,previous=state.messages[mi-1]
+            if(mem.saving)return bridge.toast(archiveText('保存中…','儲存中…','Saving…'))
+            // Never stage text taken from an assistant card. Only an explicit
+            // request in the signed-in student's own preceding turn can be used.
+            mem.suggestion=card.suggestion===true&&previous?.role==='user'
+              ?window.GPAwayQuestion?.memoryPreference?.(previous.content)||'':''
+            if(mem.loaded)stageMemorySuggestion(mem)
+            root.querySelector('[data-nav-memory]')?.click()
+            return
+          }
+          bridge.openSiteDestination?.(card)
+        }
+      }
+      if(scope.matches('[data-study]'))bindStudy(scope)
+      else scope.querySelectorAll('[data-study]').forEach(bindStudy)
+    }
+
+    function bindStudy(el) {
+      const [mi,ci]=el.dataset.study.split(':').map(Number)
+      const msg=state.messages[mi]
+      const card=msg?.cards?.[ci]
+      if(!msg?.id||msg.streaming||card?.type!=='plan_draft'||el.dataset.bound)return
+      el.dataset.bound='1'
+      const current=()=>root.isConnected&&isCurrentOwner()&&state.consentValid&&!state.readOnly&&
+        state.messages[mi]===msg&&msg.cards[ci]===card
+      const active=()=>el.isConnected&&current()
+      el.querySelectorAll('[data-remove-plan-course]').forEach(b=>b.addEventListener('click',()=>{
+        if(!active()||state.savingPlan||card.confirmed)return
+        const [,,ti,pi]=b.dataset.removePlanCourse.split(':').map(Number)
+        const term=card.terms[ti]
+        term.courses.splice(pi,1)
+        term.totalCredits=term.courses.reduce((sum,c)=>sum+Number(c.credits||0),0)
+        render()
+      }))
+      const save=async undo=>{
+        if(!active()||state.savingPlan||Boolean(card.confirmed)!==undo)return
+        const t=tr(isEn())
+        const study={messageId:msg.id,index:ci}
+        const stale=archiveText('学习计划或会话已变化，请重新打开原卡片核对。','學習計畫或對話已變更，請重新開啟原卡片核對。','The plan or conversation changed. Reopen the original card to review it.')
+        const failed=planLabel(undo?t.undoPlanFail:t.savePlanFail)
+        const call=async body=>{
+          const r=await apiFetch(bridge,'ai-plan-apply',{method:'POST',body:{...body,study}})
+          const data=await r.json().catch(()=>({}))
+          if(!r.ok){
+            if(r.status===409)throw Error(stale)
+            if(isEn()&&r.status===422)throw Error('Check for duplicate courses, prerequisites and term credit limits.')
+            throw Error(isEn()?failed:planLabel(data.error||failed))
+          }
+          return data
+        }
+        state.savingPlan=true
+        el.inert=true
+        el.setAttribute('aria-busy','true')
+        try{
+          const sync=await bridge.flushNow()
+          if(!active())return
+          if(!sync?.synced||!Number.isSafeInteger(sync.revision))throw Error(stale)
+          let result
+          if(undo){
+            result=await call({op:'undo',snapshotId:card.snapshotId,revision:sync.revision})
+          }else{
+            study.terms=card.terms.filter(t=>t.courses.length).map(({term,courses})=>({term,courses:courses.map(({code})=>({code}))}))
+            const {revision,terms,warnings,receipt,expires}=await call({op:'preview'})
+            if(!active())return
+            if(revision!==sync.revision||!receipt||!terms?.length)throw Error(stale)
+            const summary=terms.map(tm=>(card.termLabels?.[tm.term]||transcriptTerm(tm.term))+' · '+
+              tm.courses.map(c=>c.code).join(', ')+' · +'+tm.totalCredits+' '+planLabel(t.creditsShort))
+            const ok=await openConfirmModal({
+              title:planLabel(t.savePlanTitle),
+              message:[planLabel(t.savePlanConfirm),...summary,...warnings.map(w=>planLabel(w,card))].join('\n'),
+              confirmText:planLabel(t.confirmBtn),cancelText:planLabel(t.cancel)
+            })
+            if(!ok||!active())return
+            result=await call({op:'apply',confirmed:true,reviewed:true,revision,receipt,expires})
+          }
+          if(!root.isConnected||!isCurrentOwner()||!state.consentValid)return
+          if(!result.card||!bridge.refreshState(result))return bridge.toast(archiveText('云端已更新，请刷新','雲端已更新，請重新整理','Cloud updated. Reload to sync.'))
+          if(current()){
+            msg.cards[ci]=result.card
+            render()
+          }
+          bridge.toast(planLabel(undo?t.undoPlanOk:t.savePlanOk))
+        }catch(e){
+          if(active())bridge.toast(e instanceof TypeError?failed:e.message||failed)
+        }finally{
+          state.savingPlan=false
+          el.inert=false
+          el.removeAttribute('aria-busy')
+        }
+      }
+      el.querySelector('[data-apply-plan]')?.addEventListener('click',()=>save(false))
+      el.querySelector('[data-undo-plan]')?.addEventListener('click',()=>save(true))
+    }
+
+    const imageFiles=new WeakMap()
+    // An explicit removal may arrive before prepare or complete responds.
+    // Keep the server ticket separate from the "ready to send" attachment ID.
+    const unsentUploads = new WeakMap()
+    function discardUpload(item) {
+      const ticket = unsentUploads.get(item)
+      if (!ticket) return
+      ticket.discarded = true
+      if (!ticket.id || !root.isConnected || !isCurrentOwner()) return
+      unsentUploads.delete(item)
+      apiFetch(bridge, 'ai-attachments', {method:'POST',body:{op:'delete',id:ticket.id}})
+        .then(r => { if (!r.ok) throw Error() })
+        .catch(() => {
+          if (root.isConnected && isCurrentOwner()) bridge.toast(archiveText(
+            '附件已从草稿移除，但未能从服务器删除。','附件已從草稿移除，但無法從伺服器刪除。',
+            'Removed from the draft, but the server could not delete the attachment.'))
+        })
+    }
     // 处理文件上传。
     async function handleUpload(file, kind, t) {
-      if (!file) return
+      if (!file || state.busy || !bridge.getUserId() || state.readOnly) return
+      if (state.attachments.length>=6 || !file.size || file.size>(kind==='image'?5:10)*1024*1024)
+        return bridge.toast(archiveText('最多 6 个附件，图片限 5 MB，文档限 10 MB。','最多 6 個附件，圖片限 5 MB，文件限 10 MB。','Up to 6 files. Images up to 5 MB, documents up to 10 MB.'))
+      const target=state.attachments
+      const active=()=>root.isConnected && bridge.getUserId() && target===state.attachments && !state.readOnly
       const reader = new FileReader()
+      reader.onerror=()=>{if(active())bridge.toast(t.uploadErr)}
       // 处理加载完成事件。
       reader.onload = async () => {
+        if(!active())return
         const dataUrl = String(reader.result || '')
         const temp = { id: null, kind, fileName: file.name, mimeType: file.type, fileSize: file.size, parseStatus: 'uploading', previewUrl: kind === 'image' ? dataUrl : null }
+        const pending = {}
+        unsentUploads.set(temp, pending)
         state.attachments.push(temp)
         render()
         try {
           const info={kind,fileName:file.name,mimeType:file.type,fileSize:file.size}
           const pre=await apiFetch(bridge,'ai-attachments',{method:'POST',body:{...info,op:'prepare'}})
           const ticket=await pre.json()
+          if (pre.ok) {
+            pending.id = ticket.id
+            if (pending.discarded) return discardUpload(temp)
+          }
+          if(!active()||!target.includes(temp))return
           if(!pre.ok)throw Error(ticket.error||t.uploadErr)
           const up=await fetch(ticket.url,{method:'PUT',body:file,credentials:'omit',headers:{'Content-Type':ticket.mimeType||file.type||'application/octet-stream','x-upsert':'false'}})
+          if(!active()||!target.includes(temp))return
           if(!up.ok)throw Error(t.uploadErr)
           const r=await apiFetch(bridge,'ai-attachments',{method:'POST',body:{...info,op:'complete',id:ticket.id}})
           const d = await r.json().catch(() => ({}))
           if (!r.ok) throw new Error(d.error || t.uploadErr)
+          if(!active()||!target.includes(temp))return
+          if(kind==='image')imageFiles.set(temp,file)
           Object.assign(temp, d.attachment)
+          if(temp.parseStatus==='failed')bridge.toast(temp.parseError||t.uploadErr)
         } catch (err) {
+          if(!active()||!target.includes(temp))return
           temp.parseStatus = 'failed'
           bridge.toast(err.message || t.uploadErr)
         }
@@ -3392,14 +4029,19 @@
     async function sendMessage(rawText) {
       if(state.readOnly)return
       const t = tr(isEn())
-      const text = String(rawText || '').trim()
-      if (!text || state.busy || !state.consentValid) return
+      if (state.busy || !state.consentValid || !bridge.getUserId()) return
+      if (state.attachments.some(a=>!a.id || a.parseStatus==='failed'))return bridge.toast(archiveText('请等待上传完成，或移除失败的附件。','請等待上傳完成，或移除失敗的附件。','Wait for uploads to finish or remove failed items.'))
+      const text = String(rawText || '').trim() || (state.attachments.length
+        ? archiveText('帮我核对这份成绩单，先给我导入预览。','幫我核對這份成績單，先給我匯入預覽。','Check this transcript and show me an import preview.') : '')
+      if (!text) return
       const wasEmpty = state.activeView !== 'chat' || !state.messages.length
-      state.activeView = 'chat'
+      selectView('chat')
+      const browsingTerm=bridge.getPlanningTerm?.()
       const sentAtts = state.attachments.filter(a => a.id)
       const prevDraft = state.drafts.get(currentDraftKey()) || ''
       state.drafts.set(currentDraftKey(), '')
       state.attachments = []
+      ++sessionRequest
       state.busy = true
       closeAllPopovers()
       state.abortCtrl = new AbortController()
@@ -3433,17 +4075,7 @@
           const uWrap = document.createElement('div')
           uWrap.innerHTML = renderSingleUserMsgHtml(userMsg)
           const uEl = uWrap.firstElementChild
-          if (uEl) {
-            logEl.appendChild(uEl)
-            uEl.querySelectorAll('[data-lightbox]').forEach(img => img.addEventListener('click', () => {
-              const lb = document.createElement('div')
-              lb.className = 'gp-ai-lightbox'
-              lb.innerHTML = `<img src="${esc(img.dataset.lightbox)}" alt="Preview">`
-              // 关闭图片预览。
-              lb.onclick = () => lb.remove()
-              document.body.appendChild(lb)
-            }))
-          }
+          if (uEl) logEl.appendChild(uEl)
           const aWrap = document.createElement('div')
           aWrap.innerHTML = renderSingleAssistantMsgHtml(assistantMsg, assistantIdx, t)
           const aEl = aWrap.firstElementChild
@@ -3500,19 +4132,31 @@
       }
 
       try {
-        await bridge.flushNow?.().catch(() => null)
+        const sync=await bridge.flushNow?.().catch(() => null)
+        if(!isCurrentOwner()||state.abortCtrl.signal.aborted)throw new DOMException('Stopped','AbortError')
+        if(bridge.flushNow&&!sync?.synced)throw Error(archiveText(
+          '最新修改还没有同步，草稿已保留。请检查网络或解决同步冲突后重试。',
+          '最新修改還沒有同步，草稿已保留。請檢查網路或解決同步衝突後重試。',
+          'Your latest edits are not synced. Your draft is saved. Check your connection or resolve the sync conflict and retry.'))
+        const image=sentAtts.length===1 && imageFiles.get(sentAtts[0])
+        const scan=image?await window.GPAwayTranscript.grayscale(image).catch(()=>null):null
+        if(!root.isConnected||!bridge.getUserId()||state.abortCtrl.signal.aborted)throw new DOMException('Stopped','AbortError')
+        // A failed stream can already have a saved message. Removing its
+        // restored draft must not invalidate a previously sent attachment.
+        for (const item of sentAtts) unsentUploads.delete(item)
         const res = await apiFetch(bridge, 'analysis', {
           method: 'POST',
           query: { stream: '1' },
           body: {
             stream: true,
             question: text,
+            ...(browsingTerm?{browsingTerm}:{}),
             sessionId: state.currentSessionId,
             model: state.selectedModel,
             effort: state.effort,
-            online: state.online,
             lang: document.documentElement.lang,
-            attachmentIds: sentAtts.map(a => a.id)
+            attachmentIds: sentAtts.map(a => a.id),
+            ...(scan?{scan:{...scan,id:sentAtts[0].id}}:{})
           },
           signal: state.abortCtrl.signal
         })
@@ -3521,6 +4165,7 @@
           const errData = await res.json().catch(() => ({}))
           if (res.status === 403 && errData.consentRequired) {
             state.consentValid = false
+            state.memory = freshMemory()
             state.requiresReconsent = Boolean(errData.requiresReconsent)
             throw new Error(errData.message || t.consentNeed)
           }
@@ -3577,10 +4222,16 @@
         if (err?.name === 'AbortError') {
           assistantMsg.content = assistantMsg.content || t.stopped
         } else {
-          if (!state.drafts.get(currentDraftKey())) {
-            state.drafts.set(currentDraftKey(), prevDraft || text)
+          if (isCurrentOwner() && state.messages[assistantIdx]===assistantMsg) {
+            // Keep a newer draft typed while streaming. For an unchanged
+            // composer restore the failed text immediately, not on tab reopen.
+            const input=root.querySelector('[data-composer-input]')
+            if (!state.drafts.get(currentDraftKey()) && !input?.value) {
+              state.drafts.set(currentDraftKey(), prevDraft || text)
+              if(input){input.value=prevDraft||text;autosizeTextarea()}
+            }
+            state.attachments = sentAtts
           }
-          state.attachments = sentAtts
           assistantMsg.isError = true
           refreshAvailableModels()
           assistantMsg.content = t.sendFailed(err?.message)
@@ -3594,7 +4245,7 @@
         finalizeStreamingAssistantInPlace(assistantIdx, assistantMsg, t)
         if (scroller && autoFollow) scroller.scrollTop = scroller.scrollHeight
         loadSessions()
-        if (!state.consentValid) render()
+        if (!state.consentValid || (assistantMsg.isError && sentAtts.length && isCurrentOwner() && state.messages[assistantIdx]===assistantMsg)) render()
       }
     }
 
@@ -3609,7 +4260,7 @@
         const r=await apiFetch(bridge,'ai-sessions',{query})
         if(!r.ok)throw Error()
         const d=await r.json()
-        if(token!==historyRequest[key])return
+        if(token!==historyRequest[key] || !root.isConnected || !bridge.getUserId())return
         state[archived?'archiveMore':'hasMore']=d.hasMore
         const incoming=append?[...existing,...d.sessions]:d.sessions
         const ids=new Set(incoming.map(s=>s.id))
@@ -3624,11 +4275,16 @@
     }
 
     async function openSession(id, t) {
+      if (state.busy) return bridge.toast(t.waitForReply)
+      const token=++sessionRequest
+      const active=()=>token===sessionRequest && root.isConnected && !!bridge.getUserId()
       try {
         const r = await apiFetch(bridge, 'ai-sessions', { query: { op: 'get', id } })
-        if (!r.ok) { bridge.toast(t.sessionErr); return }
+        if (!r.ok) throw new Error(t.sessionErr)
         const d = await r.json()
-        state.activeView = 'chat'
+        if (!active()) return
+        if (d.session?.id !== id || !Array.isArray(d.messages)) throw new Error(t.sessionErr)
+        selectView('chat')
         state.currentSessionId = id
         state.readOnly=!!d.session.archived
         state.messages = d.messages || []
@@ -3642,7 +4298,7 @@
         render()
         const scroller = root.querySelector('.gp-ai-scroll')
         if (scroller) scroller.scrollTop = scroller.scrollHeight
-      } catch {}
+      } catch { if (active()) bridge.toast(t.sessionErr) }
     }
 
     // 加载模型与会话。
@@ -3689,37 +4345,114 @@
       if (!state.customizing) updateQuickPromptsInPlace()
     }
 
-    // 读取用户记忆设置与摘要。
+    const memoryCurrent = mem => state.memory === mem && root.isConnected && isCurrentOwner() && state.consentValid
+    function stageMemorySuggestion(mem) {
+      const part=mem.suggestion
+      mem.suggestion=''
+      if(!part||!memoryCurrent(mem)||!mem.loaded||mem.saving)return
+      if(mem.draft.split('\n').some(line=>line.trim()===part))return
+      const next=mem.draft?mem.draft.trimEnd()+'\n'+part:part
+      if(next.length>mem.maxLength){
+        bridge.toast(archiveText('摘要空间不足。请先整理摘要，再添加这条偏好。','摘要空間不足。請先整理摘要，再新增這條偏好。','There is not enough room. Shorten your summary first.'))
+        return
+      }
+      mem.draft=next
+      mem.suggested=true
+    }
+    function acceptMemory(mem,data,retainDraft) {
+      if (typeof data?.enabled !== 'boolean' || typeof data?.summary !== 'string' ||
+          (data.updatedAt != null && !Number.isFinite(Date.parse(data.updatedAt)))) throw new Error('memory_load_failed')
+      mem.enabled = data.enabled
+      mem.summary = data.summary
+      if (!retainDraft) {
+        mem.draft = mem.summary
+        mem.suggested = false
+      }
+      mem.updatedAt = data.updatedAt || null
+      mem.maxLength = Number(data.maxLength) || 1500
+      mem.loaded = true
+      mem.loadFailed = false
+      if (mem.draft === mem.summary) mem.conflict = false
+      if(state.activeView==='memory')stageMemorySuggestion(mem)
+      else mem.suggestion=''
+    }
     async function loadMemory() {
+      const mem = state.memory
       try {
         const r = await apiFetch(bridge, 'ai-memory')
         if (!r.ok) throw new Error('memory_load_failed')
-        const d = await r.json()
-        const wasDirty = state.memory.loaded && state.memory.draft !== state.memory.summary
-        state.memory.enabled = Boolean(d.enabled)
-        state.memory.summary = String(d.summary || '')
-        if (!wasDirty) state.memory.draft = state.memory.summary
-        state.memory.updatedAt = d.updatedAt || null
-        state.memory.maxLength = Number(d.maxLength) || 1500
-        state.memory.loaded = true
+        const data = await r.json()
+        if (memoryCurrent(mem)) acceptMemory(mem, data, mem.conflict && mem.draft !== mem.summary)
       } catch {
-        state.memory.loaded = true
+        if (memoryCurrent(mem)) mem.loadFailed = true
+      }
+    }
+    async function persistMemory(update, success, t) {
+      const mem = state.memory
+      if (!memoryCurrent(mem) || mem.saving || !mem.loaded) return
+      const toggling = typeof update.enabled === 'boolean'
+      const enabled = mem.enabled
+      if (toggling) mem.enabled = update.enabled
+      mem.saving = true
+      render()
+      try {
+        const r = await apiFetch(bridge, 'ai-memory', {
+          method:'POST', body:{...update, expectedUpdatedAt:mem.updatedAt}
+        })
+        const data = await r.json().catch(() => null)
+        if (!memoryCurrent(mem)) return
+        if (r.status === 409 && data?.code === 'memory_changed') {
+          mem.enabled = enabled
+          mem.conflict = true
+          mem.loaded = false
+          bridge.toast(archiveText('记忆已更新，正在重新读取。','記憶已更新，正在重新讀取。','Memory changed. Reloading it now.'))
+          return
+        }
+        if (!r.ok || data?.ok !== true || !data.updatedAt) {
+          if (r.status === 400 && data?.error && !isEn()) bridge.toast(data.error)
+          else bridge.toast(t.memoryErr)
+          mem.enabled = enabled
+          return
+        }
+        acceptMemory(mem, data, toggling && mem.draft !== mem.summary)
+        bridge.toast(success)
+      } catch {
+        if (!memoryCurrent(mem)) return
+        mem.enabled = enabled
+        bridge.toast(t.memoryErr)
+      } finally {
+        mem.saving = false
+        if (memoryCurrent(mem) && state.activeView === 'memory') render()
       }
     }
 
     // 初始化工作区。
-    async function bootstrap() {
+    let consentCheckedAt=0, consentRead=0
+    async function bootstrap(consentOnly=false) {
+      const issued=++consentRead
+      consentCheckedAt=Date.now()
       try {
         const cRes = await apiFetch(bridge, 'ai-consent')
         if (!root.isConnected) return
         if (cRes?.ok) {
           const cd = await cRes.json()
+          if(issued!==consentRead||!root.isConnected||!bridge.getUserId())return
           const prevValid = state.consentValid
           state.consentValid = Boolean(cd.consentValid)
+          if(cd.consentValid)state.allowVisionRawImage=cd.record?.allowVisionRawImage===true
           state.requiresReconsent = Boolean(cd.requiresReconsent)
-          state.consentVersion = cd.currentVersion || 'ai-v1.0'
+          state.consentVersion = cd.currentVersion || currentPolicy
           state.consentLoaded = true
           if (!state.consentValid) {
+            state.memory = freshMemory()
+            ++sessionRequest
+            state.abortCtrl?.abort()
+            state.attachments=[]
+            state.messages=[]
+            state.drafts.clear()
+            state.sessions=[]
+            state.currentSessionId=null
+            state.allowVisionRawImage=false
             clearBootCache()
             render()
             return
@@ -3730,9 +4463,9 @@
           if (!state.consentValid) { render(); return }
         }
 
-        refreshWorkspace()
+        if(!consentOnly)refreshWorkspace()
       } catch {
-        if (!root.isConnected) return
+        if (!root.isConnected || consentOnly || issued!==consentRead) return
         state.consentLoaded = true
         render()
       }
@@ -3757,6 +4490,7 @@
     // 请求刷新工作区。
     root.__refresh = () => {
       // Keep focus, drafts, scroll position and the live stream when switching tabs.
+      if (drawerModal) syncDrawer()
       if (state.busy) return
       if (renderedLanguage !== document.documentElement.lang || state.activeView === 'overview') render()
       else syncUserChipInPlace()

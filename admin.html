@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="dark">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-kxmMTzqFcXCoS/ATmTCmzi30Dmp8hGBNFaYmZlAao1A='; script-src-attr 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='"><script defer src="/assets/action-feedback.js?v=928d04a6aa08"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-mjFsiVp2UigEB5xCtEdgKbs5xpcGyI9csLZwsKY4E4Q='; script-src-attr 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='"><script defer src="/assets/action-feedback.js?v=928d04a6aa08"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <script src="/assets/desktop-scale.js?v=acd5bdecb985"></script>
@@ -9,9 +9,9 @@
   <link rel="preload" href="/assets/fonts/tinos-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/tinos-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" type="image/png" href="/favicon.png?v=20261204-brand">
-  <link rel="stylesheet" href="/assets/styles.css?v=e8574978ed09">
-  <link rel="stylesheet" href="/assets/compliance-overrides.css?v=001642a3a7b6">
-  <link rel="stylesheet" href="/assets/subpages.css?v=1600e4f8ef34">
+  <link rel="stylesheet" href="/assets/styles.css?v=22e3f99aaa77">
+  <link rel="stylesheet" href="/assets/compliance-overrides.css?v=a1a0d821d9c2">
+  <link rel="stylesheet" href="/assets/subpages.css?v=ffe45572518a">
   <script src="/assets/auth-sketch.js?v=a7e0f6f26af9" defer></script>
   <style>
     /* =========================================================================
@@ -748,7 +748,7 @@
     .ad-mobile-logout { display: none !important; }
 
     @media (max-width: 900px) {
-      #admin-dashboard-section { grid-template-columns: minmax(0, 1fr); }
+      #admin-dashboard-section { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
       #admin-dashboard-section .ad-sidebar {
         position: sticky; top: 0; height: auto; z-index: 30;
         border-right: 0; border-bottom: 1px solid var(--ad-border); padding: 12px 16px; gap: 10px;
@@ -772,21 +772,21 @@
       #admin-dashboard-section .ad-record { padding: 14px 16px !important; }
     }
   </style>
-  <link rel="stylesheet" href="/assets/admin-campaigns.css?v=f7b2e86e4a1e">
-  <script defer src="/assets/mail-layout.js"></script>
-  <script defer src="/assets/admin-mail-template.js"></script>
-  <script defer src="/assets/admin-campaigns.js"></script>
-  <link rel="stylesheet" href="/assets/admin-courses.css?v=92217dda965f">
-  <script defer src="/assets/admin-courses.js"></script>
-  <link rel="stylesheet" href="/assets/admin-legal.css?v=d3d39fa30536">
+  <link rel="stylesheet" href="/assets/admin-campaigns.css?v=d45d02a34fde">
+  <script defer src="/assets/mail-layout.js?v=592b09194cdb"></script>
+  <script defer src="/assets/admin-mail-template.js?v=7df78029310a"></script>
+  <script defer src="/assets/admin-campaigns.js?v=689cda5b2c2b"></script>
+  <link rel="stylesheet" href="/assets/admin-courses.css?v=62493987e424">
+  <script defer src="/assets/admin-courses.js?v=713964874a7e"></script>
+  <link rel="stylesheet" href="/assets/admin-legal.css?v=1502246bb6aa">
   <script defer src="/assets/admin-legal.js?v=338ad364791c"></script>
   <script defer src="/assets/admin-authenticators.js?v=59c33e568c80"></script>
-  <script defer src="/assets/admin-dashboard.js?v=4281a39af056"></script>
-  <script defer src="/assets/admin-passkeys.js?v=83a0ea0a5ab4"></script>
+  <script defer src="/assets/admin-dashboard.js?v=f053b2cce58a"></script>
+  <script defer src="/assets/admin-passkeys.js?v=2431d11ef13c"></script>
   <script defer src="/assets/admin-ai-models.js?v=d631a6b24276"></script>
-  <script defer src="/assets/admin-ai.js?v=9421dbaecc58"></script>
+  <script defer src="/assets/admin-ai.js?v=df26cb359e7d"></script>
   <script defer src="/assets/admin-ai-db.js?v=4e9123f3f8be"></script>
-  <script defer src="/assets/admin-members.js?v=5aa6cec8fc1c"></script>
+  <script defer src="/assets/admin-members.js?v=aec157022fbb"></script>
   <script defer src="/assets/admin-security.js?v=85a1e91e4ee6"></script>
   <style id="gp-admin-security-style">
     #admin-auth-section.is-minimal-auth .auth-card {
@@ -3409,8 +3409,10 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       function switchDashTab(tab, push = true, resetDetail = true) {
         document.querySelectorAll('[data-dash-tab]').forEach(b => {
           const active = b.dataset.dashTab === tab;
-          if (active) b.setAttribute('aria-current', 'page');
-          else b.removeAttribute('aria-current');
+          if (active) {
+            b.setAttribute('aria-current', 'page');
+            b.scrollIntoView({block: 'nearest', inline: 'center'});
+          } else b.removeAttribute('aria-current');
         });
         document.querySelectorAll('[data-dash-panel]').forEach(p => { p.hidden = p.dataset.dashPanel !== tab; });
         if (resetDetail) {

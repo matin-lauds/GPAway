@@ -2,12 +2,40 @@
   'use strict';
 
   const EXACT = {
+    '此预览未启用账号服务，请在 gpaway.cn 登录。': 'Sign-in is unavailable in this preview. Please sign in at gpaway.cn.',
+    '请在注册课程中核对学期和课号。': 'Check the term and course code in Registered Courses.',
     '原成绩将保留，本课程重修后仍不计入绩点。': 'The original grade stays on record. This course remains excluded from your GPA after a retake.',
     '录入重修成绩后，累计绩点将按新成绩计算。原成绩保留在修读记录中。': 'Your new grade will count toward your cumulative GPA. The original grade stays in your course history.',
     '无法读取备份文件。': 'Unable to read the backup file.',
     '登录状态检查失败，请重新登录。': 'Unable to verify your session. Please sign in again.',
     // Common navigation and actions
     '首页': 'Home',
+    '日历': 'Calendar',
+    '暂无已选学期': 'No semester selected',
+    '切换日历学期': 'Select calendar semester',
+    '清空本学期': 'Clear term',
+    '打印课表': 'Print',
+    '订阅日历': 'Subscribe',
+    '从课表移除': 'Remove from schedule',
+    '当前学期暂无课程可打印。': 'There are no classes to print this semester.',
+    '正在同步课表，正在核对班级与上课时间…': 'Syncing your schedule and checking class times…',
+    '已注册，待关联班级：': 'Registered without a section · ',
+    '。请在「KeanWISE 课程」选择班级或使用插件同步。': '. Choose a section in KeanWISE Courses or sync with the extension.',
+    '本学期共': 'This semester totals',
+    '仅在 GPAway 记录本学期的批准学分': 'Record approved credits for this semester in GPAway only',
+    '已获批准': 'Approved',
+    'KeanWISE 课程': 'KeanWISE Courses',
+    '请先到「设置 → 学期设置」选择当前学期。': 'Select your current semester in Settings → Semester Settings first.',
+    '无法识别该学期，请重新选择。': 'Unrecognized semester. Please select another one.',
+    '无法识别当前档案的入学年份。': 'GPAway cannot read the entry year in this profile.',
+    '四年计划内已没有下一个春季或秋季学期。': 'There is no later spring or fall semester in this four-year plan.',
+    '当前档案缺少入学年份，无法匹配该学期。': 'This profile has no entry year, so GPAway cannot match this semester.',
+    '缺少入学年份。请在「设置 → 学期设置」选好当前学期，再用插件只同步本学期的 KeanWISE 课程以推算入学年份。': 'To estimate your missing entry year, set the current term in Settings → Semester Settings, then use the extension to sync only this term’s KeanWISE courses.',
+    '账号或课表已变更，请重新选择。': 'Your account or schedule changed. Select the section again.',
+    '请等待账号数据加载完成。': 'Please wait for your account data to load.',
+    '请核对课程与班级信息': 'Check the course and section details.',
+    '本学期班级数量已达上限': 'You have reached the section limit for this semester.',
+    '该课程已有其他学期的记录，请先在注册课程中核对或安排重修。': 'You already have a record for this course in another semester. Check your registered courses or plan a retake first.',
     '返回': 'Back',
     '返回首页': 'Back to Home',
     '返回登录': 'Back to Sign In',
@@ -103,11 +131,11 @@
     '确认裁切': 'Confirm Crop',
     '确认同步': 'Confirm Sync',
     '确认恢复': 'Confirm Restore',
-    '我愿意通过电子邮件接收 GPAway 新功能介绍、活动邀请和会员优惠，可随时在隐私门户退订。': 'I agree to receive GPAway feature updates, event invitations, and membership offers by email. I can unsubscribe anytime in the Privacy Portal.',
+    '我愿意通过电子邮件接收 GPAway 新功能介绍、活动邀请和会员优惠，可随时在隐私门户退订。': 'Email me news, events and member offers. Unsubscribe anytime in the Privacy Portal.',
     '产品动态与活动通知': 'Product updates and invitations',
     '通过电子邮件接收 GPAway 新功能介绍、活动邀请及会员优惠信息。可随时在隐私门户退订。': 'Receive GPAway feature updates, event invitations, and membership offers by email. Unsubscribe anytime in the Privacy Portal.',
-    '同意协议并订阅邮件': 'Agree and Subscribe',
-    '同意协议': 'Agree',
+    '同意跨境传输并订阅邮件': 'Allow cross-border transfer and subscribe to emails',
+    '同意跨境传输并继续': 'Allow cross-border transfer',
     '请前往隐私门户确认邮件订阅状态。': 'Check your email subscription in the Privacy Portal.',
     '邮件订阅': 'Email Preferences',
     '退订后，你仍会收到必要的服务公告与账号安全通知。': 'You will still receive essential service and account security notices after you unsubscribe.',
@@ -169,7 +197,7 @@
     '了解服务使用规则及个人信息处理方式': 'Learn how the service works and how personal information is handled',
     '继续即表示您同意 GPAway 的': 'By continuing, you agree to the GPAway ',
     '我已阅读并同意': 'I have read and agree to the ',
-    '请阅读以下协议，勾选同意后确认。邮件订阅可单独关闭。': 'Read the policies, then check the box to agree and confirm. Email updates are optional.',
+    '验证与云同步需将账号、学业和安全信息传至日本东京等境外节点。详情见隐私权政策。邮件订阅可选。': 'Sign-in and cloud sync send account, academic and security data to servers in Tokyo, Japan and other locations abroad. See the Privacy Policy for details. Email updates are optional.',
     '本页目录': 'On This Page',
     '条款目录': 'Contents',
     '政策目录': 'Contents',
@@ -223,6 +251,7 @@
     '专业最低绩点': 'Major Minimum GPA',
     '见官方计划': 'See Official Plan',
     '累计绩点': 'Cumulative GPA',
+    '总绩点': 'Cumulative GPA',
     '学期绩点': 'Term GPA',
     '当前累计绩点': 'Current Cumulative GPA',
     '预计累计绩点': 'Projected Cumulative GPA',
@@ -269,7 +298,7 @@
     '已注册未开课': 'Registered (Upcoming)',
     '已注册（未开课）': 'Registered (Upcoming)',
     '已退课': 'Withdrawn',
-    '重修': 'Retaken',
+    '重修': 'Retake',
     '未满足': 'Requirement Not Met',
     '待核对': 'Needs Review',
     '首次修读': 'First Attempt',
@@ -298,7 +327,13 @@
     '绩点': 'Grade Points',
     '其他成绩': 'Other Grade',
     '其他等第': 'Other Letter Grade',
+    '请填写其他等第，或选择暂未录入': 'Enter a grade or choose Not Entered.',
+    '已有成绩，请选择已修或先清空成绩': 'Select Completed or clear the grade first.',
     '预设成绩': 'What-If Grades',
+    '退出预设成绩': 'Exit What-If Grades',
+    '完成预设': 'Done',
+    '计划外注册课程': 'Registered Courses Outside the Plan',
+    '请先在设置中添加字母成绩对应的绩点规则。': 'Add grade points for letter grades in Settings first.',
     '未预设': 'Not Set',
     '清空预设': 'Clear What-Ifs',
     '正在修读': 'In Progress',
@@ -445,6 +480,7 @@
     '区间应从低到高，且在 0–100 内': 'Score range must go low to high within 0 to 100',
     '成绩重复或区间重叠': 'Duplicate grade or overlapping range',
     '分数区间重叠': 'Overlapping score range',
+    '绩点规则不能超过 4000 个字符': 'Grading rules cannot exceed 4,000 characters.',
     '数据备份': 'Data Backup',
     '导入备份': 'Import Backup',
     '导出备份': 'Export Backup',
@@ -459,13 +495,13 @@
     '已选中备份文本，请使用浏览器的复制命令。': 'Backup text selected. Use your browser copy command.',
     '备份文件超过 1 MB。': 'Backup file exceeds 1 megabyte.',
     '备份已恢复': 'Backup restored',
-    '备份所属专业与当前专业不同。请先在设置中验证密码并切换专业。': 'This backup belongs to a different major. Switch majors in Settings first.',
+    '备份所属专业与当前专业不同。请先在设置中更换专业。': 'This backup belongs to a different major. Switch majors in Settings first.',
     '请选择或粘贴完整的备份数据。': 'Please choose or paste complete backup data.',
     '请粘贴有效的学业数据备份': 'Please paste a valid academic data backup.',
     '备份中的当前学期无效': 'Invalid current semester in backup.',
     '备份中的专业无效': 'Invalid major in backup.',
     '注册课程备份无效': 'Invalid registered courses backup.',
-    '所有学业记录均保存在当前浏览器本地。更换浏览器、设备或清理缓存前，请及时导出 JSON 备份文件，随时可在任意设备导入恢复。': 'Academic records are cached locally in this browser. Export a JSON backup before switching browsers, devices, or clearing site cache.',
+
     '本地数据损坏，已保留原始副本。请在设置中导入有效备份。': 'Local data is corrupted (original copy preserved). Import a valid backup in Settings.',
     '无法读取本地数据，已暂停写入。请检查浏览器存储空间后刷新。': 'Unable to read local data; writes paused. Check browser storage and refresh.',
     '本地数据修复未保存，请导出备份。': 'Local repair could not be saved. Please export a backup.',
@@ -476,6 +512,15 @@
     '专业已在另一个页面更换，请刷新后继续。': 'Your major changed in another tab. Refresh to continue.',
 
     // Course Sync & Extension
+    '更强大的账号保护': 'Stronger account protection',
+    '动态验证器与通行密钥': 'Authenticator and passkey',
+    '用指纹、面容或设备解锁码登录': 'Sign in with your fingerprint, face or device PIN',
+    '登录时输入验证器的 6 位动态码': 'Sign in with a 6-digit authenticator code',
+    '用插件导入课表或成绩，仅更新 GPAway': 'Import classes or grades into GPAway only',
+    '选择美方课程的当前学年和学期': 'Set the current year and term for US courses',
+    '查看或调整中美两套绩点换算规则': 'Review or edit US and Chinese GPA scales',
+    '导出学业记录或从 JSON 备份恢复': 'Export records or restore a JSON backup',
+    'JSON 备份包含课程和成绩，请妥善保管。确认恢复后，备份将替换当前学业记录和设置。': 'Your JSON backup contains courses and grades. Keep it private. Restoring it replaces the current academic records and settings.',
     '课程同步': 'Course Sync',
     '课程同步插件': 'Course Sync Extension',
     '通用课程同步插件': 'Unified Course Sync Extension',
@@ -571,6 +616,10 @@
     '新密码至少需要 8 个字符，且两次输入须一致。': 'New password must be at least 8 characters and match.',
     '请输入当前密码，并确认两次新密码相同且至少 8 个字符。': 'Enter your current password and confirm the new password matches (at least 8 characters).',
     '密码已更新。': 'Password updated.',
+    '新密码不能与当前密码相同。': 'Choose a new password different from your current one.',
+    '新密码强度不足，请换一个更安全的密码。': 'Your new password is too weak. Choose a stronger password.',
+    '密码已更新，请使用新密码重新登录。': 'Password updated. Sign in again with your new password.',
+    '密码已更新，但未能确认其他会话已退出。请使用新密码重新登录。': 'Password updated. We couldn’t confirm that your other sessions were signed out. Sign in again with your new password.',
     '密码已重置，请使用新密码登录。': 'Password reset. Sign in with your new password.',
     '密码已更改，安全提醒邮件暂未确认送达': 'Password changed (security email confirmation pending).',
     '更改失败，请检查当前密码，或退出后通过邮箱找回密码。': 'Update failed. Check your current password, or sign out and reset via email.',
@@ -616,6 +665,9 @@
     '正在验证': 'Verifying',
     '登录失败': 'Sign-in failed',
     '登录失败，请检查邮箱、密码和网络。': 'Sign-in failed. Check your email, password, and connection.',
+    '当前处于离线状态，连接网络后请重试。': 'You’re offline. Reconnect and try again.',
+    '暂时无法连接云端，请稍后重试。': 'Can’t reach GPAway right now. Please try again shortly.',
+    '电子邮件或密码不正确。': 'Incorrect email or password.',
     '登录暂未完成，请稍后重试。': 'Sign-in did not complete. Please try again.',
     '登录暂未跳转，请重试。': 'Sign-in redirect did not start. Please retry.',
     '登录未完成，请重新获取验证码后重试。': 'Sign-in incomplete. Request a new code and try again.',
@@ -642,7 +694,7 @@
     '未同意协议，已取消登录。': 'Agreement declined. Sign-in canceled.',
     '未同意协议，已取消注册。': 'Agreement declined. Registration canceled.',
     '未同意协议，已取消登录。请在 Google 账号的第三方连接中移除 GPAway 授权。': 'Agreement declined and sign-in canceled. You may remove GPAway under Google Third-Party Connections.',
-    '请先勾选同意框': 'Please check the agreement box first',
+    '请先勾选同意框': 'Check the agreement box',
     '第三方登录账号不支持直接修改邮箱。': 'Third-party sign-in accounts cannot change email directly.',
     '本机个人资料缓存无法读取，请在设置中重新保存。': 'Local profile cache unreadable. Save again in Settings.',
     '资料尚未同步到云端，请重试保存。': 'Profile has not synced to cloud yet. Save again.',
@@ -844,8 +896,9 @@
     '如需咨询隐私问题，或申请查阅、更正、删除个人数据，请发邮件至 privacy@gpaway.cn。请勿在邮件中提供密码或验证码。': 'For privacy questions or data requests, email privacy@gpaway.cn. Never include passwords or verification codes.',
     '联系 GPAway 开发者或反馈问题，请发邮件至 support@gpaway.cn。': 'For developer support or bug reports, email support@gpaway.cn.',
     'Matins 授权': 'Matins Consent',
+    '授权已更新，请在 Matins 重新确认': 'Updated consent required in Matins',
   '返回 Matins': 'Back to Matins',
-  '允许在上传图片与文件时发送原始内容': 'Send original images and files when uploading',
+    '允许上传图片。其他读图请求可能将原图发送至模型服务商。': 'Allow image uploads. The original may go to a provider for visual analysis.',
   '智能分析尚未开放': 'Matins is not yet enabled.',
     '该模型暂未开放': 'This model is not currently enabled.',
     '安全检查拦截了本次对话，请调整后重试。': 'Safety checks blocked this message. Revise and retry.',
@@ -998,8 +1051,11 @@
     '，了解GPAway的使用范围。': ' to learn about GPAway service boundaries.',
     '，了解 GPAway 的使用范围。': ' to learn about GPAway service boundaries.',
     '我们的自动化系统检测到您在1个月内频繁更换了专业三次，这违反了我们的': 'Our automated safeguard detected three major changes within one month, violating our ',
-    '，所以我们已于': '. Your account was paused on ',
-    '暂停了你的账号，您的对话和数据都是安全的。': ' Your chats and academic data remain safe.',
+    '，所以我们已于': '. We paused your account on',
+    '暂停了你的账号，您的对话和数据都是安全的。': 'but your chats and academic data remain safe.',
+    '经 GPAway 安全与合规团队人工核查，我们检测到您的账号存在违反': 'After manual review by the GPAway team, we detected activity violating our ',
+    '的使用行为或安全风险，因此已于': ' or posing a security risk. We paused your account on',
+    '暂停了您的账号访问权限。暂停期间您将暂时无法使用主站学业规划功能，但您原有保存的云端课程与成绩数据依然安全，不会被自动删除。': 'and temporarily disabled academic planning. Your cloud records remain safe.',
     '，系统自动暂停了你的账号。暂停原因是': '. Our system paused your account automatically. Reason: ',
 
     // Backend API responses (export, delete, totp, login-log, appeal, major-change)
@@ -1099,6 +1155,18 @@
 
   // Parameterized regex patterns (full-string matches)
   const PATTERNS = [
+    // 选课通知由全站的播报组件显示。
+    [/^该学期超出档案范围。请选择 (\d{4}) 年秋季至 (\d{4}) 年夏季之间的学期。$/, 'Choose a semester within this profile’s range, Fall $1 through Summer $2.'],
+    [/^已收藏 ([\w* .-]+)$/, 'Added $1 to favorites'],
+    [/^已取消收藏 ([\w* .-]+)$/, 'Removed $1 from favorites'],
+    [/^已从 (.+) 课表移除 (.+)$/, 'Removed $2 from the $1 schedule'],
+    [/^确定清空 (.+) 课表中的全部课程吗？$/, 'Remove all classes from the $1 schedule?'],
+    [/^已清空 (.+) 课表$/, 'Cleared the $1 schedule'],
+    [/^已移除 ([A-Z0-9*-]+)$/, 'Removed $1'],
+    [/^移除 ([A-Z0-9*-]+)$/, 'Remove $1'],
+    [/^，超出 ([\d.]+) 学分上限，需要 Advisor 批准。$/, ', above the $1-credit limit. Advisor approval is required.'],
+    [/^已加入 (.+)：([\w* .-]+)$/, 'Added $2 to the $1 schedule'],
+    [/^已替换原班级，当前选中 (.+)$/, 'Switched to $1'],
     [/^(大一|大二|大三|大四|Freshman|Sophomore|Junior|Senior)\s*·\s*入学前课程$/, (_, year) => (EXACT[year] || year) + ' · ' + EXACT['入学前课程']],
     [/^最低成绩要求 (.+)$/, (_, grade) => /^(?:Minimum grade |Overall GPA |Application GPA |GS \d)/.test(grade)
       ? grade : 'Minimum grade: ' + grade.replace('（等级制）', ' (letter graded)')],
@@ -1154,7 +1222,7 @@
     [/^原邮箱验证码（(.+)）$/, 'Current Email Code ($1)'],
     [/^新邮箱验证码（(.+)）$/, 'New Email Code ($1)'],
     [/^第\s*(\d+)\s*组$/, 'Group $1'],
-    [/^第\s*(\d+)\s*行[：:]\s*(.+)$/, 'Row $1: $2'],
+    [/^第\s*(\d+)\s*行[：:]\s*(.+)$/, (_, n, message) => 'Row ' + n + ': ' + (EXACT[message] || message)],
     [/^(\d+)\s*选\s*1$/, 'Choose 1 of $1'],
     [/^最后更新：(\d{4})年(\d{1,2})月(\d{1,2})日$/, (_, y, m, d) => {
       const dt = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), 4));
@@ -1186,9 +1254,6 @@
 
   // Ordered longest-first fragment fallbacks for dynamic concatenated strings
   const FRAGMENTS = [
-    ['经 GPAway 安全与合规团队人工核查，我们检测到您的账号存在违反', 'After manual review by the GPAway team, we detected activity violating our '],
-    ['的使用行为或安全风险，因此已于', ' or posing a security risk. Your account was paused on '],
-    ['暂停了您的账号访问权限。暂停期间您将暂时无法使用主站学业规划功能，但您原有保存的云端课程与成绩数据依然安全，不会被自动删除。', '. Planning features are temporarily unavailable, while your cloud records remain safe.'],
     ['请核对图片识别结果。确认后仅将以下课号和等级发给 AI，不修改正式成绩。', 'Review recognized entries. Confirming sends only these course codes and grades to AI without altering official records.'],
     ['有误请取消并重新裁剪。', 'Cancel and re-crop if anything looks incorrect.'],
     ['课程已同步到', ' courses synced to '],
@@ -1244,14 +1309,12 @@
     ['门', ' courses']
   ];
 
-
   Object.assign(EXACT, {
     '使用通行密钥继续': 'Continue with Passkey',
     '通行密钥': 'Passkey',
     '设置通行密钥': 'Set Up Passkey',
     '创建通行密钥': 'Create Passkey',
-    '通行密钥是一种更强的保护措施': 'Passkeys provide stronger account protection.',
-    '登录时额外输入动态验证码': 'Require a verification code when signing in.',
+
     '为保障账号安全，设置通行密钥前需先验证您的注册邮箱。': 'To protect your account, verify your registered email before setting up a passkey.',
     '邮箱验证已通过，点击下方按钮在当前设备创建通行密钥。': 'Email verified. Click below to create a passkey on this device.',
     '关闭通行密钥登录': 'Disable Passkey Sign-In',
@@ -1281,7 +1344,6 @@
     '请立即下载并妥善离线保存以下恢复码，关闭后将无法再次查看。': 'Download and store these recovery codes offline now. You will not be able to view them again after closing.',
     '无法使用通行密钥或动态验证器时，可使用以下恢复码登录并重置验证方式。请立即下载并离线保存，关闭后将无法再次查看。': 'Use these recovery codes to sign in and reset your verification method if your passkey or authenticator is unavailable. Download and store them offline now. You cannot view them again after closing.'
   });
-
 
   Object.assign(EXACT, {
     '为保障账号安全，重置通行密钥前需先验证您的注册邮箱。': 'To protect your account, verify your registered email before resetting your passkey.',
@@ -1407,7 +1469,7 @@
 
     // 隐私门户按账号状态动态生成的授权、认证器与通行密钥文案。
     '正在读取…': 'Loading…',
-    '管理你的 Matins 授权状态与图片及文件识别偏好。撤回后将停止后续 AI 处理，不影响其他功能。': 'Manage your Matins consent and preferences for image and file recognition. Withdrawing consent stops future AI processing. Other features remain available.',
+    '在这里管理图片权限或撤回 Matins 授权。撤回后停止新的 AI 处理，已保存的课表和成绩保持不变。': 'Manage images or withdraw Matins consent. Withdrawal stops future AI processing and keeps saved courses and grades.',
     '开启 Matins 记忆': 'Matins memory enabled',
     '关闭 Matins 记忆': 'Matins memory disabled',
     '更新 Matins 记忆摘要': 'Matins memory summary updated',
@@ -1476,10 +1538,10 @@
     '无法读取授权状态': 'Unable to load consent status',
     '已撤回': 'Withdrawn',
     '尚未启用': 'Not enabled',
-    '已更新图片与文件识别偏好。': 'Image and file recognition preferences updated.',
+    '已更新图片权限。': 'Image permission updated.',
     '更新失败，请重试。': 'Update failed. Please try again.',
     '撤回失败': 'Could not withdraw consent',
-    '已撤回 Matins 授权，并已发送确认邮件。': 'Matins consent withdrawn. A confirmation email has been sent.',
+    '已撤回 Matins 授权。': 'Matins consent withdrawn.',
     '撤回失败，请重试。': 'Could not withdraw consent. Please try again.',
     '确认本次个人学业数据导出操作。': 'Confirm this export of your personal academic data.',
     '已生成': 'Generated',
@@ -1533,17 +1595,69 @@
   const ACTIVITY_EN = {
     '账号操作': 'Account Activity',
     '绑定动态验证器': 'Authenticator Linked',
-    '重置动态验证器': 'Authenticator Reset',
     '关闭登录动态验证': 'Two-Factor Authentication Disabled',
     '删除动态验证器': 'Authenticator Deleted',
     '设置通行密钥': 'Passkey Set Up',
-    '重置通行密钥': 'Passkey Reset',
     '关闭通行密钥登录': 'Passkey Sign-In Disabled',
     '删除通行密钥': 'Passkey Deleted',
     '使用恢复码验证': 'Recovery Code Verified'
   };
 
-  const DICT_EN = { EXACT, PATTERNS, FRAGMENTS, ACTIVITY_EN };
+  // 目录、收藏和选课弹窗共用同一组控件。课程、班级和加入等短词只在这里使用此含义。
+  const KEANWISE_EN = {
+    '课程': 'Course', '标题': 'Title', '上课时间': 'Time', '教师': 'Instructor',
+    '座位': 'Seats', '课表': 'Schedule', '时间待定 (TBD)': 'Time TBD',
+    '有空位': 'Open', '已满': 'Closed', '候补': 'Waitlist',
+    '筛选条件': 'Course filters', '选择学期': 'Select a semester',
+    '关键词、标题、课程': 'Keyword, title or course', '科目': 'Subject',
+    '课程编号': 'Course no.', '班级': 'Section', '座位状态': 'Availability',
+    '不限': 'Any', '仅看有空位': 'Open only', '已满 / 候补': 'Full / waitlist',
+    '全部科目': 'All subjects', '请先选科目': 'Select subject first',
+    '全部编号': 'All numbers', '全部班级': 'All sections', '全体教师': 'All instructors',
+    '加载中': 'Loading', '取消收藏': 'Remove from favorites', '收藏该班级': 'Add section to favorites',
+    '这门课已注册，点击关联此班级': 'Already registered for this course. Click to link this section.',
+    '加入': 'Add', '已加入': 'Added', '换班': 'Switch',
+    '课程简介': 'Course description', '关闭课程简介': 'Close course description',
+    '暂无课程简介。': 'No course description available.',
+    '加入课表': 'Add to schedule', '已加入（点击移出）': 'Remove from schedule',
+    '已注册，关联此班级': 'Link registered course', '选择此班级': 'Choose this section',
+    '选课提醒': 'Section selection', '当前学期课表中已包含': 'Your schedule already includes',
+    '要替换为': 'Replace it with', '，还是两个都保留？': ' or keep both?',
+    '两个都保留': 'Keep both', '替换原班级': 'Replace section',
+    '检测到上课时间冲突：': 'Overlapping classes', '存在上课时间冲突': 'Schedule conflict',
+    '超出学分上限提醒：': 'Credit limit exceeded. ', '加入后该学期总学分将为': 'This would bring your semester total to',
+    '仍要加入': 'Add anyway',
+    '还没有收藏的课程。在「KeanWISE 课程」中点击任意班级前的星标即可收藏。': 'No favorites yet. Select the star next to a section in KeanWISE Courses to save it here.',
+    '暂未能拉取课程，请点击「搜索」重试。': 'Could not load courses. Select Search to try again.',
+    '当前筛选条件下没有匹配的课程，可点击「重置」查看全部。': 'No courses match these filters. Select Reset to see all courses.',
+    '公开目录中暂时没有该学期，请核对当前显示的学期。': 'The requested semester is unavailable in the public catalog. Check the semester shown here.',
+    '无法加载 KeanWISE 学期与科目目录': 'Could not load KeanWISE semesters and subjects.',
+    '无法加载 KeanWISE 课程目录': 'Could not load the KeanWISE catalog.',
+    'KeanWISE 查课请求失败': 'KeanWISE course search failed.',
+    '暂时无法获取课程列表，请稍后重试。': 'Courses are unavailable. Please try again later.',
+    '学期编码无效': 'Invalid semester code.', '查询类型无效': 'Invalid search type.',
+    'KeanWISE 暂时无法连接，当前展示上次缓存数据。': 'KeanWISE is unavailable. Showing cached data.',
+    'KeanWISE 暂时不可用，当前显示上次缓存结果。': 'KeanWISE is unavailable. Showing cached results.',
+    '暂时无法连接 KeanWISE 公开课程目录，请稍后重试。': 'The public KeanWISE catalog is unavailable. Please try again later.'
+  };
+  const KEANWISE_PATTERNS = [
+    [/^缓存数据 · 更新于 (.+)$/, 'Cached data · Updated $1'],
+    [/^共 (\d+) 条$/, (_, n) => n + (n === '1' ? ' result' : ' results')],
+    [/^已选 (\d+)$/, '$1 selected'],
+    [/^第 (\d+) \/ (\d+) 页$/, 'Page $1 of $2'],
+    [/^(.+) · 同门课程提醒$/, '$1 · Another section of this course'],
+    [/^已选择 (.+) 的其他班级$/, 'You already selected another section of $1'],
+    [/^(.+) · 冲突与学分检查$/, '$1 · Schedule and credit check'],
+    [/^存在时间冲突且超出 ([\d.]+) 学分$/, 'Schedule conflict and more than $1 credits'],
+    [/^超出 ([\d.]+) 学分上限$/, 'Over the $1-credit limit'],
+    [/^（超过 ([\d.]+) 学分上限），需要 Advisor 批准。$/, ', above the $1-credit limit. Advisor approval is required.'],
+    [/^KeanWISE 请求(?:频率)?受限，正在冷却（约 (\d+) 秒），当前(?:展示上次缓存数据|显示缓存结果)。$/, 'KeanWISE rate limit reached. Showing cached results. Retry in about $1 s.'],
+    [/^KeanWISE 正在冷却退避中，请约 (\d+) 秒后再试(，已回退显示上次缓存结果)?。$/, (_, n, cached) =>
+      'KeanWISE is busy. Retry in about ' + n + ' s.' + (cached ? ' Showing cached results.' : '')],
+    [/^.+，已回退显示上次缓存结果。$/, 'Could not refresh courses. Showing the last cached results.']
+  ];
+
+  const DICT_EN = { EXACT, PATTERNS, FRAGMENTS, ACTIVITY_EN, KEANWISE_EN, KEANWISE_PATTERNS };
 
   if (typeof window !== 'undefined') {
     window.GPAwayI18n = Object.assign(window.GPAwayI18n || {}, { DICT_EN });

@@ -8,7 +8,7 @@ function loadFunction(file, name, context) {
   const src = readFileSync(file, 'utf8')
   const start = src.indexOf('function ' + name + '(')
   assert.notEqual(start, -1)
-  const end = src.indexOf('\n' + (name === 'flushSave' ? '' : '  ') + '}', start)
+  const end = src.indexOf('\n' + (['flushSave','markSynced'].includes(name) ? '' : '  ') + '}', start)
   assert.ok(end > start)
   return vm.runInNewContext('(' + (name === 'flushSave' ? 'async ' : '') +
     src.slice(start, src.indexOf('}', end) + 1) + ')', context)
@@ -19,7 +19,7 @@ test('slow saves drain new edits, stop on conflict and never follow an account s
     let raw = '1'
     const writes = []
     const account = { id:'owner', revision: null }
-    const ctx = { active: account, saveInFlight: null, table: 'mock', /* 记录通知 */ notify() {},
+    const ctx = { active: account, saveInFlight: null, table: 'mock', recoverWrite:async()=>false, retrySync(){}, /* 记录通知 */ notify() {},
       localStorage: {/* 模拟读取存储 */ getItem: () => raw, /* 模拟写入存储 */ setItem() {}},
       client: {/* 选择数据表 */ from: () => query} }
     const query = {
@@ -36,9 +36,10 @@ test('slow saves drain new edits, stop on conflict and never follow an account s
         assert.ok(writes.length <= 2)
         await Promise.resolve()
         if (mode === 'offline') throw Error('offline')
-        return { data: mode === 'conflict' ? null : { revision: writes.length } }
+        return { data: mode === 'conflict' ? null : { user_id:'owner',revision: writes.length } }
       }
     }
+    ctx.markSynced = loadFunction('assets/cloud-account-entry.js','markSynced',ctx)
     const save = loadFunction('assets/cloud-account-entry.js', 'flushSave', ctx)
     const first = save()
     raw = '2'
@@ -157,6 +158,29 @@ test('China retakes keep a separate term and never register in US', () => {
   assert.deepEqual(data.registrations,{})
 })
 
+test('China retakes share attendance totals without changing prior grades or lowering completed attendance', () => {
+  const model = retakeModel()
+  const data = { China:{ records:{} } }
+  const save = (term, draft) => model.save(data, 'policy', term, draft, 'China')
+  const original = { status:2, grade:'D', credit:0, visits:12, minutes:1350 }
+  assert.throws(() => save('original', {...original, visits:11}), /1350/)
+  save('original', original)
+  model.schedule(data, 'policy', undefined, '1-秋季', 'China')
+  assert.throws(() => save('1-秋季', { grade:'', credit:0, visits:12, minutes:1349 }), /1350/)
+  save('original', {...original, grade:''})
+  assert.throws(() => save('1-秋季', { grade:'', credit:0, visits:11, minutes:1350 }), /1350/)
+  save('original', original)
+  save('1-秋季', { grade:'A', credit:0, visits:15, minutes:1600 })
+  assert.equal(model.view(original, 'original').grade, 'D')
+  assert.equal(model.view(original).grade, 'A')
+  assert.throws(() => save('original', {...original, grade:'', status:1, visits:0}), /1350/)
+  save('1-秋季', { grade:'B', credit:0, syncTerm:'1-秋季' })
+  for (const term of ['original','1-秋季']) {
+    const view = model.view(original, term)
+    assert.deepEqual([view.visits, view.minutes], [15, 1600])
+  }
+})
+
 // 读取源码。
 const source = p => readFileSync(p,'utf8')
 // 读取迁移脚本。
@@ -180,6 +204,10 @@ test('S1 protected session at API, RLS and email/password/restore boundaries',()
   if (start==='async passwordLogin') {
    assert.ok(section.includes("await attach(data.user, data.session, false, undefined, 'password')"))
    assert.ok(!section.includes('syncSessionCookie('))
+  } else if (start==='async verifyEmailCode') {
+   assert.ok(section.includes('recovery && !await enforceTotpIfEnabled(data.user,data.session,target)'))
+   assert.ok(!section.includes('syncSessionCookie('))
+   assert.ok(s.slice(stop,s.indexOf('async discardPending',stop)).includes("await attach(user,session,consentBeforeRegistration,undefined,'email_code')"))
   } else {
    const gate=section.indexOf('enforceTotpIfEnabled')
    assert.ok(gate>=0 && gate<section.indexOf('syncSessionCookie('))
@@ -207,7 +235,7 @@ test('D1 corrupt state cannot report successful writes',()=>{
 
 test('S4 S8 S9 recovery session, suspension, host-only cookie and CSP',()=>{
  const auth=source('api/_lib/supabase.js')
- assert.ok(auth.includes('gpaway_account_suspensions') && auth.includes('__Host-') && source('vercel.json').includes('Content-Security-Policy-Report-Only'))
+ assert.ok(auth.includes('gpaway_account_suspensions') && auth.includes('__Host-') && JSON.parse(source('vercel.json')).routes.some(r=>r.headers?.['Content-Security-Policy']?.includes("object-src 'none'")))
  assert.ok(source('assets/cloud-account-entry.js').includes("scope: 'others'"))
 })
 test('S5 S6 S7 admin expiry, trusted origin and atomic reservation',()=>{
@@ -309,6 +337,28 @@ test('build includes control bundle, tests, cache stamping and load failure fall
  assert.ok(JSON.parse(source('package.json')).scripts.build.includes('npm test'))
 })
 
+test('only missing local app scripts display the load failure banner, once per page',()=>{
+ const page=source('index.html')
+ const start=page.indexOf("window.addEventListener('error',function(event)")
+ const script=page.slice(start,page.indexOf('</script>',start))
+ assert.ok(start>0)
+ const location=new URL('https://gpaway.cn/app/calendar')
+ const hints=[]
+ let onerror
+ const window={addEventListener(type,fn){assert.equal(type,'error');onerror=fn}}
+ const document={body:{prepend:h=>hints.push(h)},getElementById:id=>hints.find(h=>h.id===id),
+   createElement:()=>({setAttribute(){},style:{}})}
+ vm.runInNewContext(script,{window,document,location,URL})
+ for(const src of ['https://example.org/assets/third-party.js','chrome-extension://test/content.js','/_vercel/toolbar.js','https://[invalid']){
+   onerror({target:{tagName:'SCRIPT',src}})
+ }
+ onerror({target:{tagName:'IMG',src:'/assets/test.png'}})
+ assert.equal(hints.length,0)
+ for(const src of ['/assets/core-bundle.js?v=latest','https://gpaway.cn/assets/cloud-account.js'])onerror({target:{tagName:'SCRIPT',src}})
+ assert.equal(hints.length,1)
+ assert.match(hints[0].textContent,/资源加载失败/)
+})
+
 test('P2 short appeal grants, no anonymous export, separate keys, password notification',()=>{
  assert.ok(!source('api/export-data.js').includes('verifyExportToken'))
  assert.ok(source('api/appeal.js').includes('gpaway_link_claims'))
@@ -394,11 +444,12 @@ test('Finance uses the common plan data and catalog overrides stay separate',()=
 })
 
 test('Retired objects only removed with empty-table and dependency guards',()=>{
- const sql=source('supabase/maintenance/20261218000600_retire_obsolete.sql').toLowerCase()
- for(const name of ['commit_major_change','read_login_log','delete_own_account','suspended_request'])assert.ok(sql.includes('drop function if exists public.gpaway_'+name+'('))
+ const sql=require('./support/test-db.cjs').migration('retire_unused_account_objects').toLowerCase()
+ for(const name of ['commit_major_change','read_login_log','delete_own_account','suspended_request','get_suspension_status','archive_search'])assert.ok(sql.includes('drop function if exists public.gpaway_'+name+'('))
  assert.ok(sql.includes('lock table public.%i in access exclusive mode'))
  assert.ok(sql.includes('select exists(select 1 from public.%i)'))
- assert.ok(sql.includes("if not populated then execute format('drop table public.%i restrict'"))
+ assert.match(sql,/if populated then\s+raise exception/)
+ assert.ok(sql.includes("execute format('drop table public.%i restrict'"))
  assert.doesNotMatch(sql,/\bcascade\b/)
 })
 
@@ -557,12 +608,15 @@ test('Authenticator updates reject database failures and lost updates',async()=>
 test('Cloud writes and reads explicitly pin the account even during authentication changes',async()=>{
  const s=source('assets/cloud-account-entry.js')
  assert.ok(!s.includes('config = cached'))
- assert.ok(s.includes("select('state,revision').eq('user_id',userId)"))
+ assert.ok(s.includes("select('user_id,state,revision').eq('user_id',userId)"))
  const writes=[]
- const q={/* 模拟插入 */ insert(row){writes.push(row.user_id);return this},/* 选择当前项 */ select(){return this},/* 返回至多一条记录 */ maybeSingle:async()=>({data:{revision:1}})}
- const save=loadFunction('assets/cloud-account-entry.js','flushSave',{active:{id:'owner',revision:null},table:'mock',saveInFlight:null,client:{/* 选择数据表 */ from:()=>q},localStorage:{/* 模拟读取存储 */ getItem:()=>'{}',/* 模拟写入存储 */ setItem(){}},/* 记录通知 */ notify(){}})
+ const q={/* 模拟插入 */ insert(row){writes.push(row.user_id);return this},/* 选择当前项 */ select(){return this},/* 返回至多一条记录 */ maybeSingle:async()=>({data:{user_id:'owner',revision:1}})}
+ const ctx={active:{id:'owner',revision:null},table:'mock',saveInFlight:null,recoverWrite:async()=>false,retrySync(){},client:{/* 选择数据表 */ from:()=>q},localStorage:{/* 模拟读取存储 */ getItem:()=>'{}',/* 模拟写入存储 */ setItem(){}},/* 记录通知 */ notify(){}}
+ ctx.markSynced=loadFunction('assets/cloud-account-entry.js','markSynced',ctx)
+ const save=loadFunction('assets/cloud-account-entry.js','flushSave',ctx)
  await save()
  assert.deepEqual(writes,['owner'])
+ assert.equal(ctx.active.revision,1)
 })
 
 test('Study summaries only contain validated numeric data',()=>{
@@ -735,7 +789,7 @@ test('Matins gives distinct local identity, support and privacy answers',()=>{
  }
 })
 
-test('Web toggle extracts public topics without a second input or manual keywords',()=>{
+test('Public lookups extract academic topics without a second input or manual keywords',()=>{
  const {searchQuery}=require('../api/_lib/study-search')
  const q=searchQuery({问题:'2027 香港大学金融硕士申请要求，我的绩点3.7，联系方式 me@example.com',平台资料:{课程导览:[]}})
  assert.match(q,/香港大学/)
@@ -774,30 +828,18 @@ test('Admissions clarification, follow-up and unsolicited email suppression',()=
  assert.match(q,/研究生/)
  assert.equal(cleanAnswer('请说明你想查的课号。平台问题可发到 support@gpaway.cn。'),'请说明你想查的课号。')
 })
-test('Only isolated provider input blocks trigger suspension, never ordinary refusal or generated text',async()=>{
- const {review,suspend}=require('../api/_lib/analysis-safety')
- // 判定内容风险。
+test('a provider rejection ends just this answer without resending private context or suspending a user',async()=>{
+ const safety=require('../api/_lib/analysis-safety')
+ const {review}=safety
+ assert.equal(safety.suspend,undefined)
  const risk=()=>Response.json({error:{message:'Content Exists Risk'}},{status:400})
- // 构造成功响应。
  const ok=choice=>Response.json({choices:[choice]})
- // 筛选测试数据。
  const filtered=e=>e.message==='filtered'&&!e.reason
- await assert.rejects(review(ok({finish_reason:'content_filter'}),'q'),filtered)
- await assert.rejects(review(risk(),'q',null,async()=>ok({})),filtered)
- await assert.rejects(review(risk(),'q',null,async()=>{throw Error('timeout')}),filtered)
- assert.equal((await review(ok({message:{content:'Content Exists Risk'}}),'q')).message.content,'Content Exists Risk')
- let payload
- await assert.rejects(review(risk(),'q',null,async(_,opts)=>{payload=JSON.parse(opts.body);return risk()}),e=>e.reason==='ai_input_risk')
- assert.deepEqual(payload.messages,[{role:'user',content:'q'}])
- let mail,record
- await suspend({user:{id:'u',email:'test@example.invalid'}},'ai_input_risk','id',async(_,path,o)=>{
-   if(o.method==='POST') record=o.body
-   return Response.json([{id:'sid'}])
- },async(_,msg)=>{mail=msg;return {sent:true}})
- assert.equal(record.user_id,'u')
- assert.match(mail.variables.ai_reason,/复核/)
- assert.ok(mail.variables.suspended_at)
- assert.equal(mail.to,'test@example.invalid')
+ await assert.rejects(review(ok({finish_reason:'content_filter'})),filtered)
+ await assert.rejects(review(ok({message:{refusal:'blocked'}})),filtered)
+ await assert.rejects(review(risk()),filtered)
+ await assert.rejects(review(new Response(null,{status:502})),e=>e.status===502)
+ assert.equal((await review(ok({message:{content:'Content Exists Risk'}}))).message.content,'Content Exists Risk')
 })
 
 test('Web references prefer the requested university and respect Japan intent',()=>{
@@ -847,8 +889,16 @@ test('Analysis API refuses mismatched account and private lookups without any re
    assert.equal(res.code,409)
    req.headers['x-gpaway-account']='session-owner'
    const reply=await handle(req,res)
-   assert.match(reply.answer,/只能分析当前登录账号/)
+   assert.match(reply.answer,/当前登录账号的学业记录吗/)
    assert.deepEqual(reply.sources,[])
+   req.body.question='我室友的成绩？'
+   const peer=await handle(req,res)
+   assert.match(peer.answer,/只能查看当前账号/)
+   assert.deepEqual(peer.sources,[])
+   req.body.question='我叫张三'
+   const greeting=await handle(req,res)
+   assert.match(greeting.answer,/你好/)
+   assert.deepEqual(greeting.sources,[])
  }finally{
    require.cache[entry]=saved
    require.cache[portal]=auth
@@ -972,7 +1022,7 @@ test('AI boundary: fake owner, forged summary, missing data, injection, timeout 
    // 发起网络请求。
    global.fetch=async(url,options)=>{
      const path=new URL(url).pathname
-     if(path.endsWith('/gpaway_ai_consents')) return Response.json([{user_id:'owner',consent_version:'ai-v1.0',status:'granted',allow_vision_raw_image:true,authorized_providers:['scnet','deepseek']}])
+     if(path.endsWith('/gpaway_ai_consents')) return Response.json([{user_id:'owner',consent_version:require('../api/_lib/ai-consent').CURRENT_AI_CONSENT_VERSION,status:'granted',allow_vision_raw_image:true,authorized_providers:['scnet','deepseek']}])
      if(path.endsWith('/gpaway_analysis_quota')){
        const {p_action:a,p_request:id,p_user}=JSON.parse(options.body)
        assert.equal(p_user,'owner')

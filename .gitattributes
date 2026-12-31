@@ -1,0 +1,11 @@
+# Browser integrity hashes must match across Windows and Linux builds.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.zip binary
+*.ps1 text eol=crlf

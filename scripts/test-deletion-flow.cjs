@@ -47,7 +47,8 @@ test('account deletion and third-party consent', async t => {
     ['other-account', 'not_held_or_expired'], ['missing', 'not_held_or_expired'], ['azure', 'not_applicable'],
     ['both', 'revoked'], ['no-provider', 'not_applicable'], ['metadata-only', 'not_held_or_expired'],
     ['provider-error', 'failed'], ['timeout', 'failed'],
-    ['delete-error', null], ['cleanup-error', null], ['confirm-conflict', null]
+    ['delete-error', null], ['cleanup-error', null], ['invalid-attachments', null],
+    ['confirm-conflict', null], ['invalid-confirmation', null]
   ]) {
     // 每条路径使用不同的账号、Google 身份和随机令牌，避免上一次调用污染断言。
     await t.test(mode, async subtest => {
@@ -83,12 +84,13 @@ test('account deletion and third-party consent', async t => {
             case '/rest/v1/gpaway_user_totp': return Response.json([])
             case '/rest/v1/gpaway_agreement_consents': return Response.json([{ user_id: owner }])
             case '/rest/v1/gpaway_deletion_codes':
-              if (options.method === 'GET') return Response.json([{ issued_at: new Date().toISOString(), digest, attempts: 0, consumed: false }])
+              if (options.method === 'GET') return Response.json([{ user_id: owner, issued_at: new Date().toISOString(), digest, attempts: 0, consumed: false }])
               events.push(options.method === 'PATCH' && JSON.parse(options.body).consumed ? 'confirm' : 'wrong-confirmation')
+              if (mode === 'invalid-confirmation') return Response.json([{}])
               return Response.json(mode === 'confirm-conflict' ? [] : [{ user_id: owner }])
             case '/rest/v1/gpaway_ai_attachments':
               events.push('attachments')
-              return Response.json([])
+              return Response.json(mode === 'invalid-attachments' ? {error:'partial'} : [])
             case '/storage/v1/object/list/gpaway-exports':
               events.push('exports')
               return Response.json([], { status: mode === 'cleanup-error' ? 503 : 200 })
@@ -119,8 +121,13 @@ test('account deletion and third-party consent', async t => {
         body: { step: 'confirm', confirmed: true, code }
       }, res)
       const sequence = ['confirm']
-      if (mode !== 'confirm-conflict') sequence.push('attachments', 'exports')
-      if (!['confirm-conflict', 'cleanup-error'].includes(mode)) sequence.push('delete')
+      if (!['confirm-conflict','invalid-confirmation'].includes(mode)) {
+        sequence.push('attachments')
+        if (mode !== 'invalid-attachments') {
+          sequence.push('exports')
+          if (mode !== 'cleanup-error') sequence.push('delete')
+        }
+      }
       if (expected === 'revoked' || expected === 'failed') sequence.push('google')
       if (expected) sequence.push('audit', 'mail')
       assert.deepEqual(events, sequence)

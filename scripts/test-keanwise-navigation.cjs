@@ -1,0 +1,348 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const vm = require('node:vm')
+const planner = require('../assets/term-planner-store.js')
+const { DICT_EN } = require('../assets/i18n-dict-en.js')
+const { toTraditional } = require('../assets/i18n-zh-hant.js')
+const read = file => fs.readFileSync('assets/' + file + '.js', 'utf8')
+const tick = () => new Promise(resolve => setImmediate(resolve))
+const spring = {
+  termCode: '2027SPW', termLabel: 'Spring 2027', sectionId: 'demo-1',
+  subject: 'DEMO', number: '2830', courseCode: 'DEMO 2830', sectionNumber: 'W03',
+  sectionName: 'DEMO*2830*W03', credits: 3, available: 2, capacity: 16,
+  title: '课程简介', description: '加入课表', faculty: ['教师'], comments: '标题'
+}
+const fall = { ...spring, termCode: '2026FAW', termLabel: 'Fall 2026', sectionId: 'demo-2', description: '' }
+
+// 只模拟目录使用的容器、事件与请求。目录渲染、收藏、课表与翻译都运行正式代码。
+function fixture(lang, sections = [spring, fall]) {
+  const nodes = new Map()
+  const el = id => {
+    if (!nodes.has(id)) nodes.set(id, element(id))
+    return nodes.get(id)
+  }
+  function element(id) {
+    return {
+      id, value: '', dataset: {}, events: {}, innerHTML: '',
+      querySelector: selector => el(selector.slice(1)),
+      addEventListener(name, handler) { this.events[name] = handler },
+      removeEventListener(name) { delete this.events[name] },
+      replaceChildren() { this.innerHTML = '' },
+      scrollIntoView() { this.scrolled = true },
+      showModal() { this.open = true }, close() { this.open = false }
+    }
+  }
+  const document = {
+    readyState: 'loading', addEventListener() {},
+    createElement: tag => ({...element(''), tagName:tag, append(child) { this.child = child }}),
+    body: { append: dialog => nodes.set(dialog.id, dialog) },
+    getElementById: id => id.endsWith('-dialog') ? nodes.get(id) : el(id),
+    querySelector: selector => selector === '#favorites-page [data-stars-list]' ? el('stars') : null
+  }
+  const i18n = { DICT_EN, toTraditional, isEn: () => lang === 'en', getLang: () => lang }
+  let data = { enrollmentYear: 2026, registrations: {}, US: { records: {} } }
+  const window = { GPAwayTermPlanner: planner, GPAwayI18n: i18n, GPAwayPlannerBridge: {
+    getData: () => data,
+    updateData(change) {
+      const next = structuredClone(data)
+      change(next)
+      data = next
+      window.GPAwayKeanwiseCatalog.syncPlannedButtons()
+      return true
+    },
+    showToast(text) { window.notice = i18n.translateText(text) }
+  } }
+  const fetch = async url => {
+    const q = new URL(url, 'https://example.invalid').searchParams
+    const terms = [spring, fall].map(s => ({code: s.termCode, label: s.termLabel}))
+    const rows = sections.filter(s => s.termCode === q.get('term'))
+    const payload = q.get('mode') === 'meta' ? {terms, defaultTerm: spring.termCode}
+      : {sections: rows, totalItems: rows.length, totalPages: 2}
+    return {ok: true, json: async () => ({ok: true, ...payload})}
+  }
+  const context = vm.createContext({window, document, fetch, AbortSignal, AbortController, URLSearchParams, clearTimeout, setTimeout})
+  vm.runInContext(read('site-i18n').replace('window.GPAwayI18n.translateText = translateText;',
+    '$& window.GPAwayI18n.visit = translateTextNode; window.GPAwayI18n.attrs = translateAttrs;'), context)
+  vm.runInContext(read('keanwise-catalog'), context)
+  function label(scope, text, attrs = {}, external = false) {
+    const control = {
+      nodeType: 1, tagName: 'SPAN', matches: () => false,
+      closest: selectors => selectors.split(/,\s*/).includes('#' + scope) || (external && selectors === '[data-i18n-skip]') ? control : null,
+      getAttribute: key => attrs[key], setAttribute: (key, value) => { attrs[key] = value }
+    }
+    const node = {nodeType: 3, nodeValue: text, parentElement: control}
+    i18n.visit(node)
+    i18n.attrs(control)
+    return node.nodeValue
+  }
+  function click(id, key, value, index = 0) {
+    const selector = '[data-kw-' + key + ']'
+    const prop = ('kw-' + key).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase())
+    const dataset = {[prop]: value}
+    const isRow = id === 'kw-results' || id === 'stars'
+    if (isRow || key === 'detail-add') {
+      const html = el(isRow ? id : 'kw-detail-actions').innerHTML
+      const tags = html.match(isRow ? /<tr [^>]*>/g : /<button [^>]*>/g) || []
+      const attr = isRow ? 'data-kw-detail' : 'data-kw-detail-add'
+      const tag = tags.filter(t => t.includes(attr + '="' + value + '"'))[index]
+      assert.ok(tag, id + ' contains ' + value)
+      for (const [,name,raw] of tag.matchAll(/data-kw-(\w+)="([^"]*)"/g)) {
+        dataset['kw' + name[0].toUpperCase() + name.slice(1)] = raw
+      }
+    }
+    const target = {dataset, closest: s => s === selector || (isRow && s === 'tr[data-kw-detail]') ? target : null}
+    el(id).events.click({target, preventDefault() {}, stopPropagation() {}})
+  }
+  return {catalog: window.GPAwayKeanwiseCatalog, el, label, click, window, data: () => data}
+}
+
+test('目录只在支持 selectedcontent 时收起长文本，保留原生选项和外部名称', async () => {
+  const {catalog, window, el} = fixture('en')
+  const controls = ['term', 'subject', 'course', 'section', 'instructor', 'seat'].map(key => el('kw-' + key + '-select'))
+  for (const select of controls) {
+    select.selectedOptions = [{hasAttribute: attr => attr === 'data-i18n-skip' && select === controls[0]}]
+    select.prepend = button => {
+      assert.ok(!select.button, 'must not append duplicate buttons')
+      select.button = button
+    }
+    select.querySelector = tag => tag === 'selectedcontent' && select.button?.child
+  }
+  window.CSS = {supports: (prop, value) => prop === 'appearance' && value === 'base-select'}
+  await catalog.render()
+  assert.ok(controls.every(select => !select.button))
+  const options = controls.map(select => select.innerHTML)
+  window.HTMLSelectedContentElement = class {}
+  await catalog.render()
+  assert.deepEqual(controls.map(select => select.innerHTML), options)
+  for (const select of controls) {
+    assert.equal(select.button.tagName, 'button')
+    assert.equal(select.button.type, 'button')
+    assert.equal(select.button.child.tagName, 'selectedcontent')
+    assert.equal('i18nSkip' in select.button.dataset, select === controls[0])
+  }
+})
+
+for (const [lang, expected] of [
+  ['zh', ['课程简介', '加入课表', '暂无课程简介。', '取消收藏', '教师', '第 2 / 2 页', '关闭课程简介']],
+  ['zh-Hant', ['課程簡介', '加入課表', '目前沒有課程簡介。', '取消收藏', '教師', '第 2 / 2 頁', '關閉課程簡介']],
+  ['en', ['Course description', 'Add to schedule', 'No course description available.', 'Remove from favorites', 'Instructor', 'Page 2 of 2', 'Close course description']]
+]) {
+  test(lang + ' 目录翻页、切换学期、从收藏回到详情和取消收藏时保留外部原文与控件含义', async () => {
+    const {catalog, label, click, el, data} = fixture(lang)
+    const dialog = 'kw-section-detail-dialog'
+    const html = id => el(id).innerHTML
+    const detail = raw => label(dialog, raw)
+    await catalog.render()
+    assert.match(html('kw-results'), /class="kw-group-title" data-i18n-skip>课程简介</)
+    assert.match(html('kw-results'), /data-label="教师"[^>]*><span data-i18n-skip>教师</)
+    assert.equal(label('keanwise-page', spring.faculty[0], {}, true), '教师')
+    click('kw-results', 'star-sec', spring.sectionId)
+    assert.equal(data().kwStarredSections.length, 1)
+    click('kw-pagination', 'page', '2')
+    assert.ok(el('keanwise-page').scrolled)
+    await tick()
+    assert.equal(label('keanwise-page', html('kw-pagination').match(/class="kw-page-info">([^<]+)/)[1]), expected[5])
+    await catalog.render(fall.termCode)
+    await tick()
+    click('kw-results', 'detail', fall.sectionId)
+    assert.equal(detail(html('kw-detail-body').match(/class="kw-detail-desc">([^<]+)/)[1]), expected[2])
+    click(dialog, 'detail-close', '')
+    catalog.renderFavoritesInto(el('stars'))
+    const attrs = {'aria-label': html('stars').match(/aria-label="([^"]+)"/)[1], 'data-label': '教师'}
+    label('favorites-page', '', attrs)
+    assert.deepEqual(attrs, {'aria-label': expected[3], 'data-label': expected[4]})
+    click('stars', 'detail', spring.sectionId)
+    assert.match(html(dialog), /id="kw-detail-title" data-i18n-skip/)
+    assert.equal(el('kw-detail-title').textContent, spring.title)
+    assert.equal(detail(html('kw-detail-body').match(/<h3>([^<]+)/)[1]), expected[0])
+    assert.equal(detail(html('kw-detail-actions').match(/data-kw-detail-add="[^"]+">([^<]+)/)[1]), expected[1])
+    assert.match(html('kw-detail-body'), /class="kw-detail-desc" data-i18n-skip>加入课表</)
+    assert.equal(label(dialog, spring.description, {}, true), spring.description)
+    const close = {'aria-label': html(dialog).match(/aria-label="([^"]+)"/)[1]}
+    label(dialog, '', close)
+    assert.equal(close['aria-label'], expected[6])
+    click(dialog, 'detail-close', '')
+    click('stars', 'star-sec', spring.sectionId)
+    assert.equal(data().kwStarredSections.length, 0)
+    assert.match(html('stars'), /kw-empty/)
+    await catalog.render(spring.termCode)
+    await tick()
+    assert.match(html('kw-results'), /aria-pressed="false"/)
+  })
+}
+
+test('目录用词不覆盖其他页面，英文确认及缓存提示保留班级、学分和重试时间', () => {
+  const {label, window} = fixture('en')
+  assert.equal(label('keanwise-page', '课程'), 'Course')
+  assert.equal(label('courses-page', '课程'), 'Courses')
+  assert.equal(label('other-page', '加入'), '加入')
+  assert.equal(label('kw-plan-confirm-dialog', '已选择 DEMO 2830 的其他班级'), 'You already selected another section of DEMO 2830')
+  assert.equal(label('kw-plan-confirm-dialog', '（超过 19 学分上限），需要 Advisor 批准。'), ', above the 19-credit limit. Advisor approval is required.')
+  assert.match(label('keanwise-page', 'KeanWISE 正在冷却退避中，请约 18 秒后再试，已回退显示上次缓存结果。'), /18 s.*cached/)
+  assert.equal(window.GPAwayI18n.translateText('已取消收藏 DEMO*2830*W03'), 'Removed DEMO*2830*W03 from favorites')
+  for (const text of ['已加入（点击移出）', '已注册，关联此班级', '选择此班级', '加载中', '共 2 条', '已选 3',
+    '缓存数据 · 更新于 03-02 18:30', '已满 / 候补', '仅看有空位', '关键词、标题、课程',
+    '当前筛选条件下没有匹配的课程，可点击「重置」查看全部。']) {
+    assert.doesNotMatch(label('keanwise-page', text), /[\u3400-\u9fff]/, text)
+  }
+})
+
+test('加课失败按真实档案提示范围，只有空档案建议用本学期的插件数据推算', async () => {
+  for (const [lang, range, missing, settings] of [
+    ['zh', /2027 年秋季至 2031 年夏季/, /缺少入学年份/, /设置 → 学期设置/],
+    ['zh-Hant', /2027 年秋季至 2031 年夏季/, /缺少入學年份/, /設定 → 學期設定/],
+    ['en', /Fall 2027 through Summer 2031/, /entry year/, /Settings → Semester Settings/]
+  ]) {
+    const {catalog, click, data, window} = fixture(lang)
+    await catalog.render()
+    function rejected() {
+      const before = structuredClone(data())
+      window.notice = ''
+      click('kw-results', 'add', spring.sectionId)
+      const message = planner.termResolutionMessage(data(), spring.termCode)
+      assert.throws(() => planner.registerSection(data(), spring), {message})
+      assert.equal(window.notice, window.GPAwayI18n.translateText(message))
+      assert.deepEqual(data(), before)
+      return window.notice
+    }
+    data().enrollmentYear = 2027
+    assert.match(rejected(), range)
+    data().currentTerm = '1-春季'
+    assert.match(rejected(), range)
+    data().enrollmentYear = 0
+    assert.doesNotMatch(rejected(), /KeanWISE|Settings|设置|設定|0 年秋季/)
+    delete data().enrollmentYear
+    const empty = rejected()
+    assert.match(empty, settings)
+    assert.match(empty, /KeanWISE/)
+    for (const history of [
+      {registrations:{'0-秋季':['MATH 1010']}}, {US:{records:{eng:{grade:'A'}}}},
+      {China:{records:{pe1:{grade:'B'}}}}, {termPlans:{'2026FAW':{termCode:'2026FAW',gpawayTermKey:'0-秋季'}}}
+    ]) {
+      Object.assign(data(), history)
+      const notice = rejected()
+      assert.match(notice, missing)
+      assert.doesNotMatch(notice, /KeanWISE|Settings|设置|設定/)
+      delete data()[Object.keys(history)[0]]
+    }
+  }
+})
+
+test('Matins links only direct users to Semester Settings when a relative request needs a current semester', () => {
+  const src = read('core-app')
+  const body = src.slice(src.indexOf('function openMatinsDestination('), src.indexOf('function registrationTermLabel('))
+  const {window, data} = fixture('en')
+  window.__gpawayActiveAccount = {keyId:'demo'}
+  const selected = []
+  const open = vm.runInNewContext(body + '\nopenMatinsDestination', {
+    window, data:data(), page:'analysis', browsingTerm:'', Core:{currentTermKey:d=>d.currentTerm},
+    Retakes:{terms:['0-秋季','0-冬季','0-春季','3-春季','3-夏季']},
+    announce:window.GPAwayPlannerBridge.showToast, selectPlanningTerm:key=>selected.push(key), openPage(){}
+  })
+  const go = term => open({type:'site_navigation',target:'calendar',term},'demo')
+  for (const term of ['current','next']) {
+    window.notice = ''
+    go(term)
+    assert.match(window.notice, /Settings → Semester Settings/)
+  }
+  go('2026SPW')
+  assert.match(window.notice, /Fall 2026 through Summer 2030/)
+  data().currentTerm = '3-春季'
+  go('next')
+  assert.match(window.notice, /Fall 2026 through Summer 2030/)
+  delete data().enrollmentYear
+  go('next')
+  assert.match(window.notice, /no later spring or fall semester/)
+  go('unknown')
+  assert.match(window.notice, /Unrecognized semester/)
+  assert.deepEqual(selected, [])
+  data().currentTerm = '0-秋季'
+  go('next')
+  assert.deepEqual(selected, ['0-春季'])
+})
+
+test('两个学期复用上游 ID 时，收藏详情、加课、移除与取消收藏都只作用于目标行', async () => {
+  const autumn = {...fall, sectionId: spring.sectionId, courseCode: 'DEMO 3930', number: '3930', sectionName: 'DEMO*3930*W03'}
+  const {catalog, click, el, data} = fixture('en', [spring, autumn])
+  const plan = term => planner.getActivePlan(data(), term)?.sections.map(s => s.courseCode) || []
+  await catalog.render()
+  click('kw-results', 'star-sec', spring.sectionId)
+  await catalog.render(autumn.termCode)
+  await tick()
+  click('kw-results', 'star-sec', autumn.sectionId)
+  click('kw-results', 'add', autumn.sectionId)
+  catalog.renderFavoritesInto(el('stars'))
+  assert.deepEqual(data().kwStarredSections.map(s => s.termCode), [autumn.termCode, spring.termCode])
+  click('stars', 'detail', spring.sectionId, 1)
+  assert.equal(el('kw-detail-kicker').textContent, 'DEMO*2830*W03 · Spring 2027')
+  click('kw-section-detail-dialog', 'detail-add', spring.sectionId)
+  assert.deepEqual(plan(spring.termCode), [spring.courseCode])
+  assert.deepEqual(plan(autumn.termCode), [autumn.courseCode])
+  click('stars', 'add', spring.sectionId, 1)
+  assert.deepEqual(plan(spring.termCode), [])
+  assert.deepEqual(plan(autumn.termCode), [autumn.courseCode])
+  assert.deepEqual(data().registrations['0-秋季'], [autumn.courseCode])
+  click('stars', 'star-sec', spring.sectionId, 1)
+  assert.deepEqual(data().kwStarredSections.map(s => s.termCode), [autumn.termCode])
+  click('kw-results', 'add', autumn.sectionId)
+  assert.deepEqual(plan(autumn.termCode), [])
+})
+
+test('跨学期复用同一课号、班号和 ID 时只根据点击学期打开与取消收藏', async () => {
+  const autumn = {...fall, sectionId: spring.sectionId}
+  const {catalog, click, el, data} = fixture('zh', [spring, autumn])
+  await catalog.render()
+  click('kw-results', 'star-sec', spring.sectionId)
+  await catalog.render(autumn.termCode)
+  await tick()
+  click('kw-results', 'star-sec', autumn.sectionId)
+  catalog.renderFavoritesInto(el('stars'))
+  click('stars', 'detail', spring.sectionId, 1)
+  assert.equal(el('kw-detail-kicker').textContent, 'DEMO*2830*W03 · Spring 2027')
+  click('kw-section-detail-dialog', 'detail-close', '')
+  click('stars', 'star-sec', spring.sectionId, 1)
+  assert.deepEqual(data().kwStarredSections.map(s => s.termCode), [autumn.termCode])
+})
+
+test('同名课程和同课不同班独立收藏，移除一个班级不误删其他班级的登记', async () => {
+  const other = {...spring, sectionId:'demo-3', sectionNumber:'W04', sectionName:'DEMO*2830*W04'}
+  const namesake = {...spring, sectionId:'demo-4', number:'2940', courseCode:'DEMO 2940', sectionName:'DEMO*2940*W03'}
+  const {catalog, click, el, data} = fixture('zh-Hant', [spring, other, namesake])
+  const plan = () => planner.getActivePlan(data(), spring.termCode).sections.map(s => s.sectionName)
+  await catalog.render()
+  for (const s of [spring, other, namesake]) click('kw-results', 'star-sec', s.sectionId)
+  click('kw-results', 'add', spring.sectionId)
+  click('kw-results', 'add', other.sectionId)
+  assert.equal(el('kw-plan-confirm-dialog').open, true)
+  click('kw-plan-confirm-dialog', 'choice', 'keep')
+  await tick()
+  click('stars', 'add', namesake.sectionId)
+  assert.deepEqual(plan(), [spring.sectionName, other.sectionName, namesake.sectionName])
+  click('stars', 'star-sec', other.sectionId)
+  assert.deepEqual(data().kwStarredSections.map(s => s.sectionName), [namesake.sectionName, spring.sectionName])
+  click('kw-results', 'add', other.sectionId)
+  assert.deepEqual(plan(), [spring.sectionName, namesake.sectionName])
+  assert.deepEqual(data().registrations['0-春季'], [spring.courseCode, namesake.courseCode])
+  click('stars', 'add', spring.sectionId)
+  assert.deepEqual(plan(), [namesake.sectionName])
+  assert.deepEqual(data().registrations['0-春季'], [namesake.courseCode])
+})
+
+test('同一学期 ID 与班号互相矛盾时不覆盖收藏或登记，重置账号时关闭旧详情', async () => {
+  const changed = {...spring, sectionNumber:'W05', sectionName:'DEMO*2830*W05'}
+  const {catalog, click, el, data, window} = fixture('en', [spring, changed])
+  await catalog.render()
+  click('kw-results', 'star-sec', spring.sectionId)
+  click('kw-results', 'add', spring.sectionId)
+  const original = data()
+  click('kw-results', 'star-sec', changed.sectionId, 1)
+  assert.equal(window.notice, 'Check the course and section details.')
+  click('kw-results', 'add', changed.sectionId, 1)
+  assert.equal(data(), original)
+  click('stars', 'detail', spring.sectionId)
+  assert.equal(el('kw-section-detail-dialog').open, true)
+  catalog.reset()
+  assert.equal(el('kw-section-detail-dialog').open, false)
+})

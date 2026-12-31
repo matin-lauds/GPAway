@@ -2,7 +2,7 @@
 begin;
 do $$
 declare
- revision constant text:='v2.4'; -- 与本次发布的 consent-release.json 一致。
+ revision constant text:='v2.5-r1'; -- 与本次发布的 consent-release.json 一致。
  u uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); ok boolean:=false;
  old_session uuid:=gen_random_uuid(); permit_id uuid;
  req uuid:=gen_random_uuid(); meter jsonb; remaining bigint;
@@ -43,7 +43,7 @@ begin
  if not public.gpaway_session_allowed() or public.gpaway_is_suspended() then raise exception 'live gate';end if;
  if public.gpaway_prepare_credential('password') is null then raise exception 'permit';end if;
  perform public.gpaway_record_agreement_consent(revision,revision);
- if not exists(select 1 from public.gpaway_agreement_consents where user_id=u) then raise exception 'consent';end if;
+ if not exists(select 1 from public.gpaway_agreement_consents where user_id=u and terms_version='v2.5' and cloud_transfer_accepted_at is not null) then raise exception 'consent';end if;
  insert into public.gpaway_account_state(user_id,state) values(u,'{"courses":[]}');
  reset role;
  -- 绑定后必须先完成本会话的验证。

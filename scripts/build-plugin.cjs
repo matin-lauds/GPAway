@@ -6,13 +6,18 @@ const root = path.resolve(__dirname, '..');
 const pluginDir = path.join(root, 'assets', 'plugin');
 
 const zipEntries = [
+  { name: 'LICENSE', src: path.join(root, 'LICENSE') },
+  { name: 'assets/fonts/noto-serif-ofl.txt', src: path.join(root,'assets','fonts','noto-serif-ofl.txt') },
   ...['en','zh_CN','zh_TW'].map(locale=>({name:'_locales/'+locale+'/messages.json',src:path.join(pluginDir,'_locales',locale,'messages.json')})),
   { name: 'content-gpaway.js', src: path.join(pluginDir, 'content-gpaway.js') },
   { name: 'content-keanwise.js', src: path.join(pluginDir, 'content-keanwise.js') },
   { name: 'manifest.json', src: path.join(pluginDir, 'manifest.json') },
   { name: 'popup.html', src: path.join(pluginDir, 'popup.html') },
   { name: 'popup.js', src: path.join(pluginDir, 'popup.js') },
-  { name: 'gpaway-logo.svg', src: path.join(root, 'assets', 'gpaway-logo.svg') },
+  // The popup, translations and styles are versioned with the reader; no remote UI receives scan data.
+  ...['plugin-ui/popup.html', 'plugin-ui/popup.js', 'i18n-zh-hant.js', 'gpaway-logo.svg',
+      'fonts/noto-serif-sc-Regular.woff2', 'fonts/noto-serif-sc-Bold.woff2']
+    .map(file => ({name:'assets/' + file, src:path.join(root, 'assets', file)})),
   { name: 'icon-32.png', src: path.join(root, 'favicon.png') },
   { name: 'icon-128.png', src: path.join(root, 'apple-touch-icon.png') }
 ];

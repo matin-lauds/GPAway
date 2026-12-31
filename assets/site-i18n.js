@@ -64,7 +64,7 @@
   }
 
   // 翻译为英文。
-  function translateTextEn(raw) {
+  function translateTextEn(raw, keanwise = false) {
     if (!raw) return raw;
     if (/^[。；，、：]+$/.test(raw.trim())) {
       const trimmed = raw.trim();
@@ -80,9 +80,20 @@
     const core = raw.trim();
     if (!core) return raw;
 
+    if (keanwise) {
+      if (Object.hasOwn(dict.KEANWISE_EN || {}, core)) return lead + dict.KEANWISE_EN[core] + trail;
+      for (const [re, rep] of dict.KEANWISE_PATTERNS || []) {
+        if (re.test(core)) return lead + core.replace(re, rep) + trail;
+      }
+    }
     if (interfaceLabels[core]) return lead + interfaceLabels[core] + trail;
     if (core.endsWith(' 预设成绩')) {
       return lead + forecastLabelEn(core.slice(0, -' 预设成绩'.length).trim()) + trail;
+    }
+    if (core.endsWith(' · 重修')) {
+      const title = core.slice(0, -' · 重修'.length);
+      const name = Object.hasOwn(forecastTitles, title) ? forecastTitles[title] : title;
+      return lead + name + ' · ' + EXACT['重修'] + trail;
     }
     // 搜索结果把学分和已注册状态拼在一起。只匹配整行标签，兼容学分缺失或已译成英文的情况。
     const registered = core.match(/^(?:(\d+(?:\.\d+)?)\s*(?:学分|credits?)\s*)?·\s*已注册$/);
@@ -295,14 +306,14 @@
 
   // 新版工作区未加载时，备用界面沿用独立控件。只翻译这些控件及其读屏提示，避免改写同文的聊天消息。
   const studyControlsEn = {
-    '按需联网': 'Auto search',
-    '优先联网': 'Prefer web',
-    '资料不足时按需核对公开院校信息，开启后优先联网。': 'Check public university information as needed. Turn on to prioritize web searches.',
     'DeepSeek V4 Pro · 未开放': 'DeepSeek V4 Pro · Unavailable'
   };
   function translateControl(el, text) {
+    if (isEn() && el?.closest?.('#keanwise-page, #favorites-page, #kw-section-detail-dialog, #kw-plan-confirm-dialog')) {
+      return translateTextEn(text, true);
+    }
     if (isEn() && Object.hasOwn(studyControlsEn, text) &&
-        el?.matches?.('.study-web, .study-web > span, #study-versions button[value="pro"]')) {
+        el?.matches?.('#study-versions button[value="pro"]')) {
       return studyControlsEn[text];
     }
     return translateText(text);

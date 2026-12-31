@@ -8,7 +8,7 @@ const pair=/\b([A-Z]{2,8})[ *-]*(\d{4}[A-Z]?)\b[^\n]{0,42}?[ \t|:，,]([A-D][+-]
 function scrub(text,user={},historyAnswer=false){
  let s=text.normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/g,'')
  const m=user.user_metadata||{}
- const known=[user.email,m.email,user.name,m.full_name,m.name,m.display_name,m.given_name,m.family_name,typeof user.email==='string'&&user.email.split('@')[0],typeof m.email==='string'&&m.email.split('@')[0]]
+ const known=[user.email,m.email,user.name,m.full_name,m.name,m.gpaway_display_name,m.display_name,m.given_name,m.family_name,typeof user.email==='string'&&user.email.split('@')[0],typeof m.email==='string'&&m.email.split('@')[0]]
  for(const v of known.filter(v=>typeof v==='string'&&v.trim()).sort((a,b)=>b.length-a.length)){
    const escaped=v.normalize('NFKC').trim().replace(/[.*+?^$()|{}\[\]\\]/g,'\\$&')
    s=s.replace(new RegExp(/^[\w.-]+$/.test(v)?'(?<![a-z0-9_])'+escaped+'(?![a-z0-9_])':escaped,'gi'),'[身份]')

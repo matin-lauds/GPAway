@@ -49,6 +49,10 @@ body:has(#auth-page:not([hidden]):not([data-mobile-route])) {
 }
 #courses-page > :is(.page-heading, .mobile-courses-nav, #course-feedback) { flex: none; }
 #courses-page > .page-heading { margin: 0 0 4px; }
+#us-dock-row:not(:has(.course-plan-tools > :not([hidden]))) { display: none; }
+@media (max-width: 390px) {
+  html:lang(en) #app-shell .course-title-line h1 { font-size: clamp(18px, 5.6vw, 22px); }
+}
 #course-list, #course-search-results {
   min-height: 0;
   min-width: 0;
@@ -67,7 +71,7 @@ body:has(#auth-page:not([hidden]):not([data-mobile-route])) {
 body:has(dialog:modal) #app-shell :is(main.wrap, #course-list, #course-search-results, .gp-ai-scroll, .gp-ob-scroll) {
   overflow: hidden;
 }
-#app-shell:has(#analysis-page .sidebar-open) .mobile-dock {
+#app-shell:has(#analysis-page:not([hidden]) .sidebar-open) .mobile-dock {
   visibility: hidden;
   pointer-events: none;
 }
@@ -191,6 +195,28 @@ body:has(dialog:modal) #app-shell :is(main.wrap, #course-list, #course-search-re
   color: #727279;
 }
 #course-list .course-mobile-grade { overflow-wrap: anywhere; }
+/* 试算栏和计划外课程不随滚动区的剩余高度收缩。桌面与手机共用同一组选择框。 */
+#course-list:has(> .inline-forecast-bar) { grid-auto-rows: max-content; }
+#course-list .inline-forecast-bar { margin-bottom: 0; }
+#course-list .inline-forecast-btns { flex-wrap: wrap; }
+#course-list .course-button.course-row.inline-forecast-row,
+#course-list[data-system="China"] .course-button.course-row.inline-forecast-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 25px;
+  gap: 8px;
+  min-height: 72px;
+  padding: 9px 14px;
+}
+#course-list .inline-forecast-row > .course-mobile { display: contents; }
+#course-list .inline-forecast-row :is(.course-mobile-badge, .course-mobile-grade) { display: none; }
+#course-list .inline-forecast-row .course-mobile-credits { grid-column: 3; }
+#course-list .inline-forecast-row > .course-actions {
+  display: flex !important;
+  grid-area: 1 / 2;
+  margin: 0;
+}
+#course-list .inline-forecast-row .course-actions :is(label,.course-meta) { width: 94px; }
+#course-list .inline-forecast-row .inline-forecast-select { min-height: 38px; }
 #course-list .course-row .course-mobile-badge {
   color: #554f48;
   background: rgba(140,132,120,.14);
@@ -234,10 +260,31 @@ html:lang(en) #course-list .minor-credit-title {
   align-items: baseline;
 }
 html:lang(en) #course-list .minor-credit-title > strong { font-size: 14px; }
+html:lang(en) #mobile-courses-nav .m-subpills {
+  display: grid;
+  grid-template-columns: 1fr 1fr .9fr 1.2fr;
+  gap: 3px;
+}
+html:lang(en) #mobile-courses-nav .m-seg-btn { line-height: 1.18; }
 html:lang(en) #mobile-courses-nav .m-subpills .m-pill {
-  padding-inline: 10px;
-  min-width: max-content;
-  font-size: 12px;
+  padding-inline: 2px;
+  min-width: 0;
+  font-size: clamp(11px, 3.2vw, 13px);
+  line-height: 1.16;
+  white-space: normal;
+}
+html:lang(en) #us-dock-row .course-plan-tools:has(#ge-catalog-open:not([hidden])) {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  width: 100%;
+  gap: 6px;
+}
+html:lang(en) #us-dock-row .course-plan-tools .doc-download-pill {
+  white-space: normal;
+  padding-inline: 8px;
+  line-height: 1.15;
+  height: auto;
+  min-height: 40px;
 }
 #mobile-courses-nav { background: var(--phone-bg); border: 0; box-shadow: none; }
 #mobile-courses-nav::before, #mobile-courses-nav::after { content: none; }
@@ -285,9 +332,7 @@ html:lang(en) #mobile-courses-nav .m-subpills .m-pill {
 #settings-root-view .settings-row-copy { min-width: 0; overflow-wrap: anywhere; }
 #settings-root-view #settings-display-name { font-size: 17px; white-space: normal; }
 #settings-root-view [data-repeated-id] { display: none; }
-#settings-root-view .link-meta { flex: none; }
-#settings-root-view .settings-group-row .link-meta { font-size: 0; }
-#settings-root-view .link-meta::after { font-size: 20px; }
+#settings-root-view > .card:not(.settings-profile-row) { background: var(--glass-card); }
 #settings-root-view :is(.settings-major-row, .settings-group-row, .settings-totp-card) {
   padding: 10px 16px;
   min-height: 52px;
@@ -297,21 +342,64 @@ html:lang(en) #mobile-courses-nav .m-subpills .m-pill {
   font-size: 16px;
   line-height: 1.35;
 }
-#settings-root-view :is(#subscription-row, #settings-totp-card) {
+#settings-root-view #subscription-row {
   border-radius: 18px 18px 0 0;
   border-bottom: 1px solid var(--phone-line);
 }
 #settings-root-view #subscription-row { grid-template-columns: minmax(0,1fr) auto; }
 #settings-root-view #subscription-row .settings-row-copy { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
 #plan-manage:empty { display: none; }
-#settings-root-view :is(.settings-major-row:not(#subscription-row), #settings-passkey-card) { border-radius: 0 0 18px 18px; }
+#settings-root-view .settings-major-row:not(#subscription-row) { border-radius: 0 0 18px 18px; }
 #settings-root-view .settings-group-card { margin: 18px 0; }
-#settings-root-view .settings-totp-card { padding-block: 14px 8px; }
-#settings-root-view .gp-totp-head { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 12px; }
-#settings-root-view .gp-totp-head-actions { display: contents; }
-#settings-root-view .gp-totp-switch { grid-area: 1 / 2; align-self: center; }
-#settings-root-view .gp-totp-head-actions .button { grid-row: 2; grid-column: 1 / -1; justify-self: start; }
-#settings-root-view :is(#plan-open, #settings-major-options, .gp-totp-head-actions .button:not(.gp-sec-reset-btn)) {
+#settings-root-view #settings-security {
+  border-radius: 18px;
+  background: var(--glass-card);
+  overflow: hidden;
+  scroll-margin: 12px 0 calc(90px + env(safe-area-inset-bottom));
+}
+#settings-root-view #settings-security h2,
+#settings-root-view #settings-security-toggle[aria-expanded="false"] + #settings-security-methods,
+#settings-root-view .gp-totp-head-actions:has(.button.secondary) .gp-totp-switch {
+  display: none;
+}
+#settings-root-view #settings-security-toggle {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  gap: 13px;
+  padding: 12px 16px;
+  color: var(--ink-strong);
+  background: transparent;
+  border: 0;
+}
+#settings-root-view #settings-security-toggle strong { font-size: 16px; }
+#settings-security-toggle .security-expand {
+  margin-inline-start: auto;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  stroke: var(--ink-secondary);
+  stroke-width: 1.65;
+  stroke-linecap: round;
+}
+#settings-security-toggle[aria-expanded="true"] .security-expand path:last-child { display:none; }
+#settings-root-view #settings-security-methods { display: grid; gap: 0; }
+#settings-root-view .settings-totp-card {
+  padding: 12px 16px;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  border-top: 1px solid var(--phone-line);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#settings-root-view .settings-totp-card::after { content: none; }
+#settings-root-view .gp-totp-head { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; }
+#settings-root-view .gp-totp-switch { flex: none; width: 48px; height: 28px; margin: 0; }
+#settings-root-view .gp-totp-head-actions .button { min-width: 48px; min-height: 40px; font-size: 14px; }
+#settings-root-view .gp-sec-reset-btn { min-height: 44px; margin-bottom: -8px; }
+#settings-root-view :is(#plan-open, #settings-major-options, .gp-totp-head-actions .button) {
   min-height: 40px;
   height: auto;
   padding: 4px 0;

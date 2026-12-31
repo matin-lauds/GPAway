@@ -17,7 +17,7 @@ const source={
  chinaCodes:extract('core-app','const courseMetadata =',"for (const system of ['US', 'China'])",'courseMetadata.China'),
  chinaPlan:extract('core-app','const chinaGroups','const semesters','chinaGroups'),
  grades:extract('core-app','const letterPoints','function importProgress','referenceRules'),
- caps:extract('core-app','const termCaps =','\n','termCaps')
+ caps:require('../assets/term-planner-store').TERM_CAPS
 }
 fs.writeFileSync('api/_lib/study-public.json',JSON.stringify(source))
 

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { readFileSync, readdirSync } = require('node:fs')
 const { join } = require('node:path')
 
-test('optional retirement SQL stays outside the ordered Supabase migration set', () => {
+test('retirement follows the last use of the original tables on fresh installations', () => {
   const dir = join(__dirname, '..', 'supabase', 'migrations')
   const files = readdirSync(dir).filter(file => file.endsWith('.sql')).sort()
   const versions = new Set()
@@ -19,4 +19,5 @@ test('optional retirement SQL stays outside the ordered Supabase migration set',
   assert.ok(files.includes('20261205120100_suspended_account_requests.sql'))
   assert.ok(files.includes('20261228011743_index_account_relations.sql'))
   assert.ok(!versions.has('20261218000600'))
+  assert.ok(files.find(f=>f.endsWith('_retire_unused_account_objects.sql')) > '20261228011743_index_account_relations.sql')
 })

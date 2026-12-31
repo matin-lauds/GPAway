@@ -56,7 +56,9 @@ async function processAccountDeletion(){
   let id
   try{
     if(!document.cookie.split(';').some(v=>v.trim()==='gpaway_cleanup=1'))return
-    const r=await fetch('/api/account-status?action=deletion-receipt',{cache:'no-store',redirect:'error',credentials:'same-origin'})
+    const r=await fetch('/api/account-status?action=deletion-receipt',{
+      cache:'no-store',redirect:'error',credentials:'same-origin',signal:AbortSignal.timeout(8000)
+    })
     if(!r.ok)return
     id=(await r.json()).id
   }catch{return}
@@ -103,7 +105,8 @@ if(typeof window!=='undefined'){
   if(location.hostname==='gpaway.cn'){
     if(window.parent!==window&&location.pathname==='/assets/account-cleanup.html')
       window.addEventListener('message',processGoogleWithdrawal)
-    window.addEventListener('pageshow',processAccountDeletion)
+    window.addEventListener('pageshow',event=>{if(event.persisted)void processAccountDeletion()})
+    window.addEventListener('online',processAccountDeletion)
     window.addEventListener('storage',e=>{
       if(e.key?.startsWith('gpaway.v1:cloud-')&&e.newValue===null)void processAccountDeletion()
     })

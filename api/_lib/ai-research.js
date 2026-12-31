@@ -31,7 +31,7 @@ const brief = (value,n=230) => {
 }
 const requestedFields = q => fields.filter(([,pattern])=>pattern.test(q))
 const currentYear = q => q.match(/(?:^|\D)(20[2-4]\d)(?=\D|$)/)?.[1]
-const avoidNetwork = q => /不(?:要|用|需|想)?(?:去|再)?(?:联网|上网|搜索网络|网搜)|仅(?:限|用|查)?站内|只(?:用|查)站内|离线回答|offline only|do not (?:browse|search)|no web search/i.test(q)
+const avoidNetwork = q => /不(?:要|用|需|想)?(?:去|再)?(?:[联聯][网網]|上[网網]|搜索[网網][络絡]|[网網]搜)|仅(?:限|用|查)?站内|只(?:用|查)站内|离线回答|offline only|do not (?:browse|search)|no web search/i.test(q)
 const publicName = value => String(value||'').normalize('NFKC')
   .replace(/[^\p{L}\p{N} &'-]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,106)
 
@@ -73,9 +73,9 @@ function conciseProgram(p, query, count) {
   return info
 }
 
-function requiresSupplement(q, grad, kb, online) {
-  if(intent.overviewOnly(q))return online
-  if(online || /最新|今年|目前|本年|是否开放|仍可申请|最新政策|官网|current|latest/i.test(q))return true
+function requiresSupplement(q, grad, kb, verifyPublic=false) {
+  if(intent.overviewOnly(q))return verifyPublic
+  if(verifyPublic || /最新|今年|目前|本年|是否开放|仍可申请|最新政策|官网|current|latest/i.test(q))return true
   const needed=requestedFields(q)
   const prepOnly=intent.wantsCourses(q)&&!/(?:硬性|必须|必修|官方|官网|明确要求|mandatory|required|official|exact)/i.test(q)&&needed.every(([k])=>['prerequisites','academic'].includes(k))
   if(prepOnly&&grad.programs.some(p=>p.candidates?.length))return false
@@ -220,11 +220,16 @@ function privateContext(data) {
 }
 
 // One cache per chat turn. A model may refine a program query but cannot use arbitrary terms for web searches.
-function researchForTurn(env,{question,history=[],online=false,authorizedProviders=[],emitStep,signal}={}) {
+function researchForTurn(env,{question,history=[],deferWeb=false,privateTurn=false,authorizedProviders=[],emitStep,signal}={}) {
   const base=contextQuery(question,history)
+  // The inferred topic can include an earlier turn. Never reuse a private
+  // admission profile as an embedding or public query on a brief follow-up.
+  if(base!==question&&intent.privateTurn(base,[]))privateTurn=true
   const seen=new Map(),webSearches=new Map()
-  const allowed=authorizedProviders.includes('deepseek') && !avoidNetwork(question)
-  async function research({institution='',program='',query=base,docTypes=null}={}) {
+  const allowed=!privateTurn && authorizedProviders.includes('deepseek') && !avoidNetwork(question)
+  const privateOnly=privateTurn || intent.gpaOnly(question)
+  const offlineResult=()=>({schools:[],programs:[],topics:[],web:[],kb:{chunks:[],structured:[],sources:[]},webStatus:'无需补查',context:{}})
+  async function research({institution='',program='',query=base,docTypes=null,verifyPublic=false,localOnly=false}={}) {
     const effective=trim(query,640) || base
     const overview=intent.overviewOnly(base)
     const application=!intent.gpaOnly(base)&&!overview&&(!!institution||intent.admissions(effective))
@@ -233,10 +238,13 @@ function researchForTurn(env,{question,history=[],online=false,authorizedProvide
     if(intent.gpaOnly(base))return {...start,kb:emptyKb,web:[],webStatus:'无需补查',query:base,context:{}}
     emitStep?.({stage:'kb_preflight',label:'正在整理相关信息',status:'running'})
     const grad=(application||overview)?await graduateSearch(env,{query:overview?base:effective,institution:overview?'':institution,program:overview?'':program,limit:3,schoolOnly:overview,userQuery:base}).catch(()=>start):start
-    const kb=overview||grad.programs.length?emptyKb:await searchSharedKnowledge(env,{query:effective,institution,docTypes,authorizedProviders,limit:6}).catch(()=>emptyKb)
+    // Direct public-fact lookups construct web requests from verified school
+    // names and field names only. A mixed question cannot be embedded as-is.
+    const kb=overview||grad.programs.length||intent.privateTurn(effective,[])?emptyKb:
+      await searchSharedKnowledge(env,{query:effective,institution,docTypes,authorizedProviders,limit:6}).catch(()=>emptyKb)
     emitStep?.({stage:'kb_preflight',label:'已整理相关信息',status:'done'})
     let web=[],webStatus='无需补查'
-    const missing=requiresSupplement(base,grad,kb,online)
+    const missing=!localOnly && requiresSupplement(base,grad,kb,verifyPublic)
     if (missing && allowed && !signal?.aborted) {
       webStatus='暂未查到可核对的公开信息'
       const schools=grad.schools.length ? grad.schools.slice(0,2) : [null]
@@ -260,14 +268,20 @@ function researchForTurn(env,{question,history=[],online=false,authorizedProvide
     return {...data,context:privateContext(data)}
   }
   function find(params={}) {
-    const key=JSON.stringify([trim(params.query||base,640),trim(params.institution,130),trim(params.program,150),params.docTypes||null])
+    if (privateOnly)return Promise.resolve(offlineResult())
+    if(params.query&&params.query!==base&&intent.privateTurn(params.query,[]))params={...params,localOnly:true}
+    const key=JSON.stringify([Boolean(params.localOnly), Boolean(params.verifyPublic),trim(params.query||base,640),trim(params.institution,130),trim(params.program,150),params.docTypes||null])
     if(!seen.has(key)){
       if(signal?.aborted || seen.size>=5)return Promise.resolve({programs:[],schools:[],web:[],kb:{chunks:[],structured:[]},context:{补查状态:'本轮检索已结束，请依据已返回的资料回答。'}})
       seen.set(key,research(params))
     }
     return seen.get(key)
   }
-  return {find,preflight:()=>online || shouldResearch(base) ? find() : Promise.resolve(null)}
+  return {
+    find,
+    get searched(){return webSearches.size>0},
+    preflight:()=>!privateOnly && shouldResearch(base) ? find({localOnly:deferWeb}) : Promise.resolve(null)
+  }
 }
 
 module.exports={researchForTurn,webRequest,lookupWeb,requiresSupplement,brief,contextQuery,shouldResearch,privateContext,conciseProgram}

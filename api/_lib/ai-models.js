@@ -152,15 +152,6 @@ function sortModelsByFamily(models) {
   })
 }
 
-// 生成易读名称。
-function humanizeModelName(id) {
-  return String(id || '')
-    .replace(/^[^/]+\//, '')
-    .replace(/-/g, ' ')
-    .replace(/\b\w/g, c => c.toUpperCase())
-    .slice(0, 64)
-}
-
 // 提取服务端模型列表。
 function extractRawModelList(payload) {
   if (Array.isArray(payload?.data)) return payload.data
@@ -631,7 +622,6 @@ module.exports = {
   detectModelFamily,
   sortModelsByFamily,
   inferCapabilitiesFromModel,
-  humanizeModelName,
   discoverScnetModels,
   getDeepSeekModels,
   getModelRegistry,

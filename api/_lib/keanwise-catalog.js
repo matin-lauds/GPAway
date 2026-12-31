@@ -5,6 +5,7 @@
  */
 'use strict';
 
+const {sectionLabel} = require('../../assets/term-planner-store');
 const KEANWISE_BASE = 'https://kean-ss.colleague.elluciancloud.com';
 const CATALOG_PAGE_URL = `${KEANWISE_BASE}/Student/Courses/Search?searchResultsView=SectionListing`;
 const ADVANCED_SEARCH_URL = `${KEANWISE_BASE}/Student/Courses/GetCatalogAdvancedSearch`;
@@ -16,7 +17,8 @@ const META_CACHE_TTL_MS = 15 * 60 * 1000;
 const SEARCH_CACHE_TTL_MS = 3 * 60 * 1000;
 const STALE_CACHE_MAX_MS = 24 * 60 * 60 * 1000;
 const MIN_UPSTREAM_INTERVAL_MS = 450;
-const MAX_CACHE_ENTRIES = 250;
+const MAX_CACHE_ENTRIES = 100;
+const MAX_IN_FLIGHT = 12;
 const REQUEST_TIMEOUT_MS = 15000;
 const MAX_AUTO_FETCH_PAGES = 12;
 
@@ -25,7 +27,8 @@ const runtime = {
   guestSession: null,
   metaCache: null,
   searchCache: new Map(),
-  termFacultyCache: new Map(),
+  inFlightSession: null,
+  nextSlot: Promise.resolve(),
   lastUpstreamAt: 0,
   cooldownUntil: 0,
   cooldownStep: 0,
@@ -180,6 +183,7 @@ function parseTimeToMinutes(timeStr) {
   if (ampm) {
     let h = parseInt(ampm[1], 10);
     const m = parseInt(ampm[2], 10);
+    if (h < 1 || h > 12 || m > 59) return null;
     const meridiem = ampm[3].toUpperCase();
     if (meridiem === 'PM' && h < 12) h += 12;
     if (meridiem === 'AM' && h === 12) h = 0;
@@ -197,13 +201,16 @@ function normalizeMeetings(rawSection) {
   const formatted = Array.isArray(rawSection?.FormattedMeetingTimes) ? rawSection.FormattedMeetingTimes : [];
   const results = [];
   for (const mt of formatted) {
-    const days = Array.isArray(mt.Days) ? mt.Days.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6) : [];
+    if (!mt || typeof mt !== 'object') continue;
+    const days = Array.isArray(mt.Days)
+      ? [...new Set(mt.Days.filter(d => /^[0-6]$/.test(String(d))).map(Number))]
+      : [];
     const startMin = parseTimeToMinutes(mt.StartTime) ?? parseTimeToMinutes(mt.StartTimeDisplay);
     const endMin = parseTimeToMinutes(mt.EndTime) ?? parseTimeToMinutes(mt.EndTimeDisplay);
     const roomParts = [mt.BuildingDisplay, mt.RoomDisplay].filter(Boolean);
     const room = roomParts.length ? roomParts.join(' ') : String(mt.Room || '').replace(/\*/g, ' ').trim();
     const isOnline = Boolean(mt.IsOnline) || /online/i.test(mt.InstructionalMethodDisplay || '');
-    const isTbd = Boolean(mt.ShowTBD) || !days.length || startMin === null || endMin === null;
+    const isTbd = Boolean(mt.ShowTBD) || !days.length || startMin === null || endMin === null || endMin <= startMin;
     results.push({
       days,
       daysDisplay: String(mt.DaysOfWeekDisplay || '').trim(),
@@ -235,15 +242,12 @@ function normalizeSection(raw) {
   const number = String(course.Number || parts[1] || '').trim().toUpperCase();
   const sectionNumber = String(raw?.Number || parts[2] || '').trim().toUpperCase();
   const courseCode = subject && number ? `${subject} ${number}` : String(raw?.CourseName || sectionName).replace(/\*/g, ' ').trim();
-  const credits = Number.isFinite(Number(raw?.MinimumCredits))
-    ? Number(raw.MinimumCredits)
-    : Number.isFinite(Number(course.MinimumCredits))
-      ? Number(course.MinimumCredits)
-      : 0;
-  const maxCredits = Number.isFinite(Number(raw?.MaximumCredits)) ? Number(raw.MaximumCredits) : null;
-  const available = Number.isFinite(Number(raw?.Available)) ? Number(raw.Available) : null;
-  const capacity = Number.isFinite(Number(raw?.Capacity)) ? Number(raw.Capacity) : null;
-  const waitlisted = Number.isFinite(Number(raw?.Waitlisted)) ? Number(raw.Waitlisted) : 0;
+  const numberOrNull = value => value != null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
+  const credits = numberOrNull(raw?.MinimumCredits) ?? numberOrNull(course.MinimumCredits) ?? 0;
+  const maxCredits = numberOrNull(raw?.MaximumCredits);
+  const available = numberOrNull(raw?.Available);
+  const capacity = numberOrNull(raw?.Capacity);
+  const waitlisted = numberOrNull(raw?.Waitlisted) ?? 0;
   const facultyFromDetails = Array.isArray(raw?.InstructorDetails)
     ? raw.InstructorDetails.map(d => String(d?.FacultyNameFull || d?.FacultyNameDisplay || d?.FacultyName || '').trim()).filter(Boolean)
     : [];
@@ -264,7 +268,7 @@ function normalizeSection(raw) {
     number,
     courseCode,
     sectionNumber,
-    sectionName: sectionName || `${subject}*${number}*${sectionNumber}`,
+    sectionName: sectionLabel(sectionName, subject, number, sectionNumber),
     title: String(raw?.SectionTitleDisplay || raw?.Title || course.Title || '').trim(),
     description: String(raw?.CourseDescription || course.Description || '').trim().slice(0, 1200),
     credits,
@@ -306,19 +310,24 @@ function extractCookieHeader(response) {
  * 在发起上游请求前执行冷却检查与温和限频，避免高频请求触发 KeanWISE 风控。
  * @returns {Promise<void>}
  */
-async function throttleUpstream() {
-  const now = Date.now();
-  if (runtime.cooldownUntil > now) {
-    const err = new Error('KEANWISE_COOLDOWN');
-    err.status = 429;
-    err.retryAfterSeconds = toSeconds(runtime.cooldownUntil - now);
-    throw err;
+function checkCooldown() {
+  const remaining = runtime.cooldownUntil - Date.now();
+  if (remaining > 0) {
+    throw Object.assign(new Error('KEANWISE_COOLDOWN'), { status: 429, retryAfterSeconds: toSeconds(remaining) });
   }
-  const elapsed = now - runtime.lastUpstreamAt;
-  if (elapsed < MIN_UPSTREAM_INTERVAL_MS) {
-    await delay(MIN_UPSTREAM_INTERVAL_MS - elapsed);
-  }
-  runtime.lastUpstreamAt = Date.now();
+}
+
+// 串行分配请求起始时间。排队时若上游开始限流，后续请求直接走缓存或报错。
+function throttleUpstream() {
+  const slot = runtime.nextSlot.then(async () => {
+    checkCooldown();
+    const wait = MIN_UPSTREAM_INTERVAL_MS - (Date.now() - runtime.lastUpstreamAt);
+    if (wait > 0) await delay(wait);
+    checkCooldown();
+    runtime.lastUpstreamAt = Date.now();
+  });
+  runtime.nextSlot = slot.catch(() => {});
+  return slot;
 }
 
 /**
@@ -338,8 +347,10 @@ function triggerCooldown(status) {
  * 请求成功时重置冷却计数。
  */
 function clearCooldown() {
-  runtime.cooldownStep = 0;
-  runtime.cooldownUntil = 0;
+  if (Date.now() >= runtime.cooldownUntil) {
+    runtime.cooldownStep = 0;
+    runtime.cooldownUntil = 0;
+  }
 }
 
 /**
@@ -353,8 +364,16 @@ async function getGuestSession(fetchImpl = fetch, forceRefresh = false) {
   if (!forceRefresh && runtime.guestSession && (now - runtime.guestSession.fetchedAt) < GUEST_SESSION_TTL_MS) {
     return runtime.guestSession;
   }
+  if (!runtime.inFlightSession) {
+    runtime.inFlightSession = fetchGuestSession(fetchImpl).finally(() => { runtime.inFlightSession = null; });
+  }
+  return runtime.inFlightSession;
+}
+
+async function fetchGuestSession(fetchImpl) {
   await throttleUpstream();
   const res = await fetchImpl(CATALOG_PAGE_URL, {
+    redirect: 'error',
     method: 'GET',
     headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml' },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
@@ -378,7 +397,6 @@ async function getGuestSession(fetchImpl = fetch, forceRefresh = false) {
   if (!token) {
     throw new Error('KEANWISE_GUEST_TOKEN_MISSING');
   }
-  clearCooldown();
   runtime.guestSession = { token, cookie, fetchedAt: Date.now() };
   return runtime.guestSession;
 }
@@ -424,6 +442,7 @@ async function fetchCatalogMeta({ fetchImpl = fetch, now = new Date() } = {}) {
       const session = await getGuestSession(fetchImpl);
       await throttleUpstream();
       let res = await fetchImpl(ADVANCED_SEARCH_URL, {
+        redirect: 'error',
         method: 'GET',
         headers: buildAjaxHeaders(session),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
@@ -432,6 +451,7 @@ async function fetchCatalogMeta({ fetchImpl = fetch, now = new Date() } = {}) {
         const fresh = await getGuestSession(fetchImpl, true);
         await throttleUpstream();
         res = await fetchImpl(ADVANCED_SEARCH_URL, {
+          redirect: 'error',
           method: 'GET',
           headers: buildAjaxHeaders(fresh),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
@@ -504,7 +524,10 @@ async function fetchCatalogMeta({ fetchImpl = fetch, now = new Date() } = {}) {
  * @returns {object} 规范化后的查询条件与缓存键
  */
 function normalizeQuery(query = {}) {
-  const term = String(query.term || '').trim().slice(0, 24);
+  const term = String(query.term || '').trim().toUpperCase();
+  if (term && !/^(?:20\d{2}|\d{2}\/)(?:FA|SP|SU|S1|S2|WI|WB)(?:WZ|W)?$/.test(term)) {
+    throw Object.assign(new Error('学期编码无效'), { status: 400 });
+  }
   const subject = String(query.subject || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
   const keyword = String(query.keyword || '').trim().slice(0, 60);
   const courseNumber = String(query.courseNumber || '').trim().toUpperCase().replace(/[^A-Z0-9\s*-]/g, '').slice(0, 24);
@@ -517,15 +540,12 @@ function normalizeQuery(query = {}) {
     ? String(query.timeSlot) : '';
   const location = String(query.location || '').trim().toUpperCase().slice(0, 12);
   const facultyId = String(query.facultyId || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
-  const page = Math.max(1, Math.min(80, parseInt(query.page, 10) || 1));
+  const page = Math.max(1, Math.min(500, parseInt(query.page, 10) || 1));
   const pageSize = Math.max(10, Math.min(100, parseInt(query.pageSize, 10) || 50));
 
-  // KeanWISE 服务端按本科（UG）+ 学期/学科/关键词/教师ID/校区/分页缓存，
-  // 选中科目或关键词/教师时自动拉取全部分页，确保任何条件下都不会漏课。
+  // 只把上游实际使用的条件放入缓存键，班级、余位等筛选由每个调用方独立完成。
   const upstreamKeyword = keyword || (!subject && courseNumber ? courseNumber : '') || '';
-  const fetchAllPages = Boolean(subject || upstreamKeyword || facultyId);
-  const upstreamKey = JSON.stringify({ term, subject, upstreamKeyword, facultyId, location, page: fetchAllPages ? 1 : page, pageSize, fetchAllPages, level: 'UG' });
-  return { term, subject, keyword, courseNumber, sectionNumber, instructor, facultyId, seatStatus, openOnly, honorsOnly, timeSlot, location, page, pageSize, upstreamKeyword, fetchAllPages, upstreamKey };
+  return { term, subject, keyword, courseNumber, sectionNumber, instructor, facultyId, seatStatus, openOnly, honorsOnly, timeSlot, location, page, pageSize, upstreamKeyword };
 }
 
 /**
@@ -580,19 +600,19 @@ function applyLocalFilters(sections, q) {
       const needle = q.courseNumber.replace(/[\s*-]+/g, '').toUpperCase();
       const hay = `${sec.subject}${sec.number}`.toUpperCase();
       const exactNum = String(sec.number || '').toUpperCase();
-      if (exactNum !== needle && !hay.includes(needle) && !exactNum.includes(needle)) return false;
+      if (q.subject ? exactNum !== needle && hay !== needle : !hay.includes(needle)) return false;
     }
     if (q.sectionNumber) {
       const needle = q.sectionNumber.toUpperCase();
-      if (sec.sectionNumber.toUpperCase() !== needle && !sec.sectionNumber.toUpperCase().includes(needle)) return false;
+      if (sec.sectionNumber.toUpperCase() !== needle) return false;
     }
-    if (q.instructor) {
+    if (q.instructor && !q.facultyId) {
       const needle = q.instructor.toLowerCase();
       const facText = (sec.faculty || []).join(' ').toLowerCase();
       if (!facText.includes(needle)) return false;
     }
     if (q.openOnly && !(Number.isFinite(sec.available) && sec.available > 0)) return false;
-    if (q.seatStatus === 'closed' && Number.isFinite(sec.available) && sec.available > 0) return false;
+    if (q.seatStatus === 'closed' && !(Number.isFinite(sec.available) && sec.available <= 0)) return false;
     if (q.honorsOnly && !sec.isHonors) return false;
     if (q.timeSlot && !matchesTimeSlot(sec, q.timeSlot)) return false;
     return true;
@@ -611,278 +631,206 @@ function pruneSearchCache() {
   }
 }
 
-/**
- * 查询 KeanWISE 公开课程目录，支持按学期、学科、课程号、老师、空位、荣誉班、时间段筛选与分页。
- * 同查询短时间复用中心化缓存；上游异常或冷却时回退上次缓存并标注数据时间。
- * @param {object} rawQuery 查询参数
- * @param {object} [options] 可选项（如 fetchImpl、now）
- * @returns {Promise<object>} 标准化搜索结果
- */
-async function searchCatalog(rawQuery = {}, { fetchImpl = fetch, now = new Date() } = {}) {
-  const q = normalizeQuery(rawQuery);
-
-  // 如果未显式指定学期，先获取元数据并动态解析默认学期
-  let effectiveTerm = q.term;
-  let metaInfo = null;
-  if (!effectiveTerm) {
-    metaInfo = await fetchCatalogMeta({ fetchImpl, now });
-    effectiveTerm = metaInfo.defaultTerm || '';
-  }
-
-  // 若按教师姓名筛选但未传 facultyId，尝试从该学期已缓存的全体教师映射表反查 facultyId，实现跨页全量检索
-  let resolvedFacultyId = q.facultyId;
-  if (!resolvedFacultyId && q.instructor && effectiveTerm) {
-    const facMap = runtime.termFacultyCache.get(effectiveTerm);
-    if (facMap) {
-      resolvedFacultyId = facMap.get(q.instructor.toLowerCase()) || '';
+function buildCascadeMeta(allSections) {
+  const courseMap = new Map();
+  const sectionSet = new Set();
+  const byCourse = Object.create(null);
+  for (const sec of allSections) {
+    if (!isUndergraduateSection(sec)) continue;
+    if (sec.number) {
+      if (!courseMap.has(sec.number)) {
+        courseMap.set(sec.number, { number: sec.number, courseCode: sec.courseCode, title: sec.title });
+      }
+      if (sec.sectionNumber) {
+        if (!byCourse[sec.number]) byCourse[sec.number] = [];
+        if (!byCourse[sec.number].includes(sec.sectionNumber)) byCourse[sec.number].push(sec.sectionNumber);
+      }
     }
+    if (sec.sectionNumber) sectionSet.add(sec.sectionNumber);
   }
-  const fetchAllPages = Boolean(q.subject || q.upstreamKeyword || resolvedFacultyId);
-
-  const effectiveQuery = {
-    ...q,
-    term: effectiveTerm,
-    facultyId: resolvedFacultyId,
-    fetchAllPages,
-    upstreamKey: JSON.stringify({
-      term: effectiveTerm,
-      subject: q.subject,
-      upstreamKeyword: q.upstreamKeyword,
-      facultyId: resolvedFacultyId,
-      location: q.location,
-      page: fetchAllPages ? 1 : q.page,
-      pageSize: q.pageSize,
-      fetchAllPages,
-      level: 'UG'
-    })
+  for (const arr of Object.values(byCourse)) arr.sort((a, b) => a.localeCompare(b));
+  return {
+    courses: [...courseMap.values()].sort((a, b) => a.number.localeCompare(b.number, 'en', { numeric: true })),
+    sections: [...sectionSet].sort((a, b) => a.localeCompare(b)),
+    sectionsByCourse: byCourse
   };
-
-  /** 根据全量标准化 sections 提取供前端级联下拉框使用的课程编号与班级元数据。 */
-  function buildCascadeMeta(allSections) {
-    const courseMap = new Map();
-    const sectionSet = new Set();
-    const byCourse = {};
-    for (const sec of allSections) {
-      if (!isUndergraduateSection(sec)) continue;
-      if (sec.number) {
-        if (!courseMap.has(sec.number)) {
-          courseMap.set(sec.number, { number: sec.number, courseCode: sec.courseCode, title: sec.title });
-        }
-        if (sec.sectionNumber) {
-          if (!byCourse[sec.number]) byCourse[sec.number] = [];
-          if (!byCourse[sec.number].includes(sec.sectionNumber)) byCourse[sec.number].push(sec.sectionNumber);
-        }
-      }
-      if (sec.sectionNumber) sectionSet.add(sec.sectionNumber);
-    }
-    for (const arr of Object.values(byCourse)) arr.sort((a, b) => a.localeCompare(b));
-    return {
-      courses: [...courseMap.values()].sort((a, b) => a.number.localeCompare(b.number, 'en', { numeric: true })),
-      sections: [...sectionSet].sort((a, b) => a.localeCompare(b)),
-      sectionsByCourse: byCourse
-    };
-  }
-
-  const cached = runtime.searchCache.get(effectiveQuery.upstreamKey);
-  const nowMs = Date.now();
-  if (cached && (nowMs - cached.savedAt) < SEARCH_CACHE_TTL_MS) {
-    const filtered = applyLocalFilters(cached.data.sections, effectiveQuery);
-    return {
-      ...cached.data,
-      sections: filtered,
-      filteredCount: filtered.length,
-      totalItems: effectiveQuery.fetchAllPages ? filtered.length : cached.data.totalItems,
-      totalPages: effectiveQuery.fetchAllPages ? (filtered.length ? 1 : 0) : cached.data.totalPages,
-      cascade: buildCascadeMeta(cached.data.sections),
-      cached: true,
-      stale: false,
-      cachedAt: new Date(cached.savedAt).toISOString()
-    };
-  }
-
-  if (runtime.inFlightSearches.has(effectiveQuery.upstreamKey)) {
-    const shared = await runtime.inFlightSearches.get(effectiveQuery.upstreamKey);
-    const filtered = applyLocalFilters(shared.sections, effectiveQuery);
-    return {
-      ...shared,
-      sections: filtered,
-      filteredCount: filtered.length,
-      totalItems: effectiveQuery.fetchAllPages ? filtered.length : shared.totalItems,
-      totalPages: effectiveQuery.fetchAllPages ? (filtered.length ? 1 : 0) : shared.totalPages,
-      cascade: buildCascadeMeta(shared.sections)
-    };
-  }
-
-  const runPromise = (async () => {
-    try {
-      let session = await getGuestSession(fetchImpl);
-
-      /** 向 KeanWISE PostSearchCriteria 请求指定页码（仅本科 UG）。 */
-      async function fetchPage(pageNum) {
-        const searchParams = {
-          keyword: effectiveQuery.upstreamKeyword || null,
-          terms: effectiveTerm ? [effectiveTerm] : [],
-          subjects: effectiveQuery.subject ? [effectiveQuery.subject] : [],
-          academicLevels: ['UG'],
-          faculty: effectiveQuery.facultyId ? [effectiveQuery.facultyId] : [],
-          locations: effectiveQuery.location ? [effectiveQuery.location] : [],
-          openSections: null,
-          pageNumber: pageNum,
-          quantityPerPage: effectiveQuery.pageSize,
-          sortOn: 'None',
-          sortDirection: 'Ascending',
-          searchResultsView: 'SectionListing'
-        };
-
-        await throttleUpstream();
-        let res = await fetchImpl(SEARCH_ASYNC_URL, {
-          method: 'POST',
-          headers: buildAjaxHeaders(session),
-          body: JSON.stringify(searchParams),
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-        });
-
-        if (res.status === 400 || res.status === 401) {
-          session = await getGuestSession(fetchImpl, true);
-          await throttleUpstream();
-          res = await fetchImpl(SEARCH_ASYNC_URL, {
-            method: 'POST',
-            headers: buildAjaxHeaders(session),
-            body: JSON.stringify(searchParams),
-            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-          });
-        }
-
-        if (res.status === 403 || res.status === 429) {
-          const retryAfterSeconds = triggerCooldown(res.status);
-          const err = new Error(`KEANWISE_BLOCKED_${res.status}`);
-          err.status = res.status;
-          err.retryAfterSeconds = retryAfterSeconds;
-          throw err;
-        }
-        if (!res.ok) throw new Error(`KEANWISE_SEARCH_HTTP_${res.status}`);
-        clearCooldown();
-        return res.json();
-      }
-
-      const raw = await fetchPage(effectiveQuery.fetchAllPages ? 1 : effectiveQuery.page);
-      let allRawSections = Array.isArray(raw?.Sections) ? [...raw.Sections] : [];
-      const upstreamTotalPages = Number(raw?.TotalPages) || (allRawSections.length ? 1 : 0);
-
-      // 当选定科目/关键词/教师时，自动拉取剩余全部分页，确保该条件下的全部本科课程完整显示
-      if (effectiveQuery.fetchAllPages && upstreamTotalPages > 1) {
-        const capPages = Math.min(upstreamTotalPages, MAX_AUTO_FETCH_PAGES);
-        for (let p = 2; p <= capPages; p++) {
-          try {
-            const nextRaw = await fetchPage(p);
-            if (Array.isArray(nextRaw?.Sections) && nextRaw.Sections.length) {
-              allRawSections.push(...nextRaw.Sections);
-            }
-          } catch {
-            break;
-          }
-        }
-      }
-
-      // 按 sectionId 去重并过滤保留本科课程
-      const seenIds = new Set();
-      const sections = [];
-      for (const item of allRawSections) {
-        const normSec = normalizeSection(item);
-        if (!isUndergraduateSection(normSec)) continue;
-        if (seenIds.has(normSec.sectionId)) continue;
-        seenIds.add(normSec.sectionId);
-        sections.push(normSec);
-      }
-
-      const facultyList = (Array.isArray(raw?.Faculty) ? raw.Faculty : []).map(f => ({
-        id: String(f.Value || '').trim(),
-        name: String(f.Description || f.Value || '').trim(),
-        count: Number(f.Count) || 0
-      })).filter(f => f.name).sort((a, b) => a.name.localeCompare(b.name));
-
-      // 缓存该学期全体教师姓名 -> facultyId 映射，供无科目筛选时直接按教师全量查询
-      if (effectiveTerm && !effectiveQuery.subject && !effectiveQuery.facultyId && facultyList.length) {
-        const map = new Map();
-        for (const f of facultyList) {
-          if (f.id && f.name) map.set(f.name.toLowerCase(), f.id);
-        }
-        runtime.termFacultyCache.set(effectiveTerm, map);
-      }
-
-      const facets = {
-        subjects: (Array.isArray(raw?.Subjects) ? raw.Subjects : []).map(s => ({
-          code: String(s.Value || '').trim().toUpperCase(),
-          name: String(s.Description || s.Value || '').trim(),
-          count: Number(s.Count) || 0
-        })).filter(s => s.code),
-        terms: (Array.isArray(raw?.TermFilters) ? raw.TermFilters : []).map(t => ({
-          code: String(t.Value || '').trim(),
-          label: String(t.Description || t.Value || '').trim(),
-          count: Number(t.Count) || 0
-        })).filter(t => t.code),
-        faculty: facultyList
-      };
-
-      const savedAt = Date.now();
-      const baseData = {
-        term: effectiveTerm,
-        page: effectiveQuery.fetchAllPages ? 1 : (Number(raw?.CurrentPageIndex) || effectiveQuery.page),
-        pageSize: Number(raw?.PageSize) || effectiveQuery.pageSize,
-        totalItems: Number(raw?.TotalItems) || sections.length,
-        totalPages: effectiveQuery.fetchAllPages ? (sections.length ? 1 : 0) : upstreamTotalPages,
-        sections,
-        facets,
-        defaultTerm: metaInfo?.defaultTerm || effectiveTerm
-      };
-
-      runtime.searchCache.set(effectiveQuery.upstreamKey, { data: baseData, savedAt });
-      pruneSearchCache();
-
-      const filtered = applyLocalFilters(sections, effectiveQuery);
-      return {
-        ...baseData,
-        sections: filtered,
-        filteredCount: filtered.length,
-        totalItems: effectiveQuery.fetchAllPages ? filtered.length : baseData.totalItems,
-        totalPages: effectiveQuery.fetchAllPages ? (filtered.length ? 1 : 0) : baseData.totalPages,
-        cascade: buildCascadeMeta(sections),
-        cached: false,
-        stale: false,
-        cachedAt: new Date(savedAt).toISOString()
-      };
-    } catch (err) {
-      if (cached && (Date.now() - cached.savedAt) < STALE_CACHE_MAX_MS) {
-        const filtered = applyLocalFilters(cached.data.sections, effectiveQuery);
-        return {
-          ...cached.data,
-          sections: filtered,
-          filteredCount: filtered.length,
-          cascade: buildCascadeMeta(cached.data.sections),
-          cached: true,
-          stale: true,
-          cachedAt: new Date(cached.savedAt).toISOString(),
-          warning: err.retryAfterSeconds
-            ? `KeanWISE 请求频率受限，正在冷却（约 ${err.retryAfterSeconds} 秒），当前显示缓存结果。`
-            : 'KeanWISE 暂时不可用，当前显示上次缓存结果。'
-        };
-      }
-      throw err;
-    } finally {
-      runtime.inFlightSearches.delete(effectiveQuery.upstreamKey);
-    }
-  })();
-
-  runtime.inFlightSearches.set(effectiveQuery.upstreamKey, runPromise);
-  return runPromise;
 }
 
-/**
- * HTTP 接口处理器（GET /api/keanwise-catalog）。
- * 支持 mode=meta（返回学期、学科与动态默认学期）与 mode=search（默认，返回分页课程 section 列表）。
- * @param {object} request HTTP 请求对象
- * @param {object} response HTTP 响应对象
- */
+// 共享中的请求只返回上游数据，每个调用方再分别做本地筛选。
+async function fetchSearchData(q, fetchImpl) {
+  let session = await getGuestSession(fetchImpl);
+
+  /** 向 KeanWISE PostSearchCriteria 请求指定页码（仅本科 UG）。 */
+  async function fetchPage(pageNum) {
+    const searchParams = {
+      keyword: q.upstreamKeyword || null,
+      terms: q.term ? [q.term] : [],
+      subjects: q.subject ? [q.subject] : [],
+      academicLevels: ['UG'],
+      faculty: q.facultyId ? [q.facultyId] : [],
+      locations: q.location ? [q.location] : [],
+      openSections: null,
+      pageNumber: pageNum,
+      quantityPerPage: q.pageSize,
+      sortOn: 'None',
+      sortDirection: 'Ascending',
+      searchResultsView: 'SectionListing'
+    };
+
+    await throttleUpstream();
+    let res = await fetchImpl(SEARCH_ASYNC_URL, {
+      redirect: 'error',
+      method: 'POST',
+      headers: buildAjaxHeaders(session),
+      body: JSON.stringify(searchParams),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    });
+
+    if (res.status === 400 || res.status === 401) {
+      session = await getGuestSession(fetchImpl, true);
+      await throttleUpstream();
+      res = await fetchImpl(SEARCH_ASYNC_URL, {
+        redirect: 'error',
+        method: 'POST',
+        headers: buildAjaxHeaders(session),
+        body: JSON.stringify(searchParams),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      });
+    }
+
+    if (res.status === 403 || res.status === 429) {
+      const retryAfterSeconds = triggerCooldown(res.status);
+      const err = new Error(`KEANWISE_BLOCKED_${res.status}`);
+      err.status = res.status;
+      err.retryAfterSeconds = retryAfterSeconds;
+      throw err;
+    }
+    if (!res.ok) throw new Error(`KEANWISE_SEARCH_HTTP_${res.status}`);
+    const result = await res.json();
+    if (!Array.isArray(result?.Sections) || result.ErrorMessage) throw new Error('KEANWISE_INVALID_PAGE');
+    clearCooldown();
+    return result;
+  }
+
+
+  const raw = await fetchPage(q.page);
+  const upstreamPages = Number(raw.TotalPages) || (raw.Sections.length ? 1 : 0);
+  // 过大的查询保留上游分页，不能把截断的前几页标成完整结果。
+  const complete = q.page === 1 && q.fetchAllPages && upstreamPages <= MAX_AUTO_FETCH_PAGES;
+  const sections = [];
+  const seen = new Set();
+  function append(items) {
+    for (const item of items) {
+      const sec = normalizeSection(item);
+      if (!sec.termCode) sec.termCode = q.term;
+      if (sec.termCode !== q.term || !sec.subject || !sec.number || !isUndergraduateSection(sec) || seen.has(sec.sectionId)) continue;
+      seen.add(sec.sectionId);
+      sections.push(sec);
+    }
+  }
+  append(raw.Sections);
+  if (complete) {
+    for (let p = 2; p <= upstreamPages; p++) {
+      const more = await fetchPage(p);
+      if (!more.Sections.length || (more.CurrentPageIndex && Number(more.CurrentPageIndex) !== p)) {
+        throw new Error('KEANWISE_INCOMPLETE_PAGE');
+      }
+      append(more.Sections);
+    }
+  }
+  const facultyList = (Array.isArray(raw?.Faculty) ? raw.Faculty : []).map(f => ({
+    id: String(f.Value || '').trim(),
+    name: String(f.Description || f.Value || '').trim(),
+    count: Number(f.Count) || 0
+  })).filter(f => f.name).sort((a, b) => a.name.localeCompare(b.name));
+
+  const facets = {
+    subjects: (Array.isArray(raw?.Subjects) ? raw.Subjects : []).map(s => ({
+      code: String(s.Value || '').trim().toUpperCase(),
+      name: String(s.Description || s.Value || '').trim(),
+      count: Number(s.Count) || 0
+    })).filter(s => s.code),
+    terms: (Array.isArray(raw?.TermFilters) ? raw.TermFilters : []).map(t => ({
+      code: String(t.Value || '').trim(),
+      label: String(t.Description || t.Value || '').trim(),
+      count: Number(t.Count) || 0
+    })).filter(t => t.code),
+    faculty: facultyList
+  };
+
+
+  return {
+    savedAt: Date.now(),
+    complete,
+    data: {
+      term: q.term,
+      page: Number(raw.CurrentPageIndex) || q.page,
+      pageSize: Number(raw.PageSize) || q.pageSize,
+      totalItems: Number(raw.TotalItems) || sections.length,
+      totalPages: upstreamPages,
+      sections,
+      facets,
+      cascade: buildCascadeMeta(sections)
+    }
+  };
+}
+
+function selectResults(entry, q, cached, error) {
+  const sections = applyLocalFilters(entry.data.sections, q);
+  const result = {
+    ...entry.data,
+    defaultTerm: q.term,
+    sections,
+    filteredCount: sections.length,
+    cached,
+    stale: Boolean(error),
+    cachedAt: new Date(entry.savedAt).toISOString()
+  };
+  if (entry.complete) {
+    result.totalItems = sections.length;
+    result.totalPages = sections.length ? 1 : 0;
+  }
+  if (error) {
+    result.warning = error.retryAfterSeconds
+      ? `KeanWISE 请求频率受限，正在冷却（约 ${error.retryAfterSeconds} 秒），当前显示缓存结果。`
+      : 'KeanWISE 暂时不可用，当前显示上次缓存结果。';
+  }
+  return result;
+}
+
+async function searchCatalog(rawQuery = {}, { fetchImpl = fetch, now = new Date() } = {}) {
+  const q = normalizeQuery(rawQuery);
+  if (!q.term) q.term = (await fetchCatalogMeta({ fetchImpl, now })).defaultTerm;
+  if (!q.term) throw new Error('KEANWISE_MISSING_TERM');
+  q.fetchAllPages = Boolean(q.subject || q.upstreamKeyword || q.facultyId);
+  const key = JSON.stringify([q.term, q.subject, q.upstreamKeyword, q.facultyId, q.location, q.page, q.pageSize]);
+  const cached = runtime.searchCache.get(key);
+  if (cached && Date.now() - cached.savedAt < SEARCH_CACHE_TTL_MS) {
+    return selectResults(cached, q, true);
+  }
+
+  try {
+    let pending = runtime.inFlightSearches.get(key);
+    if (!pending) {
+      if (runtime.inFlightSearches.size >= MAX_IN_FLIGHT) {
+        throw Object.assign(new Error('KEANWISE_BUSY'), { status: 429, retryAfterSeconds: 5 });
+      }
+      pending = fetchSearchData(q, fetchImpl).then(entry => {
+        runtime.searchCache.set(key, entry);
+        pruneSearchCache();
+        return entry;
+      }).finally(() => runtime.inFlightSearches.delete(key));
+      runtime.inFlightSearches.set(key, pending);
+    }
+    return selectResults(await pending, q, false);
+  } catch (err) {
+    if (cached && Date.now() - cached.savedAt < STALE_CACHE_MAX_MS) {
+      return selectResults(cached, q, true, err);
+    }
+    throw err;
+  }
+}
+
 async function handle(request, response) {
   const { applyCors } = require('./supabase');
   applyCors(request, response, 'GET, OPTIONS');
@@ -891,17 +839,17 @@ async function handle(request, response) {
     response.setHeader('Allow', 'GET, OPTIONS');
     return response.status(405).end();
   }
-  response.setHeader('Cache-Control', 'public, max-age=30, s-maxage=90, stale-while-revalidate=300');
+  response.setHeader('Cache-Control', 'no-store');
 
   const mode = String(request.query?.mode || 'search').toLowerCase();
+  if (!['meta', 'search'].includes(mode)) return response.status(400).json({ ok: false, error: '查询类型无效' });
   try {
-    if (mode === 'meta') {
-      const meta = await fetchCatalogMeta();
-      return response.status(200).json({ ok: true, ...meta });
-    }
-    const result = await searchCatalog(request.query || {});
+    const result = mode === 'meta' ? await fetchCatalogMeta() : await searchCatalog(request.query || {});
+    if (!result.stale) response.setHeader('Cache-Control', 'public, max-age=30, s-maxage=90, stale-while-revalidate=300');
     return response.status(200).json({ ok: true, ...result });
   } catch (err) {
+    if (err.status === 400) return response.status(400).json({ ok: false, error: '学期编码无效' });
+    if (err.retryAfterSeconds) response.setHeader('Retry-After', String(err.retryAfterSeconds));
     const status = err.status === 429 || err.status === 403 ? 503 : 502;
     return response.status(status).json({
       ok: false,
@@ -921,7 +869,8 @@ function resetRuntimeForTest() {
   runtime.guestSession = null;
   runtime.metaCache = null;
   runtime.searchCache.clear();
-  runtime.termFacultyCache.clear();
+  runtime.inFlightSession = null;
+  runtime.nextSlot = Promise.resolve();
   runtime.lastUpstreamAt = 0;
   runtime.cooldownUntil = 0;
   runtime.cooldownStep = 0;

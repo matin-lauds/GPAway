@@ -2,6 +2,8 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {randomUUID}=require('node:crypto')
+const {readFileSync}=require('node:fs')
+const vm=require('node:vm')
 const {processAccountDeletion,eraseAccountStores}=require('../assets/account-cleanup')
 const owner=randomUUID(),other=randomUUID()
 
@@ -55,4 +57,37 @@ test('erasure releases the active session despite unavailable browser storage',a
   assert.equal(window.__gpawayActiveAccount,null)
   assert.equal(session['gpaway.v1:cloud-'+owner],undefined)
   assert.deepEqual(events,[other,owner,'/app'])
+})
+
+test('a failed receipt retries online and cannot remove the next signed-in account',async()=>{
+  const localStorage=storage(owner), sessionStorage=storage(other)
+  sessionStorage['sb-test-auth-token']=JSON.stringify({user:{id:other}})
+  sessionStorage['gpaway.ai.boot.v1:cloud-'+owner]='old'
+  sessionStorage['gpaway.ai.boot.v1:cloud-'+other]='current'
+  const window=Object.assign(new EventTarget(),{localStorage,sessionStorage})
+  const document=Object.assign(new EventTarget(),{cookie:'gpaway_cleanup=1'})
+  const location={hostname:'gpaway.cn',replace(){assert.fail('A different account is open')}}
+  const gate=Promise.withResolvers()
+  let requests=0
+  const fetch=async(_url,options)=>{
+    if(++requests===1)throw Error('offline')
+    assert.ok(options.signal instanceof AbortSignal)
+    return gate.promise
+  }
+  vm.runInNewContext(readFileSync('assets/account-cleanup.js','utf8'),{window,document,location,fetch,AbortSignal,CustomEvent})
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(localStorage['gpaway.v1:cloud-'+owner],'synthetic')
+  window.dispatchEvent(new Event('online'))
+  assert.equal(requests,2)
+  window.__gpawayActiveAccount={keyId:'cloud-'+other}
+  gate.resolve(Response.json({id:owner}))
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(window.__gpawayActiveAccount.keyId,'cloud-'+other)
+  assert.ok(window.GPAwayAccountErased(owner))
+  assert.ok(!window.GPAwayAccountErased(other))
+  assert.equal(localStorage['gpaway.v1:cloud-'+owner],undefined)
+  assert.equal(localStorage['gpaway.v1:cloud-'+other],'keep')
+  assert.equal(sessionStorage['gpaway.ai.boot.v1:cloud-'+owner],undefined)
+  assert.equal(sessionStorage['gpaway.ai.boot.v1:cloud-'+other],'current')
+  assert.equal(JSON.parse(sessionStorage['sb-test-auth-token']).user.id,other)
 })

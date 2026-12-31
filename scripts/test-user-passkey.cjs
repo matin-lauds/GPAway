@@ -285,10 +285,16 @@ test('frosted glass modal rendering preserved, true lag fixes applied, CTA renam
   assert.ok(adminAuthApi.includes('recipientLang'));
 
   const userTotpUi = fs.readFileSync('assets/user-totp.js', 'utf8');
-  assert.ok(userTotpUi.includes('登录时额外输入动态验证码'));
-  assert.ok(userTotpUi.includes('通行密钥是一种更强的保护措施'));
+  const security = fs.readFileSync('index.html','utf8');
+  assert.ok(security.includes('登录时输入验证器的 6 位动态码'));
+  assert.ok(security.includes('用指纹、面容或设备解锁码登录'));
+  assert.ok(security.includes('aria-controls="settings-security-methods"'));
+  assert.ok(userTotpUi.includes("disclosure.setAttribute('aria-expanded'"));
   assert.ok(userTotpUi.includes('gp-passkey-toggle'));
   assert.ok(userTotpUi.includes('gp-sec-reset-btn'));
+  assert.ok(!userTotpUi.includes('danger-soft gp-sec-reset-btn'));
+  assert.ok(userTotpUi.includes("configured ? '.gp-totp-copy' : '.gp-totp-head-actions'"));
+  assert.equal((security.match(/role="switch" id="gp-(?:totp|passkey)-toggle"/g)||[]).length,2);
   assert.ok(userTotpUi.includes('gp-pk-email-code'));
   assert.ok(userTotpUi.includes('gp-pk-send-code'));
   assert.ok(userTotpUi.includes('gp-pk-create'));

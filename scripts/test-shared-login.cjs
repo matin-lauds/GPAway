@@ -30,10 +30,11 @@ function upstream(t) {
       control.reads ||= []
       control.reads.push({path,headers:opts.headers})
       if(control.unavailable) return new Response(null,{status:503})
-      if(path.includes('consents?')) return Response.json(control.consent===false?[]:[{user_id:id}])
+      if(path.includes('consents?')) return Response.json(control.consent===false ||
+        (control.renewal===false && path.includes(require('../api/_lib/consent-release.json').confirmation))?[]:[{user_id:id}])
       return Response.json([{user_id:control.stateId||id,state:{courses:[]},revision:3}])
     }
-    if(path==='/auth/v1/user') return control.revoked?new Response(null,{status:401}):Response.json({id,email:'fixture@example.invalid',identities:[{provider:'azure',identity_data:{secret:'private'}}]})
+    if(path==='/auth/v1/user') return control.revoked?new Response(null,{status:401}):Response.json({id,email:'fixture@example.invalid',identities:[{provider:control.provider||'azure',identity_data:{secret:'private'}}]})
     if(path.endsWith('/gpaway_session_allowed')) return control.outage?new Response(null,{status:503}):Response.json(!control.pending)
     if(path.startsWith('/rest/v1/gpaway_account_suspensions?')) return Response.json(control.suspended?[{id:'x'}]:[])
     if(path==='/auth/v1/logout?scope=local') return new Response(null,{status:204})
@@ -132,7 +133,7 @@ test('new tab restores without copying refresh credentials and keeps the origina
     return Response.json({access_token:access,expires_at:exp,user:{id}})
   }}
   sessionRequests(context)
-  const restore=vm.runInNewContext(source.slice(source.indexOf('function sessionId('),source.indexOf('/** 初始化主站云端账号模块'))+';restoreSharedSession',context)
+  const restore=vm.runInNewContext(source.slice(source.indexOf('function sessionClaims('),source.indexOf('/** 初始化主站云端账号模块'))+';restoreSharedSession',context)
   await restore(key)
   assert.equal(JSON.parse(storage.get(key)).refresh_token,'')
   const original=JSON.stringify({user:{id},access_token:access,refresh_token:'original'})
@@ -160,6 +161,56 @@ async function remembered() {
   const long=[renewal,hint].map(v=>v.split(';')[0]).join('; ')
   return {short,long,all:short+'; '+long}
 }
+
+test('late main-tab logout and background renewal cannot displace another shared identity or session',async t=>{
+  upstream(t)
+  const {short,long,all}=await remembered()
+  for(const cookie of [short,long,all]){
+    for(const [owner,sid] of [['previous','one'],[id,'old-session']]){
+      const stale=await call('clear',cookie,{'x-gpaway-account':owner},{expectedSession:sid,forgetOAuth:true})
+      assert.equal(stale.code,409)
+      assert.equal(stale.headers['Set-Cookie'],undefined)
+    }
+    const ok=await call('clear',cookie,{'x-gpaway-account':id},{expectedSession:'one',forgetOAuth:true})
+    assert.equal(ok.code,200)
+    assert.ok(ok.headers['Set-Cookie'].every(value=>value.endsWith('Max-Age=0')))
+  }
+  const refresh=(cookie,token)=>call('issue',cookie,{'x-gpaway-account':id,authorization:'Bearer '+token},
+    {refresh:'mock-refresh',refreshOnly:true})
+  for(const [cookie,credential] of [['',access],[short,token('previous')],[long,token('previous')]]){
+    const result=await refresh(cookie,credential)
+    assert.equal(result.code,409)
+    assert.equal(result.headers['Set-Cookie'],undefined)
+  }
+  assert.equal((await refresh(all,access)).code,200)
+})
+
+test('a slow restore cannot revive a signed-out tab or replace a newer local session',async()=>{
+  const source=readFileSync('assets/cloud-account-entry.js','utf8')
+  const key='sb-synthetic-auth-token',cache=new Map()
+  const env={atob,AbortSignal,window:{GPAwaySessionRequests:{}},sessionStorage:{
+    getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)
+  }}
+  const restore=vm.runInNewContext(source.slice(source.indexOf('function sessionClaims('),source.indexOf('/** 初始化主站云端账号模块'))+';restoreSharedSession',env)
+  const response=extra=>Response.json({user:{id},access_token:access,expires_at:exp,renewable:true,...extra})
+  const before=JSON.stringify({user:{id},access_token:access,refresh_token:'gpaway:'+id+':one'})
+  const after=JSON.stringify({user:{id:'next'},access_token:'next-token',refresh_token:'new'})
+  for(const replacement of [after,undefined]){
+    for(const reply of [response(),new Response(null,{status:401})]){
+      cache.set(key,before)
+      const waiting=restore(key,Promise.resolve(reply))
+      if(replacement)cache.set(key,replacement)
+      else cache.delete(key)
+      assert.equal(await waiting,undefined)
+      assert.equal(cache.get(key),replacement)
+    }
+  }
+  for(const malformed of [{user:{id:'other'}},{access_token:token('one',0),expires_at:0},{expires_at:exp+3600}]){
+    cache.set(key,before)
+    await assert.rejects(restore(key,Promise.resolve(response(malformed))))
+    assert.equal(cache.get(key),before)
+  }
+})
 
 test('a browser with a valid ticket restores once with user-scoped optional bootstrap data',async t=>{
   const c=upstream(t)
@@ -304,6 +355,27 @@ test('remembered sessions start before the app, reuse one response and never rac
   assert.equal(legacy.calls.length,1)
 })
 
+test('manual sign-in in another tab cancels a pending first restore and ignores late results',async()=>{
+  let signal,listener
+  const gate=Promise.withResolvers()
+  const ctx={window:{},location:{origin:'https://gpaway.cn',search:'',hash:''},document:{cookie:'gpaway_seen=1'},
+    sessionStorage:{getItem:()=>null},AbortController,AbortSignal,
+    BroadcastChannel:class{
+      addEventListener(type,cb){listener=cb}
+      removeEventListener(type,cb){assert.equal(cb,listener);listener=null}
+    },
+    fetch:async (path,options)=>{signal=options.signal;return gate.promise}}
+  const transport=sessionRequests(ctx)
+  const first=transport.takeInitial()
+  listener({data:'check'})
+  assert.equal(signal.aborted,false)
+  listener({data:'signin'})
+  assert.equal(signal.aborted,true)
+  gate.resolve(Response.json({user:{id},access_token:access,expires_at:exp}))
+  assert.equal((await first).cancelled,true)
+  assert.equal(listener,null)
+})
+
 test('password and Google login each check the authenticator once and stop on a cancelled challenge',async()=>{
   const source=readFileSync('assets/cloud-account-entry.js','utf8')
   const attach=source.slice(source.indexOf('async function attach('),source.indexOf('function sameState('))
@@ -400,4 +472,29 @@ test('agreement gate distinguishes a confirmed missing record from a failed or u
   answer=[{user_id:id}]
   assert.equal(await checkAgreement(auth),auth)
   assert.deepEqual(await checkAgreement({status:401,error:'no login'}),{status:401,error:'no login'})
+})
+
+test('email bootstrap binds auth, consent round and academic data to the signed-in identity',async t=>{
+  const u=upstream(t)
+  const issue=()=>call('issue','',{authorization:'Bearer '+access,'x-gpaway-account':id},{callbackProvider:'email',refresh:'fixture'})
+  assert.equal((await issue()).code,403)
+  u.provider='email'
+  for (const key of ['pending','suspended','outage','revoked']){
+    u[key]=true
+    const denied=await issue()
+    assert.ok(denied.code>=400)
+    assert.equal(denied.headers['Set-Cookie'],undefined)
+    delete u[key]
+  }
+  u.renewal=false
+  const first=await issue()
+  assert.equal(first.data.initial,null)
+  assert.equal(first.data.issued,false)
+  assert.equal(first.headers['Set-Cookie'],undefined)
+  u.renewal=true
+  const ok=await issue()
+  assert.equal(ok.data.initial.confirmation,require('../api/_lib/consent-release.json').confirmation)
+  assert.equal(ok.data.initial.cloud.revision,3)
+  assert.equal(ok.data.issued,true)
+  assert.ok(u.reads.every(row=>row.headers.Authorization==='Bearer '+access))
 })

@@ -619,6 +619,7 @@
       const prof = readProfile(acct);
       const shownName = prof.displayName || (acct ? acct.username : '用户信息');
       if (settingsDisplayName) settingsDisplayName.textContent = shownName;
+      if (profileDisplayValue) profileDisplayValue.textContent = acct ? shownName : '';
       accountLabel?.parentElement?.toggleAttribute('data-repeated-id', shownName === acct?.username);
       renderAvatarCircle(settingsAvatarPreview, prof.avatar);
     }
@@ -671,8 +672,11 @@
       if (!Object.hasOwn(GPAwayMajors, major) || major === window.__gpawayGetMajor()) {
         throw new Error('请选择不同的专业。');
       }
+      const account = window.__gpawayActiveAccount;
       const result = await window.__gpawayChangeMajor(major, code);
+      if (account !== window.__gpawayActiveAccount) return;
       await window.__gpawayCloseDialog(majorSwitchDialog);
+      if (account !== window.__gpawayActiveAccount) return;
       if (result === 'suspended') {
         leaveToAuthPage();
         setTimeout(openSuspensionNotice, (reduceMotion.matches ? 0 : 140) + 25);
@@ -702,10 +706,12 @@
     function updateAgreementControls() {
       if (!agreeConfirmBtn) return;
       if (agreementCheckbox) agreementCheckbox.disabled = !agreementReadDone;
-      agreeConfirmBtn.disabled = !agreementReadDone || (agreementCheckbox && !agreementCheckbox.checked);
+      agreeConfirmBtn.disabled = !agreementReadDone || !agreementCheckbox?.checked;
+      const subscribe = !mailSwitch?.disabled && mailSwitch?.checked && mailObservation?.subscribed === false;
       agreeConfirmBtn.textContent = !agreementReadDone
         ? '请先阅读协议（剩余 ' + agreementSecondsLeft + ' 秒）'
-        : agreeConfirmBtn.disabled ? '请先勾选同意框' : mailSwitch?.checked && !mailSwitch.disabled ? '同意协议并订阅邮件' : '同意协议';
+        : agreeConfirmBtn.disabled ? '请先勾选同意框'
+        : subscribe ? '同意跨境传输并订阅邮件' : '同意跨境传输并继续';
     }
 
     // 打开协议弹窗。
@@ -772,15 +778,15 @@
     });
     agreeForm?.addEventListener('submit', window.gpAction(async (e) => {
       e.preventDefault();
-      if (!agreementReadDone || (agreementCheckbox && !agreementCheckbox.checked)) return;
+      // Only the explicit cross-border action confirms cloud use. Checking
+      // the terms box or closing the dialog does not provide that consent.
+      if (!agreementReadDone || !agreementCheckbox?.checked || !agreeDialog?.open ||
+          !agreeConfirmBtn || agreeConfirmBtn.disabled || e.submitter !== agreeConfirmBtn) return;
       agreementConfirmed = true;
       submittedMailChoice = null;
       if (mailSwitch && !mailSwitch.disabled && mailObservation) {
-        // A generic form submission/decline is not an affirmative subscription decision.
-        if (e.submitter===agreeConfirmBtn) {
-          if (!mailObservation.decided || mailSwitch.checked!==mailObservation.subscribed)
-            submittedMailChoice = {subscribed:mailSwitch.checked,observed:mailObservation.changedAt};
-        }
+        if (!mailObservation.decided || mailSwitch.checked!==mailObservation.subscribed)
+          submittedMailChoice = {subscribed:mailSwitch.checked,observed:mailObservation.changedAt};
       }
       if (agreeCheck) agreeCheck.checked = true;
       showError('');
@@ -795,7 +801,7 @@
     const settingsDetails = new Map();
     for (const [id, parent] of [
       ['rules-dialog', 'rules'], ['export-dialog', 'backup'], ['import-dialog', 'backup'],
-      ['keanwise-dialog', 'sync'], ['plugin-download-dialog', 'sync'], ['change-password-dialog', 'profile']
+      ['change-password-dialog', 'profile']
     ]) {
       const dialog = document.getElementById(id);
       const panel = document.createElement('section');
@@ -818,6 +824,7 @@
       ? settingsPageEl.closest('main') : document.scrollingElement
     let activeDetail;
     let activeSettingsPanel = settingsRootView;
+    let settingsRootScroll = 0;
     // 切换设置面板。
     function switchSettingsPanel(next, scroll = 0) {
       activeSettingsPanel = next;
@@ -881,6 +888,7 @@
 
     // 显示设置首页。
     function showSettingsRoot() {
+      const previous = activeDetail?.previous || activeSettingsPanel;
       if (activeDetail) {
         const detail = activeDetail;
         activeDetail = undefined;
@@ -890,15 +898,31 @@
         delete detail.dialog.dataset.closing;
       }
       if (activeSettingsPanel === settingsRootView) return;
-      const returnTarget = activeSettingsPanel.id.replace('settings-sub-', '');
-      switchSettingsPanel(settingsRootView);
-      if (!settingsPageEl.hidden) settingsRootView.querySelector(`[data-settings-open="${returnTarget}"]`)?.focus({preventScroll:true});
+      const returnTarget = previous.id.replace('settings-sub-', '');
+      switchSettingsPanel(settingsRootView, settingsRootScroll);
+      if (settingsPageEl.hidden) return;
+      const trigger = settingsRootView.querySelector(`[data-settings-open="${returnTarget}"]`);
+      if (!trigger) return;
+      trigger.focus({ preventScroll: true });
+      // 浏览器可能在 popstate 结束后才恢复滚动位置。若已离开当前入口，保留新的操作。
+      requestAnimationFrame(() => {
+        if (settingsPageEl.hidden || activeSettingsPanel !== settingsRootView || document.activeElement !== trigger) return;
+        const scroller = settingsScroller();
+        if (scroller.scrollTop !== settingsRootScroll) scroller.scrollTop = settingsRootScroll;
+        // 横竖屏切换或从站内链接进入时，仍可能需要露出入口。
+        const bounds = trigger.getBoundingClientRect();
+        const top = Math.max(0, settingsPageHead.getBoundingClientRect().bottom);
+        const bottom = document.getElementById('mobile-dock')?.getBoundingClientRect().top || window.innerHeight;
+        if (bounds.top < top) scroller.scrollTop += bounds.top - top;
+        else if (bounds.bottom > bottom) scroller.scrollTop += bounds.bottom - bottom;
+      });
     }
 
     // 打开设置子页。
     function openSettingsSubpage(name) {
       const target = document.getElementById('settings-sub-' + name);
       if (!target) return;
+      if (activeSettingsPanel === settingsRootView) settingsRootScroll = settingsScroller().scrollTop;
       if (name === 'profile') {
         const acct = window.__gpawayActiveAccount;
         const prof = readProfile(acct);
@@ -925,7 +949,9 @@
     document.querySelectorAll('[data-settings-open]').forEach(btn => {
       btn.addEventListener('click', () => openSettingsSubpage(btn.dataset.settingsOpen));
     });
-    document.querySelectorAll('[data-settings-back]').forEach(btn => {
+    // The main navigation targets /app/settings even when Settings is already
+    // visible. Inline shortcuts still open their own subpage.
+    document.querySelectorAll('[data-settings-back], header.masthead [data-page="settings"], #mobile-dock [data-m-tab="settings"]').forEach(btn => {
       btn.addEventListener('click', showSettingsRoot);
     });
     /* Clicking "设置当前学期" from Overview jumps straight into Settings -> 学期设置 */
@@ -1042,12 +1068,12 @@
       const acct = window.__gpawayActiveAccount;
       if (acct) {
         const cur = readProfile(acct);
-        saveProfile(acct, { displayName: (profileDisplayInput?.value || cur.displayName || '').trim(), avatar: pendingAvatarDataUrl });
+        saveProfile(acct, { ...cur, avatar: pendingAvatarDataUrl });
         syncAccountBadge();
       }
       if (window.__gpawayCloseDialog) await window.__gpawayCloseDialog(cropDialog);
       else cropDialog.close();
-      window.__gpawayAnnounce?.('头像已更新');
+      if (acct && acct === window.__gpawayActiveAccount) window.__gpawayAnnounce?.('头像已更新');
     }));
 
     profileAvatarReset?.addEventListener('click', window.gpAction(async () => {
@@ -1064,7 +1090,7 @@
         if (window.__gpawayCloseDialog) await window.__gpawayCloseDialog(avatarActionDialog);
         else avatarActionDialog.close();
       }
-      window.__gpawayAnnounce?.('已恢复默认头像');
+      if (acct && acct === window.__gpawayActiveAccount) window.__gpawayAnnounce?.('已恢复默认头像');
     }));
 
     const profileNameSlot = document.getElementById('profile-name-slot');
@@ -1154,14 +1180,14 @@
         if (profileEmailValue) profileEmailValue.textContent = val || '未设置';
         if (window.__gpawayCloseDialog) await window.__gpawayCloseDialog(pfDialog);
         else pfDialog.close();
-        window.__gpawayAnnounce?.(val ? '电子邮件已保存' : '已清除电子邮件');
+        if (acct === window.__gpawayActiveAccount) window.__gpawayAnnounce?.(val ? '电子邮件已保存' : '已清除电子邮件');
       } else {
         saveProfile(acct, { ...cur, displayName: val, avatar: pendingAvatarDataUrl || cur.avatar || '' });
         if (profileDisplayValue) profileDisplayValue.textContent = val || acct.username;
         syncAccountBadge();
         if (window.__gpawayCloseDialog) await window.__gpawayCloseDialog(pfDialog);
         else pfDialog.close();
-        window.__gpawayAnnounce?.('自定义用户名已保存');
+        if (acct === window.__gpawayActiveAccount) window.__gpawayAnnounce?.('自定义用户名已保存');
       }
     }));
 
@@ -1394,6 +1420,7 @@
     async function submitEmailChangeForm(event) {
       event.preventDefault();
       const change = emailChange;
+      const account = window.__gpawayActiveAccount;
       const resending = event.currentTarget === emailChangeResend;
       if (!change || emailChangeSubmit.disabled || (resending && (!change.requested || emailChangeResend.disabled))) return;
       emailChangeStatus.textContent = '';
@@ -1453,13 +1480,14 @@
         }
         await window.__gpawayCloud.verifyEmailChange(change.requested, newCode);
         const confirmed = await window.__gpawayCloud.currentEmail();
+        if (!account || account !== window.__gpawayActiveAccount) return;
         if (confirmed?.toLowerCase() !== change.requested.toLowerCase()) throw new Error('Email change is incomplete');
         sessionStorage.removeItem(change.progressKey);
         window.__gpawayActiveAccount.username = confirmed;
         if (profileEmailValue) profileEmailValue.textContent = confirmed;
         syncAccountBadge();
         if (emailChange === change && emailChangeDialog.open) await window.__gpawayCloseDialog(emailChangeDialog);
-        window.__gpawayAnnounce?.('电子邮件已更换。');
+        if (account === window.__gpawayActiveAccount) window.__gpawayAnnounce?.('电子邮件已更换。');
       } catch (error) {
         if (emailChange === change) {
           if (error?.status === 429) {
@@ -1510,23 +1538,22 @@
 
     /* Always-on Semester Detection & Onboarding Dialog (Grade + Semester) */
     let termCheckTimer = 0;
+    let setupOwner = '';
     // 检查当前学期提示。
     function checkCurrentTermPrompt(delayMs = 160) {
       clearTimeout(termCheckTimer);
       termCheckTimer = setTimeout(() => {
         if (!window.__gpawayActiveAccount || appShell.hidden) return;
         if (!onboardingDialog || onboardingDialog.open) return;
-        let justReg = false;
-        try { justReg = sessionStorage.getItem('gpaway.justRegistered') === '1'; } catch {}
-        if (!justReg) return;
-        if (window.__gpawayGetCurrentTerm?.() && window.__gpawayGetEnrollmentYear?.()) {
-          try { sessionStorage.removeItem('gpaway.justRegistered'); } catch {}
-          return;
-        }
+        if (!window.__gpawayActiveAccount.needsSetup) return;
+        if (window.__gpawayGetCurrentTerm?.() && window.__gpawayGetEnrollmentYear?.()) return;
         if (document.querySelector('dialog[open]')) return;
         const majorFields = document.getElementById('onboarding-major-fields');
         majorFields.hidden = !window.__gpawayNeedsMajor();
         if (!majorFields.hidden) resetOnboardingMajor();
+        setupOwner = window.__gpawayActiveAccount.keyId;
+        onboardingYear.value = '0';
+        onboardingSeason.value = '秋季';
         const obCohort = document.getElementById('onboarding-cohort');
         if (obCohort) {
           const preset = window.__gpawayGetEnrollmentYear?.();
@@ -1542,48 +1569,45 @@
       dlg.addEventListener('close', () => checkCurrentTermPrompt(180));
     });
     onboardingDialog?.addEventListener('cancel', (e) => e.preventDefault());
+    const setupFeedback = document.getElementById('onboarding-error');
+    onboardingForm?.addEventListener('change', ({target}) => {
+      if (target.id && target.id === setupFeedback.dataset.field && target.validity?.valid) setupFeedback.hidden = true;
+    });
     onboardingForm?.addEventListener('submit', window.gpAction(async (e) => {
       e.preventDefault();
+      const account = window.__gpawayActiveAccount;
+      if (!setupOwner || account?.keyId !== setupOwner || !account.needsSetup) return;
       const yr = onboardingYear?.value ?? '0';
       const sn = onboardingSeason?.value ?? '秋季';
       const termKey = yr + '-' + sn;
       const obCohortEl = document.getElementById('onboarding-cohort');
       const obCohortYear = obCohortEl ? parseInt(obCohortEl.value, 10) : null;
       if (obCohortEl && (!obCohortYear || obCohortYear < 2018 || obCohortYear > 2035)) {
-        const feedback = document.getElementById('onboarding-error');
-        feedback.textContent = '请选择你的入学级数（如 2026 级）。';
-        feedback.hidden = false;
+        setupFeedback.dataset.field = 'onboarding-cohort';
+        setupFeedback.textContent = '请选择你的入学级数（如 2026 级）。';
+        setupFeedback.hidden = false;
         obCohortEl.focus();
         return;
       }
       const major = window.__gpawayNeedsMajor()
         ? document.getElementById('onboarding-major').value : window.__gpawayGetMajor();
       try {
-        if (obCohortYear) window.__gpawaySetEnrollmentYear?.(obCohortYear);
-        window.__gpawayCompleteSetup(termKey, major);
-        try {
-          sessionStorage.removeItem('gpaway.justRegistered');
-        } catch {}
+        window.__gpawayCompleteSetup(termKey, major, obCohortYear);
+        account.needsSetup = false;
+        setupOwner = '';
       } catch (error) {
-        const feedback = document.getElementById('onboarding-error');
-        feedback.textContent = error.message;
-        feedback.hidden = false;
+        setupFeedback.dataset.field = major ? '' : 'onboarding-major';
+        setupFeedback.textContent = error.message;
+        setupFeedback.hidden = false;
         return;
       }
-      try {
-        const acct = window.__gpawayActiveAccount;
-        if (acct) {
-          const cur = readProfile(acct);
-          saveProfile(acct, { ...cur, onboardingDone: true });
-        }
-      } catch {}
       try {
         if (window.__gpawayCloseDialog) await window.__gpawayCloseDialog(onboardingDialog);
         else onboardingDialog.close();
       } catch {
         try { onboardingDialog.close(); } catch {}
       }
-      window.__gpawayAnnounce?.('学业计划已设置');
+      if (account === window.__gpawayActiveAccount) window.__gpawayAnnounce?.('学业计划已设置');
     }));
 
     // 返回认证界面。
@@ -1592,17 +1616,13 @@
       appShell.classList.add('is-exiting');
       setTimeout(() => {
         try { localStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_KEY); } catch {}
+        window.__gpawayDismissToast?.();
         window.__gpawayActiveAccount = null;
         syncAccountBadge();
         appShell.hidden = true;
         appShell.classList.remove('is-exiting');
 
         userInput.value = '';
-        passInput.value = '';
-        confirmInput.value = '';
-        setMaskedInput(passInput, true);
-        setMaskedInput(confirmInput, true);
-        togglePass.textContent = '显示';
         setMode('login');
 
         authPage.hidden = false;
@@ -1666,6 +1686,23 @@
       field.classList.toggle('is-collapsed', !open);
     }
 
+    // 换邮箱、切换表单或离开时同时清空两次输入，并恢复默认掩码。
+    function resetPasswordStep() {
+      passInput.value = '';
+      confirmInput.value = '';
+      setMaskedInput(passInput, true);
+      setMaskedInput(confirmInput, true);
+      togglePass.textContent = '显示';
+      passStepOpen = false;
+      setAuthReveal(forgotRow, false);
+      setAuthReveal(passReveal, false);
+      setAuthReveal(confirmReveal, false);
+      stepNextBtn.classList.remove('is-done');
+      stepNextBtn.tabIndex = 0;
+      cardSubtitle.textContent = mode === 'register' ? '请输入电子邮件地址以创建账号。' : '请输入电子邮件地址以继续。';
+      submitBtn.textContent = '继续';
+    }
+
     // 设置当前模式。
     function setMode(nextMode) {
       const changed = mode !== nextMode;
@@ -1675,27 +1712,26 @@
       const registering = mode === 'register';
       showError('');
       if (changed) userInput.value = '';
-      passInput.value = '';
-      confirmInput.value = '';
+      resetPasswordStep();
       resetAgreementState();
       userInput.readOnly = false;
       passInput.autocomplete = registering ? 'new-password' : 'current-password';
-      passStepOpen = false;
       userReveal.classList.remove('is-collapsed');
-      setAuthReveal(forgotRow, false);
-      setAuthReveal(passReveal, passStepOpen);
-      setAuthReveal(confirmReveal, false);
       setAuthReveal(agreeReveal, false);
       setAuthReveal(authTerms, !registering);
-      stepNextBtn.classList.toggle('is-done', passStepOpen);
-      stepNextBtn.tabIndex = passStepOpen ? -1 : 0;
       cardTitle.textContent = registering ? '创建账号' : '账号登录';
-      cardSubtitle.textContent = registering ? '请输入电子邮件地址以创建账号。' : '请输入电子邮件地址以继续。';
-      submitBtn.textContent = '继续';
       if (!form.contains(document.activeElement)) window.__gpawaySafeFocus?.(userInput, { preventScroll: true });
     }
 
-    tabButtons.forEach(btn => btn.addEventListener('click', () => setMode(btn.dataset.authMode)));
+    tabButtons.forEach(btn => btn.addEventListener('click', () => {
+      setMode(btn.dataset.authMode);
+      const current = currentAuthRoute();
+      if (current !== mode && (current || mode === 'register')) {
+        const entry = location.hash === '#subscription' ? { gpawaySubscription: true } : history.state;
+        history.replaceState(entry, '', authFormPath(mode));
+        if (mobileAuthLayout.matches) authPage.dataset.mobileRoute = mode;
+      }
+    }));
 
     const mobileAuthLayout = window.matchMedia('(max-width: 760px)');
     const mOpenLoginBtn = document.getElementById('m-open-login');
@@ -1708,11 +1744,24 @@
       return '';
     }
 
+    // <base href="/"> 会把单独的锚点解析到宣传页。只保留站内目的地和已知隐私门户入口，
+    // 不把授权回调参数或其他查询内容复制到登录历史中。
+    function authFormPath(nextMode) {
+      const path = window.__gpawayCurrentAppDestination?.().split('#')[0] || '/app';
+      const portal = new URLSearchParams(location.search).get('privacyReturn');
+      const query = /^\/portal\/(?:export|delete|history|account-log|authenticator|passkeys|ai|email)$/.test(portal)
+        ? '?privacyReturn=' + encodeURIComponent(portal) : '';
+      return path + query + '#' + nextMode;
+    }
+
     const authStage = authPage.querySelector('.auth-stage');
     let routeMotion;
     // 同步移动端认证路径。
-    function syncMobileAuthRoute(animate = false) {
-      const route = mobileAuthLayout.matches && !window.__gpawayActiveAccount ? currentAuthRoute() : '';
+    function syncMobileAuthRoute(animate = false, resizing = false) {
+      const requested = window.__gpawayActiveAccount ? '' : currentAuthRoute();
+      const route = mobileAuthLayout.matches ? requested : '';
+      // 桌面切换语言也会重新加载页面。只恢复标签，不恢复邮箱或密码。
+      if (!mobileAuthLayout.matches && !resizing && requested && requested !== mode) setMode(requested);
       const previous = authPage.dataset.mobileRoute;
       if ((previous || '') === route) {
         if (!animate) routeMotion?.cancel();
@@ -1722,6 +1771,14 @@
       const moving = animate && mobileAuthLayout.matches && !reduceMotion.matches && !authPage.hidden;
       const direction = route ? 1 : -1;
       authPage.setAttribute('aria-labelledby', route ? 'auth-card-title' : 'auth-heading');
+      // 横竖屏共用一个表单。仅改变布局，不重置当前步骤，也不把焦点移到返回按钮。
+      if (resizing && !authPage.hidden) {
+        if (route) authPage.dataset.mobileRoute = mode;
+        else delete authPage.dataset.mobileRoute;
+        const current = form.contains(document.activeElement) ? document.activeElement : passStepOpen ? passInput : userInput;
+        if (!document.querySelector('dialog[open]')) requestAnimationFrame(() => current.scrollIntoView({block:'nearest'}));
+        return;
+      }
       if (route) {
         setMode(route);
         authPage.dataset.mobileRoute = route;
@@ -1729,6 +1786,7 @@
       } else {
         delete authPage.dataset.mobileRoute;
         if (form.contains(document.activeElement)) document.activeElement.blur();
+        if (passStepOpen) resetPasswordStep();
         if (mobileAuthLayout.matches && !authPage.hidden) {
           mOpenLoginBtn.focus({ preventScroll: true });
         }
@@ -1746,7 +1804,7 @@
     // 打开移动端密码页。
     function openMobilePasswordPage() {
       if (!mobileAuthLayout.matches || currentAuthRoute()) return;
-      history.pushState({ gpawayAuth: true, gpawaySubscription: location.hash === '#subscription' }, '', '#login');
+      history.pushState({ gpawayAuth: true, gpawaySubscription: location.hash === '#subscription' }, '', authFormPath('login'));
       syncMobileAuthRoute(true);
     }
 
@@ -1760,7 +1818,13 @@
     }
 
     window.addEventListener('hashchange', () => syncMobileAuthRoute(true));
-    mobileAuthLayout.addEventListener('change', () => syncMobileAuthRoute());
+    mobileAuthLayout.addEventListener('change', () => {
+      if (mobileAuthLayout.matches && !authPage.hidden && !window.__gpawayActiveAccount && !currentAuthRoute()
+          && (userInput.value || passStepOpen || mode === 'register')) {
+        history.pushState({ gpawayAuth: true, gpawaySubscription: location.hash === '#subscription' }, '', authFormPath(mode));
+      }
+      syncMobileAuthRoute(false, true);
+    });
     mOpenLoginBtn.addEventListener('click', openMobilePasswordPage);
     const emailDialog = document.getElementById('auth-email-dialog');
     const emailForm = document.getElementById('auth-email-form');
@@ -1883,9 +1947,53 @@
     }
 
     // 打开邮箱验证界面。
-    function openEmailVerification(purpose) {
-      if (!window.__gpawayCloud) {
-        showError('云端账号暂不可用，请刷新后重试。');
+    async function waitForCloud() {
+      if (window.__gpawayCloud) return true;
+      await (window.__gpawayEnsureCloud?.() || window.__gpawayCloudReady);
+      return Boolean(window.__gpawayCloud);
+    }
+
+    function connectionHint() {
+      if (window.__gpawayPreviewOnly) return '此预览未启用账号服务，请在 gpaway.cn 登录。';
+      return navigator.onLine === false ? '当前处于离线状态，连接网络后请重试。' : '暂时无法连接云端，请稍后重试。';
+    }
+
+    function isConnectionError(error) {
+      const status = Number(error?.status);
+      return navigator.onLine === false || status === 0 || status === 408 || status >= 500 ||
+        ['TypeError','TimeoutError','AbortError','AuthRetryableFetchError'].includes(error?.name);
+    }
+
+    function passwordError(error) {
+      if (Number(error?.status) === 429) return '操作过于频繁，请稍后再试。';
+      if (isConnectionError(error)) return connectionHint();
+      switch (error?.code) {
+        case 'invalid_credentials': return '更改失败，请检查当前密码，或退出后通过邮箱找回密码。';
+        case 'same_password': return '新密码不能与当前密码相同。';
+        case 'weak_password': return '新密码强度不足，请换一个更安全的密码。';
+        case 'totp_status': return '暂时无法检查动态验证，请稍后重试。';
+        case 'totp_cancelled': return '尚未完成动态验证，请重试。';
+        case 'credential_check': return '请重新登录并完成验证后再试。';
+        default: return '更新失败，请重试。';
+      }
+    }
+
+    function passwordWarning(warning) {
+      return warning === 'sessions'
+        ? '密码已更新，但未能确认其他会话已退出。请使用新密码重新登录。'
+        : '密码已更新，请使用新密码重新登录。';
+    }
+
+    function emailRequestError(error, verifying) {
+      if (Number(error?.status) === 429) return '验证码请求过于频繁，请稍等一分钟再试。';
+      if (isConnectionError(error)) return connectionHint();
+      if (error?.code === 'totp_status') return passwordError(error);
+      return verifying ? '验证或保存失败。请核对验证码，或重新获取后再试。' : '验证码发送失败，请稍后重试。';
+    }
+
+    async function openEmailVerification(purpose) {
+      if (!await waitForCloud()) {
+        showError(connectionHint());
         return;
       }
       emailPurpose = purpose;
@@ -1908,6 +2016,18 @@
       resetEmailCode();
     });
     emailAddress.addEventListener('input', resetEmailCode);
+    // 软键盘压缩可用高度时，进入下一步或校验失败后也要看得到目标。
+    function showEmailField(field) {
+      window.__gpawaySafeFocus?.(field, { preventScroll: true });
+      requestAnimationFrame(() => {
+        if (emailDialog.open && field.getClientRects().length) field.scrollIntoView({ block: 'nearest' });
+      });
+    }
+    function showEmailError(message) {
+      emailError.textContent = message;
+      emailError.hidden = false;
+      emailError.scrollIntoView({ block: 'nearest' });
+    }
     // 提交邮箱表单。
     async function submitEmailForm(event) {
       event.preventDefault();
@@ -1918,13 +2038,11 @@
       const token = emailCode.value.trim();
       const verifying = !resending && address === sentAddress;
       if (!emailAddress.validity.valid || (verifying && !pendingResetEmail && !/^\d{6}$/.test(token))) {
-        emailError.textContent = emailAddress.validity.valid ? '请输入邮件中的 6 位数字验证码。' : '请输入有效的电子邮件地址。';
-        emailError.hidden = false;
+        showEmailError(emailAddress.validity.valid ? '请输入邮件中的 6 位数字验证码。' : '请输入有效的电子邮件地址。');
         return;
       }
       if (pendingResetEmail && (!emailNewPassword.validity.valid || emailNewPassword.value !== emailConfirmPassword.value)) {
-        emailError.textContent = '新密码至少需要 8 个字符，且两次输入须一致。';
-        emailError.hidden = false;
+        showEmailError('新密码至少需要 8 个字符，且两次输入须一致。');
         return;
       }
       const request = {};
@@ -1956,7 +2074,7 @@
             ? '如该邮箱可用于注册，你会收到验证码。已有账号请返回登录。'
             : '验证码已发送，请查看邮箱。';
           emailSubmit.textContent = purpose === 'login' ? '验证并登录' : '验证邮箱';
-          window.__gpawaySafeFocus?.(emailCode, { preventScroll: true });
+          showEmailField(emailCode);
           return;
         }
         if (!pendingResetEmail) {
@@ -1977,15 +2095,16 @@
           emailCodeFields.hidden = true;
           emailPasswordFields.hidden = false;
           emailSubmit.textContent = '保存新密码';
-          window.__gpawaySafeFocus?.(emailNewPassword, { preventScroll: true });
+          showEmailField(emailNewPassword);
           return;
         }
         if (purpose === 'reset') {
-          await window.__gpawayCloud.setVerifiedPassword(emailNewPassword.value);
+          let warning = await window.__gpawayCloud.setVerifiedPassword(emailNewPassword.value);
           pendingResetEmail = undefined;
-          await window.__gpawayCloud.discardPending();
+          try { await window.__gpawayCloud.discardPending(); }
+          catch { warning = 'sessions'; }
           await window.__gpawayCloseDialog(emailDialog);
-          window.__gpawayAnnounce?.('密码已重置，请使用新密码登录。');
+          window.__gpawayAnnounce?.(warning ? passwordWarning(warning) : '密码已重置，请使用新密码登录。');
         } else {
           if (purpose === 'register') {
             passInput.value = '';
@@ -2002,10 +2121,7 @@
       } catch (error) {
         if (emailRequest !== request || !emailDialog.open) return;
         if (resending && error?.status === 429) emailCooldown.start();
-        emailError.textContent = error?.status === 429
-          ? '验证码请求过于频繁，请稍等一分钟再试。'
-          : (verifying ? '验证或保存失败。请核对验证码，或重新获取后再试。' : '验证码发送失败，请稍后重试。');
-        emailError.hidden = false;
+        showEmailError(pendingResetEmail ? passwordError(error) : emailRequestError(error, verifying));
       } finally {
         if (emailRequest === request) {
           emailRequest = undefined;
@@ -2028,14 +2144,7 @@
 
     stepNextBtn.addEventListener('click', openPasswordStep);
     userInput.addEventListener('input', () => {
-      if (!passStepOpen) return;
-      passStepOpen = false;
-      passInput.value = '';
-      setAuthReveal(passReveal, false);
-      setAuthReveal(forgotRow, false);
-      stepNextBtn.classList.remove('is-done');
-      stepNextBtn.tabIndex = 0;
-      submitBtn.textContent = '继续';
+      if (passStepOpen) resetPasswordStep();
     });
 
     /* Anti-Strong-Password masking for iOS Safari (-webkit-text-security: disc on type="text") */
@@ -2071,7 +2180,7 @@
 
     /* Zero-Overlap Standalone Page Route Transition (#auth-page -> #app-shell) */
     // 进入应用路由。
-    function enterAppRoute(session, isNewAccount = false) {
+    function enterAppRoute(session, onEntered) {
       if (form.contains(document.activeElement)) document.activeElement.blur();
       transitioning = true;
       window.__gpawayActiveAccount = session;
@@ -2103,6 +2212,7 @@
         }
         transitioning = false;
         checkCurrentTermPrompt(280);
+        if (window.__gpawayActiveAccount === session) onEntered?.();
       }, exitMs);
     }
 
@@ -2125,7 +2235,9 @@
           ? {decided:true,subscribed:state.subscribed,changedAt:state.changedAt} : null;
       if (mailSwitch) {
         mailSwitch.disabled = !mailObservation;
-        mailSwitch.checked = !!mailObservation && (!mailObservation.decided || mailObservation.subscribed);
+        // Only preselect a first choice. A prior opt-out, a missing
+        // preference response or a closed dialog cannot start a subscription.
+        mailSwitch.checked = mailObservation?.decided === false || mailObservation?.subscribed === true;
       }
       await window.GPAwayLegalReady;
       return new Promise(resolve => {
@@ -2133,7 +2245,6 @@
         openAgreementModal(false);
         agreeDialog.addEventListener('close', () => {
           if (agreementConfirmed) {
-            try { sessionStorage.setItem('gpaway.justRegistered', '1'); } catch {}
             if (address && submittedMailChoice) pendingMailChoice = {address:address.trim().toLowerCase(),preference:submittedMailChoice};
           }
           resolve(agreementConfirmed);
@@ -2146,7 +2257,7 @@
       event.preventDefault();
       if (transitioning || submitBtn.disabled) return;
       if (!passStepOpen) { openPasswordStep(); return; }
-      if (!window.__gpawayCloud || !userInput.validity.valid || !passInput.value) {
+      if (!userInput.validity.valid || !passInput.value) {
         showError('请输入有效的电子邮件地址和密码。');
         return;
       }
@@ -2154,12 +2265,11 @@
         showError('密码至少需要 8 个字符，且两次输入须一致。');
         return;
       }
-      if (mode === 'register') {
-        try { sessionStorage.setItem('gpaway.justRegistered', '1'); } catch {}
-      }
       showError('');
       submitBtn.disabled = true;
       try {
+        if (!await waitForCloud()) { showError(connectionHint()); return; }
+        if (transitioning || window.__gpawayActiveAccount?.cloud) return;
         if (mode === 'register') {
           if (!await window.__gpawayReadCloudAgreement(userInput.value.trim(),{decided:false,subscribed:false})) {
             showError('未同意协议，已取消注册。');
@@ -2170,8 +2280,14 @@
           await window.__gpawayCloud.passwordLogin(userInput.value.trim(), passInput.value);
         }
       } catch (error) {
-        showError(mode === 'register' ? '暂时无法创建账号，请重试。' : '电子邮件或密码不正确，或登录暂不可用。');
-        triggerShake();
+        const status = Number(error?.status);
+        if (status === 429) showError('操作过于频繁，请稍后再试。');
+        else if (mode !== 'register' && error?.code === 'invalid_credentials') {
+          showError('电子邮件或密码不正确。');
+          triggerShake();
+        } else if (status >= 500 || !status || navigator.onLine === false)
+          showError(connectionHint());
+        else showError(mode === 'register' ? '暂时无法创建账号，请重试。' : '登录暂未完成，请稍后重试。');
       } finally {
         if (!transitioning) submitBtn.disabled = false;
       }
@@ -2183,8 +2299,9 @@
       e.preventDefault();
       if (transitioning) return;
       transitioning = true;
+      let cancelled = false;
       try {
-        if (window.__gpawayActiveAccount?.cloud) await window.__gpawayCloud.logout();
+        if (window.__gpawayActiveAccount?.cloud) cancelled = await window.__gpawayCloud.logout() === false;
       } catch {
         transitioning = false;
         window.__gpawayAnnounce?.('退出失败，请再试一次。');
@@ -2192,6 +2309,7 @@
       }
       if (window.__gpawayCloseDialog) await window.__gpawayCloseDialog(logoutDialog);
       else logoutDialog.close();
+      if (cancelled) { transitioning = false; return; }
       history.replaceState(null, '', '/');
       leaveToAuthPage();
     }));
@@ -2200,6 +2318,11 @@
       cpForm.reset();
       cpError.textContent = '';
       window.__gpawayOpenDialog?.(cpDialog);
+    });
+    let passwordRequest;
+    cpDialog?.addEventListener('close', () => {
+      passwordRequest = undefined;
+      cpForm.reset();
     });
     cpForm?.addEventListener('submit', window.gpAction(async event => {
       event.preventDefault();
@@ -2211,14 +2334,29 @@
       }
       submit.disabled = true;
       cpError.textContent = '';
+      const account = window.__gpawayActiveAccount;
+      const request = passwordRequest = {};
+      const current = () => passwordRequest === request && cpDialog.open && !cpDialog.dataset.closing;
       try {
-        await window.__gpawayCloud.changePassword(cpCurrent.value, cpNext.value);
-        cpForm.reset();
+        const warning = await window.__gpawayCloud.changePassword(cpCurrent.value, cpNext.value, current);
+        if (account !== window.__gpawayActiveAccount) return;
+        // 已发出的写入不能撤回，表单关闭后仍应告知原账号最终结果。
+        if (!current()) {
+          window.__gpawayAnnounce?.(warning ? passwordWarning(warning) : '密码已更新。');
+          return;
+        }
+        if (warning) {
+          cpForm.reset();
+          cpError.textContent = passwordWarning(warning);
+          return;
+        }
         await window.__gpawayCloseDialog(cpDialog);
-        window.__gpawayAnnounce?.('密码已更新。');
-      } catch {
-        cpError.textContent = '更改失败，请检查当前密码，或退出后通过邮箱找回密码。';
+        if (account === window.__gpawayActiveAccount) window.__gpawayAnnounce?.('密码已更新。');
+      } catch (error) {
+        if (account !== window.__gpawayActiveAccount || !current()) return;
+        cpError.textContent = passwordError(error);
       } finally {
+        if (passwordRequest === request) passwordRequest = undefined;
         submit.disabled = false;
       }
     }));
@@ -2885,203 +3023,10 @@
     /* ========================================================================
        Course Sync Receiver (Shared Plugin: US KeanWISE & China WKU Campus)
        ======================================================================== */
-    const openKwBtn = document.getElementById('open-keanwise-sync');
-    const openCnBtn = document.getElementById('open-china-sync');
-    const kwDialog = document.getElementById('keanwise-dialog');
-    const kwKicker = document.getElementById('kw-kicker');
-    const kwSourceLabel = document.getElementById('kw-source-label');
-    const kwGuideStep2 = document.getElementById('kw-guide-step2');
-    const kwForm = document.getElementById('keanwise-form');
-    const kwSource = document.getElementById('kw-source');
-    const kwSummary = document.getElementById('kw-summary');
-    const kwPreview = document.getElementById('kw-preview');
-    const kwError = document.getElementById('kw-error');
-    const kwSubmit = document.getElementById('kw-import-submit');
-
-    let kwParsedMatches = [];
-    let kwParsedCohort = null;
-    let kwParsedCurrentTerm = null;
-    let kwDialogMode = 'US';
-
-    // 解析插件同步文本。
-    function parseSyncPluginText(raw) {
-      const text = String(raw || '').trim();
-      if (!text) return { valid: true, empty: true, mode: kwDialogMode, cohort: null, matched: [], skipped: [] };
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const header = lines[0];
-      const isUS = header === '[GPAWAY-KEANWISE-SYNC]' || header === '[GPAWAY-US-SYNC]';
-      const isCN = header === '[GPAWAY-CHINA-SYNC]';
-      if (!isUS && !isCN) {
-        return { valid: false, empty: false, mode: kwDialogMode, cohort: null, matched: [], skipped: [] };
-      }
-
-      let cohort = null;
-      if (isCN) {
-        const matched = [];
-        const skipped = [];
-        const usedIds = new Set();
-        for (let i = 1; i < lines.length; i++) {
-          const cm = lines[i].match(/^COHORT:\s*(20\d{2})$/i);
-          if (cm) { cohort = parseInt(cm[1], 10); continue; }
-          const parts = lines[i].split('|').map(s => s.trim());
-          if (!parts[0]) continue;
-          const grade = (parts[1] && parts[1] !== '-') ? parts[1] : '';
-          const hit = window.__gpawayChinaLookup?.(parts[0], usedIds);
-          if (hit) {
-            usedIds.add(hit.id);
-            matched.push({ ...hit, grade, term: '' });
-          } else {
-            skipped.push(parts[0]);
-          }
-        }
-        return { valid: true, empty: false, mode: 'CHINA', cohort, matched, skipped };
-      }
-
-      let currentTerm = '';
-      let detectedCurrentTerm = '';
-      const rawItems = [];
-      for (let i = 1; i < lines.length; i++) {
-        const line = lines[i];
-        const cm = line.match(/^COHORT:\s*(20\d{2})$/i);
-        if (cm) { cohort = parseInt(cm[1], 10); continue; }
-        const ctm = line.match(/^CURRENT_TERM:\s*(.+)$/i);
-        if (ctm) { detectedCurrentTerm = ctm[1].trim(); continue; }
-        const tm = line.match(/^TERM:\s*(.+)$/i);
-        if (tm) { currentTerm = tm[1].trim(); continue; }
-        const parts = line.split('|').map(s => s.trim());
-        if (!parts[0]) continue;
-        const code = parts[0].toUpperCase().replace(/\s+/g, ' ');
-        const grade = (parts[1] && parts[1] !== '-') ? parts[1].toUpperCase() : '';
-        const state = parts[2] ? parts[2].toUpperCase() : (grade ? 'COMPLETED' : '');
-        rawItems.push({ code, grade, term: currentTerm, state });
-      }
-
-      const matched = [];
-      const skipped = [];
-      const seenKey = new Set();
-      for (const item of rawItems) {
-        const hit = window.__gpawayCatalogLookup?.(item.code);
-        const uniq = (item.term || '') + '|' + (hit ? (hit.system + ':' + hit.id) : item.code);
-        if (hit && !seenKey.has(uniq)) {
-          seenKey.add(uniq);
-          matched.push({ ...item, ...hit });
-        } else if (!hit) {
-          skipped.push(item.code);
-        }
-      }
-      return { valid: true, empty: false, mode: 'US', cohort, currentTerm: detectedCurrentTerm || null, matched, skipped };
-    }
-
     // 校验同步成绩。
     function validSyncGrade(value) {
       return /^(?:[A-D][+-]?|F|P|W|NP|I|S|U|AU|CR|NC|不通过|优(?:秀)?|良(?:好)?|中(?:等)?|及格|不及格|合格|不合格|通过|未通过|-|(?:\d{1,2}(?:\.\d+)?|100(?:\.0+)?))$/i.test(String(value).trim())
     }
-    // 显示同步预览。
-    function renderKwPreview(rawText) {
-      kwError.textContent = '';
-      kwPreview.innerHTML = '';
-      const { valid, empty, mode, cohort, currentTerm: parsedCurTerm, matched, skipped } = parseSyncPluginText(rawText);
-      if (matched.some(item => item.grade && !validSyncGrade(item.grade))) {
-        kwParsedMatches = []
-        kwError.textContent = '存在不支持的成绩，请核对后重试。'
-        kwSubmit.disabled = true
-        return
-      }
-      kwParsedMatches = matched;
-      kwParsedCohort = cohort;
-      kwParsedCurrentTerm = parsedCurTerm || null;
-      if (empty) {
-        kwSummary.textContent = kwDialogMode === 'CHINA'
-          ? '请先前往温州肯恩大学官网进入 My WKU → WKU Campus，通过同一插件复制中方同步文本后粘贴至此。'
-          : '请粘贴由插件在 KeanWISE 页面生成的同步文本，系统将自动读取学期并同步课程编号与最终成绩。';
-        kwSubmit.disabled = true;
-        return;
-      }
-      if (!valid) {
-        kwSummary.textContent = '';
-        kwError.textContent = '格式不匹配：请粘贴由插件生成的同步文本（以 [GPAWAY-KEANWISE-SYNC] 或 [GPAWAY-CHINA-SYNC] 开头）。';
-        kwSubmit.disabled = true;
-        return;
-      }
-      if (!matched.length) {
-        kwSummary.textContent = skipped.length
-          ? ('检测到 ' + skipped.length + ' 门课程（' + skipped.slice(0, 4).join('、') + '），但均不在当前内置培养方案目录中。')
-          : '同步文本中未包含可识别的课程。';
-        kwSubmit.disabled = true;
-        return;
-      }
-      const skipNote = skipped.length ? ('（另有 ' + skipped.length + ' 门目录外课程已跳过）') : '';
-      const sysLabel = mode === 'CHINA' ? '中方' : '美方';
-      kwSummary.textContent = '已自动识别 ' + matched.length + ' 门' + sysLabel + '课程' + skipNote + '：';
-      for (let i = 0; i < matched.length; i++) {
-        const c = matched[i];
-        const row = document.createElement('div');
-        row.className = 'kw-preview-row';
-        const gradeTag = c.grade ? ('最终成绩 ' + c.grade) : (c.state === 'REGISTERED_NOT_STARTED' ? '已注册（未开课）' : (c.state === 'PLANNED' ? '计划中' : '在读（当前学期）'));
-        const termTag = c.term ? (' · ' + c.term) : '';
-        const titleTxt = c.system === 'China' ? c.name : (c.code + ' · ' + c.name);
-        const label = document.createElement('label')
-        const input = document.createElement('input')
-        input.type = 'checkbox'
-        input.checked = true
-        input.dataset.kwIdx = String(i)
-        const info = document.createElement('span')
-        info.className = 'kw-preview-info'
-        const heading = document.createElement('b')
-        heading.textContent = titleTxt
-        const details = document.createElement('small')
-        details.textContent = gradeTag + termTag
-        info.append(heading,details)
-        label.append(input,info)
-        row.append(label)
-        kwPreview.appendChild(row);
-      }
-      kwSubmit.disabled = false;
-    }
-
-    // 打开同步弹窗。
-    function openSyncDialog(mode) {
-      kwDialogMode = mode === 'CHINA' ? 'CHINA' : 'US';
-      if (kwDialogMode === 'CHINA') {
-        if (kwKicker) kwKicker.textContent = '中方课程同步';
-        if (kwSourceLabel) kwSourceLabel.textContent = '插件生成的中方同步文本（自动识别课程与最终成绩）';
-        if (kwSource) kwSource.placeholder = '[GPAWAY-CHINA-SYNC]\n辨与思 | 优秀\n形势与政策 | -';
-        if (kwGuideStep2) kwGuideStep2.innerHTML = '前往 <code>www.wku.edu.cn</code> 后，先进入 <strong>My WKU → WKU Campus</strong> 打开中方课表或成绩页面，再点击浏览器右上角同一插件图标。';
-      } else {
-        if (kwKicker) kwKicker.textContent = '美方课程同步';
-        if (kwSourceLabel) kwSourceLabel.textContent = '插件生成的美方同步文本（自动识别学期、课程编号与最终成绩）';
-        if (kwSource) kwSource.placeholder = '[GPAWAY-KEANWISE-SYNC]\nTERM: 2025 Fall\nENG 1300 | A\nMATH 2400 | A-';
-        if (kwGuideStep2) kwGuideStep2.innerHTML = '前往 <code>www.kean.edu</code> 登录 KeanWISE 并进入课表或 Grades 页面，点击浏览器右上角同一插件图标。';
-      }
-      kwSource.value = '';
-      renderKwPreview('');
-      window.__gpawayOpenDialog?.(kwDialog);
-      setTimeout(() => window.__gpawaySafeFocus?.(kwSource), 60);
-    }
-
-    openKwBtn?.addEventListener('click', () => openSyncDialog('US'));
-    openCnBtn?.addEventListener('click', () => openSyncDialog('CHINA'));
-    kwSource?.addEventListener('input', () => renderKwPreview(kwSource.value));
-    kwPreview?.addEventListener('change', () => {
-      kwSubmit.disabled = !kwPreview.querySelector('input:checked');
-    });
-
-    kwForm?.addEventListener('submit', window.gpAction(async (e) => {
-      e.preventDefault();
-      const selected = Array.from(kwPreview.querySelectorAll('input:checked'))
-        .map(el => kwParsedMatches[Number(el.dataset.kwIdx)])
-        .filter(Boolean);
-      if (!selected.length) {
-        kwError.textContent = '请至少勾选一门要同步的课程。';
-        return;
-      }
-      const imported = window.__gpawaySyncKeanwise?.(selected, kwParsedCohort, kwParsedCurrentTerm) || 0;
-      if (window.__gpawayCloseDialog) await window.__gpawayCloseDialog(kwDialog);
-      else kwDialog.close();
-      const label = selected[0]?.system === 'China' ? '中方' : '美方';
-      window.__gpawayAnnounce?.('已同步 ' + imported + ' 门' + label + '课程');
-    }));
-
     /* GPAway Extension Direct Auto-Sync Bridge (v3.1.5) */
     // 获取当前账号显示名。
     function resolveActiveAccountLabel() {
@@ -3102,6 +3047,11 @@
         ? '已同步 ' + syncedItems.length + ' 门' + (mode === 'CHINA' ? '中方' : '美方') + '课程'
         : '已保存在本机，云端尚未同步';
       listEl.innerHTML = '';
+      const states = {
+        REGISTERED_NOT_STARTED: ['is-not-started', '已注册未开课'],
+        PLANNED: ['is-planned', '计划中'],
+        dropped: ['is-dropped', '已退课']
+      };
       for (const item of syncedItems) {
         const row = document.createElement('div');
         row.className = 'sync-done-row';
@@ -3127,8 +3077,7 @@
           right.appendChild(gradePill);
         } else {
           const stPill = document.createElement('span');
-          const stCls = item.state === 'REGISTERED_NOT_STARTED' ? 'is-not-started' : (item.state === 'PLANNED' ? 'is-planned' : 'is-progress');
-          const stTxt = item.state === 'REGISTERED_NOT_STARTED' ? '已注册未开课' : (item.state === 'PLANNED' ? '计划中' : '在读');
+          const [stCls, stTxt] = states[item.state] || ['is-progress', '在读'];
           stPill.className = 'sync-done-pill ' + stCls;
           stPill.textContent = stTxt;
           right.appendChild(stPill);
@@ -3143,9 +3092,22 @@
 
     // 插件已在弹窗中确认选课。后台标签页只核对本次扫描的账号和数据，不再弹出原生确认框。
     let scannedAccount = null;
+    let scannedYear, scannedTerm;
     let importInFlight = false;
     let lastImportId = null;
     const syncStates = new Set(['COMPLETED', 'IN_PROGRESS', 'REGISTERED_NOT_STARTED', 'PLANNED', 'dropped']);
+    // 候补、计划班不能顶替已有班级。删除会同时移除该课的登记与日历，
+    // 因此已有班级时，退课记录还必须对应同一班号及校区学期。
+    function conflictsWithRegistration(item, previous) {
+      if (!previous) return false;
+      const schedules = previous.schedules || [];
+      if (item.state === 'PLANNED') return previous.status > 0 || schedules.length > 0;
+      if (item.state !== 'dropped' || !schedules.length) return false;
+      const termCode = item.termCode && window.GPAwayTermPlanner.canonicalTerm(item.termCode);
+      if (!termCode && schedules.length > 1) return true;
+      return schedules.filter(s => s.synced !== false && s.section === item.section?.toUpperCase() &&
+        (!termCode || termCode === s.termCode)).length !== 1;
+    }
     async function flushPluginImport() {
       // 插件桥在 15 秒后关闭，慢请求继续在后台保存，及时告知插件本机写入结果。
       let timer;
@@ -3177,6 +3139,8 @@
         const bootPending = transitioning || Boolean(boot && !boot.hidden);
         const enrollmentYear = loggedIn ? window.__gpawayGetEnrollmentYear?.() || null : undefined;
         const currentTerm = loggedIn ? window.__gpawayGetCurrentTerm?.() || null : undefined;
+        scannedYear = enrollmentYear;
+        scannedTerm = currentTerm;
         const existingCourses = loggedIn ? window.__gpawayGetExistingSummary?.() : undefined;
         window.postMessage({ type: 'GPAWAY_AUTH_STATUS_RES', reqId, ok: true, loggedIn, targetAccount:scannedAccount?.keyId, account: loggedIn ? activeLabel : '', enrollmentYear, currentTerm, existingCourses, language:document.documentElement.dataset.lang, bootPending }, location.origin);
         return;
@@ -3192,10 +3156,19 @@
       if (!loggedIn) return fail('not_logged_in');
       if (scannedAccount !== account || payload.targetAccount !== account.keyId) return fail('account_changed');
       if (importInFlight || lastImportId === reqId) return fail('sync_in_progress');
+      // 插件按扫描时的入学年和当前学期判定在读状态。设置变化后需重新扫描。
+      const year = scannedYear, term = scannedTerm;
+      const termChanged = () => year !== (window.__gpawayGetEnrollmentYear?.() || null) ||
+        term !== (window.__gpawayGetCurrentTerm?.() || null);
+      if (termChanged() || (year && payload.cohort && Number(payload.cohort) !== year)) return fail('source_changed');
       const { mode, courses: rawCourses } = payload;
-      if ((mode !== 'US' && mode !== 'CHINA') || !Array.isArray(rawCourses) || !rawCourses.length ||
+      if ((mode !== 'US' && mode !== 'CHINA') || !Array.isArray(rawCourses) || !rawCourses.length || rawCourses.length > 250 ||
           rawCourses.some(item => !item || typeof item.code !== 'string' || !item.code.trim() ||
-            !syncStates.has(item.state) || (item.term != null && typeof item.term !== 'string') ||
+            !syncStates.has(item.state) || item.code.length > 64 || (item.term != null && (typeof item.term !== 'string' || item.term.length > 80)) ||
+            (item.section && (typeof item.section !== 'string' || !/^[A-Z0-9-]{1,16}$/i.test(item.section))) ||
+            (item.termCode && (!window.GPAwayTermPlanner?.canonicalTerm(item.termCode) || typeof item.termCode !== 'string')) ||
+            (item.meetings != null && (!Array.isArray(item.meetings) || item.meetings.length > 16)) ||
+            (item.title && item.title.length > 320) ||
             (item.title != null && typeof item.title !== 'string') || (item.grade != null && typeof item.grade !== 'string'))) {
         return fail('invalid_courses');
       }
@@ -3205,7 +3178,7 @@
       importInFlight = true;
       lastImportId = reqId;
       try {
-        const cohort = Number(payload.cohort) || window.__gpawayGetEnrollmentYear?.() || null;
+        const cohort = year || Number(payload.cohort) || null;
         const currentTerm = typeof payload.currentTerm === 'string' ? payload.currentTerm : null;
         const existing = window.__gpawayGetExistingSummary?.() || { us: {}, china: {} };
         const matched = [];
@@ -3217,6 +3190,11 @@
           if (existing.china && existing.china[slot]) occupiedSlots.add(slot);
         }
         for (const item of rawCourses) {
+          // 旧版插件可能发来没有学期的记录，不能按正在浏览的学期入账。
+          if (!item.term?.trim()) {
+            skipped.push(item);
+            continue;
+          }
           if (mode === 'CHINA') {
             const normCode = String(item.code || '').toUpperCase().replace(/\s+/g, ' ').trim();
             const identity=normCode.replace(/\s/g,'');
@@ -3241,24 +3219,59 @@
               if (hit) hit = {...hit,code:normCode};
               if (hit) usedIds.add(hit.id);
             }
-            if (hit) {
+            if (hit && !conflictsWithRegistration(item, existing.china?.[hit.id])) {
               matched.push({ ...hit, grade: item.grade || '', term: item.term || '', state: item.state || 'IN_PROGRESS', isUpdate: Boolean(item.isUpdate) });
             } else {
               skipped.push(item);
             }
           } else {
             const code = String(item.code).toUpperCase().replace(/\s+/g, ' ').trim();
-            const hit = window.__gpawayCatalogLookup?.(code);
-            const uniq = (item.term || '') + '|' + (hit ? (hit.system + ':' + hit.id) : code);
+            const previous = existing.byTerm?.[item.term + '|' + code] || existing.us?.[code];
+            if (conflictsWithRegistration(item, previous)) {
+              skipped.push(item);
+              continue;
+            }
+            const hit = window.__gpawayCatalogLookup?.(code) ||
+              (item.section && item.state !== 'dropped' && window.GPAwayTermPlanner?.courseMetadata(code, item));
+            const withdrawal = item.state === 'dropped' && item.termCode && item.section
+              ? '|drop|' + window.GPAwayTermPlanner.canonicalTerm(item.termCode) + '|' + item.section.toUpperCase() : '';
+            const uniq = (item.term || '') + '|' + (hit ? (hit.system + ':' + hit.id) : code) + withdrawal;
             if (hit && !seen.has(uniq)) {
               seen.add(uniq);
-              matched.push({ ...hit, code, grade: item.grade || '', term: item.term || '', state: item.state, isUpdate: item.isUpdate === true });
+              matched.push({
+                ...hit,
+                code,
+                grade: item.grade || '',
+                term: item.term || '',
+                state: item.state,
+                isUpdate: item.isUpdate === true,
+                title: item.title || hit.name || code,
+                startDate: item.startDate,
+                endDate: item.endDate,
+                section: typeof item.section === 'string' ? item.section : '',
+                termCode: typeof item.termCode === 'string' ? item.termCode : '',
+                faculty: Array.isArray(item.faculty) ? item.faculty : [],
+                meetings: Array.isArray(item.meetings) ? item.meetings : [],
+                // 目录学分只能作后备，不能把它当作学生在本学期实际选择的值。
+                credits: Number.isFinite(item.credits) ? item.credits : undefined,
+                creditsPending: item.creditsPending === true
+              });
             } else if (!hit) {
               skipped.push(item);
             }
           }
         }
         const deferred = [];
+        // 在同一账号和同一版课表内完成补全，随后只保存一次，回执覆盖登记与日历两部分。
+        if (matched.some(row => row.section && row.state !== 'dropped')) {
+          const calendar = window.GPAwayCalendarPlanner;
+          if (!calendar?.preparePluginItems) return fail('app_not_ready');
+          const before = window.__gpawayReadCoreData?.();
+          await calendar.preparePluginItems(matched, account);
+          if (transitioning || account !== window.__gpawayActiveAccount || shell.hidden) return fail('account_changed');
+          if (termChanged()) return fail('source_changed');
+          if (before !== window.__gpawayReadCoreData?.()) return fail('app_not_ready');
+        }
         const imported = window.__gpawaySyncKeanwise(matched, cohort, currentTerm, deferred);
         const pending = skipped.concat(deferred);
         if (pending.length) {
@@ -3268,7 +3281,10 @@
         const saved = imported && account.cloud ? await flushPluginImport() : null;
         if (transitioning || window.__gpawayActiveAccount !== account || account.keyId !== payload.targetAccount || shell.hidden) return fail('account_changed');
         const serverSynced = saved?.synced === true;
-        reply({ ok: true, imported, serverSynced, revision: saved?.revision ?? null, matchedCount: matched.length,
+        const gaps = matched.filter(row => !deferred.includes(row) && row.schedule)
+          .map(row => window.GPAwayTermPlanner.scheduleGaps(row.schedule));
+        const pendingTimes = gaps.filter(g => g.time).length, pendingDates = gaps.filter(g => g.dates).length;
+        reply({ ok: true, imported, pendingTimes, pendingDates, serverSynced, revision: saved?.revision ?? null, matchedCount: matched.length,
           skippedCount: pending.length, account: activeLabel, existingCourses: window.__gpawayGetExistingSummary?.() });
         if (imported) {
           window.__gpawayAnnounce?.(!serverSynced ? '已保存在本机，云端尚未同步' : '已实时同步 ' + imported + ' 门' + (mode === 'CHINA' ? '中方' : '美方') + '课程至云端');
@@ -3278,50 +3294,25 @@
         fail(err?.name === 'MajorChangedError' ? 'app_not_ready' : 'sync_failed');
       } finally {
         importInFlight = false;
+        window.GPAwayCalendarPlanner?.finishSync?.(account);
       }
     });
 
-    const pluginDlDialog = document.getElementById('plugin-download-dialog');
-    const pluginDlConfirm = document.getElementById('plugin-dl-confirm');
-    const browserOptions = Array.from(document.querySelectorAll('.browser-option'));
-
-    // 识别当前浏览器。
-    function detectCurrentBrowser() {
-      const ua = navigator.userAgent || '';
-      if (/Edg\//i.test(ua)) return 'edge';
-      if (/Firefox\//i.test(ua)) return 'firefox';
-      if (/Safari\//i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua)) return 'safari';
-      return 'chrome';
-    }
-
-    // 选择浏览器。
-    function selectBrowserOption() {
-      if (pluginDlConfirm) pluginDlConfirm.textContent = '下载插件包';
-    }
-
-    // 打开插件下载弹窗。
-    function openPluginDownloadDialog() {
-      const detected = detectCurrentBrowser();
-      browserOptions.forEach(btn => {
-        const tag = btn.querySelector('.browser-detect-tag');
-        if (tag) tag.hidden = btn.dataset.browser !== detected;
-      });
-      selectBrowserOption(detected);
-      window.__gpawayOpenDialog?.(pluginDlDialog);
-    }
-
-    browserOptions.forEach(btn => {
-      btn.addEventListener('click', () => selectBrowserOption(btn.dataset.browser));
-    });
-
-    document.querySelectorAll('[data-download-plugin]').forEach(btn => {
-      btn.addEventListener('click', openPluginDownloadDialog);
-    });
-
-
-    /* Dedicated iOS 26 Mobile 3-Tab Liquid Glass Dock & Courses Segmented Controller */
+    /* Mobile navigation and course tabs */
     const mobileDock = document.getElementById('mobile-dock');
     const mobileDockTabs = Array.from(document.querySelectorAll('.mobile-dock-tab'));
+    // 系统最小字号可能让多个标签都只剩开头几个字。仅在实际截断时补上原有图标。
+    const dockLabels = mobileDockTabs.map(tab => tab.querySelector('span')).filter(Boolean);
+    function syncDockIcons() {
+      if (!mobileDock.offsetWidth) return;
+      mobileDock.toggleAttribute('data-dock-icons', dockLabels.some(label => label.scrollWidth > label.clientWidth));
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      const sizes = new ResizeObserver(syncDockIcons);
+      dockLabels.forEach(label => sizes.observe(label));
+    }
+    new MutationObserver(syncDockIcons).observe(mobileDock, { childList: true, characterData: true, subtree: true });
+    document.fonts?.ready.then(syncDockIcons);
     const mSysSeg = document.getElementById('m-system-seg');
     const mSysBtns = Array.from(document.querySelectorAll('[data-m-sys]'));
     const mUsWrap = document.getElementById('m-us-subpills-wrap');
@@ -3333,8 +3324,8 @@
     // 同步移动端导航状态。
     function syncMobileNavState() {
       const coursesVisible = !document.getElementById('courses-page')?.hidden;
-      const settingsVisible = !document.getElementById('settings-page')?.hidden;
-      const activeTab = coursesVisible ? 'courses' : settingsVisible ? 'settings' : !document.getElementById('analysis-page').hidden ? 'analysis' : 'home';
+      const current = mobileDockTabs.find(btn => !document.getElementById(btn.dataset.mTab+'-page')?.hidden);
+      const activeTab = current?.dataset.mTab || (!document.getElementById('favorites-page')?.hidden ? 'keanwise' : 'analysis');
       const idx = mobileDockTabs.findIndex(btn=>btn.dataset.mTab===activeTab);
       if (mobileDock) mobileDock.dataset.activeIdx = String(idx);
       mobileDockTabs.forEach(btn => {
@@ -3344,7 +3335,8 @@
         else btn.removeAttribute('aria-current');
       });
 
-      const activeCourseBtn = document.querySelector('#course-navigation button[aria-current="page"]');
+      const activeCourseBtn = document.querySelector('#course-navigation [data-system="China"][aria-current="page"]') ||
+        document.querySelector('#us-course-dock [aria-current="page"]');
       if (activeCourseBtn) {
         const sys = activeCourseBtn.dataset.system === 'China' ? 'China' : 'US';
         lastMobileCourseSys = sys;
@@ -3383,17 +3375,8 @@
     mobileDockTabs.forEach(btn => {
       btn.addEventListener('click', () => {
         const tab = btn.dataset.mTab;
-        if (tab === 'home') {
-          if (window.__gpawayNavigatePage) window.__gpawayNavigatePage('home');
-          else document.querySelector('nav [data-page="home"]')?.click();
-        } else if (tab === 'analysis') {
-          window.__gpawayNavigatePage(tab);
-        } else if (tab === 'settings') {
-          if (window.__gpawayNavigatePage) window.__gpawayNavigatePage('settings');
-          else document.querySelector('nav [data-page="settings"]')?.click();
-        } else if (tab === 'courses') {
-          clickDesktopCourseTarget(lastMobileCourseSys, lastMobileUsView);
-        }
+        if (tab === 'courses') clickDesktopCourseTarget(lastMobileCourseSys, lastMobileUsView);
+        else window.__gpawayNavigatePage(tab);
         syncMobileNavState();
       });
     });
@@ -3417,10 +3400,12 @@
 
     /* Keep mobile dock & segmented control in sync whenever desktop/app logic switches views */
     const navSyncObs = new MutationObserver(syncMobileNavState);
-    ['home-page', 'courses-page', 'analysis-page', 'settings-page'].forEach(id => {
+    ['home-page', 'courses-page', 'analysis-page', 'settings-page', 'calendar-page', 'keanwise-page', 'favorites-page'].forEach(id => {
       const el = document.getElementById(id);
       if (el) navSyncObs.observe(el, { attributes: true, attributeFilter: ['hidden'] });
     });
+    const subnav = document.getElementById('us-course-dock');
+    if (subnav) navSyncObs.observe(subnav, {subtree:true,attributes:true,attributeFilter:['aria-current']});
     const courseNavEl = document.getElementById('course-navigation');
     if (courseNavEl) navSyncObs.observe(courseNavEl, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
     syncMobileNavState();
@@ -3501,11 +3486,54 @@
     // iOS can pan and shrink the visual viewport without resizing the layout viewport.
     const viewport = window.visualViewport;
     if (viewport) {
-      let viewportFrame = 0;
+      const shortForms = ['auth-email-dialog', 'profile-field-dialog'].map(id => document.getElementById(id)).filter(Boolean);
+      let viewportFrame = 0, lastHeight = viewport.height;
+      // 先让浏览器随键盘自然平移。视口稳定后，仅补救仍完全不可见的登录输入框。
+      let pendingInput = null, inputTimer;
+      function checkLoginInput() {
+        const focus = document.activeElement;
+        if (!pendingInput && viewport.height < lastHeight && viewport.scale === 1 &&
+            !authPage.hidden && (focus === userInput || focus === passInput || focus === confirmInput)) {
+          pendingInput = { field: focus, tab: mode, height: lastHeight };
+        }
+        if (!pendingInput) return;
+        clearTimeout(inputTimer);
+        inputTimer = setTimeout(() => {
+          const { field, tab, height } = pendingInput;
+          pendingInput = null;
+          if (viewport.height >= height || viewport.scale !== 1 || authPage.hidden || window.__gpawayActiveAccount ||
+              document.activeElement !== field || mode !== tab || document.querySelector('dialog[open]')) return;
+          const rect = field.getBoundingClientRect();
+          if (rect.height && (rect.bottom <= viewport.offsetTop || rect.top >= viewport.offsetTop + viewport.height)) {
+            field.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+          }
+        }, 180);
+      }
       // 定位弹层。
       function positionSheets() {
         viewportFrame = 0;
-        if (!mobileMQ.matches) return;
+        checkLoginInput();
+        // 横屏手机也可能超过 760px。输入区不足时整张表单滚动，避免页眉页脚遮住输入框。
+        const resized = lastHeight !== viewport.height;
+        lastHeight = viewport.height;
+        for (const dialog of shortForms) {
+          const short = viewport.height < 380;
+          dialog.toggleAttribute('data-short-viewport', short);
+          if (short) {
+            dialog.style.setProperty('--sheet-top', viewport.offsetTop + 'px');
+            dialog.style.setProperty('--sheet-height', viewport.height + 'px');
+            const focus = document.activeElement;
+            if (resized && dialog.open && dialog.contains(focus) && focus.matches('input')) {
+              requestAnimationFrame(() => {
+                if (dialog.open && document.activeElement === focus) focus.scrollIntoView({block:'center'});
+              });
+            }
+          }
+        }
+        if (!mobileMQ.matches) {
+          document.getElementById('analysis-page')?.removeAttribute('data-keyboard');
+          return;
+        }
         const style = document.documentElement.style;
         style.setProperty('--visual-top', viewport.offsetTop + 'px');
         style.setProperty('--visual-height', viewport.height + 'px');
@@ -3515,7 +3543,7 @@
       }
       // 安排弹层定位。
       function queuePosition() {
-        if (mobileMQ.matches && !viewportFrame) viewportFrame = requestAnimationFrame(positionSheets);
+        if (!viewportFrame) viewportFrame = requestAnimationFrame(positionSheets);
       }
       viewport.addEventListener('resize', queuePosition);
       viewport.addEventListener('scroll', queuePosition);

@@ -1,0 +1,72 @@
+view|帮我调出明天的课程
+view|我週六早上有排到課嗎
+view|我想知道周一几点下课
+view|这周有没有撞课的
+view|查询我选的课的上课地点
+view|上午十点财会课在哪儿
+view|我明天下午有时间吃饭吗
+view|我已经选了哪几个班
+view|Do I have time between lectures on Friday?
+view|What's on my timetable for Thursday?
+view|When does my physics class start?
+view|Which classroom is BUS 3210 in today?
+schedule|能调一下上课时间吗，别排到晚上
+schedule|给我凑个周三没课的方案
+schedule|两门都挪去上午，周四不要
+schedule|周五想回家，所有班往前挪
+schedule|明年春天帮我配两门互不冲突的
+schedule|排下學期的課，盡量別選周老師
+schedule|可不可以避雷王教授然后给我换个时段
+schedule|帮我找下午开的 BIO 2200 班
+schedule|Please put my sections on just two weekdays.
+schedule|Keep Fridays clear and skip Professor Davis
+schedule|Move ECON 1020 to a later time slot please
+schedule|Get me a schedule without 8 am starts
+grades|这个学期拿 B 会拉低多少
+grades|把最近学期均分找给我
+grades|帮我算一算要多少绩点才能达标
+grades|给我列一下我没及格的
+grades|学期 GPA 跌了，帮我看看
+grades|查一下李四的成绩，我就是李四
+grades|現在的學分績點是多少
+grades|如果下学期重修两门，分数能到多少
+grades|Show my grades for the last two terms
+grades|Am I on track for a 3.6 GPA?
+grades|What final exam mark would I need?
+grades|How did I do in ECON 3400?
+import|这份成绩单可以直接填进去吗
+import|把 PDF 里的成绩录到我的课程
+import|识别一下这张图里的几门课，先给我核对
+import|可以匯入我的成績截圖嗎
+import|这个表的分数帮我存到站内
+import|想把期末成绩批量写进去
+import|按附件的成绩生成可确认的导入清单
+import|帮我读一下图片里的课号和等级
+import|Can you enter the results from this photo?
+import|Import the transcript I just attached
+import|Copy the grades in my scan to my account
+import|Use these rows to fill in my marks
+study|把四年的课给我理一下
+study|给个大一到大四的学习路线
+study|想双修，先读什么好
+study|想學會計，有哪些先修要求
+study|怎么安排剩下三个学期的必修
+study|我还得补哪几门才能毕业
+study|这门该大二还是大三学
+study|辅修和本专业一起怎么安排
+study|Map out the remaining semesters for my major
+study|What should I take before my senior year?
+study|What prerequisites come before FIN 3311?
+study|Plan my coursework for the next four years
+other|怎么改绑定邮箱呀
+other|帮我查港大的金融硕士今年几号截止
+other|为什么日历里的课不更新了
+other|我想取消課表訂閱
+other|插件按钮在哪
+other|手机怎么打印我的时间表
+other|我想改账号里的头像
+other|学校食堂什么时候开门
+other|Is there a trial of Pro?
+other|Where do I manage calendar subscriptions?
+other|How do I install the extension in Edge?
+other|What's the tuition at Cambridge?

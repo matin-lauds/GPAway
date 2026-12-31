@@ -186,6 +186,9 @@ async function routeAccount(request, response) {
     return response.json({ok:true});
   }
   if (ticket === 'clear' && request.headers.origin === 'https://' + request.headers.host) {
+    const owner = request.headers['x-gpaway-account'];
+    if (owner && !require('./_lib/browser-session').matchesBrowserSession(request,owner))
+      return response.status(409).json({ok:false});
     // 隐私门户没有主站 SDK，主动退出时撤销同一会话，防止旧标签页再将它恢复。
     if (request.headers.host === 'privacy.gpaway.cn' && request.body.forgetOAuth === true && !request.headers.authorization &&
         require('./_lib/supabase').parseCookies(request.headers.cookie).gpaway_sso) {
@@ -271,13 +274,15 @@ async function routeAccount(request, response) {
     const ticketLib = require('./_lib/ticket');
     const cookies = [];
     const provider = request.body?.callbackProvider;
+    if (request.body?.refreshOnly === true && !require('./_lib/browser-session').matchesBrowserSession(request,user.id,authResult))
+      return response.status(409).json({ok:false});
     let initial;
-    // Only verified main-site OAuth callbacks may combine bootstrap and ticket issuance.
+    // Interactive sign-ins can load the first screen with a verified, owner-bound session.
     if (provider !== undefined) {
       if (request.headers.host !== 'gpaway.cn' || request.headers['x-gpaway-account'] !== user.id ||
-          !['google','azure'].includes(provider) || !user.identities?.some(row => row.provider === provider) ||
+          !['google','azure','email'].includes(provider) || !user.identities?.some(row => row.provider === provider) ||
           !authResult.verified || authResult.suspended) return response.status(403).json({ok:false});
-      initial = await require('./_lib/browser-session').bootstrap(authResult).catch(() => undefined);
+      initial = await require('./_lib/browser-session').bootstrap(authResult, {interactive:true}).catch(() => undefined);
       // Do not issue any cookies until the current agreements are confirmed.
       if (!initial) return response.json({ok:true, userId:user.id, initial, issued:false});
     }

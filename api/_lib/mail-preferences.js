@@ -50,12 +50,14 @@ async function handle(req,res) {
     const data=req.body, invalid=()=>res.status(400).json({error:'请确认订阅选择。'})
     if (typeof data?.subscribed!=='boolean') return invalid()
     if (Object.hasOwn(data,'observed')) {
-      // Applied only if the recipient's decision has not changed since the dialog opened.
-      if (host!=='gpaway.cn' || Object.keys(data).length!==2 ||
+      // Preserve the exact database revision, including any fractional seconds.
+      if (Object.keys(data).length!==2 ||
           (data.observed!==null && (typeof data.observed!=='string' ||
            !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/.test(data.observed)))) return invalid()
-      source='agreement-r1:'+(data.observed || 'new')
+      source+='-r1:'+(data.observed || 'new')
     } else if (Object.keys(data).length!==1) return invalid()
+    else if (source==='portal' && data.subscribed)
+      return res.status(409).json({error:'请刷新页面，重新确认邮件订阅。'})
     choice=data.subscribed
   }
   const result=await rpc(auth.env,'preference',{p_user:auth.user.id,p_address:auth.user.email,p_choice:choice,

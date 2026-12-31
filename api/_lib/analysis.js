@@ -146,7 +146,7 @@ async function ask(input,options,research,meta=null) {
       body:JSON.stringify({...options,max_tokens:maxTokens,safety_check:{level:'high'},messages})
     })
     const previous=meta.usage
-    const choice=await require('./analysis-safety').review(res,ctx.问题,null,fetch,meta)
+    const choice=await require('./analysis-safety').review(res,meta)
     if(meta.usage && meta.usage!==previous && !meta.usage.total_tokens){
       meta.usage.total_tokens=Number(meta.usage.prompt_tokens||0)+Number(meta.usage.completion_tokens||0)
     }
@@ -258,8 +258,15 @@ async function handle(req,res) {
     const input=conversation(req.body)
     if(!input) return res.status(400).json({error:'请核对问题长度并确认发送'})
     input.lang=req.body?.lang==='en'?'en':(req.body?.lang==='zh-Hant'?'zh-Hant':'zh')
+    const prior=input.history.map(t=>({role:'user',content:t.question}))
+    const scope=require('./account-question').resolveQuestion(input.question,auth.user,prior,input.lang)
+    if(scope.reply){
+      meta.kind='privacy'
+      return finish({answer:scope.reply,sources:[]},'boundary')
+    }
+    if(scope.self) input.question=scope.text
     input.question=require('./study-intent').normalize(input.question)
-    meta.kind=quality.category(input.question,req.body)
+    meta.kind=quality.category(input.question,{scan:req.body.scan})
     meta.model=req.body.model==='pro'?'pro':'flash'
     const route=require('./study-route')
     const preliminary=route.scrub(input.question,auth.user)
@@ -321,7 +328,7 @@ async function handle(req,res) {
     if(unknown&&input.layer!=='general') return finish({answer:'暂时无法核实这个课号，请核对课号或课程大纲。',sources:[]},'unknown')
     const research=require('./ai-research').researchForTurn(auth.env,{
       question:input.safe.question,history:input.safe.turns.map(row=>({role:'user',content:row.question})),
-      online:req.body.online===true,authorizedProviders:consentCheck.consent?.authorizedProviders||['scnet','deepseek']
+      privateTurn:Boolean(req.body.scan || input.extracted || scope.self || require('./advisor-intent').privateTurn(req.body.question,prior)),authorizedProviders:consentCheck.consent?.authorizedProviders||['scnet','deepseek']
     })
     let preview
     // 使用指定模型提问。
@@ -341,6 +348,7 @@ async function handle(req,res) {
       return ask({...data,...snapshot},opts,research,meta)
     }
     let result=await run(input,action=>quota(action,quotaModel),data=>askWithModel(data,options))
+    if(research.searched)meta.kind='web'
     if(meta.called){
       try{
         const usage=meta.usage||{}
@@ -358,7 +366,7 @@ async function handle(req,res) {
             user_id:auth.user.id,
             model:options.model,
             effort:effortUsed,
-            online:req.body.online===true,
+            online:research.searched,
             has_scan:Boolean(req.body.scan),
             status:logStatus,
             cost_nano_cny:require('./subscriptions').cost(options.model,promptTokens,cacheHitTokens,completionTokens,startedAt),
@@ -374,9 +382,9 @@ async function handle(req,res) {
     }
     if(result.status==='ok') return finish({...result,budgetLimited:budgetLimited&&!!meta.called,sources:[],...(preview&&{preview})})
     if(result.status==='filtered'){
-      if(!result.reason || require('./qa-account').isQaAccount(auth.user)) return finish({error:'安全检查拦截了本次对话，请调整后重试。'},result.status,422)
-      await require('./analysis-safety').suspend(auth,result.reason,requestId)
-      return finish({suspended:true,error:'账号已暂停，请查看原因并申请复核。'},result.status,403)
+      const error=input.lang==='en'?'Please rephrase the question or use just the course code.':
+        input.lang==='zh-Hant'?'這次沒能完成回答。請換個說法，或直接給我課號。':'这次没能完成回答。请换个说法，或直接给我课号。'
+      return finish({error},result.status,422)
     }
     if(result.status==='timeout') return finish({...result,error:'AI 响应超时，未扣额度。可先查看首页学业进度，稍后再试。'},result.status,504)
     if(result.status==='funds') return finish({...result,error:'平台分析额度不足，未扣个人额度'},result.status,503)

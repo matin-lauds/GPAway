@@ -29,7 +29,12 @@ test('AI consent keeps text separate from explicit image permission',async t=>{
     }
     return Response.json(row?[row]:[])
   })
-  const grant={op:'grant',version,accepted:true}
+  const scopes={data_transfer_accepted:true,disclaimer_accepted:true}
+  const grant={op:'grant',version,accepted:true,scopes}
+  for(const value of [undefined,null,{}, {...scopes,disclaimer_accepted:false},{...scopes,data_transfer_accepted:'true'}]){
+    assert.equal((await submit({...grant,scopes:value})).code,400)
+  }
+  assert.equal((await submit({...grant,allowVisionRawImage:true})).code,400)
   for(const value of [null,'false',1,{}]){
     assert.equal((await submit({...grant,allowVisionRawImage:value})).code,400)
     assert.equal((await submit({op:'update-privacy',allowVisionRawImage:value})).code,400)
@@ -39,6 +44,9 @@ test('AI consent keeps text separate from explicit image permission',async t=>{
   assert.equal(writes,0)
   const text=await submit(grant)
   assert.equal(text.body.consentValid,true)
+  assert.equal(row.scopes.public_research,'automatic')
+  assert.equal(row.scopes.account_changes,'confirm_before_save')
+  assert.equal(Object.hasOwn(row.scopes,'web_search_opt_in'),false)
   assert.equal(text.body.record.allowVisionRawImage,false)
   for(const value of [true,false]){
     const changed=await submit({op:'update-privacy',allowVisionRawImage:value})
@@ -47,7 +55,7 @@ test('AI consent keeps text separate from explicit image permission',async t=>{
     assert.equal(row.scopes.original_media_upload,value)
     assert.equal(row.scopes.vision_raw_image,value)
   }
-  assert.equal((await submit({...grant,allowVisionRawImage:true})).body.record.allowVisionRawImage,true)
+  assert.equal((await submit({...grant,allowVisionRawImage:true,scopes:{...scopes,original_media_upload:true}})).body.record.allowVisionRawImage,true)
   const withdrawn=await submit({op:'withdraw'})
   assert.equal(withdrawn.body.consentValid,false)
   assert.equal(withdrawn.body.record.allowVisionRawImage,false)
@@ -69,7 +77,7 @@ test('AI privacy changes require a confirmed write for the same user',async t=>{
   })
   for(const op of ['grant','withdraw','update-privacy']){
     for(response of [new Response(null,{status:503}),Response.json([]),Response.json([{...granted,user_id:randomUUID(),allow_vision_raw_image:false}]),Response.json([{...granted,allow_vision_raw_image:true}])]){
-      assert.equal((await submit({op,version,accepted:true,allowVisionRawImage:false})).code,503)
+      assert.equal((await submit({op,version,accepted:true,allowVisionRawImage:false,scopes:{data_transfer_accepted:true,disclaimer_accepted:true}})).code,503)
     }
   }
   assert.equal(otherWrites,0)

@@ -1,0 +1,617 @@
+# New request | prior topic | synthetic follow-up
+# Independently reviewed in a second SCNet session. No student conversations.
+view|view|这几堂教室离得远不远
+view|view|對，我先查原課表就好，不用排新的。
+view|view|Confirming whether my existing classes still line up.
+view|view|Trying to see if ART 1400 and PHIL 2840 collide now.
+view|view|求证下原换班有没有生效
+view|view|重點是教室之間距離會不會太遠
+view|view|只查原安排
+view|view|周四那节地点定了吗
+view|view|Only checking if my existing times overlap.
+view|view|ART 1400 和 PHIL 2840 会不会叠上
+view|view|麻煩查原本的班級時間地點有沒有衝突就好。
+view|view|STAT 3321 和前面那堂地點近嗎
+view|view|现有班级的时间地点帮我看下
+view|view|我只想查現有行事曆上的空檔。
+view|view|想先求證原課表空檔，其他之後再說。
+view|view|Just double-checking my current schedule for clashes.
+view|view|我只要核對原本那幾個班，不是要安排。
+view|view|周五中午前后日历上是不是空的
+view|view|原日历里的空档帮我核对下
+view|view|不是要加退選，只是想核對有沒有衝堂。
+view|view|Not scheduling anything, just verifying what I have.
+view|view|Are those two back to back or do I have time?
+view|view|這些課的空檔大概各幾分鐘
+view|view|Checking my calendar for gaps or double bookings.
+view|view|Just checking my current classes for conflicts.
+view|view|我只想知道 STAT 3321 原本換班後會不會撞別的課。
+view|view|我其實只想知道哪些有撞、哪些是空檔
+view|view|我周三上午两节中间空档有多久
+view|view|Is there a gap between my first two classes?
+view|view|有撞到同一時段的課要提醒我
+view|view|Making sure STAT 3321 still fits with my other classes.
+view|view|就看已有课表
+view|view|Not trying to change anything, just checking overlap.
+view|view|幫我看教室是不是有重複時段
+view|view|别新建日程
+view|view|想确认之前换的那节
+view|view|What about my ART 1400, which building is that in?
+view|view|有哪幾堂中間隔不到十分鐘
+view|view|Does STAT 3321 overlap with my Tuesday block?
+view|view|Do I have a break around STAT 3321?
+view|view|能幫我看看 ART 1400 和 PHIL 2840 原本的時間會不會撞？
+view|view|Is PHIL 2840 in the same hall as before?
+view|view|Mainly confirming my current class times and rooms.
+view|view|禮拜二那堂前後有沒有卡到
+view|view|Can you check if ART 1400 and PHIL 2840 conflict?
+view|import|等等，幫我查我行事曆上現有的課，地點和時間有沒有衝突。
+view|schedule|核对下我日历里这些课的具体位置和时间
+view|other|幫我核對一下目前課表有沒有衝堂，我沒有要改課。
+view|study|剛還在想輔系，算了先不談那個，我 STAT 3321 跟 ART 1400 上課地點到底在哪？
+view|import|哦還有，ART 1400 跟我其他課的時間地點有沒有重疊？
+view|schedule|只是想確認我已有的課都排在星期幾、第幾節。
+view|other|ART 1400 跟我其他課是不是重疊了啊，幫我看一下。
+view|import|顺便帮我过一遍已有班级日历，看看空档和冲突不。
+view|other|之前調班不知道有沒有成功，想確認現在課表。
+view|schedule|我STAT 3321和PHIL 2840会不会重啊
+view|schedule|帮我查下周二上午我有课没
+view|other|我記得 PHIL 2840 換過時間，幫我求證一下現在是幾點在哪。
+view|other|先别管其他任务，我只想求证现在课表冲突不冲突
+view|study|學分夠不夠之後再煩，先幫我看看週三上午是不是空的？
+view|import|欸，PHIL 2840 上課的教室和時間可以幫我核對一下嗎？
+view|other|帮我看看课表上这些课会不会撞时间，不是要调整
+view|schedule|查下我ART 1400是哪天几点在哪上
+view|schedule|我就想核下现在课表里各课的时间和教室
+view|other|可以幫我看一下課表空檔嗎？我沒有要改課。
+view|study|剛才講到學位，那個之後再說，我現在只想知道禮拜二下午有沒有課撞到？
+view|schedule|can i see my calendar w/ times and locations?
+view|import|Hey, can I just double-check my current class times and locations for conflicts?
+view|schedule|我選到的課有沒有哪兩堂時間卡到？
+view|schedule|can you pull up my current schedule?
+view|schedule|看下我周四周五还有空档不
+view|import|就是，当前在读课表里哪几节时间挨太近或撞了，能帮看下吗？
+view|other|不用帮我排课，就看看已选这些课有没有空档
+view|study|畢業門檻那題當我沒問，我這學期有兩堂課都在週四晚上嗎？地點在哪？
+view|other|求帮核对 ART 1400 和 STAT 3321 有没有重，别给我加课
+view|schedule|幫我看我現在課表裡的課都在哪上、時間對不對？
+view|import|等等，我已有的課先幫我對一下時間和地點，看會不會卡到。
+view|schedule|我的課表裡有沒有空檔是禮拜三下午？
+view|import|另外，查下我现在上课的时间和地点，看有没有重叠。
+view|import|嗯，我想先知道我課表上禮拜幾有空，不用幫我加課。
+view|import|欸，先別安排，我想看我課表裡現在哪些時段是空的。
+view|schedule|幫我核對一下我課表裡的教室和時間，怕跑錯。
+view|study|畢業門檻先放一邊，幫我核對一下我現在選的這些課時間有沒有重疊？
+view|import|嗯，我想确认下目前课表里哪些时间段是空着的。
+view|other|只查我已有的班级和地点，想知道哪天有空档
+view|schedule|帮我确认下已选课的地点时间对不对
+view|import|那個，我這學期課表有沒有哪兩堂課時間卡到？
+view|schedule|just need to check my current classes, not change anything
+view|study|剛聊畢業評估，但先別管畢業，我想問 PHIL 2840 地點和時間有沒有改？
+view|import|哦对，只看已有课表，帮我检查下有没有时间冲突。
+view|other|我的行事曆好像亂掉，可以幫我查有沒有撞在一起嗎？
+view|import|对了，我已有的班级日历能调出来看看吗，想查下空档。
+view|schedule|show me where and when my classes are
+view|schedule|我現在課表的時間地點有沒有重疊到？
+view|other|我現在只要確認原本班級的時間地點，其他先不用。
+view|other|我有点焦虑，能不能只核对下现在课表里的时间和教室
+view|schedule|我课表上哪些时间段是空的，不用排新课
+view|import|啊，先確認一下我目前班級的時間，禮拜二下午是不是空的？
+view|schedule|can you list my actual class times for this week?
+view|other|先不要排任何事，我只要看我已有的課時間地點。
+view|study|輔系那個先收回，我現在比較急著確認 ART 1400 和 PHIL 2840 是不是同一棟。
+view|schedule|這學期的課表週四有沒有空？我只要看空檔。
+view|schedule|我想確認我選到的課有沒有衝堂，不是要排新的。
+view|import|啊對了，幫我核對一下我目前課表的時間和地點有沒有衝堂？
+view|other|幫我看看 STAT 3321 的時間有沒有跟別的課衝到。
+view|schedule|帮我看下已选的课有没有撞时间的？
+view|schedule|我這學期的課有哪幾堂是在禮拜二早上？
+schedule|schedule|Please add ART 1400 and keep my schedule under 16 credits.
+schedule|schedule|那个老师讲太快，能换个班吗
+schedule|schedule|Keep Thursdays as light as possible.
+schedule|schedule|我想把統計換到週一第三節，如果還有名額
+schedule|schedule|若換班會衝到必修，就保持原本班次
+schedule|schedule|想避开那个爱点名的老师
+schedule|schedule|我偏好方案B，但週五下午想留空
+schedule|schedule|实验班帮我固定到周四下午，别跟 STAT 3321 冲突。
+schedule|schedule|我選第一個方案，但週三下午第一節想空著
+schedule|schedule|晚上九点以后的课别排，宿舍太远
+schedule|schedule|週一早上固定不行，其他你幫我塞。
+schedule|schedule|Put my STAT 3321 on Tuesday/Thursday instead of Monday night.
+schedule|schedule|就按偏好三排吧，南楼和主楼之间别太赶。
+schedule|schedule|下午一点到三点最好空着，要吃饭休息
+schedule|schedule|幫我排早八少一點，晚一點到下午六點前都行
+schedule|schedule|我想要早九以後，禮拜三不要排。
+schedule|schedule|選方案A，但中午時段不要排課
+schedule|schedule|尽量把课集中在周二周四，别周五
+schedule|schedule|周五最好全空，周一到周四多排点没关系。
+schedule|schedule|不要連續三堂課，方案C比較符合
+schedule|schedule|把那个班换成周三五六节，应该还有名额吧。
+schedule|schedule|週二和週四盡量集中，其他天可以少一點
+schedule|schedule|下午一点半前别排课，我想午休。
+schedule|schedule|I prefer mornings before noon, but no 8 a.m. starts.
+schedule|schedule|I'd prefer nothing after 6 if that works.
+schedule|schedule|换到 PHIL 2840 的非早课班
+schedule|schedule|周三晚上有实验，别排课
+schedule|schedule|Can you keep me out of Professor Lee's sections?
+schedule|schedule|周五下午的班可以，晚上别留
+schedule|schedule|加 STAT 3321 的話，比較想排在上午十點
+schedule|schedule|帮我把 PHIL 2840 加进去，排在周一或周三上午。
+schedule|schedule|And block off Tuesday mornings for me.
+schedule|schedule|加 ART 1400 的话别放周五晚
+schedule|schedule|And no 8am sections if you can avoid it.
+schedule|schedule|Try not to stack late Wednesday classes.
+schedule|schedule|我选方案二，尽量把周二三四下午空出来。
+schedule|schedule|我能接受连堂，但不要三节连上，中间至少留一节课。
+schedule|schedule|可以都排在二四嗎？早十之後比較好。
+schedule|schedule|I'd like a one-hour gap for lunch between 11 and 2.
+schedule|schedule|帮我换到周四下午那个班，老师也换一下
+schedule|schedule|优先按早课少来排，九十点开始最好。
+schedule|schedule|I'm fine with evening classes if it means smaller sections.
+schedule|schedule|Try to keep Fridays completely off if you can.
+schedule|schedule|幫我把 ART 1400 換到週二早上的班
+schedule|schedule|I'd rather have all my classes on Monday and Wednesday if that's possible.
+schedule|schedule|Option A looks good, just avoid back-to-back classes across campus.
+schedule|schedule|我的偏好是早上九點後開始，晚上七點前結束
+schedule|schedule|這個班幫我換到週四下午，避開早八。
+schedule|schedule|Can we switch out of the 8am PHIL 2840?
+schedule|schedule|幫我加 ART 1400，但別排週一。
+schedule|schedule|Choose whichever plan gives me more study blocks between classes.
+schedule|schedule|Switch me into the later PHIL 2840 section if there's still space.
+schedule|schedule|方案一基础上，把 ART 1400 从晚上换到白天。
+schedule|grades|想加 ART 1400 進去，但其他課都別動，先排給我看不要送出。
+schedule|view|帮我把那门冲突的换成同课另一个时间段
+schedule|grades|能把我这门PHIL 2840挪到周五那节吗，其他别变，别真改系统哈
+schedule|grades|这学期课表太满了，能不能按不早起偏好重排个方案，尽量保留原课，先别提交
+schedule|study|Hmm, could you draft a schedule with just that one section changed and nothing else moved?
+schedule|view|Can you actually drop me into the 10am section of ART 1400? The 8am is killing me.
+schedule|study|那可以幫我把 ART 1400 換到禮拜二那節嗎？其他課先不要動。
+schedule|view|能帮我换到周四那节STAT 3321吗，现在这节撞了
+schedule|study|還是說先幫我把 PHIL 2840 換到另一班看看，其他課先鎖住不要動。
+schedule|grades|先帮我排个方案：把STAT 3321换到不冲突的时间，其他课保留，系统里别点确认
+schedule|study|Actually, can you put me into a different discussion section and leave the lecture unchanged?
+schedule|grades|能不能在站内排一下课表，把STAT 3321换成另一个班，保留现有其他课
+schedule|view|把體育課換到下午啦，早上比較好睡，拜託。
+schedule|study|Hmm, could you try the Tuesday section for that course while keeping my other days untouched?
+schedule|view|幫我加一門 PHIL 2840，不要跟 STAT 3321 同一天，不然會累死。
+schedule|grades|帮我把周二早八的PHIL 2840换到周四下午那节，其他课都别动，先别改系统
+schedule|view|给我按周五全空、其他天集中点排一版方案
+schedule|grades|我想加一门ART 1400，尽量排在周一或周三下午，其余不变，先不要动系统
+schedule|study|Hey, I was wondering if you could see what works if I switch to the other section?
+schedule|view|给我三个方案选，一个轻松点、一个课少点、一个不用早起
+schedule|study|有沒有辦法在不更動其他課的情況下，把 STAT 3321 加進去？
+schedule|grades|幫我排個方案：換掉早八那堂，其他先固定，不要真的送。
+schedule|grades|Try moving my ART 1400 to the Tue section if there’s an open seat.
+schedule|view|幫我排一版避開中午跟晚上，不然我沒時間吃飯跟補習。
+schedule|view|把PHIL 2840加进去，最好排在周一或周三下午
+schedule|study|So can we swap just that class to a different section and not touch my other courses?
+schedule|view|别只查了，直接按我不上晚课排个新课表
+schedule|grades|能先拉个新版课表吗？把PHIL 2840那节换掉，剩下别改，避免提交系统
+schedule|view|我偏好上午上课，帮我重新排一下可行方案
+schedule|study|可以試試把 STAT 3321 塞進我原本課表嗎？不要動到其他課。
+schedule|grades|Can you swap me into another section of STAT 3321 but keep the rest the same?
+schedule|view|週五想完全空著，其他天課多一點沒關係，幫我喬看看。
+schedule|study|Wait, is there a way to add STAT 3321 without losing my current section of PHIL 2840?
+schedule|grades|幫我配看看只換 PHIL 2840 的班，其他別更動，系統先別送。
+schedule|grades|麻烦把周二STAT 3321换个班，我其他安排都不想动，只在站内看方案
+schedule|view|可不可以照我的偏好直接排個最終版？週三下午留給打工就好。
+schedule|grades|See if you can build me a schedule with Fridays off, keeping my current classes.
+schedule|view|麻烦把我塞进ART 1400，下午班优先
+schedule|study|我想問現在還能不能加選 STAT 3321，然後其他已排好的課都保留。
+schedule|view|那個課表太散了，幫我排緊湊一點，一天不要只有一堂。
+schedule|view|真的不想早起，可以幫我排完全沒有早八的課表嗎？
+schedule|grades|幫我把 PHIL 2840 換到禮拜二下午那班，其他課先別動，系統不要送。
+schedule|view|按我收藏的时间偏好直接排出具体课表，别让我再手动加
+schedule|grades|Can we add PHIL 2840 without dropping my other classes?
+schedule|view|我快瘋了，幫我把課集中排週二到週四，週一不要有課。
+schedule|grades|幫我試排把 STAT 3321 加進課表，下午優先，現有課不要變。
+schedule|study|對了，能不能只把 PHIL 2840 換去下午的班，剩下維持原樣？
+schedule|study|我想把 STAT 3321 加進這學期，但不要影響原本選到的課，可以嗎？
+schedule|study|欸那能幫我把 ART 1400 從週四換到週三嗎？剩下的課拜託保留。
+schedule|view|我想把课都调到周二到周四，你帮我实际换一下
+schedule|study|那可以幫我排一個方案，把 ART 1400 換到下午，其他課維持原時段嗎？
+schedule|view|帮我把周二的早八换到下午的班，真起不来
+schedule|study|So can we try a version where I take ART 1400 at a different time but keep the rest?
+schedule|grades|求帮排课：周一周三加ART 1400，PHIL 2840换下午，其余不变，先别落系统
+schedule|study|可以幫我排一版課表嗎？盡量把 ART 1400 換到早十，其他不變。
+schedule|grades|Try adding STAT 3321 to my planner without changing my other sections.
+grades|grades|Could you check ART 1400 too?
+grades|grades|暑修成績可以查了嗎
+grades|grades|那重修後GPA是用哪一次成績算
+grades|grades|上上學期的總平均幫我核對一下
+grades|grades|那這科期末考原始分到底是多少
+grades|grades|這學期的通識課成績呢
+grades|grades|先確認這學期期中考的排名
+grades|grades|What’s my raw score before the curve?
+grades|grades|Did that F count toward my GPA?
+grades|grades|大二下毛概到底挂没挂？
+grades|grades|So what did I actually get on the final?
+grades|grades|Look at the first semester instead.
+grades|grades|我現在平均績點是掉到多少了
+grades|grades|那这门最后总分到底多少啊
+grades|grades|去年缓考的专业课有成绩了吗？
+grades|grades|补考那门现在有分数了吗？
+grades|grades|上學期的必修課也一併查一下
+grades|grades|那門選修課的平時成績就好
+grades|grades|PHIL 2840 这门绩点算下来是多少？
+grades|grades|PHIL 2840 補考結果有更新嗎
+grades|grades|這科出席分有另外加嗎
+grades|grades|ART 1400補交的分數會怎麼加權
+grades|grades|大一英文重修有沒有過
+grades|grades|那GPA会被拉低多少
+grades|grades|體育課那堂要不要算進 GPA
+grades|grades|Did I at least pass the paper?
+grades|grades|I meant the final exam score.
+grades|grades|STAT 3321那门总评出来没
+grades|grades|那期中報告遲交被扣了多少分
+grades|grades|重修的话绩点怎么算
+grades|grades|Is attendance part of that grade?
+grades|grades|What about the homework percentage?
+grades|grades|我期中卷面分能查吗
+grades|grades|How much is the midterm weighted again?
+grades|grades|Can we check last summer term?
+grades|grades|Just the midterm, not the whole course.
+grades|grades|ART 1400 最终成绩录了吗？
+grades|grades|所以我這科最後總成績有到60嗎
+grades|grades|How many points did I miss on the second exam?
+grades|grades|我重修的那门现在显示过了吗？
+grades|grades|Can you check my exact grade for PHIL 2840?
+grades|grades|期末考成績是不是有加分
+grades|grades|What about fall semester?
+grades|grades|期末占比是不是50%
+grades|grades|I meant my retake result.
+grades|schedule|Has my ART 1400 grade updated after the regrade yet?
+grades|view|課表那邊不管了，我需要知道 PHIL 2840 重修前的 49 分會不會拉低總 GPA
+grades|schedule|我大二下那门统计学总评是不是录错了，能再核对一下吗？
+grades|other|那個，如果 PHIL 2840 被當，之後重修會影響畢業平均嗎？
+grades|schedule|帮我核对一下 STAT 3321 的实验考核和卷面分有没有加错。
+grades|import|ART 1400 重修后绩点怎么算，先看现在分多少。
+grades|schedule|上学期选修课成绩是不是漏登了？我印象里已经出过成绩。
+grades|other|不好意思，我想查一下我現在的累積績點大概是多少。
+grades|import|查一下我傳過的成績有沒有漏掉
+grades|import|当前GPA多少了，统计那门是不是挂了？
+grades|other|欸，可以幫我看看我目前這幾科的學期成績出來了嗎？
+grades|import|幫我對一下成績單上傳後的總平均
+grades|other|Oh, before I forget, did I actually fail PHIL 2840 according to the system?
+grades|view|之前是看衝堂，先跳過，PHIL 2840 作業配分是 20% 嗎？我這份 88 有沒有算錯
+grades|other|想問一下，我 ART 1400 這次會不會被當掉啊？
+grades|import|ART 1400這科成績已經登進去了嗎
+grades|import|挂科那门现在记录里多少分，总绩点变了吗？
+grades|import|STAT 3321 上传的分数和我记的不一样，核一下。
+grades|schedule|大三上学期那门专业选修显示零分，是不是因为我中途退课没退成？
+grades|other|话说我 ART 1400 的平时分和期末分是不是都已经显示了？
+grades|other|那个，我能核对下已出考试成绩有没有漏加平时分吗？
+grades|other|欸，幫我看看我這幾科會不會需要重修？
+grades|schedule|这门课平时分和期末比例怎么算的，我总评怎么这么低？
+grades|view|剛在查教室時間，先不要了，ART 1400 我的報告 85 是不是只佔 15%
+grades|other|我想确认下已经上传的绩点是不是都算对了。
+grades|import|我ART 1400上次傳的分數是多少啊
+grades|import|帮我看下现在总绩点多少，之前传的期中分算进去没？
+grades|other|麻烦看看 STAT 3321 这次显示的是不是最终分数，不用改动。
+grades|other|Hey, I just need to confirm whether my ART 1400 result is a pass.
+grades|import|ART 1400 挂没挂？帮我查下这门成绩。
+grades|import|先不录新的，就查已有成绩，看有没有挂科或绩点异常。
+grades|other|哎，之前有门不及格后来补考过了，最终显示会覆盖掉吗？
+grades|schedule|I'm lowkey panicking, can you confirm my PHIL 2840 grade?
+grades|view|剛剛對行事曆，算了，幫我查 PHIL 2840 期中報告我拿 74，佔總分 40% 對嗎
+grades|import|how much did that one fail drop my GPA?
+grades|import|被當後重修，GPA是用新成績算嗎
+grades|other|对了，帮我校核下这学期已经出分的几门平均绩点。
+grades|view|原本在對教室時間，不是這個，幫我確認 STAT 3321 期末考加權比例和我原始 72 分
+grades|schedule|重修的那门 PHIL 2840 出分没有？这次应该过线了吧。
+grades|other|Quick one—does retaking a course replace the old grade already posted?
+grades|import|重修PHIL 2840會怎麼影響GPA
+grades|import|已錄的期中考成績跟我印象中不一樣？
+grades|other|哎，STAT 3321 这门现在系统里显示的成绩出了没？
+grades|other|那個，我想核對一下我已經上傳的分數有沒有錯。
+grades|view|剛才看空檔，但那個先不管，我要查 ART 1400 期中報告佔幾%、我實際拿 83 對不對
+grades|other|啊，之前交的成績資料，可以幫我確認一下平均績點嗎？
+grades|other|啊，我是不是有科目已經被記成不及格了？
+grades|schedule|帮我看看 ART 1400 期中考折算后到底多少分，感觉和预估差好多。
+grades|other|Hmm, could you double-check the score already uploaded for me?
+grades|import|did STAT 3321 count as a pass or fail?
+grades|schedule|Is that F from the STAT 3321 final still there?
+grades|other|那個，我可以請你核對已上傳的數值，但不用幫我登錄成績單。
+grades|other|Actually, can you check if the recorded grade for STAT 3321 is right?
+grades|import|我的累計GPA到底是多少？幫我核對下
+grades|other|欸，我 STAT 3321 上次那個成績還算數嗎？有被當風險嗎？
+grades|schedule|Wait, did I fail that STAT 3321 retake?
+grades|view|原先想看地點，略過，問 STAT 3321 我期末 58 加上出勤分會不會被當
+grades|other|Wait, is the grade I already have for PHIL 2840 correct?
+grades|other|Wait, can we verify my existing grades without adding anything new?
+grades|other|那个，我上学期挂的那科要是重修过了，绩点会怎么算呀？
+grades|import|can u double-check my saved scores?
+grades|import|查一下STAT 3321有沒有被當紀錄
+grades|schedule|急，补考成绩是不是还没更新？系统里只显示原来的不及格。
+grades|schedule|帮我看下重修覆盖前的那次挂科记录还在不在成绩单上，影响打印吗？
+grades|other|话说 PHIL 2840 我上次看到的分数还是那个数吗，帮我核对下。
+grades|other|对了，帮我看下 ART 1400 已经出来的分数是多少？
+grades|other|So I think STAT 3321 shows a failing mark—can we verify that?
+grades|import|what's my current GPA from the grades I sent?
+grades|view|先別查空堂了，我要問 ART 1400 期末考佔 35% 嗎？我成績單上的 61 要核對
+import|import|錄完先出預覽讓我確認，不要直接存檔。
+import|import|Just the midterm screenshots, and don't overwrite anything.
+import|import|Use the midterm grades from the screenshot for ART 1400 and show me first.
+import|import|成绩单截图先按期中成绩项录，旧的别动。
+import|import|Pull in PHIL 2840 midterm and double-check the total before saving.
+import|import|先录 ART 1400 的期中，其他课程先跳过。
+import|import|把这几张截图都录进去，先别保存，先预览
+import|import|Add these to GPAway and show me a preview first.
+import|import|STAT 3321 的分数也补上，先出预览
+import|import|成绩单就录期中考列，注意百分比别输错。
+import|import|Add the transcript for ART 1400 only and let me preview.
+import|import|先把新截图里的分数都录进去，再给我看预览
+import|import|分数按截图红圈里的录，成绩单其他部分忽略。
+import|import|Add the latest midterm scores from that screenshot, then preview them.
+import|import|就按表格里的分数录，录完先给我看一眼
+import|import|The new scores only, and preview before saving.
+import|import|先处理期中截图里的分数，显示出来再定
+import|import|别覆盖之前的记录，这次另起一条。
+import|import|Use that screenshot with the midterm scores and show me the preview.
+import|import|先不要蓋掉原本的紀錄，確認過再存。
+import|import|Include the transcript scores and show me a preview first.
+import|import|Don't overwrite my previous GPAway records when you add these.
+import|import|先幫我登錄期中考部分就好，其他先不要動。
+import|import|Add the midterm screenshot for ART 1400 and verify it's correct.
+import|import|只先匯入期中考截圖就好，其他之後再補。
+import|import|PHIL 2840 的期中成绩先补进去，保留旧记录。
+import|import|期中那几门都要，但不要动到总评。
+import|import|期中考试截图先处理，我要看预览
+import|import|期中考那栏也补一下，显示预览给我
+import|import|先录最新的成绩截图，然后给我看效果
+import|import|Only the midterm grades, not the full transcript.
+import|import|Yes, include the midterm screenshot grades, and preview them for me.
+import|import|Yes, use the new grade table and show me the preview first.
+import|import|先给我看预览，特别是 STAT 3321 的分数对不对。
+import|import|只录期中考分数那栏，先不要覆盖原有的。
+import|import|Put the grade screenshots in and let me check before finalizing.
+import|import|成績單整份都登錄，平均分幫我校對。
+import|import|Add the grade for PHIL 2840 from the table and preview it.
+import|grades|Here's my midterm screenshot, put it in my GPAway record and let me see a preview.
+import|grades|帮我把期中考截图录进学业记录，先预览下，绩点先不用算
+import|view|Okay so, please store these midterm screenshots in my GPAway academic history and preview it.
+import|grades|I need these scores from my transcript added to GPAway and previewed, please.
+import|study|成績單和期中考截圖幫我錄入GPAway，再讓我看預覽。
+import|view|So I’ve got my transcript screenshot—can you log it into my GPAway academic record?
+import|grades|Just got my PHIL 2840 midterm screenshot, can you put it into my GPAway and preview it?
+import|study|分數幫我上傳到GPAway紀錄，預覽畫面先給我看。
+import|view|那个，ART 1400成绩单和期中考截图能直接存进GPAway学业记录并预览吗
+import|study|期中截图帮我录进GPAway记录呗，想看下预览。
+import|grades|成绩单发你了，先录进GPAway给我看看，我有点不放心
+import|view|对了，帮我把这学期的分数和成绩单截图录进GPAway学业记录里，然后给我预览下
+import|study|帮我把这些分数录入GPAway学业记录，预览也发我一下。
+import|view|Real quick, can you add my PHIL 2840 grade screenshot to GPAway records and preview?
+import|study|成績單截圖幫我key進GPAway存好，然後再開預覽。
+import|study|帮我把这几门成绩录进GPAway学业记录里，再发个预览哈。
+import|study|期中考截图给你，帮存GPAway学业记录里并预览。
+import|study|期中考分數先幫我登錄GPAway，預覽也要開喔。
+import|study|幫我把成績單截圖存進GPAway紀錄，再預覽給我確認。
+import|grades|刚发你一张成绩表，先帮我把分数录进GPAway并预览给我
+import|grades|STAT 3321的期中考分数出来了，先录进去给我看，别急着归档
+import|view|Quick thing: I need these exam screenshots saved into my GPAway record, not just calculated.
+import|grades|补考成绩终于出来了，快录入GPAway，我想马上预览确认
+import|view|哦还有，PHIL 2840期中考成绩截图也帮我录进GPAway记录里预览下
+import|grades|两门成绩刚出，帮我录进GPAway，先别保存，给我过目
+import|view|So anyway, please enter my transcript into GPAway academic records and show me a preview.
+import|view|Oh hey, could you put these midterm scores into my GPAway record and preview it?
+import|grades|成绩单有点乱，你帮我录入GPAway后先显示出来，我核对一遍
+import|grades|期中分刚出，帮我把截图录进GPAway，先给我预览下
+import|study|成绩单帮我录一下到GPAway学业记录，再预览看看。
+import|view|话说，能不能把ART 1400的成绩单和期中分数截图都录入GPAway并预览
+import|study|成绩单截图发你了，存到我学业记录里看看效果。
+import|grades|Midterm grade for STAT 3321 is up, input it into my GPAway and preview it please.
+import|study|幫我把期中考分數存進GPAway，快開預覽讓我確認。
+import|view|那个，期中考截图也麻烦存到我的GPAway记录，不是只算绩点哈，我想预览
+import|study|我发你的成绩截图能录入GPAway学业记录吗？想预览下。
+import|study|我发的成绩单帮忙存到学业记录，先给我个预览哈。
+import|grades|PHIL 2840分数出了，帮我录进去先预览，我怕漏看平时分
+import|study|這些分數幫我丟進GPAway紀錄，不是只算GPA喔，要看預覽。
+import|view|Actually, can you add these grades to my GPAway records and show me the preview?
+import|grades|My ART 1400 score just dropped, add the screenshot to GPAway and show me the preview.
+import|view|Hey, can you import my grade report into GPAway and let me preview the entry?
+import|study|把我ART 1400的分数存进学业记录，顺便预览一下。
+import|study|PHIL 2840 的成績幫我登到GPAway，順便開個預覽。
+import|grades|ART 1400 grades are in, please enter them into GPAway and display the preview for me.
+import|study|把PHIL 2840和STAT 3321分数存进记录里，给我看下预览。
+import|view|Wait, can you record these grades in GPAway for me and show a preview?
+import|grades|ART 1400期中成绩麻烦录进GPAway，先显示给我看看对不对
+import|study|STAT 3321 成績幫我記進GPAway紀錄，再預覽一下。
+import|view|哎对了，帮我把STAT 3321的分数截图录进去，成绩单也存一下，再预览
+study|study|Do I still need another lab science before graduation?
+study|study|STAT 3321 的前置能申请豁免吗
+study|study|主修必修有建議的修課順序嗎？
+study|study|毕业评估看差哪些模块
+study|study|主修总共还差多少学分啊
+study|study|What's the minimum credit total for the minor?
+study|study|不用排時段，給我建議的修課順序就好。
+study|study|现在主要差通识还是专业课
+study|study|Trying to figure out the order for my remaining requirements.
+study|study|通識領域還缺幾門再跟我說。
+study|study|总学分还差多少
+study|study|必修课还差哪几门
+study|study|Does AP stats cover the prereq or still need STAT 3321?
+study|study|What would still be outstanding if I finish my current plan?
+study|study|Need a grad check, especially what's still unmet.
+study|study|核心课还差几门
+study|study|Are there any core requirements I'm still missing?
+study|study|PHIL 2840 有先修要求吗
+study|study|辅修需要修满哪几门课
+study|study|雙主修一定要多修一年嗎？
+study|study|先幫我確認畢業還差多少學分。
+study|study|How many of my transferred credits can actually apply?
+study|study|那外校修的課可以拿來抵必修嗎？
+study|study|畢業評估會把轉入學分算進通識嗎？
+study|study|ART 1400 能算进主修选修吗
+study|study|Wondering if ART 1400 has to come before the advanced courses.
+study|study|Can I take STAT 3321 before completing its prerequisite?
+study|study|Need to know if the minor requires a separate application or just courses.
+study|study|毕设前还有什么硬性条件
+study|study|幫我看畢業門檻還差哪些項目。
+study|study|告诉我先上哪个再上哪个就行
+study|study|Do I need a certain GPA in prereq classes before declaring?
+study|study|轉學分最多能抵多少？
+study|study|Mostly which courses I still owe for the degree.
+study|study|Need to know if PHIL 2840 satisfies the gen ed or the major.
+study|study|Which core requirements are still missing on my evaluation?
+study|study|STAT 3321 前面要先修什么
+study|study|畢業評估先看還缺多少跟卡哪些先修。
+study|study|Just need to know how many credits I'm still short.
+study|study|ART 1400 跟 PHIL 2840 要先上哪一門？
+study|study|Just the sequence for my remaining classes.
+study|study|ART 1400 能算进艺术类吗
+study|study|转学分不够的话得补几门
+study|study|Is PHIL 2840 a prereq for anything else?
+study|study|輔系申請前是不是要先修完指定的那幾門？
+study|study|ART 1400 能抵系外選修嗎？
+study|study|我只要知道哪些課有擋修跟先後順序。
+study|study|Can I take a class before finishing its prereq?
+study|study|STAT 3321 之前需要先修過什麼？
+study|schedule|话说，学位规划里剩下几个学期大概怎么安排比较稳？
+study|import|I don’t need a schedule, just tell me if ART 1400 has to come before PHIL 2840.
+study|other|剩下课怎么分学期，先修关系也标一下。
+study|other|STAT 3321 前置是啥，后续学期咋排？
+study|other|Not worried about exact sections, just the class sequence.
+study|other|Could you lay out a semester-by-semester plan for graduation?
+study|other|Can we do a rough degree check and split what’s left by term?
+study|schedule|那我想確認一下，我剩下的必修跟選修要怎麼分到各學期啊？
+study|import|转专业过来的，我该先补哪几门，先后关系帮我捋捋
+study|import|挂了一门心态崩了，后面补课顺序怎么安排稳一点
+study|schedule|欸欸，畢業前每學期大概要修多少學分才比較剛好？
+study|schedule|誒，幫我確認一下我目前修過的課有沒有擋到後面的必修？
+study|import|PHIL 2840 这种课要不要提前修，会影响后面吗
+study|import|I’m overwhelmed with requirements, can you just outline the sequence of courses I still need?
+study|other|Do I need ART 1400 before PHIL 2840?
+study|import|What’s still required for my major and which courses should I not delay?
+study|schedule|还有，能帮我做个大致的四学期课程顺序吗？不用到班。
+study|grades|成绩核对先停一下，学位规划里这些课有先后顺序吗？
+study|import|我通识还差多少学分，哪几类比较急
+study|grades|不聊绩点了，毕业评估里转学分能算进主修吗？
+study|schedule|嗯，麻烦帮我按培养方案分下每学期课程，先不管具体班。
+study|import|I’m so close to graduating, can you just tell me what’s still missing and what to take first?
+study|other|先修关系帮我理理，排课顺序就行。
+study|other|剩余课程分学期列一下，我规划毕业用。
+study|schedule|诶，能先帮我看下毕业评估还差哪些课吗？不用排具体班。
+study|grades|不是要查成绩，我想看毕业前主修还差哪几类课，不用具体时间。
+study|schedule|對了，ART 1400 跟 PHIL 2840 之間有沒有先修關係？
+study|schedule|哎，毕业要求还有哪些板块没满足，能先列一下吗？
+study|other|How should I spread my leftover courses across fall and spring?
+study|import|Can you run a degree check and show me exactly how many credits I’m short?
+study|grades|不是那个成绩问题，毕业评估能不能帮我看转学分够不够辅修条件？
+study|import|我还差多少学分能毕业啊，先补哪个后补哪个
+study|schedule|嗯，能不能帮我看看先修关系，告诉我下学期该先上什么？
+study|import|现在大二下才开始规划，还差多少课，来得及吗
+study|other|想按学期分开看课，特别是有先修的。
+study|import|Is STAT 3321 a prereq for anything later or can I put it off?
+study|schedule|欸，先不用排具體時段，幫我把還沒修的課按學期分開就好。
+study|other|I need a long-term plan for finishing my degree, not actual class times.
+study|other|ART 1400 和 PHIL 2840 先修谁先上，按学期咋放？
+study|other|Do you know the prereq chain for my major?
+study|schedule|嗯，能不能先幫我評估照現在進度會不會延畢？
+study|grades|上次说的重修影响先放下，辅修学分到底要修满哪些条件？
+study|schedule|那個，我想先排長遠的修課順序，不用管每堂課的上課時間。
+study|schedule|啊還有一件事，STAT 3321 需要先修過哪門課才能選嗎？
+study|grades|上次问重修不对，我是想确认主修和辅修的先修关系会不会冲突。
+study|import|大三了突然好慌，先修顺序到底怎么走
+study|other|帮我按学期分下剩下课呗，不用排具体班。
+study|import|ART 1400 如果这学期不修，后面会不会被先修卡住
+study|other|What should I take first out of what I still need?
+study|grades|重修的事先翻篇，转学分表里 PHIL 2840 能顶主修选修吗？
+study|other|Is STAT 3321 better to take later or sooner?
+study|import|毕业评估帮我看还缺哪些模块，不用给我排具体班
+study|grades|成绩先别管了，我想确认主修要求的先修课顺序，不是要排班。
+study|other|Can you help me map out my remaining classes by semester?
+study|grades|先不管上次挂科，辅修申请是不是一定要先过 STAT 3321？
+study|import|Can you list what I still need in order and flag any prereq issues?
+other|other|图表那块只显示个红叉，缺插件吗？
+other|other|那顆上傳鍵按了沒反應，是卡住嗎
+other|other|How do I reset my campus Wi-Fi password without touching my grade portal?
+other|other|課表我沒要你看，只是想問選課系統哪時候開放。
+other|other|它一直說格式不對，但我已經轉成 pdf 了
+other|other|why is the export button grayed out?
+other|other|How do I get to the campus map from the main website?
+other|other|界面配色变得特别奇怪，能重置吗？
+other|other|提交按钮没反应，是不是要允许弹窗？
+other|other|Not asking about my GPA—just wondering when the bookstore closes.
+other|other|就問 ART 1400 通常排在星期幾，不用調我的課表。
+other|other|那它一直转圈，是卡死了还是得再等等？
+other|other|日期选择器点不开，手动输入也报错。
+other|other|深色模式開不了，跟瀏覽器有關嗎
+other|other|the search bar won't let me type
+other|other|怎么把常用功能固定到首页，省得每次找。
+other|other|空白成績通知單要去哪下載，不是查我的資料。
+other|other|Is the rec center open to visitors today or just students?
+other|other|課表匯出成圖片的按鈕在哪，我自己看就好。
+other|other|can I switch back to list view?
+other|other|不是要改課，是想問停修單補交期限。
+other|other|我想問成績爭議申訴流程，不是要調我的成績。
+other|other|it keeps spinning after I click save
+other|other|討論區貼文要怎麼附加圖片
+other|other|这个下拉菜单点开就被挡住，怎么弄？
+other|other|驗證碼那欄不出來，重新整理好多次也一樣
+other|other|I meant things like dining hall menus, not my transcript or grades.
+other|other|登录完又弹回原页面，这算登录成功吗？
+other|other|Just need the academic calendar, not my own enrolled courses.
+other|other|我沒有要你分析我的成績，只是想問獎學金一般門檻怎麼看。
+other|other|is there a shortcut for full screen?
+other|other|can I undo that last drag?
+other|other|Just wondering if the campus shuttle runs later on Fridays, not my class schedule.
+other|other|通知設定怎麼關掉彈出視窗
+other|other|PDF 預覽跳不出來，換瀏覽器有用嗎
+other|other|the preview pane is totally blank
+other|other|浏览器提示脚本被拦截，需要放行吗？
+other|other|不是查成績，是想問圖書館續借上限。
+other|import|I was going to mention the fire drill—never mind, not grade data. How do I switch semesters?
+other|import|Wait, the dining hall had tacos? Never mind, I’m not uploading my exam scores—how do I close this pop-up?
+other|study|學校行事曆要去哪下載啊？我想把期中週標在手機課表上。
+other|view|谢啦，结束这个。请问学校附近哪里能配钥匙
+other|view|Alright, thanks. Is there an app for campus maps or do I use the website?
+other|study|成绩系统一直登不上，但我不急，只想问校园网怎么连。
+other|view|行嘞谢谢，不折腾了。校内打印店营业时间知道吗
+other|view|行，谢谢，结束。想问下图书馆的存包柜怎么租
+other|study|學校寄通知都說會到信箱，可是我連公告信都沒收到要檢查哪邊？
+other|study|不是看成绩，就想问学校邮箱怎么在手机上登录。
+other|view|ok多谢，先撤啦。学校快递点一般几点关门
+other|import|先不说成绩截图了，这个软件怎么改头像？
+other|grades|辛苦啦，这个话题结束，哎你知道快递站晚上营业到几点吗？
+other|study|成績單自助列印機的紙好像沒了，燈一直亮紅，要跟哪個單位說？
+other|view|Got it, thanks. How do I check the dining hall menu online?
+other|import|I meant to ask about the bus schedule, but not that—why won’t the save button respond?
+other|view|Thanks for checking. Where can I see the daily campus shuttle live map?
+other|view|好的感谢，先这样。宿舍热水供应到晚上几点
+other|grades|好嘞，成绩的事先不说了，谢谢你，顺便问下图书馆借书最多能借几本？
+other|view|Ok perfect, thanks. Where's the rec center schedule on the site?
+other|grades|Sorry to jump topics, but how do I reserve a study room in the library?
+other|study|STAT 3321 教室里空调冷吗？我想带件外套去。
+other|import|Quick aside, is the library open tomorrow? Forget the midterm score screenshots—why can’t I scroll down here?
+other|import|不是要继续看绩点，我就想解决一下页面按钮没反应的问题。
+other|study|看到课表才想起明天要早起，图书馆几点开门？
+other|view|Appreciate it! Do you know if the library stays open late on Saturdays?
+other|study|成绩单打印店中午休息吗？我懒得白跑一趟。
+other|study|校園 App 查課表要從哪進去啦，我滑半天只看到公告。
+other|import|期中考那事先放一边，登录以后弹窗广告能关掉吗？
+other|view|Cool, thanks for the look. Is there a campus events page I can browse?
+other|study|ART 1400 那间教室的投影仪坏了，该找谁报修啊？
+other|grades|嗯，先不查了，辛苦你，对了食堂可以用支付宝吗还是只能校园卡？
+other|study|學生證可以同時當圖書館借書證用嗎？我新生還搞不清楚。
+other|view|辛苦，拜拜。校园卡充值除了圈存机还能在哪弄
+other|import|That band poster near the library was cool—forget the GPA screenshots, why did my toolbar vanish?
+other|import|成绩单的话题跳过，我想知道能不能把菜单栏固定住。
+other|grades|Alright, thanks for everything. Is there a lost and found office on campus?
+other|import|刚才还惦记着期中考截图呢，算了，先教我把页面缩放调回正常。
+other|view|感谢！先不查了。操场晚上几点清场啊
+other|grades|行，翻篇了，谢谢，顺便问下澡堂的柜子锁需要自己带吗？
+other|grades|嗯嗯，明白了，谢谢，话说咱们学校操场晚上几点关灯？
+other|grades|Thanks again! Do you know if there's a campus gym open on weekends?
+other|view|Good to know, thanks. Do you know if the bookstore site is working right now?
+other|grades|Cool, that settles the grade questions. Where do I find info on student clubs?
+other|view|Thanks a ton! Is the campus wifi login page the same as last semester?
+other|import|分数的事先不提了，我就想问验证码一直提示错误怎么办。
+other|study|课表说在体育馆旁边上课，那附近有存包的地方吗？
+other|view|谢啦先这样，顺便问下二食堂现在还有夜宵吗
+other|study|想把手機課表設成桌布，學校網站有行事曆圖檔可以載嗎？
+other|grades|Anyway, that's all I needed. By the way, where is the main library?
+other|import|期中考截图先忽略，能不能告诉我怎么订阅日历提醒？
+other|import|Random thought, the coffee line was insane today. Anyway, not touching grades—can I reset the layout?
+other|import|别管GPA预览了，我这边页面加载到一半卡住，刷新有用吗？
+other|grades|行，那就结束吧，谢谢，再问下图书馆存包柜怎么申请？
+other|grades|Hey, thanks for your help with the grade stuff. Where can I find campus dining hours?

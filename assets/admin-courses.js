@@ -131,6 +131,7 @@
 
   const draft=$('cc-draft')
   let dirty=false, saving=false, selected='', detailSeq=0, searchSeq=0, from=0
+  let appliedFilters
   async function discard() {
     if (saving) return false
     return !dirty || await confirmDialog('放弃未保存的修改？','当前编辑内容还没有发布。','放弃修改',true)
@@ -148,6 +149,7 @@
     const section=$('cc-section').value
     const q=$('cc-query').value.trim()
     const changed=$('cc-changed').checked?'1':'0'
+    appliedFilters={section,changed}
     const list=$('cc-items')
     list.replaceChildren()
     $('cc-pages').replaceChildren()
@@ -280,7 +282,13 @@
     }
   }
   async function search() {
-    if (!await discard()) return
+    if (!await discard()) {
+      if (appliedFilters) {
+        $('cc-section').value=appliedFilters.section
+        $('cc-changed').checked=appliedFilters.changed==='1'
+      }
+      return
+    }
     resetSelection()
     await find()
   }

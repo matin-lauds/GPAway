@@ -2,11 +2,11 @@ const {supabaseRest}=require('./supabase')
 const periods={monthly:1,semester:5,annual:12}
 const TIER_RANK={free:0,plus:1,pro:2}
 const plans=[
-  {id:'free',name:['免费计划','免費方案','Free Plan'],prices:[0,0,0],features:['courses','backup','standard','search','dayHistory']},
-  {id:'plus',name:['Plus','Plus','Plus'],prices:[3,12,20],shortcutLimit:10,features:['free','more','yearHistory','savedCourses','shortcuts','images','thinking','context','priority','early']},
-  {id:'pro',featured:true,name:['Pro','Pro','Pro'],prices:[8,35,68],shortcutLimit:null,features:['plus','triple','permanent','archive','shortcuts','files','beta','alerts','support']}
+  {id:'free',name:['免费计划','免費方案','Free Plan'],prices:[0,0,0],features:['courses','backup','standard','calendar','search','dayHistory']},
+  {id:'plus',name:['Plus','Plus','Plus'],prices:[6,24,54],shortcutLimit:10,features:['free','more','calendar','yearHistory','savedCourses','shortcuts','images','thinking','context','priority','early']},
+  {id:'pro',featured:true,name:['Pro','Pro','Pro'],prices:[15,60,135],shortcutLimit:null,features:['plus','triple','calendar','permanent','archive','shortcuts','files','beta','alerts','support']}
 ]
-const budgets={plus:9,pro:24}
+const budgets={plus:4,pro:10}
 // Peak CNY per million tokens, cache hit / miss / output.
 const rates={'deepseek-flash':[.04,2,8],'deepseek-v4-pro':[.30,9,27]}
 // 计算费用。
@@ -29,31 +29,38 @@ async function limited(auth,read=supabaseRest){
 // 分派请求。
 async function handle(req,res,{env,user},read=supabaseRest){
   res.setHeader('Cache-Control','private, no-store')
-  const {operation,tier,language}=req.body
+  const {operation,tier,language,expectedJoinedAt}=req.body
   if(!req.headers.authorization||!user.email)return res.status(403).json({error:'account_required'})
   if(req.headers['x-gpaway-account']!==user.id)return res.status(409).json({error:'account_changed'})
   if(operation==='checkout')return res.status(403).json({error:'not_open'})
-  if(Object.keys(req.body).some(k=>!['ticket','operation','tier','language'].includes(k))||
+  const changed=()=>res.status(409).json({error:'waitlist_changed',message:'等待名单已变更，请刷新后重试。'})
+  const timestamp=typeof expectedJoinedAt==='string'&&
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/.test(expectedJoinedAt)&&
+    Number.isFinite(Date.parse(expectedJoinedAt))
+  if(operation==='cancel'&&(!timestamp||!['plus','pro'].includes(tier)))return changed()
+  if(Object.keys(req.body).some(k=>!['ticket','operation','tier','language','expectedJoinedAt'].includes(k))||
     !['status','join','cancel'].includes(operation)||
+    (expectedJoinedAt!==undefined&&(!timestamp||operation==='status'))||
     (operation==='join'&&(!['plus','pro'].includes(tier)||!['zh','zh-Hant','en'].includes(language))))
     return res.status(400).json({error:'invalid_request'})
   try{
-    if(operation==='join'){
-      const curRes=await read(env,'/rest/v1/rpc/gpaway_subscription_state',{method:'POST',body:{
-        p_user:user.id,p_action:'status',p_tier:null,p_language:null}})
-      if(!curRes.ok)throw Error()
-      const curState=await curRes.json()
-      const curTier=plans.some(p=>p.id===curState?.current)?curState.current:'free'
-      if((TIER_RANK[tier]??0)<=(TIER_RANK[curTier]??0)){
-        return res.status(400).json({error:'already_included',message:'当前计划已包含该档位权益，无需加入等待名单'})
-      }
-    }
     const r=await read(env,'/rest/v1/rpc/gpaway_subscription_state',{method:'POST',body:{
-      p_user:user.id,p_action:operation,p_tier:operation==='join'?tier:null,p_language:operation==='join'?language:null}})
+      p_user:user.id,p_action:operation,p_tier:operation==='status'?null:tier,p_language:operation==='join'?language:null,
+      // Preserve Postgres microseconds when matching this specific waitlist registration.
+      ...(operation==='status'?{}:{p_expected_joined_at:expectedJoinedAt??null})}})
     if(!r.ok)throw Error()
     const state=await r.json()
+    if(state?.error==='waitlist_changed')return changed()
+    if(state?.error==='already_included'||(operation==='join'&&TIER_RANK[tier]<=TIER_RANK[state?.current])){
+      return res.status(400).json({error:'already_included',message:'当前计划已包含该档位权益，无需加入等待名单'})
+    }
     if(!plans.some(p=>p.id===state.current)||(operation==='join'&&(state.waitlist?.tier!==tier||state.waitlist.status!=='waiting')))throw Error()
-    return res.json({...state,email:user.email,plans,periods})
+    const catalog=plans.map(p=>{
+      const {multiple,years}=state.allowances[p.id]
+      if(!Number.isSafeInteger(years)||years<0)throw Error()
+      return {...p,multiple:Number.isSafeInteger(multiple)&&multiple>0?multiple:null,years}
+    })
+    return res.json({current:state.current,waitlist:state.waitlist,email:user.email,plans:catalog,periods})
   }catch{return res.status(503).json({error:'retry'})}
 }
 // Render only after checking the current row at notification time. No sender in preview.

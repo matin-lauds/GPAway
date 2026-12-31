@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-RzaMVmM4WPvCmGA8jCGMH54xifyCPbvLS8ZYUCDxWLQ=' 'sha256-J+DHpGOknSQ9cALz/QoXcl41e1T9EL9ia5CV1vBpbbU=' 'sha256-RN5jrgys4RWIJm4BPzreZziOBZQmpNJqBW0kjWxhDAc='; script-src-attr 'none'"><script defer src="/assets/i18n-core.js?v=af72b3aedaff"></script>
-  <script defer src="/assets/i18n-zh-hant.js?v=87a0ea2a353f"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-/eZBRSb65Z+0jd4nYqDuBhIaSiuWsOpA2Z3s3HF6fSw=' 'sha256-J+DHpGOknSQ9cALz/QoXcl41e1T9EL9ia5CV1vBpbbU=' 'sha256-k20OtecSSwMh/utOIoNSpIX/S6DAUDTLNgXSroXiaEg='; script-src-attr 'none'"><script defer src="/assets/i18n-core.js?v=af72b3aedaff"></script>
+  <script defer src="/assets/i18n-zh-hant.js?v=cc711ebb06bc"></script>
 
 
 <meta charset="utf-8">
@@ -33,7 +33,7 @@
 <link rel="preload" href="/assets/fonts/tinos-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/welcome-400.woff2" as="font" type="font/woff2" crossorigin media="(min-width:781px)">
 <link rel="preload" href="/assets/fonts/welcome-ext.woff2?v=20261220-2" as="font" type="font/woff2" crossorigin media="(min-width:781px)">
-<meta name="description" content="在 GPAway 查阅两校课程与主辅修方案、通过浏览器插件自动同步课表与成绩、试算绩点，并使用多模型驱动的 Matins 规划每个学期，最大限度保护个人隐私。">
+<meta name="description" content="在 GPAway 实时浏览 KeanWISE 全校区本科课程、一键生成周课表日历并检测冲突与 19 学分上限，查阅两校培养方案与主辅修要求、自动同步课表成绩、原地试算绩点，并使用多模型驱动的 Matins 规划每个学期。">
 <link rel="icon" href="/favicon.png">
 <link rel="preload" href="/assets/grade-lettering.svg" as="image">
 <link rel="preload" href="/assets/shell.webp" as="image" fetchpriority="high">
@@ -1261,7 +1261,7 @@ footer{padding:24px max(7%,calc((100% - 1120px)/2));color:#b4b4b4;font-size:13px
 <link rel="preconnect" href="https://fonts.loli.net" crossorigin>
 <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap">
   <link rel="canonical" href="https://gpaway.cn/">
-  <link rel="stylesheet" href="/assets/i18n-en.css?v=c27e74fe36b7">
+  <link rel="stylesheet" href="/assets/i18n-en.css?v=857cab00c3c2">
 </head>
 <body>
 <header class="site-header">
@@ -1396,7 +1396,7 @@ still.addEventListener('change',updateFilm);
 
 <section class="intro wrap" id="features">
   <h1 class="kn"><img class="intro-calligraphy" src="/assets/see-beyond-cn.svg" width="937" height="196" alt="看见成绩之外"></h1>
-  <p class="kn" style="--kn-delay:calc(var(--step) * 1)">面向大学生的四年学业规划与 GPA 管理工具<sup class="fn"><a href="#fn-1" aria-label="注释 1">1</a></sup>。把培养方案、两校课程、辅修要求、插件同步、绩点试算与你的学业助手 Matins 放在一处，从选课到毕业掌握每一学分的去向。</p>
+  <p class="kn" style="--kn-delay:calc(var(--step) * 1)">面向大学生的四年学业规划与 GPA 管理工具<sup class="fn"><a href="#fn-1" aria-label="注释 1">1</a></sup>。把 KeanWISE 实时选课、可视化周课表日历、培养方案、主辅修要求、插件同步、原地绩点试算与你的学业助手 Matins 放在一处，从选课到毕业掌握每一学分的去向。</p>
   <div class="metrics-bar lg kn" style="--kn-delay:calc(var(--step) * 2)" data-lg="card" data-lg-blur="12" data-lg-dispersion="0.05">
     <div class="lg-body metrics-grid">
       <div class="metric"><strong>21</strong><span>本科专业与方向</span><small>内置四年培养方案与原始 PDF<sup class="fn"><a href="#fn-2" aria-label="注释 2">2</a></sup></small></div>
@@ -1466,12 +1466,12 @@ still.addEventListener('change',updateFilm);
 
 <section class="wrap split courses" id="courses">
   <div class="copy-col kn">
-    <span class="eyebrow">02　课程导览</span>
-    <h2>下一门金融课，<br>先修什么？</h2>
-    <p>用课号或中英文关键词检索课程，核对先修条件、同修课程与历史排课学期。展开一门金融课，看看选课前需要做哪些准备。</p>
+    <span class="eyebrow">02　KeanWISE 选课与日历课表</span>
+    <h2>全校区实时查课，<br>一键排进周课表</h2>
+    <p>无需反复登录教务系统，在 GPAway 内直接检索温州与美国两校公开本科课程目录。按学期、科目、课号、班级、教师与座位状态级联筛选，收藏心仪班级并一键加入对应学期的注册课程与可视化周课表。</p>
     <ul class="feature-list">
-      <li><strong>跨校区对照</strong><span>在温州校区与美国校区之间切换同一课号，对比学分、先修要求与排课记录，便于规划交流学期。</span></li>
-      <li><strong>中英与分组</strong><span>美方课程按 ESL 与课程级别分组，清晰区分不计入学分的 ESL 课程；中方课程按国情、体育、艺术分类查阅并标注国际学生提示。</span></li>
+      <li><strong>实时排课与冲突预警</strong><span>加入班级后自动生成周一至周日周课表，实时标出时间冲突与 19 学分上限提醒，支持打印与导出标准 iCal (.ics) 文件。</span></li>
+      <li><strong>课程导览与先修对照</strong><span>美方课程导览内置两校对照、学分与先修/同修要求，点击任意班级即可查看完整课程简介，选课前一眼看清准备条件。</span></li>
     </ul>
   </div>
   <figure class="glass-panel lg kn" style="--kn-delay:calc(var(--step) * 2)" data-lg="card" data-lg-blur="12" data-lg-dispersion="0.05" aria-label="温肯金融学先修示例">
@@ -1528,9 +1528,9 @@ still.addEventListener('change',updateFilm);
   <div class="copy-col kn">
     <span class="eyebrow">04　课程同步</span>
     <h2>配套浏览器插件，<br>自动识别并同步课表</h2>
-    <p>不必手动逐门录入，也无需复制粘贴文本。在主站「设置 → 课程同步」安装通用浏览器插件<sup class="fn"><a href="#fn-5" aria-label="注释 5">5</a></sup>后，打开美方 KeanWISE 或温肯中方教务课表页，点击插件图标即可自动识别新增课程、成绩更新与退课变动，勾选确认后直接同步至 GPAway 与云端。</p>
+    <p>不必手动逐门录入，也无需复制粘贴文本。在主站「设置 → 课程同步」安装通用浏览器插件<sup class="fn"><a href="#fn-5" aria-label="注释 5">5</a></sup>后，打开美方 KeanWISE 或温肯中方教务课表页，点击插件图标即可自动识别课程、班级号、上课时间、成绩更新与退课变动，勾选确认后直接同步至注册课程与日历课表。</p>
     <ul class="feature-list">
-      <li><strong>状态校准</strong><span>结合你在 GPAway 设置的入学级数与当前学期，自动区分在读、已注册未开课、已出成绩与退课记录，仅展示有变更的课程供勾选。</span></li>
+      <li><strong>课表与状态同步</strong><span>自动识别所在班级与上课时间并生成对应学期日历，同时结合入学级数与当前学期区分在读、已注册未开课、已出成绩与退课记录。</span></li>
       <li><strong>无需密码</strong><span>同一插件同时支持 Chrome、Edge 与 Firefox，仅在你主动点击时读取当前已打开的教务页面，无需向 GPAway 提供学校账号或密码。</span></li>
     </ul>
   </div>
@@ -1567,7 +1567,7 @@ still.addEventListener('change',updateFilm);
       <p>试着把基础金融 II 从 B 改成 A，看看这学期的绩点会升多少。</p>
       <ul class="feature-list">
         <li><strong>双轨与规则</strong><span>支持美方 4.0 与中方双轨加权 GPA、重修成绩替代及自定义绩点换算规则，实时汇总各学期与累计绩点。</span></li>
-        <li><strong>预设成绩模拟</strong><span>主站内置美方与中方「预设成绩」<sup class="fn"><a href="#fn-7" aria-label="注释 7">7</a></sup>，可为在修与计划课程设定假设等第预览累计绩点变化，刷新即清空，不写入正式记录。</span></li>
+        <li><strong>原地预设成绩</strong><span>在美方「计划课程」与中方「课程记录」内一键开启「预设成绩」<sup class="fn"><a href="#fn-7" aria-label="注释 7">7</a></sup>，已修课程直接展示真实成绩，未修课程原地选择预期等第即可实时预览累计绩点变化，不写入正式记录。</span></li>
       </ul>
     </div>
     <figure class="glass-panel glass-panel--dark lg lg--dark kn" style="--kn-delay:calc(var(--step) * 2)" data-lg="card" data-lg-blur="12" data-lg-dispersion="0.06">

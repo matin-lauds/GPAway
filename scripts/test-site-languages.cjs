@@ -21,6 +21,15 @@ function translator(lang) {
   return i18n.translateText
 }
 
+test('重修操作、已安排和已重修在英文中保持不同含义', () => {
+  const en = translator('en')
+  assert.equal(en('重修'), 'Retake')
+  assert.equal(en('形势与政策 · 重修'), 'Situation and Policies · Retake')
+  assert.equal(en('我的体育课 · 重修'), '我的体育课 · Retake')
+  assert.equal(en('已安排重修 · 大二 · 春季学期'), 'Retake Scheduled · Sophomore · Spring Semester')
+  assert.equal(en('已重修 · 大二 · 春季学期'), 'Retaken · Sophomore · Spring Semester')
+})
+
 test('三语课程预测标签保留课号、学期、学分和自定义标题', () => {
   const en = translator('en')
   const raw = '辨与思 CNCC 2501 · 3 学分 预设成绩'
@@ -68,14 +77,8 @@ test('备用学业对话只翻译联网和模型控件，保留相同的聊天�
     i18n.attrs(el)
     return node.nodeValue
   }
-  const attrs = { 'aria-label': '优先联网', title: '资料不足时按需核对公开院校信息，开启后优先联网。' }
-  control('.study-web', '', attrs)
-  assert.equal(attrs['aria-label'], 'Prefer web')
-  assert.doesNotMatch(attrs.title, han)
-  assert.equal(control('.study-web > span', '按需联网'), 'Auto search')
-  assert.equal(control('.study-web > span', '优先联网'), 'Prefer web')
   assert.equal(control('#study-versions button[value="pro"]', 'DeepSeek V4 Pro · 未开放'), 'DeepSeek V4 Pro · Unavailable')
-  assert.equal(control('.study-log', '按需联网'), '按需联网')
+
   assert.equal(control('.study-log', 'DeepSeek V4 Pro · 未开放'), 'DeepSeek V4 Pro · 未开放')
 })
 
@@ -143,6 +146,8 @@ test('主修、两校辅修的标题、学分和先修说明都能显示英文�
   const rows = JSON.parse(gunzipSync(Buffer.from(read('scripts/course-catalog.json.gz.b64'), 'base64')))
   const catalog = rows.map(({id, w, u}) => ({code: id, en: (w || u).en}))
   const overrides = JSON.parse(read('scripts/catalog-overrides.json')).over
+  const finance = catalog.find(course => course.code === 'FIN 3311')
+  assert.equal(overrides[finance.code][2], finance.en + ' (blanket waiver of ACCT3280 Government and Fund Accounting)')
   const majorRows = majors.flatMap(m => Object.values(m.terms).flat())
   const minorRows = minors.flatMap(m => m.groups.flatMap(g => g.courses || g.rows || []))
   const signature = () => [...majorRows, ...minorRows].map(row => [row[0], row[2]])

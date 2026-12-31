@@ -99,7 +99,7 @@ test('confirmed budget exhaustion ends chat with a local answer and releases the
   const provider=global.fetch
   t.mock.method(global,'fetch',async (url,opts)=>{
     if(url.hostname!=='db.invalid')return provider(url,opts)
-    if(url.pathname.endsWith('/gpaway_ai_consents'))return Response.json([{user_id:uid,consent_version:'ai-v1.0',status:'granted'}])
+    if(url.pathname.endsWith('/gpaway_ai_consents'))return Response.json([{user_id:uid,consent_version:require('../api/_lib/ai-consent').CURRENT_AI_CONSENT_VERSION,status:'granted'}])
     if(url.pathname.endsWith('/gpaway_ai_sessions'))return Response.json([{id:sessionId}])
     return Response.json([])
   })

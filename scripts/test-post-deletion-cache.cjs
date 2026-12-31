@@ -29,10 +29,30 @@ function client(window, fetch) {
   const end = cloud.indexOf('function recordLoginEvent(')
   const cleanup = cloud.slice(cloud.indexOf('function clearLocalAccount('),cloud.indexOf('function resolveConflict('))
   window.GPAwaySessionRequests={withSessionLock:send=>send()}
-  const shared = cloud.slice(cloud.indexOf('function sessionId('),cloud.indexOf('/** 初始化主站云端账号模块'))
+  const shared = cloud.slice(cloud.indexOf('function sessionClaims('),cloud.indexOf('/** 初始化主站云端账号模块'))
   return vm.runInNewContext(cloud.slice(start,end)+shared+cleanup+';({sessionStorage,syncSessionCookie,clearLocalAccount})',
-    {window,fetch,AbortSignal,atob,localStorage:new Store()})
+    {window,fetch,AbortSignal,atob,crypto:require('node:crypto').webcrypto,localStorage:new Store()})
 }
+
+test('SDK channels differ across tabs while a reload retains only its own sanitized session and PKCE verifier',()=>{
+  const disk=new Store()
+  const a=client({sessionStorage:disk}).sessionStorage
+  const b=client({sessionStorage:new Store()}).sessionStorage
+  const first=a.isolate(key),second=b.isolate(key)
+  assert.notEqual(first,second)
+  a.setItem(first,JSON.stringify({...session('a'),provider_token:'external'}))
+  a.setItem(first+'-code-verifier','pkce-fixture')
+  assert.equal(b.getItem(second),null)
+  assert.equal(disk.getItem(first),null)
+  assert.deepEqual(JSON.parse(disk.getItem(key)),session('a'))
+  const restored=client({sessionStorage:disk}).sessionStorage
+  const next=restored.isolate(key)
+  assert.notEqual(next,first)
+  assert.equal(restored.getItem(next+'-code-verifier'),'pkce-fixture')
+  assert.deepEqual(JSON.parse(restored.getItem(next)),session('a'))
+  restored.removeItem(next)
+  assert.equal(disk.getItem(key),null)
+})
 
 // 模拟首次 OAuth 回调和旧版缓存读取。
 test('Supabase sessions drop both provider tokens without modifying site login or PKCE', () => {
@@ -88,19 +108,29 @@ test('erased identity cannot repopulate session, AI boot state or a queued SSO t
   assert.deepEqual(JSON.parse(store.getItem(key)),session('b'))
   assert.equal(await syncSessionCookie(session('b')),true)
   assert.deepEqual(requests,['Bearer site-b'])
-  const state = {consentValid:true,sessions:[{title:'example'}]}
+  const state = {consentVersion:require('../api/_lib/ai-consent').CURRENT_AI_CONSENT_VERSION,consentValid:true,sessions:[{title:'example'}]}
   // 每个工作区仅能清理自己的缓存。
-  function cache(owner) {
+  function cache(owner,connected=true,active=true) {
     const src = ai.slice(ai.indexOf('const bootCacheKey ='),ai.indexOf('const cached = readBootCache()'))
-    return vm.runInNewContext(src+';({readBootCache,writeBootCache})',{owner,window,sessionStorage:disk,state})
+    return vm.runInNewContext(src+';({readBootCache,writeBootCache})',{owner,window,sessionStorage:disk,state,root:{isConnected:connected},bridge:{getUserId:()=>active?owner.slice(6):''}})
   }
   const a = cache('cloud-a'), b = cache('cloud-b')
+  cache('cloud-b',false).writeBootCache()
+  cache('cloud-b',true,false).writeBootCache()
+  assert.equal(disk.getItem('gpaway.ai.boot.v1:cloud-b'),null)
   b.writeBootCache()
   disk.setItem('gpaway.ai.boot.v1:cloud-a', disk.getItem('gpaway.ai.boot.v1:cloud-b'))
   assert.equal(a.readBootCache(),null)
   a.writeBootCache()
   assert.equal(disk.getItem('gpaway.ai.boot.v1:cloud-a'),null)
   assert.equal(b.readBootCache().consentValid,true)
+  const saved=JSON.parse(disk.getItem('gpaway.ai.boot.v1:cloud-b'))
+  for(const changed of [{owner:'cloud-c'},{consentVersion:'ai-v0.9'},{at:'bad'},{at:Date.now()+30000}]) {
+    disk.setItem('gpaway.ai.boot.v1:cloud-b',JSON.stringify({...saved,...changed}))
+    assert.equal(b.readBootCache(),null)
+    assert.equal(disk.getItem('gpaway.ai.boot.v1:cloud-b'),null)
+  }
+  b.writeBootCache()
   store.setItem('gpaway.profile.v1:cloud-a','profile')
   clearLocalAccount({id:'a'})
   assert.equal(disk.getItem('gpaway.profile.v1:cloud-a'),null)

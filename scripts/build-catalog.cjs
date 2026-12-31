@@ -1,10 +1,12 @@
 const fs=require('node:fs'),z=require('node:zlib')
+const {catalogCreditRange}=require('../assets/term-planner-store')
 let minorCatalog
 {
  const data=z.gunzipSync(Buffer.from(fs.readFileSync('scripts/course-catalog.json.gz.b64','ascii'),'base64'))
  if(JSON.parse(data).length!==4553)throw Error('Incomplete catalog')
  minorCatalog=JSON.parse(data).map(({id,subject,w,u})=>({
-   code:id,subject,title:(w||u).cn||(w||u).en,en:(w||u).en,credits:Number.parseFloat((w||u).credit),
+   code:id,subject,title:(w||u).cn||(w||u).en,en:(w||u).en,
+   credits:catalogCreditRange(w||u)?null:Number.parseFloat((w||u).credit),
    campus:w?(u?'两校':'温肯'):'美肯',alias:w&&u?[u.cn,u.en].join(' '):''
  }))
  fs.writeFileSync('assets/course-data.json',data)
@@ -80,4 +82,9 @@ const i18nBootstrap = `if(typeof window!=='undefined'&&window.GPAwayI18n){
   }
 }
 `;
-fs.writeFileSync('assets/core-bundle.js', 'const courseCatalog = '+JSON.stringify(courseCatalog)+';\nconst minorCatalog = '+JSON.stringify(minorCatalog)+';\nconst keanMinors = '+JSON.stringify(minors)+';\n'+i18nBootstrap+require('../api/_lib/study-privacy').toString()+';\n'+coreApp)
+// If the full Matins workspace is unavailable, keep account handling identical.
+const scopeBundle=require('esbuild').buildSync({
+  entryPoints:['api/_lib/account-question.js'], bundle:true, minify:true, platform:'browser',
+  format:'iife', globalName:'GPAwayQuestion', write:false
+}).outputFiles[0].text
+fs.writeFileSync('assets/core-bundle.js', 'const courseCatalog = '+JSON.stringify(courseCatalog)+';\nconst minorCatalog = '+JSON.stringify(minorCatalog)+';\nconst keanMinors = '+JSON.stringify(minors)+';\n'+i18nBootstrap+scopeBundle+require('../api/_lib/study-privacy').toString()+';\n'+coreApp)

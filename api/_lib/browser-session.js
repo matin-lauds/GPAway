@@ -33,6 +33,18 @@ function readRemembered(cookies) {
   return saved?.uid && saved.sid && saved.refresh ? saved : null
 }
 
+// 另一标签页可能已经完成登录。旧页的退出、清理和后台刷新只能操作原来的会话。
+function matchesBrowserSession(request, owner, auth) {
+  const cookies = parseCookies(request.headers.cookie)
+  const current = claimsOf(cookies.gpaway_sso && ticket.openSso(cookies.gpaway_sso))
+  const saved = readRemembered(cookies)
+  const sessionId = auth ? claimsOf(auth.bearer.slice(7))?.session_id : request.body.expectedSession
+  const matches = (id, sid) => id === owner && (!sessionId || sid === sessionId)
+  if (current && !matches(current.sub, current.session_id)) return false
+  if (saved && !matches(saved.uid, saved.sid)) return false
+  return !auth || Boolean(sessionId && (current || saved))
+}
+
 // 续期只使用服务端封装的刷新令牌，同一账号、同一会话均须匹配。
 async function renew(request, saved, privacyOnly = false) {
   const env = getSupabaseEnv()
@@ -55,9 +67,10 @@ async function renew(request, saved, privacyOnly = false) {
 }
 
 // 可选首屏数据使用用户自己的权限读取。网络异常时回到原客户端读取路径。
-async function bootstrap(auth) {
+async function bootstrap(auth, {interactive = false} = {}) {
+  if (!auth.verified || auth.suspended) return undefined
   const uid = encodeURIComponent(auth.user.id)
-  const version = encodeURIComponent(require('./consent-release.json').version)
+  const {version,confirmation} = require('./consent-release.json')
   const headers = {apikey:auth.env.publicKey, Authorization:auth.bearer}
   const query = async path => {
     const r = await supabaseRest(auth.env, '/rest/v1/' + path, {headers})
@@ -66,14 +79,19 @@ async function bootstrap(auth) {
     if (!Array.isArray(rows) || rows.length > 1) throw Error('Invalid bootstrap')
     return rows[0]
   }
-  const [consent, state] = await Promise.all([
-    query('gpaway_agreement_consents?select=user_id&user_id=eq.'+uid+'&terms_version=eq.'+version+'&privacy_version=eq.'+version+'&limit=1'),
-    query('gpaway_account_state?select=user_id,state,revision&user_id=eq.'+uid+'&limit=1')
+  const accepted = v => query('gpaway_agreement_consents?select=user_id&user_id=eq.'+uid+
+    '&terms_version=eq.'+encodeURIComponent(v)+'&privacy_version=eq.'+encodeURIComponent(v)+'&limit=1')
+  const [consent, state, renewal] = await Promise.all([
+    accepted(version),
+    query('gpaway_account_state?select=user_id,state,revision&user_id=eq.'+uid+'&limit=1'),
+    interactive ? accepted(confirmation) : null
   ])
   // 明确未签署时只返回空值。查询或身份异常则省略字段，由浏览器重新核对。
-  if (!consent) return null
-  if (consent.user_id !== auth.user.id || (state && state.user_id !== auth.user.id)) return undefined
-  const initial = {version, cloud:state ? {state:state.state,revision:state.revision} : null}
+  if (!consent || (interactive && !renewal)) return null
+  if ([consent, state, renewal].some(row => row && row.user_id !== auth.user.id)) return undefined
+  if (state && (!Number.isSafeInteger(state.revision) || state.revision < 1 ||
+      !state.state || typeof state.state !== 'object' || Array.isArray(state.state))) return undefined
+  const initial = {version, ...(interactive ? {confirmation} : {}), cloud:state ? {state:state.state,revision:state.revision} : null}
   return Buffer.byteLength(JSON.stringify(initial)) <= 512 * 1024 ? initial : undefined
 }
 
@@ -117,4 +135,4 @@ async function resume(request, response, {cookiesOnly = false} = {}) {
   } catch { return response.status(503).json({ok:false}) }
 }
 
-module.exports = {remember,clearRemembered,resume,bootstrap}
+module.exports = {remember,clearRemembered,resume,bootstrap,matchesBrowserSession}

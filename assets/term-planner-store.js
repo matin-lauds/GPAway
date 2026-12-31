@@ -1,9 +1,9 @@
 /**
  * 学期选课计划与日历共享数据引擎（assets/term-planner-store.js）
  * 作为「KeanWISE 课程」「计划课程」「日历」三处视图的唯一数据源，读写用户云端账号状态 data.termPlans，
- * 不另建独立本地存储，保障多端云同步、多方案切换、冲突检测、19学分预警、同课替换与 iCal 导出完全一致。
+ * 不另建独立本地存储，保障多端云同步、多方案切换、冲突检测、学分预警、同课替换与日历订阅完全一致。
  */
-(function (root, factory) {
+(function (factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
@@ -11,10 +11,95 @@
   if (typeof window !== 'undefined') {
     window.GPAwayTermPlanner = api;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(function () {
   'use strict';
 
-  const CREDIT_LIMIT = 19;
+  const TERM_CAPS = Object.freeze({ 秋季: 19, 冬季: 4, 春季: 19, 夏季: 7 });
+  const CREDIT_LIMIT = TERM_CAPS.秋季;
+  const SECTION_CREDIT_LIMIT = 18;
+  const TERM_KEY = /^[0-3]-(秋季|冬季|春季|夏季)$/;
+  const TERM_CODE = /^(?:20\d{2}|\d{2}\/)(?:FA|SP|WI|WB|SU|S1|S2)(?:WZ|W)?$/;
+  const COURSE_CODE = /^[A-Z][A-Z0-9]{0,9} \d{3,4}[A-Z0-9]{0,4}$/;
+  const MAX_PLANS = 12;
+  const MAX_SECTIONS = 40;
+
+  function validDate(value) {
+    const text = String(value || '');
+    if (!/^20\d\d-\d\d-\d\d$/.test(text)) return '';
+    const ms = Date.parse(text);
+    return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === text ? text : '';
+  }
+
+  function numeric(value) {
+    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+    return Number.isFinite(Number(value)) ? Number(value) : null;
+  }
+
+  // 固定学分的目录班级通常返回 MaximumCredits=0。只有真正的区间才需要学生选择。
+  function creditRange(section) {
+    const min = numeric(section?.credits), max = numeric(section?.maxCredits);
+    return min != null && min >= 0 && max > min ? { min, max } : null;
+  }
+
+  // 学校有些课只在 units 中列出不同班级的学分区间，不能把首个数字当作已修学分。
+  function catalogCreditRange(row) {
+    for (const raw of [row?.credit, row?.units]) {
+      const range = /(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)/.exec(raw || '');
+      if (range) return creditRange({ credits: range[1], maxCredits: range[2] });
+    }
+    return null;
+  }
+
+  function validCredits(credits) {
+    return Number.isFinite(credits) && credits >= 0 && credits <= SECTION_CREDIT_LIMIT;
+  }
+
+  // 同一学期可能来自旧版插件、Colleague Cloud 或账号备份。保留校区差异。
+  function canonicalTerm(value) {
+    const raw = String(value || '').trim().toUpperCase();
+    if (!TERM_CODE.test(raw)) return '';
+    return raw.replace(/^(\d{2})\//, '20$1').replace(/WZ$/, 'W').replace('WB','WI');
+  }
+
+  function registeredTermCode(key, enrollmentYear) {
+    if (!TERM_KEY.test(key) || !Number.isInteger(enrollmentYear)) return '';
+    const [index, season] = key.split('-');
+    const year = enrollmentYear + Number(index) + (season === '秋季' ? 0 : 1);
+    return year + ({ 秋季: 'FA', 冬季: 'WI', 春季: 'SP', 夏季: 'SU' })[season] + 'W';
+  }
+
+  function termBucket(data, code) {
+    const terms = data?.termPlans;
+    const normalized = canonicalTerm(code);
+    if (!terms || !normalized) return null;
+    return terms[code] || terms[normalized] || Object.values(terms).find(t => canonicalTerm(t?.termCode) === normalized) || null;
+  }
+
+  function resolveTermKey(data, code) {
+    const term = canonicalTerm(code);
+    if (!term) return null;
+    if (Number.isInteger(data?.enrollmentYear)) return mapToGpawayTermKey(term, '', data.enrollmentYear);
+    const saved = termBucket(data, code)?.gpawayTermKey;
+    return TERM_KEY.test(saved) ? saved : null;
+  }
+
+  // 仅解释无法匹配的学期。改变入学年份会移动已有班级对应的注册学期。
+  function termResolutionMessage(data, requested) {
+    if (requested !== 'next' && !canonicalTerm(requested)) return '无法识别该学期，请重新选择。';
+    const year = data?.enrollmentYear;
+    if (year != null) {
+      if (!canonicalTerm(registeredTermCode('0-秋季', year))) return '无法识别当前档案的入学年份。';
+      return `该学期超出档案范围。请选择 ${year} 年秋季至 ${year + 4} 年夏季之间的学期。`;
+    }
+    if (requested === 'next') return '四年计划内已没有下一个春季或秋季学期。';
+
+    // 仅建议旧空档案通过同步推算。一个学年的导入会按当前年级倒推，多学年则按最早学年推算。
+    const hasHistory = [data?.termPlans, data?.kwStarredSections, data?.advisorApprovals,
+      data?.kwCourseMeta, data?.US?.records, data?.China?.records].some(rows => Object.keys(rows || {}).length) ||
+      Object.values(data?.registrations || {}).some(ids => ids?.length);
+    return hasHistory ? '当前档案缺少入学年份，无法匹配该学期。'
+      : '缺少入学年份。请在「设置 → 学期设置」选好当前学期，再用插件只同步本学期的 KeanWISE 课程以推算入学年份。';
+  }
 
   /** 学科配色板（浅色/深色模式均通过 CSS 变量与半透明层次呈现，保证同学科同色且高对比可读）。 */
   const SUBJECT_PALETTE = [
@@ -100,6 +185,19 @@
     });
   }
 
+  // A restored or refreshed section can have an old display label (W01)
+  // even when the section number used for registration is already W02.
+  // Keep custom labels and cross-listed course names intact.
+  function sectionLabel(label, subject, number, sectionNumber) {
+    const raw = String(label || '').trim();
+    const standard = raw.match(/^([A-Z]{2,10})\*(\d{3,4}[A-Z]?)\*([A-Z0-9-]+)$/i);
+    if (!raw || (standard && standard[1].toUpperCase() === subject && standard[2].toUpperCase() === number &&
+        sectionNumber && standard[3].toUpperCase() !== sectionNumber)) {
+      return [subject, number, sectionNumber].join('*');
+    }
+    return raw;
+  }
+
   /**
    * 规范化课程代码（如 "MATH*1010" -> "MATH 1010"）。
    * @param {string} code 原始课程代码
@@ -132,7 +230,7 @@
     };
     const cm = raw.match(/^(\d{4})(FA|SP|SU|S1|S2|WI|WB)(WZ|W)?$/);
     if (cm) return buildMeta(parseInt(cm[1], 10), cm[2]);
-    const m = raw.match(/^(\d{2})\/([A-Z0-9]{2})(WZ)?$/);
+    const m = raw.match(/^(\d{2})\/(FA|SP|SU|S1|S2|WI|WB)(WZ|W)?$/);
     if (m) return buildMeta(2000 + parseInt(m[1], 10), m[2]);
     const text = String(termLabel || '');
     const ym = text.match(/\b(20\d{2})\b/);
@@ -141,7 +239,7 @@
     if (/fall/i.test(text)) return { year, seasonCode: 'FA', seasonCn: '秋季', acadYear: year, rank: year * 10 + 5 };
     if (/winter/i.test(text)) return { year, seasonCode: 'WB', seasonCn: '冬季', acadYear: year - 1, rank: year * 10 + 1 };
     if (/summer/i.test(text)) return { year, seasonCode: 'S1', seasonCn: '夏季', acadYear: year - 1, rank: year * 10 + 3 };
-    return { year, seasonCode: 'SP', seasonCn: '春季', acadYear: year - 1, rank: year * 10 + 2 };
+    return /spring/i.test(text) ? buildMeta(year, 'SP') : null;
   }
 
   /**
@@ -166,23 +264,24 @@
    */
   function sanitizeMeeting(m) {
     const days = Array.isArray(m?.days)
-      ? [...new Set(m.days.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort((a, b) => a - b)
+      ? [...new Set(m.days.filter(n => /^[0-6]$/.test(String(n))).map(Number))].sort((a, b) => a - b)
       : [];
-    const startMin = Number.isFinite(Number(m?.startMin)) ? Number(m.startMin) : null;
-    const endMin = Number.isFinite(Number(m?.endMin)) ? Number(m.endMin) : null;
+    const startMin = numeric(m?.startMin);
+    const endMin = numeric(m?.endMin);
+    const valid = Number.isInteger(startMin) && Number.isInteger(endMin) && startMin >= 0 && endMin <= 1440 && startMin < endMin;
     return {
       days,
       daysDisplay: String(m?.daysDisplay || '').slice(0, 32),
-      startMin,
-      endMin,
+      startMin: valid ? startMin : null,
+      endMin: valid ? endMin : null,
       startTime: String(m?.startTime || '').slice(0, 24),
       endTime: String(m?.endTime || '').slice(0, 24),
       method: String(m?.method || '').slice(0, 40),
       room: String(m?.room || '').slice(0, 120),
       isOnline: Boolean(m?.isOnline),
-      isTbd: Boolean(m?.isTbd) || !days.length || startMin === null || endMin === null,
-      startDate: String(m?.startDate || '').slice(0, 16),
-      endDate: String(m?.endDate || '').slice(0, 16)
+      isTbd: Boolean(m?.isTbd) || !days.length || !valid,
+      startDate: validDate(m?.startDate),
+      endDate: validDate(m?.endDate)
     };
   }
 
@@ -195,34 +294,40 @@
     if (!sec || typeof sec !== 'object') return null;
     const sectionId = String(sec.sectionId || '').trim().slice(0, 64);
     const courseCode = normalizeCourseCode(sec.courseCode || `${sec.subject || ''} ${sec.number || ''}`).slice(0, 32);
-    if (!sectionId || !courseCode) return null;
-    const parts = courseCode.split(' ');
-    const subject = String(sec.subject || parts[0] || '').trim().toUpperCase().slice(0, 12);
-    const number = String(sec.number || parts[1] || '').trim().toUpperCase().slice(0, 16);
-    const sectionNumber = String(sec.sectionNumber || '').trim().toUpperCase().slice(0, 16);
-    const credits = Number.isFinite(Number(sec.credits)) ? Math.max(0, Math.min(18, Number(sec.credits))) : 0;
+    const termCode = String(sec.termCode || '').trim().toUpperCase();
+    if (!/^[A-Za-z0-9_:./*-]{1,64}$/.test(sectionId) || !COURSE_CODE.test(courseCode) || !canonicalTerm(termCode)) return null;
+    const [subject, number] = courseCode.split(' ');
+    const sectionNumber = String(sec.sectionNumber || sec.sectionName?.split?.('*')?.[2] || '').trim().toUpperCase().slice(0, 16);
+    if (sectionNumber && !/^[A-Z0-9-]+$/.test(sectionNumber)) return null;
+    const hours = numeric(sec.credits);
+    const credits = validCredits(hours) ? hours : 0;
     const faculty = Array.isArray(sec.faculty)
       ? sec.faculty.map(f => String(f || '').trim().slice(0, 80)).filter(Boolean).slice(0, 8)
       : [];
     const meetings = Array.isArray(sec.meetings) ? sec.meetings.slice(0, 8).map(sanitizeMeeting) : [];
     return {
       sectionId,
-      termCode: String(sec.termCode || '').trim().slice(0, 24),
+      termCode,
       termLabel: String(sec.termLabel || '').trim().slice(0, 64),
       subject,
       number,
       courseCode,
       sectionNumber,
-      sectionName: String(sec.sectionName || `${subject}*${number}*${sectionNumber}`).trim().slice(0, 48),
+      sectionName: sectionLabel(sec.sectionName, subject, number, sectionNumber).slice(0, 48),
       title: String(sec.title || '').trim().slice(0, 160),
       credits,
+      ...(creditRange(sec) ? { maxCredits: Number(sec.maxCredits) } : {}),
+      ...(sec.creditsPending === true || !validCredits(hours) ? { creditsPending: true } : {}),
       faculty,
-      available: Number.isFinite(Number(sec.available)) ? Number(sec.available) : null,
-      capacity: Number.isFinite(Number(sec.capacity)) ? Number(sec.capacity) : null,
+      available: numeric(sec.available),
+      capacity: numeric(sec.capacity),
       waitlisted: Number.isFinite(Number(sec.waitlisted)) ? Number(sec.waitlisted) : 0,
       location: String(sec.location || '').trim().slice(0, 80),
-      startDate: String(sec.startDate || '').trim().slice(0, 16),
-      endDate: String(sec.endDate || '').trim().slice(0, 16),
+      startDate: validDate(sec.startDate),
+      endDate: validDate(sec.endDate),
+      ...(sec.registrationId && typeof sec.registrationId === 'string' && !['constructor','__proto__','prototype'].includes(sec.registrationId)
+        ? { registrationId: sec.registrationId.slice(0, 180) } : {}),
+      ...(typeof sec.pluginRegistered === 'boolean' ? { pluginRegistered: sec.pluginRegistered } : {}),
       isHonors: Boolean(sec.isHonors) || /^WHS/i.test(sectionNumber),
       meetings,
       addedAt: String(sec.addedAt || new Date().toISOString()).slice(0, 32)
@@ -239,20 +344,20 @@
     const out = {};
     for (const [termKey, bucket] of Object.entries(raw)) {
       const termCode = String(bucket?.termCode || termKey || '').trim().slice(0, 24);
-      if (!termCode || !bucket || typeof bucket !== 'object') continue;
+      if (!canonicalTerm(termCode) || !bucket || typeof bucket !== 'object' || Array.isArray(bucket)) continue;
       const rawPlans = Array.isArray(bucket.plans) ? bucket.plans : [];
       const plans = [];
       const seenPlanIds = new Set();
-      for (const p of rawPlans.slice(0, 12)) {
+      for (const p of rawPlans.slice(0, MAX_PLANS)) {
         if (!p || typeof p !== 'object') continue;
         const id = String(p.id || '').trim().slice(0, 48) || `plan-${plans.length + 1}`;
         if (seenPlanIds.has(id)) continue;
         seenPlanIds.add(id);
         const sections = [];
         const seenSecIds = new Set();
-        for (const s of (Array.isArray(p.sections) ? p.sections : []).slice(0, 40)) {
+        for (const s of (Array.isArray(p.sections) ? p.sections : []).slice(0, MAX_SECTIONS)) {
           const clean = sanitizeSection({ ...s, termCode: s?.termCode || termCode, termLabel: s?.termLabel || bucket.termLabel || termCode });
-          if (clean && !seenSecIds.has(clean.sectionId)) {
+          if (clean && canonicalTerm(clean.termCode) === canonicalTerm(termCode) && !seenSecIds.has(clean.sectionId)) {
             seenSecIds.add(clean.sectionId);
             sections.push(clean);
           }
@@ -291,8 +396,10 @@
     if (!data.termPlans || typeof data.termPlans !== 'object') {
       data.termPlans = {};
     }
-    const code = String(termCode || '').trim();
-    if (!code) throw new Error('缺少学期标识');
+    const requested = String(termCode || '').trim();
+    if (!canonicalTerm(requested)) throw new Error('缺少学期标识');
+    const existing = termBucket(data, requested);
+    const code = existing && data.termPlans[existing.termCode] === existing ? existing.termCode : requested;
     let createdTerm = false;
     if (!data.termPlans[code]) {
       createdTerm = true;
@@ -331,7 +438,7 @@
    * @returns {object|null} 激活方案或 null
    */
   function getActivePlan(data, termCode) {
-    const bucket = data?.termPlans?.[termCode];
+    const bucket = termBucket(data, termCode);
     if (!bucket || !Array.isArray(bucket.plans) || !bucket.plans.length) return null;
     return bucket.plans.find(p => p.id === bucket.activePlanId) || bucket.plans[0];
   }
@@ -358,7 +465,15 @@
   function meetingsOverlap(a, b) {
     if (!a || !b || a.isTbd || b.isTbd) return null;
     if (a.startMin === null || a.endMin === null || b.startMin === null || b.endMin === null) return null;
-    const commonDays = (a.days || []).filter(d => (b.days || []).includes(d));
+    const start = [a.startDate, b.startDate].filter(Boolean).sort().at(-1);
+    const end = [a.endDate, b.endDate].filter(Boolean).sort()[0];
+    const commonDays = (a.days || []).filter(day => {
+      if (!b.days?.includes(day)) return false;
+      if (!start || !end) return true;
+      const first = new Date(start);
+      const offset = (day - first.getUTCDay() + 7) % 7;
+      return first.getTime() + offset * 86400000 <= Date.parse(end);
+    });
     if (!commonDays.length) return null;
     const overlapStart = Math.max(a.startMin, b.startMin);
     const overlapEnd = Math.min(a.endMin, b.endMin);
@@ -379,7 +494,7 @@
     const conflicts = [];
     for (const ma of (secA.meetings || [])) {
       for (const mb of (secB.meetings || [])) {
-        const hit = meetingsOverlap(ma, mb);
+        const hit = meetingsOverlap(withDates(ma, secA), withDates(mb, secB));
         if (hit) conflicts.push(hit);
       }
     }
@@ -395,8 +510,11 @@
     const list = Array.isArray(sections) ? sections : [];
     let totalCredits = 0;
     const subjectMap = new Map();
+    const counted = new Set();
     for (const sec of list) {
-      const cr = Number(sec.credits) || 0;
+      if (counted.has(sec.courseCode)) continue;
+      counted.add(sec.courseCode);
+      const cr = sec.creditsPending || creditRange(sec) ? 0 : Number(sec.credits) || 0;
       totalCredits += cr;
       const subj = sec.subject || 'OTHER';
       const entry = subjectMap.get(subj) || { subject: subj, credits: 0, count: 0, color: getSubjectColor(subj) };
@@ -419,7 +537,7 @@
     const bySubject = [...subjectMap.values()].sort((a, b) => a.subject.localeCompare(b.subject));
     return {
       totalCredits: Math.round(totalCredits * 100) / 100,
-      overLimit: totalCredits > CREDIT_LIMIT,
+      overLimit: totalCredits > (TERM_CAPS[parseTermMeta(list[0]?.termCode)?.seasonCn] || CREDIT_LIMIT),
       conflicts,
       conflictIds,
       bySubject
@@ -442,27 +560,27 @@
     const existingPlan = getActivePlan(data, clean.termCode);
     const exclude = new Set(opts.excludeSectionIds || []);
     const currentSections = (existingPlan?.sections || []).filter(s => !exclude.has(s.sectionId));
-    const alreadyAdded = currentSections.some(s => s.sectionId === clean.sectionId);
+    const alreadyAdded = currentSections.some(s => sameSection(s, clean));
     const sameCourseSections = currentSections.filter(
-      s => s.courseCode === clean.courseCode && s.sectionId !== clean.sectionId
+      s => s.courseCode === clean.courseCode && !sameSection(s, clean)
     );
     const timeConflicts = [];
     for (const sec of currentSections) {
-      if (sec.sectionId === clean.sectionId) continue;
+      if (sameSection(sec, clean)) continue;
       const hits = findSectionConflicts(clean, sec);
       if (hits.length) timeConflicts.push({ withSection: sec, hits });
     }
-    const currentCredits = currentSections.reduce((sum, s) => sum + (Number(s.credits) || 0), 0);
-    const projectedCredits = Math.round((currentCredits + (alreadyAdded ? 0 : (Number(clean.credits) || 0))) * 100) / 100;
+    const current = termWorkload(data, clean.termCode, opts.registrations, currentSections);
+    const projected = termWorkload(data, clean.termCode, opts.projectedRegistrations || opts.registrations, [...currentSections, clean]);
     return {
       termExists: Boolean(data?.termPlans?.[clean.termCode]),
       alreadyAdded,
       sameCourseSections,
       timeConflicts,
-      currentCredits: Math.round(currentCredits * 100) / 100,
-      projectedCredits,
-      overCreditLimit: projectedCredits > CREDIT_LIMIT,
-      creditLimit: CREDIT_LIMIT
+      currentCredits: current.credits,
+      projectedCredits: projected.credits,
+      overCreditLimit: projected.needsApproval,
+      creditLimit: projected.cap
     };
   }
 
@@ -489,10 +607,12 @@
       }
       plan.sections = kept;
     }
-    const existsIdx = plan.sections.findIndex(s => s.sectionId === clean.sectionId);
+    clean.termCode = bucket.termCode;
+    const existsIdx = plan.sections.findIndex(s => sameSection(s, clean));
     if (existsIdx >= 0) {
       plan.sections[existsIdx] = clean;
     } else {
+      if (plan.sections.length >= MAX_SECTIONS) throw new Error('本学期班级数量已达上限');
       plan.sections.push(clean);
     }
     return {
@@ -531,6 +651,7 @@
    */
   function createAlternativePlan(data, termCode, termLabel, opts = {}) {
     const { bucket } = ensureTermBucket(data, termCode, termLabel);
+    if (bucket.plans.length >= MAX_PLANS) throw new Error('本学期方案数量已达上限');
     const id = 'plan-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
     const source = opts.copyFromPlanId ? bucket.plans.find(p => p.id === opts.copyFromPlanId) : null;
     const name = String(opts.name || `方案 ${bucket.plans.length + 1}`).trim().slice(0, 40) || `方案 ${bucket.plans.length + 1}`;
@@ -586,6 +707,7 @@
   function deletePlan(data, termCode, planId) {
     const bucket = data?.termPlans?.[termCode];
     if (!bucket) return false;
+    if (!bucket.plans.some(p => p.id === planId)) return false;
     if (bucket.plans.length <= 1) {
       if (bucket.plans[0]) bucket.plans[0].sections = [];
       return true;
@@ -599,6 +721,286 @@
     return true;
   }
 
+  function withDates(meeting, section) {
+    return {
+      ...meeting,
+      startDate: [meeting.startDate, section.startDate].filter(Boolean).sort().at(-1),
+      endDate: [meeting.endDate, section.endDate].filter(Boolean).sort()[0]
+    };
+  }
+
+  // 周表可展示尚无日期的时段，日历订阅则要求每个课次有完整日期。
+  function scheduleGaps(section) {
+    const meetings = section.meetings || [];
+    const time = !meetings.length || meetings.some(m => m.isTbd);
+    const dates = meetings.some(m => {
+      if (m.isTbd) return false;
+      const {startDate, endDate} = withDates(m, section);
+      return !startDate || !endDate;
+    });
+    return { time, dates };
+  }
+
+  // 插件离线时只有班级号，查到公开目录后会有官方 ID。两个来源必须认作同一班。
+  function sameSection(a, b) {
+    return Boolean(a && b && canonicalTerm(a.termCode) && canonicalTerm(a.termCode) === canonicalTerm(b.termCode) &&
+      a.courseCode === b.courseCode && ((a.sectionId && String(a.sectionId) === String(b.sectionId)) ||
+        (a.sectionNumber && a.sectionNumber === b.sectionNumber)));
+  }
+
+  function matchingRegistrations(data, termKey, code) {
+    const ids = data?.registrations?.[termKey] || [];
+    return ids.filter(id => normalizeCourseCode(data.US?.records?.[id]?.courseCode || id.split('::').at(-1)) === code);
+  }
+
+  function registrationId(data, termKey, code, suggestedId) {
+    return matchingRegistrations(data, termKey, code)[0] || suggestedId || code;
+  }
+
+  function sectionStatus(data, sec, suggestedId) {
+    const plan = getActivePlan(data, sec.termCode);
+    if (plan?.sections.some(s => sameSection(s, sec))) return 'planned';
+    if (plan?.sections.some(s => s.courseCode === sec.courseCode)) return 'alternate';
+    const key = resolveTermKey(data, sec.termCode);
+    const id = registrationId(data, key, sec.courseCode, suggestedId);
+    if (scheduledFor(data, key).some(p => p.sections.some(s => s.courseCode === sec.courseCode))) return 'available';
+    return key && data.registrations?.[key]?.includes(id) ? 'registered' : 'available';
+  }
+
+  function courseDetails(code, source) {
+    const credits = numeric(source.credits);
+    return { name: String(source.name || source.title || code).trim().slice(0, 160),
+      credits: validCredits(credits) ? credits : 3,
+      ...(source.creditsPending === true ? { creditsPending:true } : {}) };
+  }
+
+  function courseMetadata(code, source = {}) {
+    if (!COURSE_CODE.test(code) || normalizeCourseCode(code) !== code) return null;
+    const meta = { id: code, code, ...courseDetails(code, source), system: 'US', category: '' };
+    if (!source.byTerm || typeof source.byTerm !== 'object' || Array.isArray(source.byTerm)) return meta;
+    for (const [key, details] of Object.entries(source.byTerm)) {
+      if (!TERM_KEY.test(key) || !validCredits(details?.credits)) continue;
+      (meta.byTerm ||= {})[key] = courseDetails(code, details);
+    }
+    return meta;
+  }
+
+  function sanitizeFavorites(...lists) {
+    const result = [];
+    for (const list of lists) {
+      if (!Array.isArray(list)) continue;
+      for (const raw of list) {
+        const sec = sanitizeSection(raw);
+        if (!sec || result.some(other => sameSection(sec, other))) continue;
+        result.push({ ...sec, starredAt: String(raw.starredAt || sec.addedAt).slice(0, 32),
+          description: String(raw.description || '').slice(0, 1200), comments: String(raw.comments || '').slice(0, 500),
+          waitlistAvailable: Boolean(raw.waitlistAvailable), availabilityStatus: String(raw.availabilityStatus || '').slice(0, 64) });
+      }
+    }
+    return result;
+  }
+
+  // 调用方在副本上同时提交站内登记和实际班级。目录外课号保留受限的展示元数据。
+  function registerSection(data, raw, { mode = 'keep', course = null } = {}) {
+    const sec = sanitizeSection(raw);
+    if (!sec) throw new Error('请核对课程与班级信息');
+    if (creditRange(raw)) throw new Error('请先确认本次修读的学分。');
+    const termKey = resolveTermKey(data, sec.termCode);
+    if (!termKey) throw new Error(termResolutionMessage(data, sec.termCode));
+    const id = registrationId(data, termKey, sec.courseCode, course?.system === 'US' ? course.id : null);
+    const record = data.US?.records?.[id];
+    if (!data.registrations?.[termKey]?.includes(id)) {
+      if (record?.grade || record?.status === 2 || record?.retakes?.length ||
+          Object.values(data.registrations || {}).some(ids => ids.includes(id))) {
+        throw new Error('该课程已有其他学期的记录，请先在注册课程中核对或安排重修。');
+      }
+    }
+    const outcome = addSectionToPlan(data, { ...sec, registrationId: id }, { mode });
+    data.termPlans[outcome.termCode].gpawayTermKey = termKey;
+    const ids = (data.registrations ||= {})[termKey] ||= [];
+    if (!ids.includes(id)) ids.push(id);
+    if (id === sec.courseCode && (!course || data.kwCourseMeta?.[id] || course.credits !== sec.credits)) {
+      refreshCourseMeta(data, id, termKey, { added: sec, keepTerm: Boolean(course) });
+    }
+    return { ...outcome, termKey };
+  }
+
+  function scheduledFor(data, key) {
+    if (!TERM_KEY.test(key)) return [];
+    return Object.values(data.termPlans || {}).filter(bucket => resolveTermKey(data, bucket.termCode) === key)
+      .map(bucket => getActivePlan(data, bucket.termCode)).filter(Boolean);
+  }
+
+  // 旧版插件离线导入的班级有可识别的合成 ID。不能仅凭课程登记推断目录中手动规划的班级来源。
+  function pluginRegistration(section, record, key) {
+    if (!section || !key || record?.syncTerm !== key) return false;
+    if (typeof section.pluginRegistered === 'boolean') return section.pluginRegistered;
+    return Boolean(section.sectionNumber && section.sectionId ===
+      canonicalTerm(section.termCode) + ':' + section.courseCode.replace(' ', '*') + '*' + section.sectionNumber);
+  }
+
+  // 旧备份只有一份课程信息。优先匹配该学期实际保留的班级，若同课多班则沿用已选班级。
+  function selectedSection(data, id, key) {
+    const meta = data.kwCourseMeta?.[id];
+    const saved = meta?.byTerm?.[key] || meta;
+    const sections = scheduledFor(data, key).flatMap(p => p.sections.filter(s => s.courseCode === id));
+    const enrolled = sections.filter(s => s.pluginRegistered === true);
+    const selected = enrolled.length ? enrolled : sections;
+    return selected.find(s => saved && (s.title || id) === saved.name && s.credits === saved.credits) || selected.at(-1);
+  }
+
+  function sectionDetails(data, id, key) {
+    const source = selectedSection(data, id, key);
+    return source && courseDetails(id, source);
+  }
+
+  // 同一课号不同学期可以采用不同学分。没有班级时只读该次修读的备份值。
+  function scheduledCredits(data, code, key) {
+    if (!TERM_KEY.test(key) || !COURSE_CODE.test(code)) return;
+    const source = selectedSection(data, code, key) || data.kwCourseMeta?.[code]?.byTerm?.[key];
+    if (source?.creditsPending || creditRange(source)) return NaN;
+    return source?.credits;
+  }
+
+  function termCourseDetails(data, id, key) {
+    const meta = data.kwCourseMeta?.[id];
+    if (!meta || !key || !data.registrations?.[key]?.includes(id)) return meta;
+    return sectionDetails(data, id, key) || meta.byTerm?.[key] || meta;
+  }
+
+  // 成绩表可能只有课程号和学分，没有具体班号。不要虚构一个班级或覆盖其他学期。
+  function recordTermCredits(data, course, key, credits) {
+    const id = course?.id;
+    if (!COURSE_CODE.test(id) || !TERM_KEY.test(key) || !data.registrations?.[key]?.includes(id) ||
+        !validCredits(credits)) return;
+    const sections = scheduledFor(data, key).flatMap(p => p.sections.filter(s => s.courseCode === id));
+    if (sections.length > 1) return;
+    if (sections.length) {
+      sections[0].credits = credits;
+      delete sections[0].creditsPending;
+      delete sections[0].maxCredits;
+    }
+    if (course.credits === credits && !data.kwCourseMeta?.[id]) return;
+    refreshCourseMeta(data, id, key, { added: sections[0] || { name:course.name, credits }, keepTerm:true });
+  }
+
+  // 清空课表时成绩和登记可继续存在。目录内的学分修正只属于确实已知的学期。
+  function refreshCourseMeta(data, id, key, { added, removed, detached, keepTerm } = {}) {
+    const previous = data.kwCourseMeta?.[id];
+    if (!previous && !added) return;
+    const byTerm = {};
+    let active;
+    for (const [term, ids] of Object.entries(data.registrations || {})) {
+      if (!TERM_KEY.test(term) || !ids.includes(id) || (detached && term === key)) continue;
+      const section = term === key && added ? courseDetails(id, added) : sectionDetails(data, id, term);
+      if (section && (!active || term === key)) active = section;
+      if ((keepTerm || previous?.byTerm) && !section && !previous?.byTerm?.[term] && term !== key) continue;
+      const fallback = previous?.byTerm?.[term] || (term === key && removed) || previous || added;
+      byTerm[term] = section || courseDetails(id, fallback);
+    }
+    const details = Object.values(byTerm);
+    const main = active || byTerm[key] || details.at(-1);
+    if (!main) {
+      // 删除最后一次无成绩的登记后，同一学期重新登记不能继承已删除的班级学分。
+      if (previous?.byTerm?.[key]) {
+        const next = { ...previous };
+        delete next.byTerm;
+        data.kwCourseMeta[id] = next;
+      }
+      return;
+    }
+    const next = courseMetadata(id, main);
+    if (!next) return;
+    if (keepTerm || previous?.byTerm || details.some(d => d.credits !== main.credits || d.name !== main.name || d.creditsPending !== main.creditsPending)) next.byTerm = byTerm;
+    (data.kwCourseMeta ||= {})[id] = next;
+  }
+
+  // 以站内注册学分为准，同课多班只算一次。只读的课表预检也要算上还没有班级的登记。
+  function termWorkload(data, code, registrations = [], sections = []) {
+    const key = TERM_KEY.test(code) ? code : resolveTermKey(data, code);
+    const season = key?.split('-')[1] || parseTermMeta(code)?.seasonCn;
+    const cap = TERM_CAPS[season] || CREDIT_LIMIT;
+    const counted = new Map();
+    const pending = new Set();
+    for (const entry of registrations) {
+      const id = normalizeCourseCode(entry.code || entry.id);
+      if (id && Number.isFinite(entry.credits)) counted.set(id, entry.credits);
+      else if (id) pending.add(id);
+    }
+    for (const sec of sections) {
+      if (pending.has(sec.courseCode) || sec.creditsPending || creditRange(sec)) pending.add(sec.courseCode);
+      else if (!counted.has(sec.courseCode)) counted.set(sec.courseCode, Number(sec.credits) || 0);
+    }
+    for (const id of counted.keys()) pending.delete(id);
+    const credits = Math.round([...counted.values()].reduce((a, b) => a + b, 0) * 100) / 100;
+    const approvalKey = registeredTermCode(key, data?.enrollmentYear) || key;
+    const approved = approvalKey && data?.advisorApprovals?.[approvalKey];
+    const needsApproval = credits > cap && !(Number.isFinite(approved) && approved >= credits);
+    return { key, credits, cap, needsApproval, approvalKey, ...(pending.size ? { pending: [...pending] } : {}) };
+  }
+
+  function sanitizeApprovals(raw) {
+    const out = {};
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      for (const [key, amount] of Object.entries(raw)) {
+        if ((TERM_KEY.test(key) || /^20\d\d(?:FA|WI|SP|SU)W$/.test(key)) &&
+            Number.isFinite(amount) && amount > 0 && amount <= 720) out[key] = amount;
+      }
+    }
+    return out;
+  }
+
+  function removeScheduledSection(data, code, sectionId, suggestedId) {
+    const removed = removeSectionFromPlan(data, code, sectionId);
+    const key = resolveTermKey(data, code);
+    if (!removed || !key) return removed;
+    // 只使用本次从培养方案解析的 ID，备份里附带的 registrationId 不能授权删除别的登记。
+    const id = registrationId(data, key, removed.courseCode, suggestedId);
+    const remaining = scheduledFor(data, key).some(plan => plan.sections.some(s => s.courseCode === removed.courseCode));
+    const rec = data.US?.records?.[id];
+    // 成绩和重修只能由注册课程页的二次确认流程修改。
+    if (!remaining && data.registrations?.[key]?.includes(id) && !rec?.grade && !rec?.letterGrade && !rec?.score && rec?.status !== 2 && !rec?.retakes?.length) {
+      data.registrations[key] = data.registrations[key].filter(value => value !== id);
+      if (rec && !Object.values(data.registrations).some(ids => ids.includes(id))) {
+        rec.confirmed = false;
+        rec.status = 0;
+        delete rec.syncTerm;
+      }
+    }
+    if (id === removed.courseCode) refreshCourseMeta(data, id, key, { removed });
+    return removed;
+  }
+
+  function detachCourse(data, key, id, code = id) {
+    const detached = [];
+    for (const plan of scheduledFor(data, key)) {
+      plan.sections = plan.sections.filter((s, index) => {
+        if (s.courseCode !== normalizeCourseCode(code) && (s.registrationId !== id || COURSE_CODE.test(normalizeCourseCode(code)))) return true;
+        detached.push({ section: s, planId: plan.id, index });
+        return false;
+      });
+    }
+    const previous = data.kwCourseMeta?.[id];
+    if (previous && id === normalizeCourseCode(code)) {
+      refreshCourseMeta(data, id, key, { detached: true });
+      // 课表可能早已清空。撤销凭据跟随这次移除，不能依赖仍有班级可附加。
+      const after = JSON.stringify(data.kwCourseMeta[id]);
+      if (after !== JSON.stringify(previous)) detached.metadata = { id, previous, after };
+    }
+    return detached;
+  }
+
+  function restoreSections(data, detached) {
+    for (const { section, planId, index } of detached) {
+      const plan = termBucket(data, section.termCode)?.plans.find(p => p.id === planId);
+      if (plan && !plan.sections.some(s => sameSection(s, section))) plan.sections.splice(index, 0, section);
+    }
+    const meta = detached.metadata;
+    if (meta && JSON.stringify(data.kwCourseMeta?.[meta.id]) === meta.after) {
+      data.kwCourseMeta[meta.id] = meta.previous;
+    }
+  }
+
   /**
    * 将分钟数格式化为 24 小时制 HH:MM 字符串。
    * @param {number} minutes 分钟数
@@ -609,92 +1011,6 @@
     const h = Math.floor(minutes / 60);
     const m = minutes % 60;
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-  }
-
-  /**
-   * 转义 iCalendar 文本字段中的特殊字符。
-   * @param {string} text 原始文本
-   * @returns {string}
-   */
-  function escapeIcalText(text) {
-    return String(text || '')
-      .replace(/\\/g, '\\\\')
-      .replace(/;/g, '\\;')
-      .replace(/,/g, '\\,')
-      .replace(/\r?\n/g, '\\n');
-  }
-
-  /**
-   * 将某个学期方案导出为标准 RFC 5545 iCalendar (.ics) 文本，支持主流日历导入。
-   * @param {object} bucket 学期容器对象
-   * @param {object} plan 方案对象
-   * @returns {string} .ics 文件内容
-   */
-  function generateIcs(bucket, plan) {
-    const ICAL_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-    const nowStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-    const lines = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//GPAway//WKU Course Calendar//ZH',
-      'CALSCALE:GREGORIAN',
-      'METHOD:PUBLISH',
-      `X-WR-CALNAME:${escapeIcalText(`GPAway · ${bucket?.termLabel || bucket?.termCode || ''} (${plan?.name || '方案 1'})`)}`,
-      'X-WR-TIMEZONE:Asia/Shanghai'
-    ];
-
-    const sections = Array.isArray(plan?.sections) ? plan.sections : [];
-    for (const sec of sections) {
-      const meetings = Array.isArray(sec.meetings) ? sec.meetings : [];
-      meetings.forEach((mt, idx) => {
-        if (mt.isTbd || !mt.days?.length || mt.startMin === null || mt.endMin === null) return;
-        const baseStart = mt.startDate || sec.startDate || new Date().toISOString().slice(0, 10);
-        const baseEnd = mt.endDate || sec.endDate || '';
-        const [sy, sm, sd] = baseStart.split('-').map(Number);
-        const startDateObj = (sy && sm && sd) ? new Date(Date.UTC(sy, sm - 1, sd)) : new Date();
-        // 对齐到第一个符合上课星期几的日期
-        for (let offset = 0; offset < 7; offset++) {
-          const probe = new Date(startDateObj.getTime() + offset * 86400000);
-          if (mt.days.includes(probe.getUTCDay())) {
-            startDateObj.setTime(probe.getTime());
-            break;
-          }
-        }
-        const ymd = `${startDateObj.getUTCFullYear()}${String(startDateObj.getUTCMonth() + 1).padStart(2, '0')}${String(startDateObj.getUTCDate()).padStart(2, '0')}`;
-        const sh = String(Math.floor(mt.startMin / 60)).padStart(2, '0');
-        const smn = String(mt.startMin % 60).padStart(2, '0');
-        const eh = String(Math.floor(mt.endMin / 60)).padStart(2, '0');
-        const emn = String(mt.endMin % 60).padStart(2, '0');
-        const byDay = mt.days.map(d => ICAL_DAYS[d]).filter(Boolean).join(',');
-        const until = baseEnd && /^\d{4}-\d{2}-\d{2}$/.test(baseEnd)
-          ? `;UNTIL=${baseEnd.replace(/-/g, '')}T235959Z`
-          : ';COUNT=16';
-        const uid = `gpaway-${sec.sectionId}-${idx}-${(bucket?.termCode || 'term').replace(/[^A-Za-z0-9]/g, '')}@gpaway.cn`;
-        const summary = `${sec.sectionName || sec.courseCode} ${sec.title || ''}`.trim();
-        const descParts = [
-          `课程: ${sec.courseCode} (${sec.credits} 学分)`,
-          sec.faculty?.length ? `教师: ${sec.faculty.join(', ')}` : '',
-          mt.method ? `形式: ${mt.method}` : '',
-          `学期: ${bucket?.termLabel || bucket?.termCode || ''}`
-        ].filter(Boolean);
-
-        lines.push(
-          'BEGIN:VEVENT',
-          `UID:${uid}`,
-          `DTSTAMP:${nowStamp}`,
-          `DTSTART;TZID=Asia/Shanghai:${ymd}T${sh}${smn}00`,
-          `DTEND;TZID=Asia/Shanghai:${ymd}T${eh}${emn}00`,
-          `RRULE:FREQ=WEEKLY;BYDAY=${byDay}${until}`,
-          `SUMMARY:${escapeIcalText(summary)}`,
-          mt.room ? `LOCATION:${escapeIcalText(mt.room)}` : 'LOCATION:Wenzhou-Kean University',
-          `DESCRIPTION:${escapeIcalText(descParts.join('\n'))}`,
-          'END:VEVENT'
-        );
-      });
-    }
-
-    lines.push('END:VCALENDAR');
-    return lines.join('\r\n') + '\r\n';
   }
 
   /**
@@ -721,11 +1037,38 @@
 
   return {
     CREDIT_LIMIT,
+    TERM_CAPS,
+    termWorkload,
+    sanitizeApprovals,
+    canonicalTerm,
+    registeredTermCode,
+    resolveTermKey,
+    termResolutionMessage,
+    termBucket,
+    courseMetadata,
+    termCourseDetails,
+    catalogCreditRange,
+    creditRange,
+    validCredits,
+    SECTION_CREDIT_LIMIT,
+    scheduledCredits,
+    recordTermCredits,
+    sanitizeFavorites,
+    sameSection,
+    sectionStatus,
+    matchingRegistrations,
+    registerSection,
+    removeScheduledSection,
+    scheduledFor,
+    pluginRegistration,
+    detachCourse,
+    restoreSections,
     getSubjectColor,
     toReadableTitle,
     toReadableSentence,
     formatDisplayTitle,
     normalizeCourseCode,
+    sectionLabel,
     parseTermMeta,
     mapToGpawayTermKey,
     sanitizeSection,
@@ -734,6 +1077,8 @@
     getActivePlan,
     isSectionPlanned,
     meetingsOverlap,
+    withDates,
+    scheduleGaps,
     findSectionConflicts,
     analyzePlan,
     evaluateAddition,
@@ -744,7 +1089,6 @@
     renamePlan,
     deletePlan,
     formatMinutes,
-    generateIcs,
     listPlannedTerms
   };
 });

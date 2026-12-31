@@ -1,6 +1,6 @@
 /**
  * GPAway 用户端安全设置与登录验证前端模块（动态验证器 TOTP + 通行密钥 Passkey + 恢复码强制重置）
- * 1. 设置页：极简两张卡片（动态验证器 / 通行密钥），均带开关与状态按钮；已设置后按钮变为红色「重置」，
+ * 1. 设置页：极简两张卡片（动态验证器 / 通行密钥），均带开关与状态按钮；已设置后在说明下方提供重置入口，
  *    无论是初次设置还是重置，均须先通过 6 位邮箱验证码校验，完成后一次性展示 8 个备用恢复码。
  * 2. 登录页：通行密钥或动态验证器无法继续时，禁用邮箱恢复，仅支持恢复码验证并强制重置；
  *    若均无法验证，仅可通过发送邮件至 support@gpaway.cn 说明情况。
@@ -27,8 +27,10 @@
 
   // 调用动态验证接口。
   async function totpApi(method, payload, explicitToken) {
+    const owner = window.__gpawayActiveAccount;
     const hasExplicit = explicitToken !== undefined;
     const token = hasExplicit ? explicitToken : (await window.__gpawayGetAccessToken?.());
+    if (!hasExplicit && owner !== window.__gpawayActiveAccount) throw new Error('登录账号已更换。');
     if (!token && explicitToken !== '') throw new Error('登录状态已失效，请重新登录。');
     const url = method === 'GET' ? '/api/user-totp?action=status' : '/api/user-totp';
     const res = await fetch(url, {
@@ -36,11 +38,13 @@
       credentials: 'include',
       headers: {
         ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        ...(!hasExplicit && owner?.keyId?.startsWith('cloud-') ? { 'X-GPAway-Account':owner.keyId.slice(6) } : {}),
         ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {})
       },
       ...(method === 'POST' ? { body: JSON.stringify(payload || {}) } : {})
     });
     const data = await res.json().catch(() => ({}));
+    if (!hasExplicit && owner !== window.__gpawayActiveAccount) throw new Error('登录账号已更换。');
     if (!res.ok) throw new Error(data.error || '操作失败，请稍后重试。');
     return data;
   }
@@ -202,7 +206,7 @@
   };
 
   // 请求动态口令验证。
-  window.__gpawayPromptTotpChallenge = function promptTotpChallenge(email, accessToken) {
+  window.__gpawayPromptTotpChallenge = function promptTotpChallenge(email, accessToken, allowCancel = false) {
     return new Promise((resolve) => {
       const panel = document.createElement('dialog');
       panel.id = 'gp-login-totp-panel';
@@ -221,7 +225,7 @@
             <input id="gp-login-totp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="请输入 6 位数字">
           </label>
           <p id="gp-login-totp-err" class="auth-error" role="alert" aria-live="polite"></p>
-          <button type="button" id="gp-login-totp-submit" class="button primary auth-submit">验证并登录</button>
+          <button type="button" id="gp-login-totp-submit" class="button primary auth-submit">${allowCancel ? '继续验证' : '验证并登录'}</button>
           <div class="gp-login-totp-links">
             <button type="button" id="gp-login-use-recovery" class="auth-forgot-link">无法使用动态验证器？使用恢复码验证</button>
           </div>
@@ -240,6 +244,7 @@
           </div>
         </div>
 
+        ${allowCancel ? '<button type="button" id="gp-login-totp-cancel" class="auth-forgot-link">取消</button>' : ''}
         <div id="gp-login-reset-mode" class="gp-totp-step" hidden>
           <div class="gp-reset-choice-tabs" role="tablist">
             <button type="button" id="gp-login-reset-tab-totp" class="button secondary is-active" role="tab" aria-selected="true">重置动态验证器</button>
@@ -285,6 +290,7 @@
       const totpInput = panel.querySelector('#gp-login-totp-input');
       const totpErr = panel.querySelector('#gp-login-totp-err');
       const totpBtn = panel.querySelector('#gp-login-totp-submit');
+      const cancelBtn = panel.querySelector('#gp-login-totp-cancel');
       const useRecoveryBtn = panel.querySelector('#gp-login-use-recovery');
       const backTotpBtn = panel.querySelector('#gp-login-back-totp');
 
@@ -314,6 +320,7 @@
 
       // 清理待处理验证。
       pendingCleanupFn = () => {
+        document.removeEventListener('keydown', escape, true);
         panel.close();
         panel.remove();
       };
@@ -362,8 +369,15 @@
         if (isTotp) void loadResetTotpQr();
       }
 
+      function challengeBusy(button, busy, label) {
+        setBtnBusy(button, busy, label);
+        useRecoveryBtn.disabled = backTotpBtn.disabled = busy;
+        if (cancelBtn) cancelBtn.disabled = busy;
+      }
+
       // 提交动态口令。
       async function submitTotp() {
+        if (totpBtn.disabled || recBtn.disabled) return;
         const code = totpInput.value.replace(/\s+/g, '');
         if (!/^\d{6}$/.test(code)) {
           showModeError(totpErr, '请输入 6 位数字动态验证码。');
@@ -371,12 +385,12 @@
           return;
         }
         showModeError(totpErr, '');
-        setBtnBusy(totpBtn, true);
+        challengeBusy(totpBtn, true);
         try {
           await totpApi('POST', { action: 'verify-login', code }, accessToken);
           resolve(true);
         } catch (err) {
-          setBtnBusy(totpBtn, false, '验证并登录');
+          challengeBusy(totpBtn, false, allowCancel ? '继续验证' : '验证并登录');
           showModeError(totpErr, err.message || '动态验证码不正确。');
           totpInput.select();
         }
@@ -384,6 +398,7 @@
 
       // 提交恢复码。
       async function submitRecoveryCode() {
+        if (recBtn.disabled || totpBtn.disabled) return;
         const recoveryCode = recInput.value.trim();
         if (!recoveryCode) {
           showModeError(recErr, '请输入恢复码。');
@@ -391,17 +406,18 @@
           return;
         }
         showModeError(recErr, '');
-        setBtnBusy(recBtn, true);
+        challengeBusy(recBtn, true);
         try {
           const data = await totpApi('POST', { action: 'verify-login-recovery', recoveryCode }, accessToken);
           recoveryResetToken = data.recoveryResetToken || '';
+          if (cancelBtn) cancelBtn.hidden = true;
           recoveryMode.hidden = true;
           resetMode.hidden = false;
           titleEl.textContent = '重置验证方式';
           subtitleEl.textContent = '使用恢复码后必须重置动态验证器或通行密钥。';
           selectResetTab('totp');
         } catch (err) {
-          setBtnBusy(recBtn, false, '验证恢复码并继续');
+          challengeBusy(recBtn, false, '验证恢复码并继续');
           showModeError(recErr, err.message || '恢复码不正确。');
           recInput.select();
         }
@@ -491,7 +507,26 @@
       codesDownload.addEventListener('click', () => downloadRecoveryCodes(freshCodes));
       codesDone.addEventListener('click', () => resolve(true));
 
-      panel.addEventListener('cancel', event => event.preventDefault());
+      // 只有已登录用户主动发起的改密可以放弃，使用恢复码后仍必须完成重置。
+      function cancel(event) {
+        event.preventDefault();
+        if (cancelBtn && !cancelBtn.hidden && !cancelBtn.disabled) resolve(false);
+      }
+      // 连续按 Escape 时浏览器可能强制关闭对话框，直接在按键阶段处理。
+      function escape(event) {
+        if (event.key !== 'Escape' || event.isComposing || !panel.open) return;
+        event.stopPropagation();
+        cancel(event);
+      }
+      cancelBtn?.addEventListener('click', cancel);
+      document.addEventListener('keydown', escape, true);
+      panel.addEventListener('cancel', cancel);
+      panel.addEventListener('close', () => {
+        if (!panel.isConnected || panel.open) return;
+        // 系统关闭时，已使用恢复码的用户仍需重置并保存新码，其余未验证请求直接中止。
+        if (recBtn.disabled || !resetMode.hidden || !codesMode.hidden) panel.showModal();
+        else resolve(false);
+      });
       document.body.appendChild(panel);
       panel.showModal();
       window.__gpawaySetAuthBootLoading?.(false);
@@ -740,7 +775,7 @@
   };
 
   /* ============================================================================
-     三、主站「设置」页：极简两张卡片（动态验证器 + 通行密钥，均含开关与红色「重置」按钮）
+     三、主站「设置」页：极简两张卡片（动态验证器 + 通行密钥，开关与重置分开显示）
      ============================================================================ */
 
   let totpState = readCachedTotpState() || {
@@ -778,68 +813,16 @@
     // 注销按回执所属账号清理持久化缓存，普通退出仍清除当前会话。
     try { if(!erasedId) sessionStorage.removeItem(CACHE_KEY); } catch {}
     totpState = { enabled: false, count: 0, hasPasskey: false, passkeyEnabled: false, passkeyCount: 0 };
+    document.getElementById('settings-security-toggle')?.setAttribute('aria-expanded', 'false');
+    renderTotpCard(true);
   };
+
+  const compactSettings = window.matchMedia('(max-width: 760px)');
+  compactSettings.addEventListener('change', () => renderTotpCard(true));
 
   // 准备设置页验证控件。
   function ensureSettingsTotpUi() {
-    const rootView = document.getElementById('settings-root-view');
-    const logoutBtn = document.getElementById('lock-system');
-    if (!rootView) return;
-
-    if (!document.getElementById('settings-totp-card')) {
-      const card = document.createElement('section');
-      card.id = 'settings-totp-card';
-      card.className = 'card settings-totp-card gp-totp-no-anim';
-      card.setAttribute('aria-label', '动态验证器');
-      card.innerHTML = `
-        <div class="gp-totp-head">
-          <div class="gp-totp-copy">
-            <strong class="gp-totp-title">动态验证器</strong>
-            <span class="gp-totp-desc">登录时额外输入动态验证码</span>
-          </div>
-          <div class="gp-totp-head-actions">
-            <button type="button" id="gp-totp-add-btn" class="button secondary">添加动态验证器</button>
-            <label class="gp-totp-switch" title="开启或关闭登录动态验证">
-              <input type="checkbox" id="gp-totp-toggle">
-              <span class="gp-totp-slider" aria-hidden="true"></span>
-            </label>
-          </div>
-        </div>
-      `;
-      if (logoutBtn && logoutBtn.parentNode === rootView) {
-        rootView.insertBefore(card, logoutBtn);
-      } else {
-        rootView.appendChild(card);
-      }
-    }
-
-    if (!document.getElementById('settings-passkey-card')) {
-      const pkCard = document.createElement('section');
-      pkCard.id = 'settings-passkey-card';
-      pkCard.className = 'card settings-totp-card gp-totp-no-anim';
-      pkCard.setAttribute('aria-label', '通行密钥');
-      pkCard.innerHTML = `
-        <div class="gp-totp-head">
-          <div class="gp-totp-copy">
-            <strong class="gp-totp-title">通行密钥</strong>
-            <span class="gp-totp-desc">通行密钥是一种更强的保护措施</span>
-          </div>
-          <div class="gp-totp-head-actions">
-            <button type="button" id="gp-passkey-add-btn" class="button secondary">设置通行密钥</button>
-            <label class="gp-totp-switch" title="开启或关闭通行密钥登录">
-              <input type="checkbox" id="gp-passkey-toggle">
-              <span class="gp-totp-slider" aria-hidden="true"></span>
-            </label>
-          </div>
-        </div>
-      `;
-      if (logoutBtn && logoutBtn.parentNode === rootView) {
-        rootView.insertBefore(pkCard, logoutBtn);
-      } else {
-        rootView.appendChild(pkCard);
-      }
-    }
-
+    if (!document.getElementById('settings-root-view')) return;
     if (!document.getElementById('gp-totp-dialog')) {
       const dlg = document.createElement('dialog');
       dlg.id = 'gp-totp-dialog';
@@ -972,6 +955,24 @@
     });
   }
 
+  // Keep the same focusable control and its click handler when the state changes.
+  function renderMethodAction(card, button, configured, resetLabel, setupLabel) {
+    if (!card || !button) return;
+    const slot = card.querySelector(configured ? '.gp-totp-copy' : '.gp-totp-head-actions');
+    if (!slot) return;
+    button.disabled = false;
+    button.className = configured ? 'gp-sec-reset-btn' : 'button secondary';
+    if (button.parentElement !== slot) slot.insertBefore(button, configured ? null : slot.firstChild);
+    if (!configured) {
+      button.textContent = compactSettings.matches ? '添加' : setupLabel;
+      return;
+    }
+    if (!button.querySelector('svg')) {
+      button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2.5 8M3 4v6h6"/></svg><span></span>';
+    }
+    button.querySelector('span').textContent = resetLabel;
+  }
+
   // 渲染验证器卡片。
   function renderTotpCard(silent = false) {
     const card = document.getElementById('settings-totp-card');
@@ -990,19 +991,8 @@
     toggle.checked = Boolean(totpState.enabled);
     if (pkToggle) pkToggle.checked = Boolean(totpState.hasPasskey && totpState.passkeyEnabled);
 
-    if (addBtn) {
-      const hasTotp = Number(totpState.count || 0) > 0;
-      addBtn.disabled = false;
-      addBtn.textContent = hasTotp ? '重置' : '添加动态验证器';
-      addBtn.className = hasTotp ? 'button danger-soft gp-sec-reset-btn' : 'button secondary';
-    }
-
-    if (pkBtn) {
-      const hasPk = Boolean(totpState.hasPasskey);
-      pkBtn.disabled = false;
-      pkBtn.textContent = hasPk ? '重置' : '设置通行密钥';
-      pkBtn.className = hasPk ? 'button danger-soft gp-sec-reset-btn' : 'button secondary';
-    }
+    renderMethodAction(card, addBtn, totpState.count > 0, '重置动态验证器', '添加动态验证器');
+    renderMethodAction(pkCard, pkBtn, totpState.hasPasskey, '重置通行密钥', '设置通行密钥');
 
     if (silent) {
       if (card) void card.offsetWidth;
@@ -1030,6 +1020,15 @@
     const pkBtn = document.getElementById('gp-passkey-add-btn');
     if (!toggle || !pkToggle || !addBtn || !pkBtn) return;
     settingsWired = true;
+    const disclosure = document.getElementById('settings-security-toggle');
+    disclosure?.addEventListener('click', () => {
+      const expanded = disclosure.getAttribute('aria-expanded') === 'true';
+      disclosure.setAttribute('aria-expanded', String(!expanded));
+      if (!expanded) {
+        refreshTotpStatus();
+        requestAnimationFrame(() => document.getElementById('settings-security')?.scrollIntoView({block:'nearest'}));
+      }
+    });
 
     addBtn.addEventListener('click', () => openTotpDialog('bind'));
     pkBtn.addEventListener('click', () => openTotpDialog('passkey'));

@@ -265,11 +265,11 @@ test('计划课程与日历唯一数据源：自动识别学期建计划、同�
   planner.switchActivePlan(data, '27/SPWZ', plan1Id);
   assert.equal(planner.getActivePlan(data, '27/SPWZ').sections.length, 2);
 
-  // 5. 导出标准 iCal (.ics)
-  const ics = planner.generateIcs(data.termPlans['27/SPWZ'], planner.getActivePlan(data, '27/SPWZ'));
+  // 5. 订阅返回标准 iCalendar 日程
+  const ics = require('../api/_lib/calendar-format').buildCalendar(data.termPlans['27/SPWZ'], planner.getActivePlan(data, '27/SPWZ')).ics;
   assert.ok(ics.startsWith('BEGIN:VCALENDAR'));
   assert.ok(ics.includes('BEGIN:VEVENT'));
-  assert.ok(ics.includes('RRULE:FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20270605T235959Z'));
+  assert.ok(ics.includes('RRULE:FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20270605T155959Z'));
   assert.ok(ics.includes('SUMMARY:MATH*1010*W02 FOUNDATIONS OF MATH'));
   assert.ok(ics.trim().endsWith('END:VCALENDAR'));
 
@@ -282,19 +282,20 @@ test('计划课程与日历唯一数据源：自动识别学期建计划、同�
 
 test('构建产物校验：5 栏目 Dock、桌面导航、页面容器、API 路由与 Vercel 函数上限(<=12)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const patchJs = fs.readFileSync(path.join(ROOT, 'assets/compliance-auth-patch.js'), 'utf8');
   const vercel = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
   const apiFiles = fs.readdirSync(path.join(ROOT, 'api')).filter(f => f.endsWith('.js'));
 
   // 确保 Vercel Serverless Functions 数量未超 12
   assert.ok(apiFiles.length <= 12, `api/*.js count is ${apiFiles.length}, exceeds 12`);
 
-  // 确保移动端 Dock 基础 3 项 + 新增 2 项（共 5 个栏目）与页面容器均已挂载
-  const baseDockTabs = [...html.matchAll(/class="mobile-dock-tab"[^>]*data-m-tab="([^"]+)"/g)].map(m => m[1]);
-  assert.ok(baseDockTabs.includes('analysis') && baseDockTabs.includes('courses') && baseDockTabs.includes('settings'));
-  assert.ok(patchJs.includes("kwTab.dataset.mTab = 'keanwise'") && patchJs.includes("calTab.dataset.mTab = 'calendar'"));
-  assert.ok(patchJs.includes("kwBtn.dataset.page = 'keanwise'") && patchJs.includes("calBtn.dataset.page = 'calendar'"));
-  assert.ok(patchJs.includes("kwPage.id = 'keanwise-page'") && patchJs.includes("calPage.id = 'calendar-page'"));
+  // 所有入口在脚本启动前就存在，手势位置与 aria-current 必须共用这个顺序。
+  const tabs = [...html.matchAll(/class="mobile-dock-tab"[^>]*data-m-tab="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(tabs, ['analysis','courses','calendar','keanwise','settings']);
+  for (const page of ['keanwise','calendar','favorites']) {
+    assert.ok(html.includes('data-page="' + page + '"'));
+    assert.ok(html.includes('id="' + page + '-page"'));
+    assert.ok(vercel.routes.some(r => r.dest === '/index.html' && new RegExp(r.src).test('/app/' + page)));
+  }
 
   // 确保 vercel.json 已配置 /api/keanwise-catalog 与 /app/keanwise、/app/calendar 路由
   const hasApiRoute = vercel.routes.some(r => r.src === '^/api/keanwise-catalog$');

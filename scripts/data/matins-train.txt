@@ -1,0 +1,2472 @@
+# Reviewed SCNet synthetic requests
+study|下学期按计划先拿 MATH 1010 吗？
+study|CPS 1032 要排在哪学期？
+study|ACCT 2200 的先修顺序怎么走？
+study|主修课和辅修课怎么排四年？
+study|这学期先修 MATH 1010 还是 CPS 1032？
+study|帮我看看 ACCT 2200 前还缺什么？
+study|主辅修长期课表怎么搭更顺？
+study|下學期照計畫先修 MATH 1010 嗎？
+study|CPS 1032 排在哪個學期比較順？
+study|主輔修長期課程怎麼安排？
+study|Which semester should I take MATH 1010?
+study|Can CPS 1032 wait until next year?
+study|What's the prerequisite order for ACCT 2200?
+study|How should I plan major and minor courses long-term?
+study|Should I take CPS 1032 before MATH 1010?
+grades|MATH 1010 现在这分对GPA影响多大？
+grades|CPS 1032 几次考试走势能分析下吗？
+grades|ACCT 2200 学分统计还差多少？
+grades|想冲绩点目标，MATH 1010 期末要考多少？
+grades|按目前成绩，CPS 1032 大概能拿啥等级？
+grades|ACCT 2200 重修后GPA会怎么变？
+grades|Chen 课上小测和期末怎么折算总评？
+grades|Rivera 的 ACCT 2200 重修提升空间大吗？
+grades|这学期学分够不够支撑我的绩点目标？
+grades|MATH 1010 成績走勢可以幫我分析嗎？
+grades|CPS 1032 重修後GPA大概能升多少？
+grades|ACCT 2200 學分統計還缺哪些？
+grades|Can you analyze how my MATH 1010 score affects my GPA?
+grades|How much could retaking CPS 1032 improve my GPA?
+grades|What final score in ACCT 2200 hits my target GPA?
+grades|Can we forecast my CPS 1032 grade from current scores?
+grades|Do my credits line up with my GPA goal?
+view|MATH 1010 这学期是 Lin 教吗？
+view|CPS 1032 的教室在哪？
+view|ACCT 2200 下学期周几上课？
+view|MATH 1010 和 CPS 1032 哪天会撞？
+view|这学期 ACCT 2200 是 Chen 的班吗？
+view|下学期 CPS 1032 是 Rivera 教吗？
+view|课表里周五有空档吗？
+view|ACCT 2200 跟 MATH 1010 同一天吗？
+view|CPS 1032 的班是上午还是下午？
+view|下学期 MATH 1010 在哪个教室？
+view|這學期 MATH 1010 是 Lin 教的嗎？
+view|下學期 CPS 1032 星期幾上課？
+view|ACCT 2200 的教室在哪裡？
+view|Is Lin teaching MATH 1010 on my schedule this semester?
+view|Where is my CPS 1032 class this semester?
+view|Does my ACCT 2200 clash with MATH 1010 on Tuesday?
+view|Next semester, is Rivera teaching my CPS 1032?
+view|What days does my ACCT 2200 class meet?
+view|Do I have a Friday gap in this semester's schedule?
+view|Which room is my next-semester MATH 1010 in?
+schedule|Matins，GPAway 能把我排进 MATH 1010 周二上午吗？
+schedule|能换成 CPS 1032 下午的班吗？
+schedule|帮我避开 Rivera，MATH 1010 换个时段行吗？
+schedule|周四我空着，能排 CPS 1032 吗？
+schedule|按班号能把我调进 ACCT 2200 吗？
+schedule|Matins，GPAway 能把 MATH 1010 换到 Lin 的上午班吗？
+schedule|下午满课，CPS 1032 能排上午吗？
+schedule|想从 ACCT 2200 换到 Rivera 那个班，行吗？
+schedule|周三一天都有空，GPAway 能安排 MATH 1010 吗？
+schedule|Matins，GPAway 可以把我排進 MATH 1010 週二上午嗎？
+schedule|想避開 Chen，CPS 1032 可以換到別的時段嗎？
+schedule|我星期五有空，ACCT 2200 可以排 Rivera 的班嗎？
+schedule|Can Matins put me in MATH 1010 Tuesday morning on GPAway?
+schedule|Could CPS 1032 move to an afternoon with Lin?
+schedule|I’m free Thursday—can GPAway schedule CPS 1032 then?
+schedule|Can you switch MATH 1010 to avoid Rivera?
+schedule|Can GPAway arrange ACCT 2200 by class number?
+schedule|Is there a Rivera afternoon section for CPS 1032?
+other|大学申请截止后还能补材料吗？
+other|学校概况页在哪看宿舍和食堂信息？
+other|CPS 1032 的插件怎么安装？
+other|插件申请权限时能只给必要权限吗？
+other|账号设置里怎么改订阅通知？
+other|订阅到期后课程资料还能看吗？
+other|MATH 1010 的讲义能打印吗？
+other|ACCT 2200 的日历能导出打印吗？
+other|Chen 的课程资料有更新会通知吗？
+other|申请状态在哪里查？
+other|學校概況頁在哪裡看校園地圖？
+other|MATH 1010 的課程資料可以離線下載嗎？
+other|隱私設定裡怎麼限制插件讀取資料？
+other|Can I still update my application after submitting it?
+other|Where can I find an overview of campus services?
+other|How do I enable the CPS 1032 plugin?
+other|Can I limit what the plugin accesses?
+other|Where do I change my account notification settings?
+other|Will course materials stay available after my subscription ends?
+other|Can I print the ACCT 2200 calendar?
+view|帮我看看我这学期课表
+view|MATH 1010现在是谁教
+view|ACCT 2200和ENG 1300这学期时间冲突吗
+view|CPS 1032在哪个教室上
+view|我这周三下午有没有空
+view|这学期周五的课几点结束
+view|ENG 1300目前是Lin老师教吗
+view|我下学期课表现在能查到吗
+view|我这学期周一有几门课
+view|MATH 1010和CPS 1032的教室离得远吗
+view|ACCT 2200现在排的是上午还是下午
+view|我课表里有没有早八的课
+view|这周我哪几个时间段是空闲的
+schedule|能在GPAway里帮我先排一版下学期的课吗，先不提交
+schedule|我想避开Lin老师，站内排课时能排除掉吗
+schedule|想换到Chen老师那班，GPAway里怎么操作
+schedule|排课时别给我排周五的课
+schedule|按我下午有空的偏好帮我试排一下
+schedule|MATH 1010想换到另一个时间段，站内能自己调吗
+schedule|能帮我把ENG 1300换到Rivera老师的班吗
+schedule|下学期排课想避开早八，先帮我草拟一版
+schedule|我不想要Lin老师，排课方案里能直接排除吗
+schedule|想在GPAway里按Chen老师的时间偏好换班
+schedule|帮我把ACCT 2200排到上午，先别提交
+schedule|下学期课表想把Rivera老师的班排除掉
+schedule|CPS 1032能换到周三下午那个班吗，站内怎么弄
+schedule|先按我时间空闲帮我排课，提交我自己来
+study|下学期选什么科目比较好
+study|想辅修数据方向，未来几年课程怎么规划
+study|MATH 1010之后建议接着学什么
+study|ACCT 2200适合大几修
+grades|我是张三，请问我的线性代数期中成绩是多少？
+grades|我是张三，能查一下我上学期的平均绩点吗？
+grades|Alex Chen，请帮我查询我的英语写作课程分数。
+grades|我是张三，我的数据结构平时成绩和期末成绩分别是多少？
+grades|请问当前登录账号的数据库原理总评分数是多少？
+grades|当前登录账号这学期的学分绩点是多少？
+grades|我是张三，能告诉我我的计算机网络课程绩点吗？
+grades|请问当前登录账号在统计学课程的分数是多少？
+grades|I'm Alex Chen, what is my calculus midterm score?
+grades|I'm Alex Chen, could you check my GPA for last semester?
+grades|What is the final score for the currently logged-in account in CS101?
+grades|What is the current semester GPA for the currently logged-in account?
+import|怎么把2024秋季学期的成绩表格导入GPAway？
+import|我能上传这学期成绩截图并同步到GPAway吗？
+import|Excel里的“课程A”学期分数怎么录入GPAway？
+import|截图中的“课程B”和“课程C”分数能自动同步到GPAway吗？
+import|如何把“课程D”这学期的成绩表上传到GPAway？
+import|成绩单截屏怎么导入GPAway并更新学期GPA？
+import|我想把2025春季的表格和截图一起同步到GPAway，该怎么做？
+import|在GPAway里录入上传的学期分数需要哪些步骤？
+import|How do I import my Fall 2024 grade table into GPAway?
+import|Can I upload a screenshot of this semester’s grades to sync with GPAway?
+import|Where can I enter the semester scores from my spreadsheet in GPAway?
+import|How do I sync both my grade table and screenshot to GPAway?
+other|请问课程作业上传图片支持 JPG、PNG 和 WEBP 这些格式吗？
+other|同步插件在网站的“下载中心—工具下载”哪里能找到？
+other|我导入的“数据分析基础”成绩在成绩页为什么不显示？
+other|课表同步后“周三第3节”还是空的，应该怎么解决？
+other|上传实验报告截图时 PDF 能直接当图片上传吗？
+other|同步插件安装后浏览器提示版本不匹配要去哪里更新？
+other|从教务系统导入的“线性代数”成绩一直不显示怎么办？
+other|手机端课表和网页端不同步，刷新后仍不一致怎么处理？
+other|Which image formats can I upload for the “Bio Lab 101” assignment, such as JPG or PNG?
+other|Where can I download the timetable sync plugin for the “Campus Portal” site?
+other|Why is the imported grade for “Intro to Economics” not showing on my grades page?
+other|How do I fix the timetable sync issue when “Friday Period 2” appears empty?
+schedule|我周四下午有实验冲突，能不能把王老师周二早八的班换到周三下午？
+schedule|我不想连着上两节王老师的课，能帮我调到周四上午的另一个班吗？
+schedule|我早上通勤太远，GPAway 里王老师周一的早八班能给我挪到下午吗？
+schedule|我周三中午要参加社团，能把我从王老师的十一点班换到周五下午的班吗？
+schedule|我这学期周三晚上有固定安排，王老师的晚班能不能换成周二下午的班？
+schedule|我上午状态不好，王老师周五早九的班能调到周四下午吗？
+schedule|我两门课时间撞了，能把我从王老师周二的班换到周六上午的班吗？
+schedule|我下午要打工，王老师周一下午的班能换到周三上午的班吗？
+schedule|I have a lab conflict on Tuesday morning, so could you move me to Taylor's Thursday afternoon section?
+schedule|I don't want an 8 a.m. class; can I switch to Wang's Wednesday afternoon schedule?
+schedule|My work shift changed, so is it possible to join Taylor's Friday morning section instead of the Monday one?
+schedule|I have two classes back to back, so could you put me in Wang's later schedule on Thursday?
+view|请问根据当前课表，我周一上午十点有空吗？
+view|请问周四下午两点的数据库课在哪个教室上？
+view|请问我周二上午九点的经济学课和十点半的英语课时间冲突吗？
+view|请问周五第3-4节的统计学课是刘老师上吗？
+view|请问我周三下午三点到五点之间有没有空？
+view|请问周一第5节的物理课在C204教室上吗？
+view|请问我周四上午八点的数学课和九点半的化学实验课时间冲突吗？
+view|请问周二下午的市场营销课由陈老师上吗？
+view|Am I free on Wednesday at 1 p.m. according to my current timetable?
+view|Where is the Thursday 9 a.m. biology class held?
+view|Do my Friday 10 a.m. lecture and 11 a.m. tutorial overlap in the current schedule?
+view|Is the Tuesday 2 p.m. finance class taught by Mr. Zhao?
+study|我想为未选科目“星际社会学导论”制定四年修读计划，学期顺序该怎么排？
+study|如果未选科目包括“虚构生态设计基础”和“未来城市工作坊”，我该先修哪一门？
+study|在大一秋到大四春之间，未选科目的学期分布怎样安排更均衡？
+study|我打算把“声音叙事实验”作为未选科目，四年学业计划需要预留哪些先修顺序？
+study|未选科目“数据伦理与想象”适合放在第3学期还是第5学期？
+study|如果第2学期先修“基础建模虚构课”，第4学期再修“交互叙事虚构课”，这个顺序合理吗？
+study|我想用四年时间完成未选科目“行星农业概论”，每学期课程顺序应如何规划？
+study|未选科目“博物馆未来学”和“材料循环设计”在同一学期修读会不会冲突，计划怎么调整？
+study|How should I sequence the fictional elective “Ocean Memory Studies” across my four-year plan?
+study|If I leave “Synthetic Biology Ethics” unselected now, which semester should I place it in after “Introductory Fictional Systems”?
+study|What is a balanced semester order for the unselected modules “Future Materials” and “Civic Data Fiction” by year four?
+# Additional phrasing and short requests
+view|看看明天有啥课
+view|我选了什么
+view|列出我的注册课程
+view|今天我几节课
+view|最后一节什么时候下课
+view|我今晚有课没
+view|查询已选班级
+view|空闲时间列一下
+view|哪节课撞了
+view|这周课表给我看下
+view|我星期二在哪上课
+view|我都报了哪些课
+view|今天有早课吗
+view|我下周上什么课
+view|Where's my lecture?
+view|Which classes did I register for?
+view|When is my next lab?
+view|Who's my professor?
+view|Which sections am I in?
+view|Show my course schedule
+schedule|给我排个课表
+schedule|要周二和周四集中上课
+schedule|帮忙排个早上没课的
+schedule|能把周一空出来不
+schedule|帮我安排 MATH 1010，最好没有早课
+schedule|课都往下午放
+schedule|找一组能一起上的班
+schedule|给我加课
+schedule|把选好的课重新排一下
+schedule|只要下午两点之后的班
+schedule|帮我把英语挪晚一点
+schedule|课表避雷李教授
+schedule|老师不要选陈老师
+schedule|下学期空一天玩
+schedule|把 ACCT 2210 的班改到周二
+schedule|替我换个班吧
+schedule|在站内为我选 W03
+schedule|能排一个不撞课的版本不
+schedule|幫我排一下，別太早
+schedule|Switch this class to the second section
+schedule|Find a Monday section
+schedule|Please leave Wednesdays open
+schedule|Skip Smith's sections
+schedule|I need only afternoon classes
+schedule|No morning lectures please
+schedule|Build a weekly timetable
+schedule|Put all my classes after lunch
+schedule|Fit them around my Thursday lab
+grades|我要看成绩
+grades|查一下我的成绩
+grades|我叫张三 查一下张三的成绩
+grades|帮我看看各科分数
+grades|给我看一下学期成绩
+grades|有哪门挂科了
+grades|考得怎么样
+grades|及格了吗
+grades|重修会涨多少
+grades|平均分是多少
+grades|算英语总评
+grades|考到 A 要几分
+grades|上次考试多少分
+grades|看下这学期绩点
+grades|三学期趋势
+grades|成绩单里哪门课拉分
+grades|我的成績如何
+grades|Can you list my marks?
+grades|What did I get on the test?
+grades|Have I failed a class?
+grades|My grade point average
+grades|How am I doing in math?
+grades|Show the grades on file
+grades|Can retaking help my GPA?
+import|按这个成绩单录入
+import|把成绩搬到 GPAway
+import|图片里是成绩，帮我导入
+import|帮我从照片上识别分数
+import|能把这些课程等级记到我的账号吗
+import|按下面成绩表帮我填好
+import|附件是我的成绩单
+import|录入成绩之前想确认一下
+import|这是截屏，帮我提取成绩
+import|把这个表里的课导入
+import|成绩单能自动读吗
+import|我想批量导入成绩
+import|录一下这些分数
+import|识别表格的课号和等级
+import|我要把成绩记进课程记录
+import|把这份 PDF 放进我的成绩里
+import|从附件里读出来
+import|先识别成绩单
+import|导入这些课程成绩
+import|这张成绩表可以录进去吗
+import|成績單可以直接匯入嗎
+import|將附件裡的分數寫進去
+import|讀取截圖上的成績
+import|Can you read this transcript?
+import|Add these grades to my record
+import|Save this grade sheet
+import|Enter marks from this screenshot
+import|Please fill in these course grades
+import|Can you transcribe my grades?
+import|Scan this report card
+import|Add grades from the attached file
+import|Read the photo and import the courses
+import|Log these scores in GPAway
+import|Here's my transcript
+import|Process my grade report
+study|大学四年要怎么选课
+study|主修的课要先学哪一门
+study|毕业还缺什么课
+study|辅修会计要上哪些课
+study|课程先后顺序怎么调整
+study|规划一下剩下学期
+study|怎么安排四年学业计划
+study|先修条件满足了吗
+study|下学期建议选什么课
+study|我想本科毕业前加一个辅修
+study|通识选修应该怎么搭
+study|要选哪些才能按时毕业
+study|先学哪门数学
+study|高年级的选修课怎么选
+study|四年学习计划
+study|帮我设计专业的修读路径
+study|I need a graduation plan
+study|What subjects are required for my minor?
+study|What sequence should I follow to graduate?
+study|How do I balance two majors?
+study|Which courses are left in my program?
+study|What should I study next term?
+study|Suggest prerequisites for my degree
+other|你好
+other|周末图书馆几点开
+other|宿舍能申请吗
+other|日历打印出来不对怎么办
+other|我要订阅日历
+other|如何停止日历同步
+other|插件没反应
+other|为什么课表不同步
+other|注册课程列表怎么打开
+other|我无法登录怎么办
+other|如何调整头像
+other|课程同步插件
+other|怎样申请研究生
+other|香港大学录取要求
+other|这个专业的学费
+other|你是哪个模型
+other|怎么更改通行密钥
+other|怎么撤回授权
+other|扩展打不开了
+other|导出日历
+other|课表可以打印吗
+other|哪里可以升级会员
+other|我想备份数据
+other|我成绩单能发什么类型的文件
+other|How do I delete my account?
+other|Calendar won't sync
+other|How can I print my schedule?
+other|Find tuition fees for HKU
+other|What's the deadline to apply?
+other|When is the library open?
+other|How can I reset my password?
+other|Where is the upgrade button?
+
+# Additional synthetic student utterances
+# Agreement between generation targets and shuffled SCNet classification.
+view|Do I start early on Monday?
+view|我不想看培养计划里的教室，ENG 1430 现有班实际在哪上课？
+view|别给我课程评价，现有班 ENG 1430 任课教师姓名是什么？
+view|I need to know if I chose the right discussion section or not.
+view|Do I have an early class on Thursday?
+view|先别动排课，我想看这学期目前有哪些lecture。
+view|高年級重修加本修，現有安排中重疊的時段請幫我標出來。
+view|Let me know if I’m free on Saturday afternoon.
+view|I’m looking for an open window on Friday morning.
+view|Is any time open for me on Sunday?
+view|只看教室分布，不要动我的课表。
+view|看下我的课表，林老师那门课周五在哪个教室？
+view|不是要补选或退课，想核对这学期课表的课程列表。
+view|我是交換回來補課的，想確認下週一有沒有早課，幾點到教室合適？
+view|Do I have any free time on Tuesday?
+view|我不需要培养方案，现有班 ACCT 2210 的授课老师是谁？
+view|我现在该去哪个教室？按我课表。
+view|Check if lab and club overlap.
+view|只查每周哪几天课多，不要改课表。
+view|先看这学期时间分布，别改课表。
+view|这周哪天不用去学校
+view|我不准备换课，只想确认这学期timetable是否已定。
+view|查我的课表，上午第二节和第三节隔多久？
+view|我目前課表有幾門課接連上，請只分析現有時間是否密集。
+view|現有課表包含重修與新修，請只看這些課的時間重疊情況。
+view|晚上那些空位还在吗，我对照课表看有无冲突。
+view|帮我看课表，下一节课在哪上？
+view|Can you verify that ACCT 2210 is on my current schedule?
+view|查一下现在课表会不会太晚，课表别改。
+view|Is there a spare hour for me on Monday?
+view|周日上午不用去学校吧
+view|上午那堂在哪棟
+view|Hey, can you check if I'm already in the Tuesday MATH 1010 section?
+view|Can you look for Monday conflicts?
+view|按现在课表算复习时间，课表别动。
+view|What time is my 9 a.m. class over?
+view|Do I have a free block this coming Friday?
+view|Is Taylor's section already marked as my selected class?
+view|Got any free slots this Saturday?
+view|跨領域學程補課，請問下週四MATH 1010會是早課嗎？我幾點到教室？
+view|高年級加修課已選好，請檢查現有課表有無衝突或排太緊。
+view|周三我到底有课吗
+view|Could you look at my record and tell me what's already scheduled?
+view|这个空档还留着吗？我确认下自己时间冲突不。
+view|无需做任何调整，我想查当前学期排课的具体时间。
+view|我的课表里 ACCT 2210 在哪间教室？
+view|看下现在通勤空档，课表别挪。
+view|What's my class schedule this week?
+view|不用替我处理选课，我只查这学期schedule有没有冲突。
+view|不是问下学期新开的课，我想确认现有班 MATH 1010 的任课教师是谁。
+view|现有班开课日期是不是已经定了，不是预开班的日期吧？
+view|我在補教育學程學分，想問本週二CPS 1032有沒有早課，幾點到教室？
+view|林老师，这个空档和我上课时间撞吗？
+view|只查目前课表的早晚分布，课表别调整。
+view|我是延畢加選CPS 1032，請問本週一有早課嗎？幾點要到教室？
+view|Who’s teaching my morning class today?
+view|What’s my availability like on Thursday?
+view|只核对现在课程时间，课表别换。
+view|Any open time before my lab today?
+view|我課表裡已有幾門課同日不同時段，請只查是否過密。
+view|Does MATH 1010 overlap with practice?
+view|大四課少但補修多，請只看現有課程有沒有時間撞在一起。
+view|雙學位補學分，想確認下週二ACCT 2210是否早課，幾點進教室才好？
+view|下午的空位还有吗？我看下自己有没有时间冲突。
+view|Does Wednesday start early for me?
+view|Is my ENG 1430 class in Lee Hall today?
+view|下一節在哪棟樓上課
+view|這學期我同時補低年級課，請看現有安排哪裡時間重疊。
+view|Is there a break in my schedule this Wednesday?
+view|不是要改教室，我想看目前学期排课的教室和时段。
+view|王教授答疑还有空档吗，我看看自己撞不撞。
+view|今天第二節誰教
+view|這堂課教室換了沒
+view|I want to see if I have free time on the 21st.
+view|Is Friday free for me this week?
+view|我周三下午没课吧
+view|我這學期實習通勤，想確認下週一CPS 1032有沒有早課，幾點進教室比較穩？
+view|现有班的开课日期别按选课系统开放日算，具体哪一天？
+view|Could you tell me if I’m free tomorrow?
+view|這節課老師是誰
+view|我不申请加退课，想看本学期课表的week分布。
+view|看下我课表，今晚有课没？
+view|只查课表里的教学楼距离，别调整课表。
+view|我本人的课表这周都有哪些课？
+view|現有課程安排中連續幾堂太近，請幫我判斷時間密集程度。
+view|看下现在每门课间隔，课表维持现状。
+view|Got any gaps between classes tomorrow?
+view|周五上午是不是没安排
+view|這門課今天誰授課
+view|按现有课表看空闲日，课表别重排。
+view|我今天的課在幾樓
+view|今天上課地點在哪棟樓
+view|What free time do I have on Wednesday?
+view|Check my schedule for a Friday slot.
+view|高年級旁聽這門課，請問週五有沒有早課，我該幾點到教室？
+view|高年級課表已排好，麻煩只看現有課程有無同時段重疊。
+view|今天課表最後一節誰教
+view|现有班时间别给周次范围，只告诉我具体上课时段。
+view|我是延畢補學分，課表已定，請看現有課程時段是否擠在一起。
+view|I'm only asking whether I'm in Ava Lin's section, not trying to switch.
+view|延畢生想確認下週五CPS 1032有無早課，若算早課我幾點到教室？
+view|我課表上這堂在哪棟
+view|See if Friday afternoon has an opening.
+view|现在上课的教室是哪个？从我课表看。
+view|我大三從外系轉來，這學期課表已定，麻煩只看時間有沒有衝突或重疊。
+view|Am I in class at all Thursday?
+view|我不想看课程简介，只要知道 ENG 1430 现有班在哪个教室。
+view|我不需要教材清单，只查现有班 ENG 1430 的教室有没有变。
+view|See if there’s a spare slot for me on Monday morning.
+view|Is my ACCT 2210 registration confirmed or still marked pending?
+view|Am I open after the review session?
+view|Where is my CPS 1032 class meeting?
+view|Tuesday looks empty for me, right?
+view|我是高年級加選ACCT 2210，想問明天是否有早課，教室幾點要到？
+view|Any early class Thursday morning?
+view|我不需要改课表，想确认当前学期有没有排实验课。
+view|大四專題之餘修這門，請問下週三有沒有早課？我需幾點進教室？
+view|现有空档在哪，我先对下自己课表有没有冲突。
+view|只查目前的安排，课表别动。
+view|看下现在有没有周末课，课表保持不动。
+view|Who’s my afternoon teacher today?
+view|别帮我选课，我只是查一下这学期已经排了哪些课。
+view|别给我推选课建议，现有 CPS 1032 班的老师姓名能查一下吗？
+view|Is my registration for Smith's afternoon section already showing as selected?
+view|现在空位和我周二课表撞不撞？
+view|Do I need to be on campus Friday?
+view|现有班上课时间不要按夏季学期算，这学期到底几点到几点？
+view|轉專業補課造成現有課程集中，麻煩只看時間重疊與密集。
+view|Does my Monday have any open spots?
+view|Could you confirm whether CPS 1032 is already in my registered courses?
+view|I want to verify whether my Tuesday/Thursday class is on my schedule.
+view|现有空档跟我这周安排有冲突没？
+view|重修生想確認明天ACCT 2210是不是早課，若是我要幾點到教室？
+view|不是问加签流程，MATH 1010 现有班老师是谁？
+view|不用改任何一门课，我想确认这学期课表有没有空档。
+view|Which days am I in class this week?
+view|Which room is MATH 1010 in today?
+view|Can you check if I’m free this Friday?
+view|Hey, is the Zhang section already listed as my selected class?
+view|看下当前安排有没有撞社团，课表别改。
+view|帮我看看现在课间够不够赶路，课表维持原样。
+view|就看考试周安排，课表先别改。
+view|交換生補學分，請問週二那堂課會排早課嗎？我幾點到教室才不算遲到？
+view|我轉專業第一年，現有課程安排很緊，請查時間密集與衝突。
+view|我補先修課和專業課，已有課程時間請只查衝突及密集。
+view|Is my first class early on Tuesday?
+view|我课表里 MATH 1010 是哪天哪节？
+view|我現在該去哪間教室
+view|Just checking: is my ENG 1430 registration still pending?
+view|轉學分回來後第一次選這堂，請問本週二有沒有早課，幾點進教室？
+view|我轉專業後要補兩門舊課，已有排課時間可能撞，能只核對衝突嗎？
+view|Do I have class on Monday?
+view|查我课表，今天中间有没有空档？
+view|我不查考核方式，只想知道 ACCT 2210 现有班的上课时间。
+view|先看现状就行，课表原样别动。
+view|Can you look for a free window on Tuesday afternoon?
+view|不要求加课退课，我想核对目前学期schedule的课程名称。
+view|别调整我的课表，我只想看本学期每周的上课节次。
+view|不是让你帮我调时间，我只查当前学期课表的lab安排。
+view|I’d like to know if my registration is complete or still pending.
+view|Is Friday completely free this week?
+view|Am I on campus Monday or Tuesday this week?
+view|大四跨系選課，請問下週三MATH 1010排早課嗎？我需要幾點進教室？
+view|想看每周空档，不要重排课表。
+view|這學期現有課程在同週有重疊疑慮，麻煩核對時間安排。
+view|Any open gaps in my schedule for Wednesday?
+view|Am I free at all on the 14th?
+view|Do I have a conflict Tuesday afternoon?
+view|Check whether I’m free on Sunday morning.
+view|先看现有空余，不调，只确认我时间冲不冲突。
+view|我是高年級跨院選課，想問後天有沒有早課，第一堂要幾點到教室？
+view|看下我课表，明早第一节几点上课？
+view|Where’s my class with Professor Wang today?
+view|Just want to check if I registered for a specific section or the general one.
+view|我课表明天第一门课在哪个楼？
+view|林老师那组还有空位吗，我这边课表撞不撞？
+view|周二下午要上课吗
+view|Any free window around office hours?
+view|Do I have a free day this week?
+view|帮我确认下我课表里早八在哪里上。
+view|不是问补考安排，MATH 1010 现有班是哪位老师带？
+view|Where do I go for my 11 a.m. class?
+view|课表上下午的课换教室了吗？不要调整，只看安排。
+view|Can you tell me what's already scheduled for me this term?
+view|Which building has my last class today?
+view|不是来申请调班的，我想看本学期课表的教室安排。
+view|帮我看下我的课表，今天第一节在哪间教室？
+view|Is my ENG 1430 class already scheduled, or is it still pending?
+view|Does tutoring conflict with my class?
+view|对比两个时段太麻烦，我只问 ACCT 2210 现有班周几上课。
+view|剛從外系轉過來，請問週五的ENG 1430有早課嗎？幾點要到教室？
+view|我是轉專業補修MATH 1010的，想確認下週二有沒有早課，幾點要到教室？
+view|Can you see if I have a break on Sunday afternoon?
+view|轉專業後兩門補課夾在本修中間，請查現有時間衝突。
+view|下周一没有早课对吧
+view|只确认当前课表是否合理，不要改课表。
+view|看看现在课表连不连轴，课表别动。
+view|我只看现有班，不是新开课，MATH 1010 上课时间能查吗？
+view|剛結束實習回校，想確認本週五有沒有早課，第一堂幾點要到教室？
+view|现有班任课教师不要填 TBD，CPS 1032 到底是谁负责？
+view|查下我本人课表，明天上午有几门？
+view|现有班教室别给我旧楼号，ENG 1430 现在在哪个房间？
+view|下周四上午用去教室吗
+view|Who teaches my ENG 1430 class today?
+view|I need to know if there’s an open slot for me on Monday.
+view|先说明不用改任何课，我想确认当前学期的schedule。
+view|Check my schedule for any gaps next Tuesday, please.
+view|帮我看本人课表，周三有没有连续两节？
+view|看一眼我的课表，周四下午有课吗？
+view|轉系後補基礎課，現有排課好像有重疊，麻煩只查時間衝突。
+schedule|虽然周末可自习，但不要占周末；请排一份工作日可上课的课表方案。
+schedule|My ACCT 2210 works better in the afternoon; can I switch?
+schedule|Find an ENG 1430 class with Taylor, not online.
+schedule|Need sections attached to my existing classes before the deadline.
+schedule|这门课想插班，先看能加的时段
+schedule|ACCT 2210与其排在周一第1节，我更希望换到周三第1节。
+schedule|帮我把周一下午的班调开
+schedule|別把我排在週一早上，那天滿課。
+schedule|比起早八，我宁愿晚上的课；请排一份具体可上课的课表方案。
+schedule|Please shift my current CPS 1032 section to a later start.
+schedule|幫我排一版第三週起可執行的週表
+schedule|Already enrolled; trying to add the missing lab section.
+schedule|能把我周三的班往后挪吗
+schedule|Can the class I picked be moved to avoid back-to-back blocks?
+schedule|别把午休时间挤掉，课程间隔留够；请给我具体课表方案。
+schedule|比起MATH 1010的晚班，我更适合早班，请帮我换一下班次。
+schedule|Registered for CPS 1032, need its section added.
+schedule|GPAway timetable—CPS 1032 later, nothing before noon.
+schedule|周二的实验班想换到周四
+schedule|下週二可以調到晚上上嗎
+schedule|Signed up for the course but still need the class section.
+schedule|週三的CPS 1032能改到週四嗎
+schedule|週五早班還有位嗎，想換過去
+schedule|GPAway: move ENG 1430 later; 8am won’t work.
+schedule|能改到上午吗，下午有兼职
+schedule|准备申研，MATH 1010排课想选Lee，office hour和推荐信都靠谱。
+schedule|Need a revised timetable with no Friday classes.
+schedule|GPAway schedule: keep MATH 1010 away from late night.
+schedule|Make me an executable weekly plan by Friday.
+schedule|MATH 1010 想換晚上班，我比較清醒
+schedule|我選的課想從晚間改到中午時段
+schedule|Need to add class sections to my schedule, courses are already registered.
+schedule|Need a section taught by Smith in the east wing.
+schedule|Can I switch my MATH 1010 to an evening slot?
+schedule|可以新增一節週六補課嗎
+schedule|Draft a weekly schedule around my work shifts.
+schedule|GPAway: move MATH 1010 later; morning is packed.
+schedule|我選的課想從週一改到週三上午
+schedule|能把我這週班次往後錯開嗎？
+schedule|Got the courses but no class sections yet. Need to add them.
+schedule|In GPAway, change ACCT 2210 to no later than 2pm.
+schedule|下周调课，周二三四都行
+schedule|调课到周五，别撞小组会
+schedule|CPS 1032不是要加选，只是想把当前班次调到另一个时间。
+schedule|Please move my Tuesday seminar to Thursday.
+schedule|Adjust my GPAway schedule—ACCT 2210 no evening.
+schedule|刚转进商科，ACCT 2210排课想避开Taylor，怕group work太多。
+schedule|Need ENG 1430 moved to morning in GPAway, not afternoon.
+schedule|周五别排我，想空出一天
+schedule|Can GPAway put CPS 1032 in the evening? No morning.
+schedule|ENG 1430与其安排在周五下午，我宁愿换到周四上午班。
+schedule|Can my selected ENG 1430 be moved to a later time?
+schedule|周三的班能换到周四吗
+schedule|Can Taylor and I switch sections for MATH 1010?
+schedule|排一版上课周表，周末不排课
+schedule|I’d like Friday free—can we change my shift?
+schedule|Can you pick a MATH 1010 section with Zhang?
+schedule|下週一有考試，班先別排那天。
+schedule|下個月把ENG 1430調到下午行嗎
+schedule|I’m in the course already—need to add a class time.
+schedule|MATH 1010的B班和我的实验冲突，想调到同课号的A班。
+schedule|Need to add the tutorial group to my registered course.
+schedule|Draft a workable weekly timetable with my current courses.
+schedule|I’m not free Tuesday; can my shift move?
+schedule|週三晚間班次可以改早一點？
+schedule|In GPAway, set ACCT 2210 early; avoid 5pm.
+schedule|按这些条件出个新课表
+schedule|加个实验时段，避开午饭
+schedule|我不想一天跨两个校区，请据此生成能上课的课表方案。
+schedule|GPAway: MATH 1010 to morning only; I leave by 3.
+schedule|I was hoping to move my chosen class to 1 p.m.
+schedule|Can you change my selected course to afternoons, not 8 a.m.?
+schedule|我選的CPS 1032想調到晚上班
+schedule|Can I add a discussion section to a course I'm registered for?
+schedule|拟一版能执行的课表，少来回跑
+schedule|已選ENG 1430，想改到週一上午
+schedule|我不要每天来回跑，请把课程集中些并生成可上课的课表方案。
+schedule|我週三站內班想調到下午，方便嗎
+schedule|I need the CPS 1032 section I chose changed to Monday mornings.
+schedule|Already on the course list; just missing section choices.
+schedule|Can you add a Tuesday MATH 1010 section?
+schedule|早九那班已選，能換成十點後的嗎
+schedule|晚班能跟別人錯開嗎？我要自習。
+schedule|高年级了，下学期排课想优先林老师的早八，别的时间太散。
+schedule|我不想继续上ENG 1430周五第2节，希望换到周一第2节。
+schedule|请按不超过两门硬课的原则排课，不要泛泛而谈，给出可上课的课表方案。
+schedule|Can we shift CPS 1032 to Wednesday afternoon?
+schedule|交换生前排课，MATH 1010想跟Lee，tutorial安排也清楚些。
+schedule|Could you find an ACCT 2210 class on Friday?
+schedule|I need a MATH 1010 section without early starts.
+schedule|转专业第一年，ACCT 2210排课想避开Smith，curve听说很迷。
+schedule|周一这班和课冲突，帮我错开
+schedule|我的週四班想換到週五早上。
+schedule|Looking for an ACCT 2210 section after lunch.
+schedule|Adjust GPAway—MATH 1010 only, avoid the 9am slot.
+schedule|Can you set my GPAway timetable so CPS 1032 isn’t early?
+schedule|周四的辅导班调到下午吧
+schedule|给我拟个可执行周表，留出通勤
+schedule|重修MATH 1010，排课请避开林老师，速度太快我跟不上。
+schedule|GPAway timetable: ENG 1430 needs a mid-morning slot.
+schedule|如果冲突，先保专业课而不是选修课；请排一份具体课表方案。
+schedule|周三下午要社团活动，别把课排进去；请给我一份能按时上课的课表方案。
+schedule|周五这班想和同学换一下
+schedule|已選那門課想避開中午，換到傍晚
+schedule|我想把週三下午的課換到週五
+schedule|週二上午的課能換到週三下午嗎
+schedule|Can I switch MATH 1010 to evening in GPAway? No early start.
+schedule|Need CPS 1032 after lunch in GPAway, no evening class.
+schedule|转专业补MATH 1010，排班请避开Zhang，旁听时节奏完全跟不上。
+schedule|GPAway: move my MATH 1010 to a later section; no 8am.
+schedule|Please don’t schedule me for Sunday tutoring.
+schedule|週末班先不要算我，行不行？
+schedule|Can you move ENG 1430 in GPAway to avoid evenings?
+schedule|我想把周六的班调到周日
+schedule|下周别把我排在周一
+schedule|週二別排我，能錯開就錯開。
+schedule|我想調到王教授下午那班
+schedule|我是转专业来的，ENG 1430排课优先林老师，作文要求讲得明白。
+schedule|想调到林老师那节，时间合适
+schedule|Need ENG 1430 swapped in GPAway, no 7:30 class.
+schedule|下学期准备final，ENG 1430排课请排王教授，评分标准稳定。
+schedule|我不想把两门数学放同一天，请按这个限制生成可上课的课表方案。
+schedule|週四早上的已選課，想換到週五下午
+schedule|加一門ACCT 2210晚間班可以嗎
+schedule|GPAway schedule change: ACCT 2210 to a morning section, please.
+schedule|Already in ENG 1430, just need to add its section.
+schedule|不是要放弃MATH 1010，而是想从林老师班换到王教授班。
+schedule|我不想留在MATH 1010周二第3节，想换到周四第3节同一课号。
+schedule|把我选好的课都挪到下午，我上午起不来。
+schedule|Need to finish my timetable by adding sections to current classes.
+schedule|想把我選的課挪到下午三點前
+schedule|Could my TA hours shift to Thursday morning?
+schedule|我是转学来的，MATH 1010排课避开Taylor，讲得跳我适应不了。
+schedule|Move my Friday ACCT 2210 to the morning.
+grades|Can you confirm my current GPA without extra details?
+grades|我这 ENG 1430 与 MATH 1010 得分能排个先后吗？各多少？
+grades|大四最后一学期，我想确认自己这学期有没有挂科。
+grades|Not my major GPA—just my current GPA, please.
+grades|Is my term average updated yet?
+grades|我是转专业学生，本学期课业挺满，想知道有没有挂科。
+grades|我的績點均分是多少
+grades|帮我把 CPS 1032 跟 ACCT 2210 的分数拉出来比一下，差多少？
+grades|Rather than last term, tell me my current GPA.
+grades|CPS 1032總成績我及格沒
+grades|CPS 1032期末成績出來了嗎
+grades|幫我看一下ENG 1430分數
+grades|我ENG 1430期末考有沒有過
+grades|你幫我查我這幾年修過什麼、拿幾分
+grades|MATH 1010 比 CPS 1032 我差多少分？两门得分都报一下。
+grades|重修後76，原本43，成績單會顯示兩次還是只留新的？
+grades|Can I see if I passed my math final?
+grades|你幫我看我修過哪些課和分數
+grades|想确认先修课情况，麻烦让我查看本人已录入的各门课程成绩。
+grades|重修成績出來後，原本不及格的分數還計入嗎？
+grades|我想核对目前所有已录入课程的成绩，麻烦帮我看看。
+grades|我这学期有ACCT 2210，想确认自己这学期有没有挂科。
+grades|CPS 1032 的 assignment 分和 MATH 1010 的 quiz 分对比下，谁高？
+grades|我在延毕边缘，想问问这学期有没有挂科。
+grades|How'd I do on the last test?
+grades|准备写学习总结，想查看自己已录入系统的各门课程成绩。
+grades|上学期平均绩点能报下吗
+grades|我想確認自己修過什麼和分數
+grades|最近申请荣誉项目，需要查看我系统里已经录入的各门课程成绩。
+grades|Has my semester average been posted?
+grades|转专业后的学分认定刚弄完，我想知道这学期有没有挂科。
+grades|上次考试我拿了几分
+grades|Check if I passed today’s quiz.
+grades|目前累计绩点平均多少
+grades|之前重修过一门，现在想问问这学期自己有没有挂科。
+grades|重修拿到62，原本59，最後課程分數是否取重修？
+grades|幫我找自己的已修科目跟分數
+grades|更新简历前，我想核对本人上学期GPA和平均分。
+grades|重修成績78，上次53，學分和分數怎麼一起算？
+grades|Where's my GPA sitting this term?
+grades|想知道 ACCT 2210 和 CPS 1032 的得分差距，能直接比较下吗？
+grades|我这学期有ENG 1430，想问自己有没有挂科。
+grades|我想看看刚结束学期的GPA和均分，能调出来吗？
+grades|I don't want estimates—what's my current GPA?
+grades|我重修前56，重修後63，GPA要重新算哪個分數？
+grades|重修成績比原本低，原本55重修53，最後算哪次？
+grades|Check my quiz result from Tuesday.
+grades|能告訴我上次小考分數嗎
+grades|昨天那门考试我多少分
+grades|我目前 GPA 平均是多少
+grades|我MATH 1010補考過了嗎
+grades|我是高年级准备找工作的，想查看本人已录入的各门课程成绩。
+grades|我在做毕业学分统计，想调出本人已录入的所有课程成绩。
+grades|高年级课不多但很杂，我想问问这学期我有没有挂科。
+grades|麻烦显示我最近学期GPA和平均分，谢谢。
+grades|我是高年级学生，想确认自己已录入系统的所有课程成绩是否都能看到。
+grades|Pull up my ACCT 2210 final exam result.
+grades|Can you check my MATH 1010 grade?
+grades|这学期带着重修课，我想问自己这学期有没有挂科。
+grades|上次考試我拿幾分
+grades|实验室申请要写，显示我最近一学期GPA和均分吧。
+grades|我ACCT 2210小測及格沒有
+grades|Skip the explanation; what is my current GPA?
+grades|辅导员让我报数据，帮我看看这学期GPA和平均分。
+grades|Not the department average—what's my current GPA?
+grades|想知道 ENG 1430、CPS 1032 的分数和排名先后，能对比吗？
+grades|重修過後80，之前52，平均時兩次都會列入嗎？
+grades|Show me my current grade for chemistry.
+grades|先前57，重修61，總成績會把兩次加起來嗎？
+grades|看一下CPS 1032我的學期分數
+grades|社团评优让填，帮我查最近一学期GPA和平均分。
+grades|辅导员统计成绩，我想看本人上学期GPA和均分。
+grades|做学期总结呢，给我看下最近学期GPA和平均分。
+grades|我這學期平均幾分
+grades|我这 ACCT 2210 跟 MATH 1010 的 quiz 分哪个高？各是多少？
+grades|重修過了，之前不及格的分數還會留著算嗎？
+grades|這次重修67，上次54，最後成績單上哪個才算？
+grades|王教授课的 ACCT 2210 分数和 CPS 1032 比，我差多少分？
+grades|转专业补的课刚考完，我想问问这学期有没有挂科。
+grades|Not my term GPA—what's my current GPA?
+grades|看一下我ACCT 2210期中考分數
+grades|I don't need advice, only my current GPA.
+grades|Did I pass my CPS 1032 midterm?
+grades|这学期跨专业选课不少，我想知道我这学期挂科没有。
+grades|我是转专业学生，想查看本人已录入的所有课程成绩，方便后续选课。
+grades|刚开学要填表，帮我查上学期GPA和平均分。
+grades|大三重修和正课混着上，我想问这学期有没有挂科。
+grades|查我名字能看到已修科目和成績嗎
+grades|What was my last exam score?
+grades|I need my exam score for Smith’s class.
+grades|最近在准备研究生申请，麻烦让我看看本人已录入的各科课程成绩。
+grades|我这学期绩点均分多少
+grades|我是高年级学生，这学期成绩还没细看，想知道自己挂没挂科。
+grades|No transcript needed—just my current GPA, please.
+grades|原成績42，重修拿65，GPA是採最後一次嗎？
+grades|Apart from honors courses, what's my current GPA?
+grades|I'm not asking for rank; what's my current GPA?
+grades|我想调出本人刚结束学期的GPA和平均分看一下。
+grades|重修後66，原分數41，總平均要看哪個？
+grades|这学期课程跨度很大，我想确认一下自己有没有挂科。
+grades|ENG 1430的成績單能看了嗎
+grades|Can I see my last quiz score?
+grades|最近准备保研材料，麻烦让我看看自己已被录入的全部课程成绩。
+grades|我想截图保存本人最近学期GPA和平均分，能显示吗？
+grades|我想知道自己最近学期GPA和平均分，麻烦查下。
+grades|我名下的已修課程和分數怎麼看
+grades|I want to see my ENG 1430 score.
+grades|Can you check my semester average?
+grades|Let me see my final grade.
+grades|这学期在准备实习简历，想查看我目前已被录入的各门课程成绩。
+grades|最近一学期的GPA和平均分在哪能看？
+grades|下学期要申请交换，想把系统里已经录入的各科成绩调出来看一下。
+grades|查我上週ENG 1430補考結果
+grades|学院让填学业自查表，我想查看本人所有已录入课程的成绩。
+grades|What's my current GPA, excluding transfer credits?
+grades|能给我确认下上学期我的GPA和平均分吗？
+grades|Could you pull up my current GPA?
+grades|MATH 1010 和 ENG 1430 我这回分别多少分？哪个更高一点？
+grades|What did I get on my history midterm?
+grades|这学期选了MATH 1010，也想知道自己整体有没有挂科。
+grades|Even with one grade disputed, what's my current GPA?
+grades|查下 MATH 1010 与 ACCT 2210 的成绩，顺手告诉我哪门分多。
+grades|Not cumulative from high school—what's my current GPA?
+grades|我上次作業幾分
+grades|准备交换材料，能显示我最近一学期GPA和均分吗？
+grades|Has my course grade posted yet?
+grades|我的MATH 1010期末分數是多少
+grades|原本52，重修考59，最後會顯示及格還是不及格？
+grades|高年级了不太想逐门翻，想先确认这学期有没有挂科。
+grades|林老師那科我上次幾分
+grades|我这门课上次成绩多少
+grades|重修後71，之前46，總成績計入哪一筆？
+grades|转专业后第一轮考试刚结束，我这学期有没有挂科？
+grades|我CPS 1032第一次48，重修70，畢業總分怎麼看？
+grades|这学期实习和上课挤在一起，我想知道自己挂没挂科。
+grades|我原本55，重修後68，最後課程分數怎麼計？
+grades|上學期平均分我多少
+grades|能不能查我名字看已修課程和分數
+grades|What did I score last time?
+grades|Forget last semester—what is my current GPA now?
+grades|有空幫我對一下我的已修課程分數
+grades|原55，重修70，這科計入GPA時用新成績嗎？
+grades|這門課重修後73，原本51，平均還是取高分？
+grades|想查自己修過哪些科 順便看分數
+grades|我自己已修過哪些課和分數能查嗎
+grades|这次期中我几分
+grades|帮我看 MATH 1010、ENG 1430 两门分数，顺便说下哪门低。
+grades|导师问起成绩，我想查最近一学期GPA和平均分。
+grades|我的上次成績是多少
+grades|帮我查下最近一学期本人的GPA和平均分。
+grades|我准备转专业材料，查下最近学期GPA和平均分。
+grades|我期末那门课最后得分多少
+grades|這次期中考我到底過沒過
+grades|I'm not after a plan; just tell me my current GPA.
+grades|本人现在绩点均值多少
+grades|Can you tell me my cumulative GPA?
+import|我想把之前表格里的成绩补录到当前账号，确认能录吗？
+import|我想把纸质成绩转成的表格录入这个账号，确认下能不能操作。
+import|上传的是平时分记录，请实际识别成绩并写到成绩表里。
+import|可以帮我操作成绩录入并保存吗？我快迟到了。
+import|能帮我把成绩填进系统并确认吗？我赶报告。
+import|Preview the import, then transcribe these scores.
+import|Put these grades from the photo into my portal.
+import|Add the marks in this picture to my school portal.
+import|这是MATH 1010期中成绩表，传上来了，识别分数后写进系统。
+import|上传的表格里有学生成绩，帮我识别成绩并录到成绩册里。
+import|图片里的分数帮我填到本人站内
+import|这张成绩截图能誊到本人站内吗
+import|Preview the import and store the scores, please.
+import|旧版本的表格成绩想合并到本账号，录入这块可以吗？
+import|CPS 1032 的成绩单截图帮我录 GPAway。
+import|能把这些成绩从表里誊进我站内吗
+import|请现在录入我本学期的各科成绩
+import|我把手写成绩拍成照片传上去了，识别完请录到名单里。
+import|I’ve got a few new grades—enter them after I review.
+import|成绩表格在U盘里，打算录进我的账号，先确认下可不可以。
+import|成绩单截图在这里，麻烦录到 GPAway 里。
+import|PDF裡的分數幫我抄錄並轉存。
+import|Import preview first; copy scores to the sheet.
+import|這不是成績複核，只想把85分填進本人課程記錄。
+import|刚传了成绩单，麻烦把各科分数识别出来录进系统。
+import|Add my new marks, but let me see them first.
+import|Log my new grades, but run them by me first.
+import|Please put my semester grade in for Alex Chen.
+import|成绩已经统计在表格里了，我想把它录进这个账号，可以吗？
+import|ACCT 2210补考成绩表已上传，麻烦识别并录入对应成绩栏。
+import|請將78分填入我這門課的成績欄，不要把它記到其他課程。
+import|Before saving, show me the grades you’ll enter.
+import|先預覽這份成績導入，再轉存分數。
+import|把截图的分数替我抄到我的站内
+import|成绩单截图放这了，能帮我录进 GPAway 吗？
+import|补考成绩我做成表了，想录进自己的账号，可以确认一下吗？
+import|我有张成绩单截图，快帮我录 GPAway，提交要用。
+import|請將補交作業的75分填入這門課，不要另行發送提醒。
+import|王教授那门课的成绩单截图也录 GPAway，谢。
+import|Check the import, read the grades, and save them.
+import|这批量成绩能帮我实际录入吗？我这边操作不了。
+import|现在有空吗？把成绩单截图录到 GPAway 里。
+import|Check this import preview and grab all the grades.
+import|我這門課只需要填入64分，請勿改動其他課程資料。
+import|先帮我录一下成绩单截图到 GPAway。
+import|刚传的成绩图片需要录入，请先识别分数再写到对应名单里。
+import|成绩表已核对完，想录入本账号，想先确认这个操作可以。
+import|新几项分数到了，你先查一遍再帮我录入。
+import|可以帮我把成绩直接录到系统里吗？我赶 due。
+import|Preview this import and transcribe the grades you see.
+import|重修成绩表格在我这，想录入本账号，先确认能不能录。
+import|表格里的分数请帮我录到站内
+import|成绩表已经按课程分好了，想录入当前账号，确认没问题吧？
+import|这份截图是成绩单，请录入 GPAway。
+import|Please transcribe the scores from that image into my page.
+import|成绩单截图传你了，麻烦录 GPAway。
+import|Drop the scores from this screenshot into my school account.
+import|成绩单截图在桌面，帮我录进 GPAway，急。
+import|成绩单截图发你了，录 GPAway 一下。
+import|Please enter my semester grade under Taylor.
+import|我已交作业，学期总评请直接录入
+import|附件中这份成绩单请实际读取分数，然后写进总表保存。
+import|这批成绩先帮我复核，没问题再录到系统。
+import|附件里的手写分数请认真识别，确认后录到成绩登记表。
+import|請勿把分數記到別門課，僅將76分填入本人 ENG 1430 課程。
+import|可以帮我动手把 ACCT 2210 的成绩录进去吗？急。
+import|我整理了一份Excel成绩表，想确认能不能直接录到我现在这个账号里？
+import|刚传了项目评分表，请把分数识别出来写进最终成绩单。
+import|麻烦看下刚上传的PDF成绩单，把分数识别好直接录入。
+import|把截圖分數識別後錄進表格。
+import|ENG 1430的作业成绩截图在附件，识别后请录入总评表。
+import|Can you enter my semester grade now for MATH 1010?
+import|我把补考成绩单传上来了，帮忙识别成绩并写进对应条目。
+import|成绩登记表已经上传，帮我提取分数并填到对应栏里。
+import|不是這學期的成績，是過去兩學期的分數，幫我添加到站內。
+import|成績識別後，分數轉存到新表。
+import|不是只加 MATH 1010，前幾學期的分數也請添加到站內。
+import|想把表格里的实验成绩录入我现在这个账号，麻烦确认可行不。
+import|助教发来的成绩表已汇总，我想录进自己的账号，确认可以吗？
+import|Can you put my term grade into ENG 1430?
+import|ENG 1430 的成绩单截图也要录 GPAway。
+import|表格成绩都核对了，接下来想录进我的账号，这样操作可以吗？
+import|我有一份平时分表格，想录到自己的账号下面，确认下没问题吧？
+import|电子成绩表里的分数能录进本人站内吗
+import|Kindly enter my term grade before the deadline.
+import|圖片成績請抄進我的站內
+import|刚发你的压缩包里是成绩记录，请提取分数后录进成绩册。
+import|可以帮我实际录入补考成绩吗？系统快关了。
+import|名单和分数都齐了，能帮我实际录入成绩不？
+import|Can you get these marks from the picture onto my page?
+import|這份匯出檔先預覽導入，再把分數抄出來。
+import|Enter my recent scores, but let me look them over first.
+import|Could you add my semester grade to my record?
+import|Review the import preview and copy the scores.
+import|我這學期成績請幫我寫入紀錄
+import|能帮我把 ENG 1430 的成绩逐个录进去吗？due 很紧。
+import|這幾頁成績單先導入，識別完再存。
+import|Can you read the grades in this import preview?
+import|Could you enter the grades shown in my photo into my portal?
+import|把表裡成績轉到本人站內
+import|这份成绩表是之前保存的，能直接录入我现在用的账号里吗？
+import|不是要申請補考，請把59分填入本人課程的成績欄。
+import|除了這門課，之前幾個學期的分數也要錄入站內。
+import|Check the import preview and copy the grades over.
+import|我的期末成绩请录入，别漏了
+import|Put in these new scores, but show me before saving.
+import|幫我把成績截圖謄到站內
+import|班级成绩表里我的那部分已经整理好，能录到本账号吗？
+import|这门课成绩从表格录进本人站内
+import|老师发来的成绩表格我已经填好了，可以录进我的学业账号吗？
+import|这批分数能帮我实际录入系统吗？我马上要交。
+import|成绩单截图已截好，帮我录入 GPAway。
+import|刚交了实验成绩表，麻烦识别各栏分数再录到电子表中。
+import|现在能帮我把 MATH 1010 的分数直接录进去吗？
+import|刚出的三门成绩，先帮我核对再录进去。
+import|請把口頭報告的80分填入我的課程，不要轉交其他單位。
+import|新到的三项分，你先看准了再录进去。
+import|我新添几项成绩，先核一遍再正式录入。
+import|Put these new grades in my record after I glance at them.
+import|成绩单截图别忘录 GPAway，马上要核对。
+import|帮我处理下，成绩单截图录进 GPAway。
+import|成績圖片先導入預覽，別直接存。
+import|與其讓我再提交表單，不如把77分填入本人 ACCT 2210 課程。
+import|可以帮我动手录成绩吗？不是问步骤，我真赶时间。
+import|與其回覆分數明細，不如把88分直接填入我的課程成績。
+import|Please preview the import and transcribe all scores.
+import|赶 ddl，成绩单截图帮忙录 GPAway。
+import|我不是要修改選課，只想請你把81分填入我的課程成績。
+import|急着看 GPA，成绩单截图快点录进 GPAway。
+import|可以帮我实际录入成绩吗？Excel 已经整理好了。
+import|Can my grades from the photo go into my account?
+import|我人在路上，能帮我实际把成绩录进系统吗？
+import|把表格成績抄進本人站內頁
+import|請把 CPS 1032 的93分填到本人課程，不要重設評分比例。
+import|我已经上传了实验报告评分表，请识别成绩并填到成绩记录。
+import|CPS 1032 这边催提交成绩，能帮我实际录入吗？
+import|文件已放在附件，请按名字把成绩读出来写进汇总表。
+import|成绩照片上的数字替我填进我的站内
+import|成绩单图片请帮我录到站内个人页
+import|Can you preview this grade import and pull the scores?
+import|我这边有个现成的成绩表，想确认是不是能录到本账号里。
+import|Please preview the file and copy the grades down.
+import|這不是在問作業評語，請將63分錄入本人課程記錄。
+import|能帮我直接录入这些分数吗？我时间不够了。
+import|成绩表已核对，能帮我实际录入并提交吗？急。
+import|MATH 1010 的成绩单截图一起录进 GPAway，别漏。
+import|Smith 老师那门课的成绩单截图，帮我录 GPAway。
+import|我的学期成绩麻烦现在录入
+import|Look over this import and transcribe the scores.
+import|成绩表格已上传，帮我录入本人站内
+import|Would you enter my semester grade under Zhang?
+import|分数都在表里，能帮我实际录入一下吗？拜托。
+import|Preview this grade upload and save what it finds.
+import|Could you enter my new scores and preview them with me?
+import|成績截圖的分數幫我識別轉存。
+import|小组评分表格整理好了，我想录到我的账号里，确认一下。
+import|Put the scores from this table on my course page.
+import|與其先通知我缺交，不如直接把92分補錄到我的課程成績。
+import|請將95分填入本人 MATH 1010 課程，不要聯絡其他任課教師。
+import|请将本人学期成绩提交录入
+import|這次不是申請成績覆核，請把70分填進我這門課的記錄。
+import|Preview this file and copy over the scores.
+import|我想把ENG 1430的表格成绩录到本账号，需要确认一下能不能录。
+import|我刚发的成绩表能录入本人站内吗
+import|刚截的成绩单，帮我录进 GPAway，赶时间。
+study|别让大二下突然堆满，把学分往后续学期分一分。
+study|如果夏天不修课，我按现有进度排学习顺序，还能按时毕业吗。
+study|高年級想兼顧主輔修，請規劃先修課與剩餘必修的順序。
+study|按目前学分，还缺哪几门
+study|我從文科轉來，麻煩安排補先修和完成主修、輔修課程的次序。
+study|既要保证 GPA 又不能延毕，课程学习顺序该怎么安排。
+study|I’m considering a minor; can we work out my course plan?
+study|休学一年刚复学，我的四年学业规划怎么重新排？
+study|我打算雙主修，請依先修限制安排兩邊課程的修讀次序。
+study|Thinking of a business minor—can we map out classes?
+study|大四才慌，现在补实习和学分，四年学业规划还能救吗？
+study|我打算交换一学期，但不是下学期，帮我编排不影响毕业的课程路径。
+study|這學期要決定加輔修，請把先修課與主修課接下來三學期的順序排出來。
+study|Plan my classes so I finish in four years.
+study|我打算提前一学期毕业，但不想超负荷，请帮我编排课程路径。
+study|我照先修順序排，就不會卡到畢業。
+study|目前學分夠畢業嗎
+study|請幫我看先修衝堂時，主修與輔修課程該用什麼順序修。
+study|社团和志愿占时间，四年学业规划怎么留余地？
+study|If I transfer into accounting, what classes should I plan?
+study|我畢業差六學分，下學期先補必修。
+study|Do I need ENG 1430 before I can graduate?
+study|我想在實習前修完先修，請規劃主修、輔修課程的前後次序。
+study|必修還剩哪幾科沒修
+study|Can you check if my credits meet graduation requirements?
+study|用现有成绩看，毕业审核能过几项
+study|請依畢業學分，安排主修先修課和輔修必修的修課次序。
+study|重修和选修分散开，让每学期学分总量别失衡。
+study|我暑期课修完还缺多少学分
+study|我少一門選修，先把畢業學分補齊。
+study|下学期选什么才能凑够毕业条件
+study|What’s the smartest order for my remaining courses over the next few semesters?
+study|我輔修商管、主修資工，請按先修限制安排課程先後。
+study|What should I take after MATH 1010?
+study|Want to switch into econ—help me plan next courses.
+study|Do I have enough credits to graduate this spring?
+study|我不是想每学期都排满课，你能帮我编排一份四年课程路径吗？
+study|I’m switching majors—can we plan my classes?
+study|主修核心是輔修的先修，請安排接下來兩年的先後次序。
+study|我打算考研，但不想课程全挤在前三年，请帮我编排课程路径。
+study|What do I need before taking CPS 1032?
+study|毕业设计想做好，前三年怎么铺垫，四年学业规划帮我想想。
+study|我考慮延畢，請規劃先修、主修與輔修課程的完成順序。
+study|培养计划学分分布不均，能不能调成每学期差不多？
+study|辅修学分能抵毕业要求吗
+study|幫我查學分夠不夠畢業
+study|在准备竞赛，怕耽误课，四年学业规划怎么兼顾？
+study|我不想大二下才修CPS 1032，请帮我编排一份合理的课程路径。
+study|主修和輔修各有先修鏈，請合併排成可行的修讀順序。
+study|后续几学期学分忽高忽低，从下学期开始调平。
+study|别按学期均分课程，帮我制定有先后顺序
+study|What order should I take my remaining requirements in to stay on track to graduate?
+study|高年級了還缺幾門先修，能否規劃主修核心與輔修必修的先後。
+study|我這學分離畢業還差多少
+study|双学位这边还差多少学分毕业
+study|I’m ahead in credits and want a future semester sequence that keeps me on track.
+study|Can you create a course order plan for me from this point to graduation?
+study|准备考研，四年学业规划从大一开始怎么定？
+study|What prerequisites should I take before ACCT 2210?
+study|What requirements am I missing on my degree audit?
+study|我还需要修哪类学分才能毕业
+study|别只按常规学期排，我想利用暑期修课，帮我编排大学课程路径。
+study|Will my transfer credits count toward graduation?
+study|Need a semester-by-semester plan for changing majors.
+study|我的总学分够毕业了吗
+study|通識學分我已經夠了嗎
+study|通识学分现在够不够毕业
+study|I need a clear sequence of future courses that fits my graduation timeline.
+study|Based on my remaining credits, what’s a sensible course plan for future semesters?
+study|看怎么挪课，让接下来几个学期学分起伏小点。
+study|交换学分认定后还缺什么课
+study|课号 MATH 1010 学得吃力，四年学业规划要不要换方向？
+study|Planning to switch to CS; let’s plan the courses I need.
+study|重修完这门，毕业条件还差几块
+study|How many more major credits do I need?
+study|想转专业，之前学分怎么算，四年学业规划得怎么改？
+study|我不打算修暑期课，所以别按暑期修课来排，帮我编排课程路径。
+study|如果这学期全过，毕业还差什么
+study|想争取保研，四年学业规划重点该放哪？
+study|我不想每学期都堆满课，帮我按先修关系排课程顺序，看看怎样按时毕业。
+study|我雙主修但先修重疊，請排出一套不衝突的課程先後順序。
+study|I’m adding a minor; need to plan my courses carefully.
+study|想提前毕业，学分和课程怎么塞进四年学业规划？
+study|虽然我想修AI方向，但不想忽略数学，请帮我编排课程路径。
+study|我上学期有一门挂了，重修后课程顺序怎么调才不耽误按时毕业。
+study|先修課開課頻率低，麻煩調整主修和輔修的修課順序。
+study|What course order makes sense for my next few semesters given my graduation audit?
+study|想跨院輔修，請幫我排出先修門檻和主修必修的修課次序。
+study|Which classes should I take first for my program?
+study|Could you help me arrange my remaining requirements into a semester-by-semester plan?
+study|選課前幫我確認還缺什麼
+study|我重修一門先修後才能修主修，請重排主輔修剩餘課程順序。
+study|想修个证书，和主修怎么搭配，四年学业规划给点思路。
+study|我準備申請交換，請把先修課、主修和輔修的順序排到交換前後。
+study|别把ENG 1430排在大一上，我想先适应，帮我编排课程路径。
+study|想进实验室做科研，四年学业规划什么时候开始合适？
+study|How close am I to completing my degree?
+study|幫我看畢業條件完成了幾項
+study|If I add a minor, what classes should I plan for?
+study|轉專業後主修課變多，請安排先修與輔修必修的修讀順序。
+study|我数学基础一般，不想第一学期就上MATH 1010，能帮我重新编排课程路径吗？
+study|如果先学难度低的课，后面的 prereq 会不会拖慢按时毕业。
+study|I want to map out course sequence for the next terms based on what I’ve completed.
+study|現在學分能滿足幾項畢業條件
+study|别把重修课和主修课放同一学期，帮我编排课程路径。
+study|我可能大二出去实习一学期，但不是现在，帮我编排课程路径。
+study|我的畢業學分還差幾學分
+study|我想大二申请交换，但不是全年，帮我编排课程路径。
+study|我想一个 sem 少修点课，这样排顺序会不会影响按时毕业。
+study|Would adding a stats minor mess up my course plan?
+study|Can you schedule my remaining courses across future terms to keep graduation on track?
+study|虽然我GPA不高，但不想放弃辅修，请帮我编排可行的课程路径。
+study|Would these credits satisfy the humanities requirement?
+study|如果ACCT 2210只在春季开，请帮我编排不冲突的课程路径。
+study|帮查下必修和选修各差多少
+study|I want a realistic plan for course order from now until graduation.
+study|我是轉專業生，想請你按先修關係安排主修和輔修的修讀順序。
+study|I took a semester off, so can you replan my course sequence based on my progress?
+study|How should I order these classes?
+study|I need a class sequence for next year.
+study|Please help me figure out a term-by-term course order for finishing my degree.
+study|Let’s plan my upcoming semesters so I meet all graduation requirements in order.
+study|比起提前毕业，我更想每学期负担均衡，请帮我编排课程路径。
+study|我先把後續先修排好，再決定這學期。
+study|Am I on track to graduate next spring?
+study|虽然我打算辅修CS，但不想拖到大四才补先修课，请帮我规划课程路径。
+study|别只排专业课，通识和先修也要兼顾，帮我编排课程路径。
+study|辅修想加一个方向，四年学业规划还来得及吗？
+study|Is MATH 1010 required for me to graduate?
+study|Can you check my progress toward graduation?
+study|Want to add a second major—help me map courses?
+study|Can we work backward from graduation and decide my course order each term?
+study|這學期修完能達畢業標準嗎
+study|大一刚入学，脑子有点乱，能帮我理理四年学业规划吗？
+study|Given where I am in my degree, can you lay out my courses for upcoming terms?
+study|我转学后学分不够，你能规划剩余课程顺序和按时毕业方案吗。
+study|我打算辅修统计，但不想放弃本专业课程，请帮我编排课程路径。
+study|不是只排一学期，而是按 prereq 排完整课程顺序并核对按时毕业。
+study|培养方案能微调吗，目标就是下学期和之后每学期学分差不多。
+study|后面还有辅修想留时间，下学期起学分安排要均衡些。
+study|Plan my remaining courses around my major.
+study|我不是要你推荐选修课，只想编排一条能按时毕业的课程路径。
+study|想冲奖学金，GPA和活动怎么平衡，四年学业规划求个路线。
+study|Which classes should come before CPS 1032?
+study|幫我算算還缺多少畢業學分
+study|帮我核一下专业选修还缺多少
+study|想申请交换，四年学业规划里大几去比较稳？
+study|這學期先顧必修，畢業進度才不會拖。
+study|我從外系轉入，請安排先補哪些先修再修主修與輔修必修。
+other|圖書館借的書過期了怎麼辦？
+other|课程资料订阅按钮在哪
+other|课程订阅管理在哪个页面
+other|我打算申請海外交流，想問推薦信要幾封。
+other|开启两步验证，旧设备不会每次都要重新登录吧？
+other|除了学校就业中心，还有哪些不靠人脉也能了解实习机会的渠道？
+other|校車會經過北門嗎？
+other|How do I reset sync and then print my schedule?
+other|成績表啲符號分別代表咩？
+other|獎學金申請通常要交哪些資料？
+other|实习offer和校招冲突时该怎么取舍，先签实习会不会影响校招？
+other|实习期太短会不会不被认可，至少要多久才比较合适？
+other|嗨，想聊聊最近的大學生活
+other|大厂实习压力大，小团队可能更锻炼人，这个判断靠谱吗？
+other|Can’t find where to manage my subscription.
+other|校園活動好多，你覺得怎麼安排
+other|MATH 1010 is keeping me busy this week.
+other|Where can I cancel or check my subscription?
+other|Matins里的学术日历怎么导出到手机日历？
+other|学生会员认证没通过，除了重新上传材料还能走人工审核吗？
+other|宿舍热水几点到几点？
+other|Where is the upload option on this page?
+other|我订了课程更新通知却不想收推广邮件，订阅设置里能分别控制吗？
+other|想隨便聊聊大學生活的節奏
+other|Calendar dates look off—how do I resync?
+other|能介紹一下生物醫學專業的研究方向嗎？
+other|打印机在哪栋楼？
+other|家里希望我考公，我自己更想先实习，这种分歧该怎么权衡？
+other|没有社团经历也不擅长社交，找实习时简历会不会显得很空？
+other|訂閱續訂失敗，卡在付款那步
+other|訂閱狀態顯示未生效，怪怪的
+other|绩点等级如何定义
+other|平均学分绩点是什么
+other|帳號登入一直轉圈，是不是系統卡了
+other|想確認語言成績要達到什麼水平才能申請。
+other|轉系申請大概什麼時候開始？
+other|Credit hour 嘅定義係咩？
+other|中午好，吃饭了没
+other|能不能介紹一下工程學院的雙學位項目？
+other|Uploading my essay keeps failing halfway through.
+other|课程邮件订阅我暂时用不上，除了全部退订还有别的方式暂停吗？
+other|可以聊聊不同專業的差別嗎
+other|Steps to resubscribe to the class calendar?
+other|我想了解暑期实习，但不是应届生，申请时要注意什么？
+other|作業上傳按鈕怎麼不見了
+other|How can I upload a TSV without errors? What columns are needed?
+other|上傳檔案一直顯示格式錯誤
+other|How do I load grades from a file? Can't see the entry point.
+other|校园卡补办要多久？
+other|账号资料页在哪打开
+other|我的账号是不是被锁了
+other|哈喽，这周过得还轻松吗
+other|Can't subscribe to the calendar; what are the steps?
+other|驗證碼收不到，帳號進不去
+other|What format should the score file be before upload? Need details.
+other|验证码迟迟收不到正常吗
+other|How do I get into the accessible entrance?
+other|Curve 呢個評分詞點解？
+other|校車末班是幾點發車？
+other|請問研究生項目是否要求面試？
+other|在吗，今天心情咋样
+other|Can't get calendar to sync; what do I do?
+other|下午好，最近忙不忙呀
+other|学校邮箱绑定失败卡在哪一步
+other|校園卡補辦要帶什麼？
+other|課程資料上傳區在哪個頁面
+other|What triggers academic probation?
+other|Login keeps sending me back to the start.
+other|Need the quick fix for a stuck plugin sync.
+other|Matins的作业deadline提醒怎么开，网站通知也要设吗？
+other|What’s up? Campus feels pretty quiet today.
+other|洗衣房哪層有空機器？
+other|不是所有设备都允许登录，我能否在账号设置里限制常用设备？
+other|最近作息有點亂，想聽點建議
+other|账号设置里改显示名会不会影响已提交作业记录，还是只改界面称呼？
+other|Is the upload feature under assignments or files?
+other|How do I print just this week's calendar?
+other|专业对口但行业不喜欢，和行业喜欢但专业不对口，实习该选哪边？
+other|嘿，今天轻松点没
+other|校園網路斷線該找誰處理？
+other|实习工资低但平台好，和工资高但平台一般，哪个更值得去？
+other|学业警告指哪种情况
+other|Print button missing—how do I print the schedule?
+other|What defines full-time enrollment?
+other|上传文件格式老报错
+other|Where do I go to print the calendar?
+other|Plugin sync error—what's the repair method?
+other|食堂二樓週日營業到幾點？
+other|Lunch was quick, now back to homework.
+other|線性代數求特徵值先從哪裡下手？
+other|What's the upload format for a grade list? In a hurry.
+other|宿舍冷氣壞了要怎麼報修？
+other|How is satisfactory academic progress measured?
+other|小組作業分工不公平要怎麼協調？
+other|My subscription isn’t working on the course page.
+other|Where's the import option for grades in MATH 1010? Short answer.
+other|想了解暑期研究項目的申請資格。
+other|附件传完不显示什么情况
+other|隐私协议更新后，如果我不同意全部条款，还能只保留基础功能吗？
+other|会员权益里的资料库我不用，能否只保留在线答疑而不续其他部分？
+other|能不能介紹一下建築設計專業的就業方向？
+other|What does good academic standing require?
+other|会员自动续费关闭后，当前周期结束前权益不会立刻失效吧？
+other|Does a credit hour equal weekly contact time?
+other|Where do I go to import scores? Class is CPS 1032.
+other|线上招聘信息太多，不找中介的话怎么筛掉不靠谱的实习？
+other|Does the dorm laundry take card payments?
+other|Can I reserve a group study room online?
+other|晚上好，今天还顺利吧
+other|Where's the import grades button in this app? Can't find it.
+other|遞迴函數的終止條件怎麼設？
+other|請問項目面試通常會問什麼方向？
+other|化學平衡往哪邊移動要怎麼看？
+other|經濟學的機會成本要怎麼判斷？
+other|秋招和春招的实习机会差别大吗，错过秋招是不是就很被动？
+other|單字背了又忘，有沒有比較好的方法？
+other|我打算申請交換項目，截止日期大概在什麼時候？
+other|Is advising taking drop-ins this week?
+other|Where's the upload area for grade sheets? Need the accepted format.
+other|Does auditing a course show on transcripts?
+other|必修同選修嘅學分定義差喺邊？
+other|目前还没确定行业，先做一份通用型实习会不会太盲目？
+other|做校園項目時通常先找誰討論
+other|How do I subscribe to updates without the old feed?
+other|校醫院看病需要先預約嗎？
+other|搜索可见性关掉后，我是否仍会被同班同学通过课号找到？
+other|快递站几点关门？
+other|宿舍能换楼层吗？
+other|英文聽力每天練多久比較有效？
+other|附件上傳到一半就失敗
+other|远程实习看起来灵活，但会不会学不到东西，我该不该优先考虑线下？
+other|网站里的成绩单下载怎么弄，能选PDF吗？
+other|The account page won’t load on my phone.
+other|不先解绑旧号码，账号设置里直接验证新号码会冲突吗？
+other|订阅确认邮件一直没来
+other|Where do I check my account status?
+other|通知订阅设置藏哪了
+other|想確認個人陳述有沒有字數限制。
+other|实习岗位名称很相似，但工作内容差别大吗，我该怎么辨别？
+other|教学楼晚上能自习吗？
+other|哈喽，最近还习惯吗
+other|校车末班几点发车？
+other|Campus Wi-Fi seems dead in the basement—who do I ask?
+other|Sync is broken in the plugin—how do I reset it?
+other|Calendar times are wrong; how do I fix the sync?
+other|英文作文的主題句要怎麼寫才清楚？
+other|What does CR/NC notation indicate?
+other|Did my upload go through? It’s stuck.
+other|Any idea how late the gym stays open?
+other|图书馆今晚几点关门？
+other|When’s the last campus shuttle on Sunday?
+other|Calendar won't load events; how do I repair sync?
+other|教學樓電梯晚上幾點停？
+other|帳號被登出後就登不回去
+other|不是要升级会员，我想问现有学生会员能否先降级到基础权益？
+other|I’m locked out of my account after resetting.
+other|实习和兼职都能写简历，但两者对就业的帮助差别到底在哪？
+other|開卷考試要怎麼整理資料才找得快？
+other|缓考是什么意思
+other|Hi, can we chat about campus life?
+other|How is dean's list determined?
+other|学校课业很紧，不逃课的情况下还能安排实习吗，一般怎么协调？
+other|个人资料页不想显示专业信息，隐私设置能否只对同学隐藏？
+other|校医院今天挂号吗？
+other|Need quick steps to upload scores. What format do you accept?
+other|成績表個 W 代表咩？
+other|课程论坛的回复订阅太频繁，能否改成仅摘要而不取消订阅？
+other|我不想收到每周汇总邮件，但保留课程截止提醒，订阅管理能分开吗？
+other|Hey, how’s your day going?
+other|宿舍門禁週末會提前嗎？
+other|上台報告很緊張，事前可以怎麼準備？
+other|How do I upload a CSV to the gradebook? Need the exact format.
+other|體育館明天上午有開嗎？
+other|What format for grade imports? Also where's the upload page?
+other|周末过得怎么样呀
+other|网站上传转专业材料在哪个功能，格式有限制吗？
+other|学生会员到期后如果不续费，已下载的资料还能继续访问吗？
+other|印表機卡紙該找誰？
+other|課程項目和考試怎麼排比較順
+other|微積分連鎖律遇到複合函數怎麼套？
+other|How do I get a CSV into the gradebook? Need the import entry.
+other|報告引用格式該依什麼標準選？
+other|不是所有订阅都要取消，我只想退掉考试提醒，其他保留可以吗？
+other|最近在規劃小組項目，想聊兩句
+other|Is there bike storage near the residence hall?
+other|圖書館今晚開到幾點？
+other|Where do I add money for printing?
+other|想了解教育學專業本科的培養目標。
+other|How do I subscribe to the weekly deadlines feed?
+other|Still adjusting to this early class schedule.
+other|What's the file format for uploading grades? Need it now.
+other|最近状态还不错吧
+other|What is a grading rubric used for?
+other|請問第二學位項目的申請流程是怎樣的？
+other|Where’s the button to upload a scanned file?
+other|體育課的必修學分怎麼算？
+other|嗨，想聽你介紹一下學院生活
+other|订阅到期提醒在哪看
+other|My subscription disappeared after the app updated.
+other|Full-time 同 part-time 嘅學分門檻係咩？
+other|Where’s the campus card office located?
+other|訂閱通知一直沒跳出來
+other|Calendar showing duplicate events; how to fix sync?
+other|操场晚上亮灯吗？
+other|自習室現在還有空位嗎？
+other|家長讓我問，申請截止後還能補交推薦信嗎？
+other|我對數據科學項目有興趣，課程難不難？
+other|How to use the grade import tool? Can't find where to start.
+
+# Short and informal synthetic requests
+# Generated labels checked in a separate shuffled SCNet pass.
+view|BUS 2120老師還是沒顯示？
+view|BIO 2450 下課係咪五點？
+view|陳老師 BIO 2450 教室搵唔到，邊度？
+view|Can u check if Lee’s BIO 2450 overlaps with my ENG 1420?
+view|Taylor的课啥时候出安排
+view|幫我望下BUS 2120聽日有冇上堂？
+view|聽朝最早堂幾點？七點半出門口趕唔趕得切？
+view|陈老师这周的课都啥时候？
+view|去上BIO 2450得几点出门啊？
+view|Smith堂朝早定下晝？使唔使食完先返學？
+view|is Smith teaching BUS 2120 or someone else
+view|咁我禮拜三下晝兩到四得唔得閒？
+view|do I have a gap between Lee and Smith
+view|Just peek at my current setup, don’t swap Taylor’s section.
+view|陈老师那门时间地点有吗
+view|do I have anything after 3
+view|wait do i have BIO 2450 this term
+view|不要動我的課，BUS 2120老師跟教室先給我看
+view|李教授那門課有班了嗎？
+view|晚上实验占不占我时间啊？
+view|does ENG 1420 meet on tuesdays or nah
+view|ENG 1420 幾點放人？
+view|帮看下 BUS 2120 和 BIO 2450 是不是同一节时间？别动。
+view|BUS 2120到底周几上啊？
+view|Do I have any gap before 11 or is it packed?
+view|我现在 BIO 2450 排哪间教室啊？仅查。
+view|Lee 個班係咪三點散？
+view|禮拜五三點後有冇堂？想約人食飯。
+view|ENG 1420几点放人？后面有课
+view|BUS 2120咋没显示班级
+view|BUS 2120 邊度上？
+view|幫我核對目前課表，課號、老師、教室都列一下
+view|这学期课表在哪能看啊
+view|is there time to eat between classes
+view|禮拜四朝早十點後我係咪得閒？
+view|周六不会真排课了吧？
+view|能瞄一眼 BUS 2120 和 ENG 1420 的空闲情况吗？先不动。
+view|what's my Monday look like
+view|明天的BIO 2450查下几点，得几点出门。
+view|ENG 1420 time changed again or what
+view|my BUS 2120 still says no instructor lol
+view|我的課怎麼一堆待定啊？
+view|陈老师BIO 2450在哪个屋上
+view|who teaches ENG 1420 now
+view|先别改我的课，就帮我看下 BUS 2120 在哪个教室？
+view|我实际选的ENG 1420是哪班
+view|Lee嗰堂禮拜幾上？我成日撈亂。
+view|谁知道BIO 2450几点能走
+view|先確認現在課表有沒有衝突，改課以後再說
+view|do i even have classes this semester or what
+view|陳老師那堂課時間出來了沒？
+view|Don’t fix it, just tell me where the overlap is.
+view|Is Thursday all stacked or do I actually get a breather?
+view|is BUS 2120 actually on my schedule
+view|這學期我到底有幾堂必修啊？
+view|what time do I need to be out the door for bio
+view|Where is BIO 2450 meeting right now?
+view|whens BUS 2120 even start
+view|BUS 2120上课老师出来没
+view|我报的是不是Lee的ENG 1420
+view|BIO 2450排在哪個教室？
+view|BIO 2450教室还没定？
+view|下週有冇邊日完全冇堂？
+view|下禮拜二有冇朝早堂？唔想咁早起身。
+view|周四下午 ENG 1420 会不会跟我别的课撞？只查。
+view|我還沒要加退選，Smith那堂幾點、哪裡上
+view|別幫我排新的，先查ENG 1420有沒有跟其他課打架
+view|就看看 Taylor 的 BIO 2450 会不会占我周二那格。
+view|我是不是在Taylor那班
+view|我班號係咩？
+view|我明儿上午能空出来吗？
+view|陈老师BUS 2120上课地点变没
+view|BUS 2120是星期幾第幾節啊？
+view|我實際係咪報咗第二班？
+view|Is the BUS 2120 lecture crashing with my lab or not?
+view|我今個禮拜係咪日日都要早起返學？
+view|Smith星期一那堂在哪上？
+view|do we actually have a room for BIO 2450 yet
+view|新学期几门课啊我都忘了
+view|李教授的课下周都在哪天？
+view|陳老師堂教室係邊啊？
+view|李教授 BIO 2450 上課地點係邊？
+view|any classes before noon today
+view|BIO 2450到底谁上
+view|ENG 1420到底給誰教啦？
+view|BIO 2450 lab still TBA or did i miss it
+view|不要調課，我目前還有哪些空檔能用
+view|Not dropping anything, just see if Tuesday has a clash.
+view|what am i taking spring term anyway
+view|why is ENG 1420 still staff on my thing
+view|Just view the rooms I’m in rn, no changes.
+view|先不要動，Lee的課目前排星期幾啊
+view|我的 BUS 2120 老师是 Smith 还是 Lee？不用改。
+view|is ENG 1420 at 10 or 11
+view|周四三点以后我空不？
+view|下學期有課是只寫未定教師嗎？
+view|Hold off on moving stuff, I only want my free blocks.
+view|ENG 1420 幾點完？
+view|Rn I’m only checking who teaches what, is Lee on both?
+view|李教授那门 BIO 2450 占哪个时段来着？先不碰。
+view|想先確認現在排的，BIO 2450和ENG 1420有衝堂嗎
+view|Who’s listed for BUS 2120 this term, still Smith?
+view|今天课多不？发来瞅瞅。
+view|when's my last class on Friday
+view|课表里 ENG 1420 那节还有空位吗？先别给我动。
+schedule|Not gonna be there for Smith’s BUS 2120 on Monday—could I take Wednesday instead?
+schedule|李教授那班BIO 2450如果有缺，我想加進去。
+schedule|Any way to get BUS 2120 with Smith instead?
+schedule|ENG 1420撞了主修，有沒有別的時間啊？
+schedule|不是临时起意，Taylor BUS 2120周三班求换
+schedule|Any way I can move to Lee's Tuesday BIO 2450 lab?
+schedule|唔係唔上堂，只係想轉禮拜一李教授ENG 1420。
+schedule|不是随便问，Taylor ENG 1420周四课能调不
+schedule|我唔要原本嗰班，調去禮拜三Taylor BUS 2120得嘛？
+schedule|No ENG 1420 before noon pls
+schedule|I'm out for BIO 2450 with Smith on 6th, can I hop into Taylor's Thursday?
+schedule|Smith那节BIO 2450还能不能加人啊
+schedule|陈老师，我撞了，BIO 2450还有别的时段没？
+schedule|Any chance to move my BIO 2450 lecture to Taylor's?
+schedule|Can I get into Taylor's online BIO 2450 instead?
+schedule|Move my BUS 2120 to Monday morning if there's space.
+schedule|Can you fit BUS 2120 in on Tuesdays?
+schedule|I'd rather take Lee for BUS 2120 if that's possible.
+schedule|That ENG 1420 section fits better, can I move?
+schedule|BUS 2120能加个位子不，我就缺这个
+schedule|别嫌我烦，Lee BIO 2450能不能补周四那节
+schedule|咪當我走堂，其實想換去禮拜二陳老師ENG 1420。
+schedule|Can you add ENG 1420 to my lineup?
+schedule|Taylor那门还有坑吗，有的话帮我占一个
+schedule|想試試Taylor的BIO 2450，能幫我排候補嗎？
+schedule|我想进Lee的BUS 2120，满了的话能排队不
+schedule|ENG 1420可以不要週五的嗎？想換Taylor的班。
+schedule|Is the 9am BUS 2120 with Smith still open at all?
+schedule|Give me Monday off, not just gaps
+schedule|Swapping my lab to Wednesday would fix it, yeah?
+schedule|把BUS 2120塞到Smith周二那班去，成不？
+schedule|陈老师的ENG 1420有空没，想换过去
+schedule|陈老师，BIO 2450加进我课表，周二班优先哈。
+schedule|BIO 2450我想跟Taylor的班，能拉我进去吗？
+schedule|BIO 2450 with Taylor afternoons not evenings
+schedule|BIO 2450實驗課滿了，還有週四早上能插嗎？
+schedule|No go for Lee's Friday ENG 1420—could I swap into the Tuesday one?
+schedule|Skipping BUS 2120 with Smith on Monday, but I can grab Tuesday's class.
+schedule|Can you fit me into Lee's BUS 2120 somehow?
+schedule|Can't make Lee's ENG 1420 tomorrow, but I can come to Wednesday's.
+schedule|Free up Wednesday for my job
+schedule|Is there room in another BIO 2450 section?
+schedule|不要说没位，陈老师ENG 1420调下周一可行
+schedule|能把我直接塞进陈老师下午那班ENG 1420不
+schedule|这门早八真顶不住，改到十点不行吗？
+schedule|現在這班BUS 2120卡到打工，能幫我轉去晚一點的班不？
+schedule|Won't make Taylor's ENG 1420 Monday, but I can do Wednesday with Lee.
+schedule|Put BUS 2120 and BIO back to back
+schedule|I won't be in Smith’s BUS 2120 Thursday, can I do the Friday section instead?
+schedule|能把我從Smith的ENG 1420換到Lee那班嗎？
+schedule|唔好留原班，想調去禮拜二Lee BUS 2120。
+schedule|陈老师，BIO 2450挪到周四下午成不？周二我实在赶不上。
+schedule|Can I swap into Smith's BUS 2120 section instead?
+schedule|李教授那门能给我换个下午的班不，早八真起不来
+schedule|Can't make Tuesday's BIO 2450, but I can cover Thursday's Taylor section.
+schedule|Can I get Tues/Thurs after 1 only?
+schedule|呢個時段唔得，幫我改去禮拜五Smith ENG 1420得唔得？
+schedule|不是不改，是得把BUS 2120 Smith的班换到周五
+schedule|Can I move BUS 2120 to Tuesday at 10?
+schedule|Taylor的ENG 1420晚班能塞我一个不？
+schedule|Chen for BUS 2120 if Smith's taken
+schedule|Could I take Taylor's BIO 2450 instead of mine?
+schedule|Not around for BIO 2450 with Taylor on the 2nd—join Thursday section instead?
+schedule|I want that BIO 2450 class with Lee, can you make it happen?
+schedule|原本八點頂唔順，改去禮拜五Lee BIO 2450。
+schedule|能把我从周一那节摘了放周三吗？
+schedule|Can I swap into Lee's BIO 2450 at noon?
+schedule|Don't give me 8am classes, seriously
+schedule|唔係退堂，只係想補返禮拜三陳老師BIO 2450。
+schedule|Can you squeeze BIO 2450 into my week somehow?
+schedule|周二上午我空着，直接加个BUS 2120行不？
+schedule|李教授的课时间不太行，有别的平行班没
+schedule|禮拜一唔掂，轉禮拜四李教授BIO 2450啦。
+schedule|週三下午的ENG 1420有空位的話，直接幫我轉過去吧。
+schedule|我没想重排，就换陈老师ENG 1420到周二行不
+schedule|这门挪到周五上午吧，其余时间我全占满了。
+schedule|不是我不去，是陈老师ENG 1420得调周三
+schedule|Not free for Smith’s BUS 2120 Sept 4, can I switch to Lee's later?
+schedule|不用整套改，就Smith BIO 2450补周五班次
+schedule|Could I add ENG 1420 late or is it too full?
+schedule|Keep Fridays completely off if u can
+schedule|Taylor at 2 for BIO 2450 if possible
+schedule|不是故意挑，Lee的BUS 2120周五班有没人换
+schedule|BUS 2120换到十点那节吧，现在这节太要命了。
+schedule|Lee at 10 or 11 works best
+schedule|唔使取消我，淨係想補去禮拜四Smith BUS 2120。
+schedule|不换不行啊，李教授BIO 2450补3月2号那节
+grades|how do i calc my points for smiths class?
+grades|where's my final grade for Taylor's class?
+grades|what do i need on the final to pass eng 1420?
+grades|did taylor post our scores yet
+grades|BUS 2120期中考我到底几分啊？有B以上嗎？
+grades|did my retake replace the old grade?
+grades|Lee still hasn't posted my BIO 2450 grade right
+grades|am I short a grade in Lee's BIO 2450
+grades|did retaking BIO 2450 change my GPA?
+grades|我ENG 1420目前平均是多少啊
+grades|我GPA會被補考分拉低嗎
+grades|ENG 1420 essay給A沒？還是又B？
+grades|上學期BIO 2450最後分數多少
+grades|did i pass bus 2120 last fall?
+grades|我 BUS2120 有冇漏咗成績？
+grades|有冇科漏咗未登分？
+grades|whats my average in eng 1420 rn?
+grades|不匯入，直接查我BUS 2120最後分數啦
+grades|is my bio trend going up or nah
+grades|补考分数有更新吗
+grades|期末得考多少总分才不挂啊
+grades|ENG 1420重修覆盖旧分不
+grades|did Smith ever put up all our BUS 2120 grades
+grades|重修後我這科到底算哪次分啊
+grades|did i pass bio 2450
+grades|how far off was i from passing
+grades|can I see my ENG 1420 final score?
+grades|ENG 1420论文分算进去能上B不
+grades|幫我算下ENG 1420還差多少才pass
+grades|what'd I pull on that last BIO 2450 paper
+grades|我過咗幾多門啊？
+grades|did i actually fail the last one
+grades|上学期学分到手了没
+grades|how many credits have i actually passed?
+grades|did the retake affect my GPA?
+grades|ENG 1420期末該不會拿D吧？真的？
+grades|重修不是按新分算吗
+grades|我专业课GPA多少，直接说
+grades|上學期修的三科裡我哪些有過
+grades|did Smith curve that last exam or what's the mean
+grades|我ENG 1420 midterm 68 final要幾多先B
+grades|我绩点被重修拖了没
+grades|Smith那门A-有戏不你
+grades|what'd i get in bus 2120?
+grades|我BUS 2120出分没，多少啊
+grades|现在GPA到3了没
+grades|is my ENG 1420 retake counted?
+grades|我ENG 1420口試有沒A？還是只有B？
+grades|am i failing eng 1420 rn
+grades|我是不是只剩ENG 1420沒過
+grades|補考分能直接查吧，不導入
+grades|what's my GPA right now?
+grades|2450期末多少？我不及格边缘
+grades|Smith的BUS 2120小考分數出來沒？我多少？
+grades|is my eng 1420 grade posted yet?
+grades|ENG1420 我攞咗咩 grade？
+grades|what'd I get in Lee's class?
+grades|陈老师那门最后给过了吗
+grades|我上學期平均績點幾多，不傳表
+grades|BIO 2450這幾次是不是一路往下掉？
+grades|what's my score looking like after that retake
+grades|BIO 2450是不是漏登我作业分？
+grades|这学期GPA帮我算下呗
+grades|what was my final score in taylors class?
+grades|上個 sem 平均分幾多？
+grades|我補考過沒過，直接說下
+grades|我大三上挂的科补录没有
+grades|幫我查重修覆蓋後分數，不匯入
+grades|我合格幾科肥幾科？
+grades|陈老师那门最后给多少分
+grades|BIO 2450实验加笔试够C不
+grades|did i ever retake bus 2120?
+grades|現在GPA多少，別讓我上傳文件
+grades|我BIO 2450出分沒，只看下分
+grades|still no grade for my ENG 1420 or what
+grades|what's my GPA after retakes?
+grades|上次ENG 1420我到底拿了几分？
+grades|ENG1420出分没，等级是啥
+grades|did i get credit for bio 2450?
+grades|只看分，BUS 2120卷面幾多啊
+grades|did i get a B on the lee exam
+grades|我總共肥咗幾多科？
+grades|重修前的原始分還看得到嗎
+grades|what'd i get on the bus 2120 midterm
+grades|is bus 2120 still showing as incomplete?
+grades|Taylor那門我期末及格嗎？別嚇我。
+grades|大二下那几科成绩全录了嘛
+grades|我ENG 1420上次分是不是没看到？
+grades|挂科补考后绩点按哪个分
+grades|can u show my BIO 2450 score?
+grades|陈老师那门期末字母出来没，你A还是B
+grades|what's my grade in BUS 2120?
+grades|ENG 1420期末有沒有過，查一下
+grades|陳老師那門我最後一次比之前好點沒？
+grades|上次BIO 2450平均咋样？
+grades|how'd I score on ENG 1420 last quiz
+grades|BUS 2120我期末几分
+grades|补考过了成绩单咋写
+grades|my BUS 2120 grade updated yet?
+grades|你BUS2120比期中升了降了？
+grades|is the old score still showing?
+grades|這門重修後得分是多少，只查
+grades|我BUS 2120期中是不是没录上？
+grades|我這科用原始還是重修分計績點
+grades|got a grade from lee yet?
+grades|我李教授那门分是不是少录了？
+grades|上次 BIO2450 平均幾多分？
+grades|李教授那門掛沒掛？直接講。
+import|這學期考試分幫我搬進帳戶裡啦
+import|ENG 1420那個考試分幫我轉到帳戶裡吧
+import|Smith那門考試分數幫我弄帳戶裡行不
+import|分能给我整到账户里不，省得我跑。
+import|My ENG 1420 score needs to go on the site, pls.
+import|先把我成绩单读出来核对下，别急着算分
+import|can you confirm the transcript got imported but skip the GPA?
+import|Is it possible to get my BIO 2450 grade onto my account?
+import|我考试分还不在账户里，能帮我放进去不？
+import|BIO 2450考的那分幫我塞帳戶裡沒
+import|能不能把我BUS 2120分挪到站内？
+import|李教授那門分能幫我傳站內去嗎
+import|把李教授课的成绩弄进账户，谢啦。
+import|Lee的课分数帮我传站内呗。
+import|Could u enter these exam points one at a time from my record?
+import|got the pdf from Lee’s class can u file these grades for me
+import|Can you get my BUS 2120 grade into my account real quick?
+import|教务导出的表发你了，校完录进去？
+import|我BUS 2120考多少分你帮我打账户里？
+import|刚发你的均分图帮我把缺考那栏也登下
+import|Take the scores off my exam list and put em on the site.
+import|Can you move my exam grade for Lee's class into my account?
+import|Add all the bulk grades from my exam sheet to the portal.
+import|這幾行是ENG 1420的平時分，幫我加到總表？
+import|我按顺序截了分，没截全的回头补，先录已有
+import|陳老師那門期末分幫我搬進站內帳戶唄
+import|Can u put my BUS 2120 exam score into my account?
+import|分數幫我記到帳戶裡，別叫我自己弄
+import|我发的那几行BIO2450小分先给我录进去呗
+import|BUS 2120成績單在手機裡，能自動讀進站內嗎
+import|Could you copy my BUS 2120 test grade over to my profile?
+import|幫我把BUS 2120那分數抄進帳戶裡唄
+import|My test record has a bunch of scores—log em into the site?
+import|can u enter these BIO 2450 quiz marks into the sheet for me
+import|剛傳的教務表格幫我整理成Excel檔，謝啦。
+import|我BIO 2450分得移到账户，你那边弄下？
+import|Read those test scores and fill em in for me?
+import|Just match my exam grades one by one to the site pls.
+import|教务表拍得糊？能看清就录了吧
+import|Why not just pull the grades from my exam sheet to the portal?
+import|Need my BIO 2450 exam grade moved to my account, please.
+import|我發了兩頁pdf，是BUS 2120的成績，幫我錄進系統？
+import|sent the screenshot with the midterm grades can u import em
+import|我贴的那几行分先登啊，别漏Smith那列
+import|Take my exam results and load the whole batch onto the site.
+import|两个成绩pdf直接传教师端行不
+import|刚发你的截图能登一下BUS2120平时分吗
+import|我BIO 2450考试分能转到站内吗？
+import|陳老師要逐項填分，我從哪下手
+import|Hey can ya add my BIO 2450 grade to the portal?
+import|陈老师，我ENG 1420那分数帮我填账户里呗。
+import|just sent u my grade screenshot can u drop em in the tracker
+import|BIO 2450的成績我截好了，幫我整理一下登記？
+import|I need those exam scores typed into the right spots on the site.
+import|我ENG 1420分數你先幫我抄到站內吧
+import|我期末分还没有，帮我弄进账号呗。
+import|别算分，先把我传的这份成绩单扫一遍看对不对
+import|我發了成績條截圖，陳老師幫我錄進BUS 2120可以嗎？
+import|我BUS 2120期中那分給我填進站內啊
+import|我ENG 1420的分帮我挂账户上行吗？
+import|Lee那个作业分发你了，登到成绩页？谢啦
+study|Do AP credits cover any of those gen ed hours or nah?
+study|Would changing departments mess up my remaining degree requirements?
+study|Would taking summer BIO 2450 keep me on track?
+study|后面两年我想把硬课拆开，别全堆一个学期
+study|陈老师那门能不能留到大四，先修掉前置
+study|而家上ENG 1420會唔會太易，後面堆難科點算
+study|通识还差好几门呢，得匀到后面几个学期
+study|BUS 2120被當的話畢業門檻還夠嗎
+study|Can I skip the 100 level if I tested out?
+study|What happens if I take ENG 1420 after the lit requirement?
+study|李教授非让先过BIO 2450，不然选不了后面的课？
+study|Is BIO 2450 gonna satisfy any requirement if I switch to bio?
+study|兼顾两个专业会拖到第五年不？
+study|我修课顺序BIO 2450和BUS 2120反了影响大吗
+study|转系的话BIO 2450是不是白上了
+study|Do I need BIO 2450 before any upper division bio?
+study|If I do the double major, can I skip overlapping core classes?
+study|照这修法我还能四年毕业不？
+study|can I actually pull off both majors in four years
+study|转系后我之前修的ENG 1420还算通识不
+study|這門跟後面capstone有先後綁著嗎
+study|Do I have enough credits to graduate or am I short?
+study|Is ENG 1420 a prereq for the capstone or just recommended?
+study|If I drop my minor now, do I still hit the 120 credit minimum?
+study|If I take BUS 2120 next spring, can I still handle two other heavy classes?
+study|现在先补哪门啊，BUS 2120还是ENG 1420？
+study|李教授嗰科出晒名硬，係咪排最後先啃
+study|If I take only two classes this term, am I still full time?
+study|Should I save BIO 2450 for later or knock it out now?
+study|修滿128就能走人嗎英文檢定不算
+study|社区学院那门能顶BIO 2450吗？
+study|Is it too late to switch majors and still graduate in four?
+study|Smith说双学位要修满150，真的假的
+study|如果退掉BUS 2120这学期学分够不够毕业线
+study|我算了还差8个学分，没算错吧
+study|退掉BIO 2450暑假補還來得及嗎
+study|轉系GPA剛好壓線會不會抖啊
+study|转专业之前修的能不能算进ENG 1420那条线
+study|Is taking Taylor for ENG 1420 plus a lab too much in fall?
+study|I still need like 40 credits, so which semesters should go lighter?
+study|Thinking abt switching to marketing, would my BUS 2120 credits even count?
+study|我未修學分仲爭十幾，想分三學期慢慢攝
+study|我想大三留空啲，而家夾硬上陳老師值唔值
+study|I’m at 98 credits now, how close am I to finishing?
+study|仲差幾個選修分，邊科可以hea住補
+study|辅修还差6分，这学期加课赶得上不
+study|我想每學期控住15分，難科要拆散上
+study|畢業差三門通識，我這樣排順不順
+study|does my transfer credit hit gen ed or just elective
+study|Smith說我雙學位要延一學期真的假的
+study|雙主修BIO 2450還要補幾門選修啊
+study|Does retaking ENG 1420 count toward the twelve units?
+study|Is it too late to add a second major without an extra year?
+study|暑校的ENG 1420能转回来当必修不？
+study|还差几个选修学分，怎么排能别都挤在毕业前
+study|还剩三门核心课怎么排能不拖到第六年
+study|我轉系的話BUS 2120那三學分到底算不算啊
+study|修了BUS 2120才发现前面还要先过统计
+study|双学位要多少分才能拿到啊
+study|我算來算去還差12學分才能畢業啦
+study|我现在选修超了，多修的能抵转系学分吗
+study|What's left on my degree audit if I switch to the business track?
+study|我大二下还没修BUS 2120会不会延毕
+study|ENG 1420能抵通識嗎李教授
+study|我算了下学分，大三上选四门会不会太满
+study|Can I use ENG 1420 for both my current major and a double?
+study|現在丟雙學位申請還來得及嗎
+study|还剩多少学分没修，够不够再塞两门水课
+study|What order should I do BUS 2120 and the finance class?
+study|Does taking summer classes count toward the credits I’m missing?
+study|俩专业一起搞，每学期得修几门才够？
+study|BUS 2120如果係先修就早啲上，唔係後面卡住
+study|Tryna map out my next two years so I don't drown in hard classes.
+study|wait is ENG 1420 a prereq for BUS 2120
+study|Are any of my AP credits covering that intro sequence?
+study|要是这学期先不修BUS 2120，后面会不会顶不住
+study|畢業審查說我自由選修少4學分耶
+study|Is it smarter to front-load harder courses or spread them out?
+study|How many credits left if I drop this course?
+study|李教授那门BUS 2120前置没写清谁懂啊
+study|大四最後一學期只留一門必修，這樣可以嗎
+study|后面两年怎么把必修和选修穿插，不会累死又修得完
+study|双学位和辅修到底差多少课
+study|what if I take ENG 1420 online to save time
+study|should I take BUS 2120 now or wait till fall
+study|放棄輔系改雙主修會差更多嗎
+study|這條路要四年跑完是不是非得暑修啊
+study|挂过三门，按时走人还有戏没？
+study|Are there courses like BIO 2450 that knock out two reqs at once?
+study|ENG 1420這關過不了，能找別門抵嗎
+other|wifi drops every time i walk past the science building, like why
+other|BUS 2120小组讨论能借研讨室吗，要预约不？
+other|do we have a semester at sea type program
+other|宿舍空调报修找谁？打后勤电话总占线
+other|学校日历订阅入口在哪啊？
+other|用插件看BIO 2450课表时间不对。
+other|日历订阅能取消重来吗，试了好几次。
+other|Why's the upload button grayed out for ENG 1420?
+other|活动室能随便用吗？还是要找学生会借钥匙？
+other|Smith's calendar feed link broken again, or just me?
+other|Lee的ENG 1420课participation占多少，发言算分不？
+other|do i need an appointment for Lee's office hours
+other|繳費截止是不是今天？我還沒轉帳。
+other|成績單線上申請按了沒反應，哎。
+other|二教捡到蓝色水杯吗？落桌肚里了
+other|dining hall says I've got no swipes left but I literally just ate breakfast
+other|tried resetting my password and the link email never showed up
+other|Keeps asking me to re-login when I try uploading my transcript.
+other|somebody left a whole pizza box in the elevator, finals energy already
+other|求職面試可以穿白T嗎？家裡沒襯衫。
+other|wait so probation means gpa under 2.0 right
+other|校园网又崩了？我视频卡成PPT，谁能管管
+other|BUS 2120作业量是不是太疯？我刷到凌晨还没完
+other|drop lowest quiz 是自動扣掉最低那次？
+other|can i pay fees after add drop deadline
+other|my duo prompt keeps saying request expired before i can tap approve
+other|Is there a way to subscribe to Lee's calendar without the plugin?
+other|The plugin won't load on the grades page, anyone else?
+other|求职信给陈老师改还是直接发就业中心？
+other|why does the portal keep logging me out mid-upload lol
+other|咖啡機投幣一直退錢，能不能修一下。
+other|校園卡掉了，補辦要帶什麼？
+other|ENG 1420日历订阅后手机不同步。
+other|where's the quiet floor in the library
+other|BUS 2120这课curve严不严，最后按比例给A吗？
+other|校園郵箱登入一直說密碼錯，但我沒改過。
+other|is there a microwave in the student center
+other|中午學餐排到門口，有沒有其他點？
+other|how do I even ask prof lee for a rec letter
+other|宿舍熱水沒熱，是要逼我洗冷水嗎？
+other|does the gym check ID at the back entrance too or just front
+other|传成绩单一直转圈，这正常吗？
+other|Where's the subscribe option for Lee's calendar now?
+other|did Smith post the BUS 2120 slides or is my app glitching
+other|谁有Smith老师的课件？我登不上教学平台
+other|传成绩单页面打不开，换浏览器也白搭。
+other|超商列印能印報告封面嗎？急。
+other|咱学校绩点咋算的，B+是3.3还是3.5啊？
+other|does bus 2120 use weighted categories or total points
+other|Can I just drag a PDF transcript or does it need JPG?
+other|插件是不是要开权限，我点了没弹窗。
+other|學費沒繳清可以期中考試嗎？會被攔嗎？
+other|what app do we use for laundry machines
+other|成绩单传PDF老说格式错，咋整？
+other|campus coffee line is longer than the bus to downtown rn
+other|is credit no credit same as pass fail here
+other|BUS 2120報告要雙面還單面？線上寫不清。
+other|打印PPT选黑白还是彩色，四页一张咋调？
+other|学校邮箱改密码老提示格式不对，烦死
+other|That new calendar plugin just crashes my browser every time.
+other|does bio 2450 drop your lowest lab or no
+other|宿舍晚上断网吗，想通宵赶ENG 1420论文。
+other|插件点不动，有人也这样不？
+other|Is the gym open on weekends or nah
+other|成绩单上I是啥意思，是没完成还是挂了？
+other|转专业表在哪下载？不想去教务处排队
+other|插件显示不出来，是不是网站又挂了。
+other|驗證碼一直收不到，換手機號有用嗎？
+other|why does my print job keep getting stuck
+other|Does the plugin work on Safari? Cuz mine's blank.
+other|Final grade 是 midterm 30% final 40%？剩下是啥？
+other|BIO 2450實驗袍去哪領啊？
+other|what's the deal with incomplete on a syllabus
+other|图书馆打印机怎么设双面啊，找了半天没看到。
+other|校內 research assistant 項目要去哪看啊？
+other|學費那頁一直轉圈，你們能進嗎？
+other|图书馆位子靠抢吗？我八点去就剩窗边漏风那个
+other|BIO 2450實驗室門禁卡要押金嗎？
+other|BUS 2120日历订阅了咋没反应？
+other|我學生系統帳號被鎖了，要去哪解？
+other|履歷需要放社團經驗嗎？沒當過幹部很抖。
+other|圖書館印表機一直要登入，怎麼印？
+other|李教授推薦信通常要提早多久講？
+other|体育馆周末开不开啊，想约场球。
+other|the app update made my schedule disappear, not mad at all
+other|How do I turn on notifications for Taylor's class calendar?
+other|暑研项目国际生能申吗，要交啥材料？
+other|My BIO 2450 transcript upload stuck at 99%, help?
+other|my card worked this morning and now the dorm reader says invalid
+other|圖書館列印是不是只吃學生證？
+other|How do I add Smith's class calendar to my phone?
+other|BUS 2120陳老師講義放哪個平台啊？
+other|選課系統是不是又塞爆了，登不進去。
+other|食堂新出的麻辣香锅排队值不值？刚路过好香
+other|BIO 2450 的 lab report 格式有模板嗎？
+other|我传了成绩单没反应，刷新也没用。
+other|are there lockers near BIO 2450 lecture hall
+other|申研看专业绩点还是综合绩点，谁知道？
+
+# Additional catalog, help, transfer and short requests reviewed in separate passes.
+view|is my 8am tomorrow still in the Arts Building or did I mix it up?
+view|禮拜五第 2 節統計學係咪喺 F 教學樓 503 上？
+view|課表顯示星期二朝早第一節喺 B 樓 104，想確認係咪冇變？
+view|周三上午第一大节我有排课吗？timetable上面显示待定。
+view|i dont wanna swap anything, just need the prof name for PHYS 1011 and the start date.
+view|明早第一节高数是在教三 205 吗？不是主楼吧？
+view|can u check my next sem schedule for gaps or double-booked times?
+view|can someone remind me which teacher I got for CHEM 1010, no changes pls.
+view|周五下午两点以后是空档吧？我好像没被选上那个section。
+view|ENG 3001 tutorial定班没？跟lecture撞不撞？
+view|聽明朝早第一節 ENG 3001 係咪喺 C 教學大樓 204 室？
+view|all my sections assigned or any still pending?
+view|我周四第7节统计学原理是在商学楼 315 还是主楼？
+view|lookin at my schedule rn, can u tell me if STAT 2020 meets twice on Wed or once?
+view|只查下學期已登記的課，想確認哪些還沒定班。
+view|只看下學期已排好的課表，不要新增或變動。
+view|my timetable shows 周六 no class，真的不用去学校吧？
+view|dont need a new section just lmk if MATH 2040 is an 8am or later.
+view|帮我确认下这学期周二是不是真的没排课，我不用到校对吧？
+view|yo just tryna see my current schedule not tryna switch anything, who do I have for ENG 3001?
+view|Are my CSC 210 and PHYS 150 on Wednesday in the same building?
+view|just double-checking my enrolled section for ECON 2010, what days and is it an early class?
+view|I'm not tryna change anything, just checking which days I'm off campus.
+view|MATH 2040 lecture是不是周二那节？跟PHY 1001 lab撞吗？
+view|周五下午第6节综合英语在综合楼 203 对吧，我怕跑错楼。
+view|今日第 7 節通識係咪喺 D 樓 405，冇調過？
+view|anyone know who I ended up with for CSCI 2300 and if it starts next Tuesday?
+view|选班结果里我的 ENG 3001 是周二周四那个班吗，教室在 B 座？
+view|已选上的课有没有哪门还没显示location？
+view|can u pull up my enrolled classes for next sem and flag any overlaps?
+view|wait so whats my finalized prof for BIO 1102 and does it start Monday?
+view|我下學期實際有掛到的課，哪些還欠上課時間？
+view|课表上明天第一节是空的吧？我可以晚点再去学校？
+view|Is 10 minutes enough to get from HIST 130 to MATH 202 on Monday?
+view|幫我檢查下學期已選課程，有沒有衝堂或者缺時段。
+view|What’s the time between my Tuesday morning classes?
+view|do I really have no classes on Wednesday this term?
+view|which courses am I officially in for next sem?
+view|只查下学期已enroll的课，不新增不改，有没有时间相撞？
+view|帮看下已登记的课，有没有缺时间比如周三下午空着？
+view|Can I make it from my 9:30 to my 10:00 on Wednesday?
+view|聽日第一堂微積分係咪要去 A 樓 101？
+view|我周二10点到12点还有排别的课吗？只看现在enroll的。
+view|下学期已排好的部分，周五有没有clash？
+view|Do I have any open block before my COMM 100 lab on Thursday?
+view|tell me my current class times and any missing blocks.
+view|am I missing a meeting time for any enrolled class?
+view|Do I have any gap between PSY 101 and CHEM 201 this Tuesday?
+view|just double-checking, my 2nd class Monday is still in Science Bldg?
+view|聽朝早第一節英文寫作係咪喺 E 樓 201 上堂？
+view|yo is my first period tomorrow in West Hall or not?
+view|周五最后一节几点能下课？我约了校车赶时间。
+view|hey no edits needed, just wondering if PSYC 2001 starts week one and who teaches it.
+view|帮确认选班结果出来了没，只查已选，不add/drop。
+view|What room is my STAT 240 discussion in this Thursday?
+view|wait, my first class tomorrow is in North Hall room 210, right?
+view|do any of my locked-in classes conflict?
+view|TBA的课还有多少？会不会后面定班了缺时间？
+view|帮我confirm一下周五上午只有ENG 3001对吧？
+view|我第 6 節 CHEM lab 係咪仍然喺實驗大樓 3 樓？
+view|just confirm my current schedule, don't change anything.
+view|周三下午第二大节几点下课？我下节在教三，walk过去来得及吗？
+view|想核對下星期一係咪唔使到校，嗰日冇安排實體課？
+view|下學期選到的教學班，有沒有衝堂或未顯示課時？
+view|只想知下學期課表有沒有相撞，不調課。
+view|pls dont change my classes, just wanna know if my section of ART 1100 is morning or afternoon.
+view|我第 4 節會計學係咪照舊喺 B 大樓 302 上，ok？
+view|I just wanna verify my current sections, not change anything—do I have Friday off?
+view|Is my ART 205 studio on Friday still in the art building?
+view|周四第三四节之间有gap吗？想去图书馆打印。
+view|When does my ECON 220 end on Monday?
+view|选班结果定了没？我那个商务统计班是不是周四下午在经管楼 311？
+view|只查实际已登记，不要求换班，还有几个班没定？
+view|what's my actual schedule rn for next term?
+view|我第8节线性代数是在东区教学楼 402 不？
+view|can u confirm my current class locations—which building is my third period on Thursday?
+view|what still needs a section in my enrolled list?
+view|tmr morning first class is ENG 3001 in Baker Hall, right?
+view|Where is my BIO 110 lecture this Friday?
+schedule|周三下午给我留空，ENG3001换成周二周四section A早八，课排紧点。
+schedule|周四全天不行，线上那门换到周二下午教学班，现有安排靠拢。
+schedule|周三周四晚留空，把周五的课改到周一周二上午，选人数少的那个班。
+schedule|周三下午必须空出来，把现有课挪到周一上午，选王老师班，排紧点。
+schedule|体育课改选羽毛球班，周四 7-8 节。
+schedule|keep friday totally clear, change to mw sections and pack them back to back
+schedule|周五全天留空，ENG 3001 换到周二三四早八，选 B 班，课表压紧。
+schedule|呢個禮拜五下晝班同我另一科 project 堂相撞，想喺 app 內改去禮拜一。
+schedule|周五全天要空，CS3100换到周二周四早十section H，课都挤前面。
+schedule|need thursdays totally off, swap HIST 1100 to the online section and pack rest closer
+schedule|no classes after 4pm, swap PSY 1010 into the 11am section and reduce gaps
+schedule|我现在住校外 commute 太久，想避开第一节，把 CSC 1100 从 8:30 挪到 10 点那个 section 吧
+schedule|ENG 3001 能换到李老师以外的教学班吗？
+schedule|Change HIST 1302 seminar to S09, the 2pm block fits better.
+schedule|周五晚必须空，CSCI 2101 换到周二上午 A 班，整体排紧凑。
+schedule|Yo can u swap my ENG 3001 lecture to section 04? Just need the Tue/Thu morning slot.
+schedule|概率论只选周三单周 G 班那次，双周先空着。
+schedule|HIST 2300 这个 prof 的班跟我另一门 core 撞了，帮我看看周四晚还有没有别的 section
+schedule|这学期选的课全挤在 Tue/Thu，快死了，把 ECON 2010 换到 Mon/Wed 那个 slot 好不好
+schedule|Move my ARTS 2050 studio to sec 08, Tuesday slot works better.
+schedule|周一上午别排，改选周五下午张老师那个班，前面的课收紧。
+schedule|思政 POL 1001 换周一晚上 E 班，选 05 那个。
+schedule|帮我把 ENG 3001 从 B 班换成 A 班，只调周三那次。
+schedule|通勤太折腾，早上八点 FIN 3000 想换成十一点那节，还有 spot 吗
+schedule|程序设计基础给我排李老师 B 班，先加这周两次课。
+schedule|ENG3001 我想由 L01 轉去 L03，淨係改禮拜一 lecture
+schedule|我 ENG 3001 现在这个 section 跟我兼职 shift 完全撞了，换成周二周四晚那个班行吗
+schedule|周三上午有安排，把周一那门换到周五下午另一个班，剩下排紧。
+schedule|Can I swap my ENG 3001 into Prof. Langley's class?
+schedule|英语听说 EN 102 换到周五 3-4 节 D 班，其他不动 ok。
+schedule|can’t do monday before 10, switch into the later MATH 2200 section and stack classes
+schedule|大学化学实验选周四下午 H 班，别给我早八。
+schedule|周五中午到两点leave empty，ECON2010选周五下午section E连上。
+schedule|毛概就选周日晚上 J 班，先排这周。
+schedule|周四三点以后留空，PHYS2001选早上九点那个section，跟下一节连着。
+schedule|高数 MTH 2002 选 03 班，周二早八那个哈。
+schedule|Drop my PHYS 2500 recitation R05 and add R06, that's all.
+schedule|数据结构我想跟冯老师分开，选周二下午平行班。
+schedule|Wanna move my CHEM 1101 to the other lecture section.
+schedule|打工排班刚更新，周五下午 CHEM 2001 得换个时间，选晚上那个 online 班行不
+schedule|CS 那门课跟我 internship meeting 时间重叠了，帮我换到 async section 吧
+schedule|我两个 discussion 都排 Thursday 3pm，PSY 1001 换到 4pm 那个可以吧
+schedule|我想將 HIST2005 調去禮拜三晏晝，而家同通識必修撞到正。
+schedule|我 bio lab 和 art history 又撞了，lab 能换到 Friday 下午那个 section 吗
+schedule|我禮拜一全日出唔到嚟要返工，可唔可以將嗰兩科都改去禮拜四？
+schedule|高等数学我不上陈老师那个班了，改选李老师班。
+schedule|周二晚上没空，PSYC1100改选周四傍晚section F，安排tight一点。
+schedule|周四中午以后空着，PHYS 1001 实验换到周一或周三上午陈老师班，排密些。
+schedule|呢班 CHEM1101 同我份兼職完全卡死，有冇禮拜五下晝班可以揀？
+schedule|我不想跨校区跑，STAT 3020 能不能换 async，别选要 onsite 的 section
+schedule|Put me in MATH 2400 discussion D07 instead of D03 pls.
+schedule|我 ENG3001 同 MATH2102 撞晒時間，想轉去週四嗰個 section。
+schedule|程序设计基础当前默认班不要，选何老师班。
+schedule|周三上午必须空，CHEM1301改到周一晚上section D，下午连排。
+schedule|大学英语请退掉王老师班，换到周四下午教学班。
+schedule|线性代数现在排的是赵老师，我想换成周二张老师的班。
+schedule|I need a different MATH 2200 section, not Dr. Okafor's.
+schedule|見仲有禮拜四黃昏 section，想由禮拜二朝早轉過去避開打工時段。
+schedule|我 ENG3001 想由李 sir 轉去陳 sir 禮拜五嗰班，因為要就返工。
+schedule|礼拜一上午空出来，MATH1012在本应用改选周四晚上section 02，紧凑点。
+schedule|体育课就定周老师的羽毛球班吧。
+schedule|need tues after 2pm clear, put me in the morning ENG 3001 section and tighten rest
+schedule|can’t do fridays at all, move everything to mon-thu sections back to back
+schedule|For CSCI 3300 pick sec 02, I only want the Mon/Wed part.
+schedule|tues/thurs mornings are out, move me to afternoon sections only and group them tight
+schedule|need friday after 1 clear, pick the 9:30 BIOL 1500 lecture and pack rest tight
+schedule|大学物理从郑老师班改成周五上午周老师班。
+schedule|need monday and wednesday evenings free, choose earlier sections and avoid big gaps
+schedule|马克思主义原理改成周三晚课，不要现在这个。
+schedule|Add me to PSY 2100 sec 03, just the Thursday discussion, not the lecture.
+schedule|口译 ENG 3012 换到周五上午 I 班，09 那个 pls。
+schedule|兼职在 Mon/Wed 下午，MKTG 2500 的 Monday section 得换掉，最好选 evening 的
+schedule|我通勤來回三個鐘，而家朝九連上三堂太癲，想將中間嗰科轉去下晝。
+schedule|周末前想留空，课都往前压，英语选周二上午那个教学班。
+schedule|can’t do tuesday 11 to 2, switch to thursday lab section and put everything else adjacent
+schedule|keep wed after noon open, switch to the 8am CHEM 2100 lab and bunch others
+schedule|keep wednesdays completely off, choose tues/thurs sections for ECON 2001 and make it compact
+schedule|每天下午四点后留空，高数选周三早八刘老师班，其他课都调到上午。
+grades|Is my academic standing still good based on the GPA I have rn?
+grades|any Fs still on my transcript right now
+grades|我的overall GPA最近动过没，按今年春季已公布的那些课算下
+grades|did that retake in BIO 1001 already factor into my average
+grades|Has the grade for my ENG 3001 essay posted yet? I only see the draft.
+grades|我cumulative GPA到多少了，算到已经出的这些就行
+grades|上周考完的管理信息系统，分数怎么还没显示在教务系统？
+grades|I'm tryna see if I passed PHY 2300, can you check my current grade?
+grades|之前挂的那门retake之后还拉不拉平均分
+grades|邊科必修課拉低咗我總平均？
+grades|Can u confirm my MATH 1102 grade from last fall is a B- on record?
+grades|請問 BBA 2001 嘅總分出咗未？我合格嗎？
+grades|我大一到大三每學期GPA趨勢可唔可以話我知？
+grades|新闻编辑学这门课我有没有过，大概多少分？
+grades|我想查下 ENG 3001 合唔合格，同埋幾時入到成績系統。
+grades|方便拉下我 2024 春学期已录入的课程平均绩点不
+grades|I need to know my exact final score in STAT 1010, not just the letter.
+grades|CS 3102 期末考攞到五十八分，算唔算合格？系統會點記？
+grades|已经放出来的结果里，上学期我的总绩点是多少
+grades|Is my GPA updated with this semester's grades yet or still processing?
+grades|能不能把上学期已经confirmed的grade单独拎出来，我想看自己排第几
+grades|I wanna check my standing in that POLS 2300 class, like my rank if prof already released it.
+grades|Which gen ed I already took hurt my GPA the most?
+grades|what’s my cumulative GPA looking like right now after last semester’s grades got posted?
+grades|可唔可以列出我目前修過嘅科目同成績？
+grades|想确认cumulative GPA里哪些课已经算进去
+grades|上學期 CHEM 2200 期末考實際攞咗幾多分？我驚系統未計。
+grades|这学期出的 ENG 3001 分数和班排名能查到吗
+grades|MATH2002重修后有没有replace原来的fail grade
+grades|show me which classes I failed and retook
+grades|What’s my GPA trend by term with only grades already posted?
+grades|已拿学分统计下，还有重修后计入GPA的课
+grades|ENG 3001这课我目前排班里啥位置啊
+grades|这学期已出分的课能不能拉个list顺便带下class rank
+grades|ECON 1200 顯示空白，可否幫手睇係未登分定已經肥咗？
+grades|累计学分多少，还没过的挂科有哪些
+grades|想按秋季学期把已公布的课程筛出来看看我的均绩
+grades|我这学期到现在出的分数全吗，想按学期单独看绩点
+grades|可唔可以幫我核對已出嘅成績，唔係交新功課。
+grades|I just need my existing academic record for summer session, maybe class rank if it’s out.
+grades|重修已覆盖成绩的课列表有吗
+grades|ENG 3001 重修后算进平均分了吗
+grades|need total units earned excluding in progress classes
+grades|ENG3001重修完算进GPA没
+grades|只查已出分的课，MATH 2102 班里我大概排第几
+grades|我累計 GPA 而家係幾多？有冇包含今個學期嘅科目成績？
+grades|我现在overall gpa大概啥情况，按已经出成绩的term来就行
+grades|How many credits have I actually earned so far, not counting in-progress?
+grades|帮我核一下我目前已经出的成绩，GPA是不是被哪门课拉低了？
+grades|FIN 2100那个section的排名现在能看吗，只算已经批完的部分
+grades|现在绩点多少，挂过哪几门
+grades|What score did I actually get on the CHEM 1101 final?
+grades|FIN 2400 嘅具體分數同累計GPA更新咗未？
+grades|帮我看看已经确定的分数里，我的累计绩点咋样
+grades|lemme see what's already up for fall semester, like only the grades that are finalized.
+grades|请问大学物理 B 班的期中成绩什么时候会录入系统？
+grades|transcript上fail的课有哪几门
+grades|幫我睇下已登分嘅紀錄有冇邊科特別低分。
+grades|之前retake过的课是不是已经计入overall GPA
+grades|show me my current GPA and the grades that have posted for this term, not uploading new stuff.
+grades|已修到的学分和之前挂科的record帮我列一下
+grades|已修学分和挂科记录发我下
+grades|查我目前earned credit有多少，不算in progress的
+grades|yo can u show just my posted grades from spring term? I wanna see that ENG 3001 result.
+grades|我GPA由大一到而家係升緊定跌緊？
+grades|Is the B- in HIST 2003 already final or still waiting on the curve?
+grades|上学期修的几门有没有已经能查到的final mark
+grades|Did my PSY 1010 paper grade ever get entered? I don't see it yet.
+grades|Which class I already took is dragging my GPA down the most?
+grades|Did my ENG 3001 final grade show up as B+ on my transcript yet?
+grades|My grade for the midterm in MATH 2100 still isn't posted, any idea when it'll show?
+grades|any way to filter my transcript to last semester so I can check how I did in BIO 2100?
+grades|老师，市场营销学我的绩点显示异常，能不能看看总评到底是多少？
+grades|挂过的课都有哪几门
+grades|我唔係要交新材料，只想核對已有績點。
+grades|已修嘅通識課入面邊科最拖低GPA？
+grades|我挂过的课现在record怎么显示
+grades|我上學期GPA想確認返實際數字。
+grades|Can u check my current cumulative GPA? I think it’s 3.42 but just wanna verify.
+grades|how many credits do I have after retakes
+grades|credits earned so far only from graded classes
+grades|ACC 2300 係咪確定合格？想知幾時正式寫入記錄。
+grades|上学期那些课的grade都出了吗，我能不能只筛fall term已经post的
+grades|按这学期筛一下已公布结果，然后给我个学期均绩
+grades|can u pull my transcript for spring only? tryna see the final grade for MATH 1400.
+grades|老师，上学期缓考的高等数学 A 现在有成绩记录没有？
+grades|has the repeat for MATH 2050 replaced the old grade in my gpa
+grades|What's my major GPA for completed courses only?
+grades|重修后已经计入平均分的课有哪些
+grades|我这学期修的音乐鉴赏通识课过没过，系统里看不到。
+grades|Did the D in SOC 1500 count as passing for my major?
+grades|can I see my overall GPA rn without resubmitting anything? just the cumulative one.
+grades|查下我总共拿了多少credits
+grades|老师帮忙查一下金融学原理的总评成绩，及格了吗？
+grades|pull up my existing grades from last fall, esp the one for CHEM 1101, no new submissions.
+grades|can u filter out all the not-yet-graded stuff and just show me my final marks from winter term?
+grades|成绩单里现有哪些挂科记录
+grades|英语口语课已经出分了吗，我想知道最后拿了多少分。
+import|这张报告图里的 essay 和 final 分数，parse 出来给我 double check。
+import|形势与政策 90 放这学期成绩里
+import|Add B+ for ENG 3001 to fall sem pls.
+import|这是我 ENG 3001 的分数明细，帮我导入成绩页存一下。
+import|这里有几张邮件截图包含小组汇报分数，帮我汇总成预览数据。
+import|麻烦预览一下我这些成绩：BUS 2010 小组作业 86、个人报告 91、期末 68，没问题就保存。
+import|新的成绩明细我贴下面了，帮我修正一下我的成绩记录。
+import|附件截图里有 midterm 各部分分数，帮我预览一下格式，我确认后自己录。
+import|我把课程编号和各项得分都列好了，帮我存成学校成绩记录。
+import|just caught a typo in my calc quiz score, should be 92 not 82
+import|Got A- in MATH 2200, can u put it in spring term?
+import|有機化學 實驗 77 B，匯入 1102。
+import|帮我把这份成绩单导入到我的成绩页，谢谢啦。
+import|刚发你的截图里有平时、期中和期末成绩，帮我抽取出来生成待确认清单。
+import|附件裡是老師發回的作業評分表，幫我把分數整理清楚，我確認後再填。
+import|Here’s my HIST 2040 grade detail from the portal, can u preview it before saving?
+import|这张照片是任课老师发的期末成绩邮件，帮我提取各栏分数生成草稿。
+import|pls update my grade page with these assignment scores from Professor C’s class
+import|任课老师发来的成绩明细在图片里，帮忙提取成清晰的草稿给我过目。
+import|微積分二 期末 82 A-，填到 1091。
+import|我上传了 ENG 3001 成绩明细截图，请先识别并整理出可校对的数据。
+import|我的 CHEM 1101 成绩明细如下：测验一 72、测验二 80、实验考核 88，帮我导入并覆盖旧记录。
+import|ENG 3001 口說 83 B+，放進 1092。
+import|刚上传的 report 照片，帮我把每项 assessment 的分数和权重提取出来。
+import|这张课程分数报告帮我把 total 和 letter grade 抓出来列给我核对。
+import|剛發的成績通知截圖幫我先辨識，核對沒誤差後再替我匯入。
+import|想把这行数据放到成绩页：CS 1024 项目 94、阶段考 77、期末 82，麻烦导入。
+import|普通化学实验 82 填进上学期
+import|yo that physics lab grade is off, should be 94 not 49, can you change it
+import|我手上有SCI 2002實驗報告評分截圖，幫我匯入成績明細後讓我預覽確認。
+import|Fill in A for MATH 2200 under fall semester.
+import|ENG 3001 期末 87 A，幫我匯入這學期。
+import|这些是 Midterm 和 Final 的分数，帮我同步到校园成绩页里保存。
+import|这是学术写作 A02 班的成绩记录：小测 9/10、论文 85、期末 78，麻烦覆盖导入一下。
+import|Put B- into SOC 1500 for this term.
+import|我这边 ENG 3001 的平时分 88、期中 76、期末 81，帮我导入到成绩页保存吧。
+import|我刚发的分数明细帮我导进成绩页，然后让我 preview 一下。
+import|can you demo the import with my draft grades only, no finalizing
+import|Here are my final grade details for MATH 1420, can u save them into my records?
+import|please fix my ENG 3001 participation, entered 6/10 instead of 9/10
+import|我有张成绩单截图有点模糊，先识别可读的部分，标出不确定项给我确认。
+import|我拍了选修课成绩公告，请识别学生各项成绩并生成确认预览。
+import|Put these in: ENG 3001 B, MATH 2200 A- for fall.
+import|我整理好了这学期几门课的成绩 breakdown，麻烦帮忙预览导入后的效果。
+import|麻烦把这段成绩数据复制到我的成绩页，其他别动。
+import|我提供的成绩明细：ECO 2002 作业 86、期中 82、期末 91，麻烦保存，不要改格式。
+import|附件是课程成绩明细照片，帮我把 attendance 分数修正一下，先别急着导入。
+import|我把表格数据复制过来：MATH 2005 作业平均 92、实验 88、期末 79，帮我粘到成绩页吧。
+import|yo can u fix my ENG 3001 final, prof put 78 but I got 88
+import|這份課程報告已上傳，麻煩將評分欄位整理成表，我確認無誤後再寫入。
+import|管理學 期末報告 92 A，補到這學期。
+import|老师给的分我整理好了，FIN 3003 案例 89、出勤 100、期末 73，帮我存成学校成绩记录。
+import|通识选修 艺术史 A 填到本学期
+import|Just got my midterm results, can you plug these rows into my grade tracker?
+import|学术英语写作 B+ 导到2025春学期
+import|Can you correct the grade summary for CHEM 1101 with this new breakdown?
+import|這是通識課課堂參與評分紀錄，幫我從圖片轉成成績明細再讓我修訂。
+import|我上傳了ENG 3001成績單照片，請把各次分數整理出來給我確認再填。
+import|帮我修正一下刚才导入的 ENG 3001 期末分，应该是 83 不是 81，其他不变。
+import|我有張MKT 2003專題評分紙本，拍照上傳了，請協助轉換並預覽各項目得分。
+import|把这三张邮件截图合并成一份课程成绩预览，我看看有没有漏项。
+import|这页是课程报告的评分记录，请先识别出课程编号和各得分项。
+import|Update PSY 2100 with A for spring sem.
+import|这份实验评分报告是扫描件，帮我先解析出来，我核对后导入。
+import|help me paste these score columns into my grade page and preview the totals
+import|数学分析 88 导入本学期
+import|我把BBA 1101小組報告評分表拍下來了，請幫忙抓出各項得分讓我確認。
+import|表格我复制过来了，HIST 1010 读书报告 84、课堂展示 90、期末 79，请预览后导入。
+import|概率论 76 录到本学期
+import|run a preview import for my psych stats grades, don't save anything yet
+import|帮我把 ART 2001 的平时 96、作品集 88、期末 85 导入成绩页，之前那条作废。
+import|藝術欣賞 85 A-，匯入本學期成績。
+import|just realized my anthro paper is listed as 77, should be 87, can u correct it
+import|Can you fix my saved grades in BIO 1500 using this list I copied from Canvas?
+import|For HIST 1150, grade's B, pls import to this semester.
+import|我上传了教授发的 grade report 截图，先提取总分和占比做个 preview 给我确认。
+import|資料結構 作業三 96 A+，更新到這學期。
+import|線性代數 期中考 75 B+，補到 1102 成績欄。
+import|離散數學 小考二 68 C+，修正到 1082。
+import|my history midterm shows 74 but I scored 84, mind correcting that
+import|把这段表格数据复制到我的成绩记录里吧，辛苦。
+import|附件里是课程成绩扫描页，麻烦整理成表格预览，我核对后再填。
+import|通識哲學概論 報告 90 A，填進 1091。
+import|hey I got my updated scores right here, could you load em in preview mode first
+import|I got my grade breakdown for calc, can you import this table into the right course record?
+import|我提供一张成绩单照片，想让你帮我整理成可编辑格式，我再修改。
+import|这份表格里是我 CIS 2002 的 assignment 分数，帮我填进成绩系统。
+import|刚发你 ENG 3001 成绩页照片，帮我把各项分数识别出来整理给我确认。
+import|我想导入形势与政策课成绩，先发你截图识别，确认无误后再操作。
+import|我把老师发的 grade 邮件截图发你了，先整理成表格草稿，确认后再提交。
+study|need a game plan for next term, mainly which courses unlock upper divs.
+study|帮我规划下后面两个term怎么接课，prereq别卡住，不用看哪个老师开
+study|如果这学期只修四门，毕业前还差哪些必修没排进去。
+study|I’ve got ENG 3001 and BIO 2100 done—what upper-level electives am I still short for grad?
+study|而家揀科有冇話要避開邊啲擋修，下學期點砌先唔會卡？
+study|Am I short any writing intensive or diversity requirements?
+study|Can u map out when I should take CHEM 1100 and then CHEM 2200 so the capstone still fits?
+study|轉系去建築之後，舊校修嘅ART 2001可唔可以抵選修？暑修邊科基礎較易幫我準時畢業？
+study|我諗緊由護理轉去公共衛生，你幫我分析新主修畢業要求差啲乜，暑修統計定生物較易達標？
+study|现在total units多少，够不够四年on time毕业
+study|想知讀咩科會令後面高階課唔使延，唔想煩排班。
+study|could u look at what lower divs I still need before the upper divs?
+study|Degree audit says six upper division credits outside major needed—what counts?
+study|下个quarter要不要先拿ENG 3001这种前置课，我只管课程顺序不挑时段
+study|I need a plan that spreads my major reqs across fall and spring without messing up prereqs.
+study|麻煩幫我看看從這學期到畢業，每學期應優先修什麼才不會被擋修卡住。
+study|我想規劃大二到大四的修課順序，目前還缺通識和系選修，怕先修卡住畢業。
+study|帮我分析一下从这学期到毕业每学期该修什么核心课比较顺。
+study|can we map out my remaining credits so I know what’s actually missing?
+study|What's missing for the BA psych reqs? Just requirements, no times or instructors.
+study|想在大三前修完所有lower division，帮我看看还缺哪几门。
+study|Which required courses have to come first before I can register for the 4000-level seminars?
+study|如果每学期最多修六门，怎么安排后续课程才能满足毕业学分，先不选具体班次。
+study|专业必修还剩三门没修，给个先后修读建议
+study|Help me figure out what to take next semester so I’m not behind on the prereq ladder for CS 3500.
+study|幫我檢核學位必修還缺哪幾科，不要選老師也不要改時段
+study|幫我計下仲差乜先畢業，下學期揀科點配搭最唔會走回頭路。
+study|可以幫我分析畢業前還差哪些學分項目，以及跨學期先修會不會來不及嗎？
+study|帮我分析离毕业还差几个通识学分和选修学分
+study|打算由經濟轉社會系，幫我睇下畢業學分差幾多，仲要唔要暑修先可準時畢業。
+study|通識領域分佈有沒有未達標，差哪一類
+study|I failed CHEM 2100, so do I retake it this summer or take another lab science to finish my bio major reqs on time?
+study|我现在的学分离毕业要求还差哪些模块，能不能跨学期列个清单。
+study|请按先修顺序把我还没修的课程分到后面几个学期，并标出离毕业要求差什么。
+study|可唔可以幫我睇輔修韓文同主修國貿啲學分點搭，仲欠咩通識先達畢業要求？
+study|If I add an English minor now, can I still graduate in four semesters with one summer retake of ENG 3001?
+study|如果唔考慮上堂時間同教授，我下學期最應該讀邊幾科先順？
+study|有冇邊啲下學期開嘅課係之後高階課嘅先修，應該優先執？
+study|Needa know if I can still graduate by spring with ENG 3001 left to take.
+study|帮我看看GE还缺哪几个板块，下学期补哪块更划算，不想调section
+study|ENG 3001没修会不会卡毕业 requirement
+study|如果先上ENG 2001再上ENG 3001，后面会不会来不及补两门通识。
+study|已修学分里选修够不够，学位要求还卡哪块
+study|我主修外文，想規劃輔修傳播，幫我分析仲差幾多學分畢業同暑修邊科最易準時追返。
+study|按已获学分算，到毕业学期能补齐所有模块吗
+study|which prereqs should I knock out next sem to avoid getting stuck later?
+study|按我目前进度，毕业前还能塞下两门专业选修吗，先修会不会冲突。
+study|想知主修生物加輔修化學，而家欠邊啲實驗課同通識，暑修邊科冇咁易延畢？
+study|帮我把 ENG 3001 及其后续课程排到合适学期，先别管教学班和上课时段。
+study|能否根據我目前缺的學分和課程先修關係，建議畢業前各階段補修哪些科目？
+study|How many upper-level major electives do I have left before 120 credits?
+study|專業選修還要修多少學分才夠畢業門檻
+study|有哪些major必修的prereq没满足会影响后面
+study|请根据我的已修记录分析还差多少选修学分，并给出跨学期补修顺序。
+study|Can u run my degree audit and tell me what gen eds still missing?
+study|Does my minor cover any free electives or am I still short?
+study|对照培养方案，核心课和专业选修分别还差多少
+study|帮看下degree audit，专业必修还差哪几门
+study|幫我分析主修、選修、通識三邊缺口能不能兩個學期補完
+study|I finished most electives but idk what required writing or diversity credits I’m still missing.
+study|通识选修还差几学分，按现在进度能按时毕业不
+study|I’m looking at graduating in four semesters—what’s still unmet if I’ve only done intro psych and stats?
+study|不想调整已有班次，只想知道毕业前还需要补哪些模块和课程，怎么排先后。
+study|下个sem想清几门prereq重的课，你觉得先上哪门对后面解锁最有用
+study|can u check my degree audit and tell me what boxes are still unchecked?
+study|幫我確認畢業門檻還欠多少選修學分，並把剩餘必修按學期排出建議先後。
+study|现在进度离毕业还差多少unit，给个选课方向就好，prof和time都无所谓
+study|Would one summer class close my gen ed gap or need fall too?
+study|还差多少upper division学分，哪些课需要提前一学期先修。
+study|帮我把剩下三个学期的必修和选修按先修顺序排一排，看毕业前还差多少。
+study|ummm 帮我看看主修还差哪些必修，辅修商科还要不要继续修下去？
+study|what should I take now to keep the major sequence moving?
+study|Is my total credit count enough if major classes done by next term?
+study|請問我修完 MATH 1011 和 PHYS 2010 後，想接 CSIE 2002 的話大三要怎麼排比較穩？
+study|我仲爭幾多通識同系內選修先夠畢業門檻？
+study|不选老师不调班，单看修读计划还缺哪些课
+study|帮我确认下PSY 2001要不要先修PSY 1001，再帮我算离毕业还差什么。
+study|幫我睇下畢業條數爭乜，下學期主攻邊類好？
+study|一般通識跟核心通識分別還欠多少
+study|what’s the smart order for my last few semesters course-wise?
+study|Trying to figure out my course sequence for the next few semesters so I don't miss a prereq chain.
+study|通识GE area D还差几个credits
+study|我GPA差少少先夠申請輔修資管，你幫我規劃要重修邊科最易過又唔影響主修畢業。
+study|我下学期不想纠结schedule，只想知道修哪几门对按时毕业最有用
+study|我想按時畢業，暑修重修CHEM 2001同PHY 1001邊科比較唔會卡到主修必修？
+study|英文畢業門檻之外，學分部分還差哪些
+study|I’m trying to see if a minor can fit and still meet all my core requirements by spring.
+study|CS 2100之前是不是必须修过CS 1101，后面还有哪些课卡这个前置。
+study|ENG 3001 没修，专业必修缺口大不大，毕业前补得上吗
+study|四年計劃這樣修，會不會碰到畢業學分上限或者欠科
+study|幫我看系上必修有沒有漏掉沒修，跟排班無關
+study|My advisor said I’m behind on gen ed; can u list which missing categories I can cover over summer without changing my section?
+study|我下學期應該執邊幾科先可以駁返之後啲必修，唔使理上堂時間。
+study|专业选修最低学分到了没，还差几分
+study|想規劃主修機械輔修工管，唔揀老師唔調班，淨係幫我分析欠幾多學分同暑修邊科易畢業。
+study|帮我看看从这学期到毕业前每学期该修哪些课，先不用管具体老师和时段。
+study|我正在排未來三學期的課，請分析還差多少系訂必修，以及先修鏈要怎麼安排。
+study|Can I still grad on time if capstone and two electives remain?
+study|帮我分析下毕业还欠哪些硬课，下个term先拿哪门比较顺，老师不挑
+study|GE先不算，帮我算还差几个elective credits
+study|专业选修upper division还差几门课
+study|我有四个学期，想把专业核心课按先修关系错开安排，这样会不会有毕业风险？
+study|快大四了，帮我看看总学分和核心课还差什么，要怎么跨学期补。
+study|轉去資訊管理之後，離畢業要求仲欠邊幾科必修？暑假重修MATH 1002定ENG 1001較易按時畢業？
+study|主修電機，想知仲差幾多選修先到畢業門檻，暑修重修物理定程式設計較穩陣？
+study|查查我还差哪些upper和elective，下个sem怎么配比较合理
+study|tryna figure out my next sem lineup so I don’t miss prereqs for later classes.
+study|可唔可以按課程地圖話我知而家進度爭邊幾類學分？
+study|帮我列下还欠哪些free elective credits
+study|Which core reqs aren't satisfied yet? Not tryna switch sections.
+study|幫我看看如果下學期修 ENG 3001 前是否須先完成 ENG 2001，並規劃後續幾學期的先修順序。
+study|请帮我核对毕业要求，列出剩余课程并建议分学期修读，避免先修冲突。
+study|转学分录进去后，lower division GE还差多少units
+study|主修中文但想轉去數位媒體，幫我分析仲差邊科，暑修程式設計定設計概論較易補返？
+other|校园卡丢了先在哪里挂失比较稳妥？
+other|Which menu has the notification controls for class announcements?
+other|does CHEM 1010 come with a lab or nah
+other|隐私设置里 hide my active status 的开关在哪个位置？
+other|what does grade replacement mean and do all schools offer it?
+other|what's the honors program workload like
+other|写学术论文摘要时一般需要包含哪些要素？
+other|do lab credits count same as lecture credits for full time status?
+other|手動排課要喺邊度開？
+other|Where's the option to make my profile private?
+other|成绩录入支持批量填还是只能一条条来？
+other|什么是加权平均分，它和算术平均分有什么不一样？
+other|what do they ask for in the study abroad app
+other|ENG 3001那课主要cover啥，reading list有公开吗？
+other|给教学班日历添加提醒需要点哪里？
+other|How do I change the default due date reminder time?
+other|can a prof really drop u for excessive absences if syllabus says so?
+other|排课界面里教师栏占位符怎么处理？
+other|想知點手動加一科落時間表？
+other|Can I subscribe the ENG 3001 calendar to Google Calendar?
+other|课堂资料插件在哪里下载安装？
+other|when's the last day to drop without a W
+other|how would a new user create a sample gradebook from scratch?
+other|产品设置里切换界面语言在哪个 menu？
+other|how many credits is MATH 2200 and is it rough
+other|想教新生用排课，基本步骤怎么讲？
+other|有冇新手教學教手動排課？
+other|Can I turn off calendar event notifications? Where is that in settings?
+other|学校对缓考申请有没有统一的时间窗口？
+other|手动排课怎么把连堂课拆开？
+other|how do u manually enter grades for a class like ENG 3001?
+other|我把 external calendar link 粘贴到哪里才能完成订阅？
+other|Which menu has the note taking plugin setup?
+other|where do u click to type in assignment scores without uploading a file?
+other|有人存了去年open house的program brochure吗，想看design那条线。
+other|where's the help guide for manual grade entry for newbies?
+other|how do u add a class section manually for the first time?
+other|这学期的add/drop截止日哪里能看到，怕错过。
+other|can u show how to make a manual timetable for a test course?
+other|Where can I turn off auto play in course pages?
+other|有人扒过咱们系honors program的track说明吗？
+other|ENG 3001 成績錄入要咩步驟？
+other|有冇影片教點自己排課？
+other|how normal is it for ENG 3001 to have no exams and just essays?
+other|小组日历订阅别人分享的 link 后，在哪里管理这些订阅？
+other|can someone explain the manual schedule builder to a total beginner?
+other|隐私说明里会写清楚数据保存期限吗？
+other|Is there a privacy setting to limit who can see my activity? Which menu?
+other|ENG 3001 的 lecture calendar 怎么订阅到系统日历里啊，入口在哪个菜单？
+other|does citing lecture notes in a research paper need a specific format?
+other|宿舍报修是直接在宿管处登记还是线上提交申请？
+other|What menu do I use to export the syllabus calendar?
+other|插件自动更新入口在哪个菜单？
+other|is there a way to manually put in meeting times for a fake section?
+other|when's spring break this yr
+other|wait, what's the difference between a prerequisite and a corequisite again?
+other|隐私权限里哪些选项可以单独关闭？
+other|how do u manually type a course roster for ENG 3001 as a test?
+other|消息免打扰时段在哪里设置？
+other|手動設定上堂時間有冇教學？
+other|想知入分功能喺邊同點用？
+other|how do u convert a 92 percent to a 4.0 scale without a calculator?
+other|Any way to install a grammar checker add-on in the app?
+other|Is there a plugin for citation formatting and how do I enable it?
+other|0绩点制里3.0大致相当于百分制多少分？
+other|插件权限被误关后从哪个菜单恢复？
+other|第一次用，手动录入成绩的入口在哪儿？
+other|yo what's the deal with ENG 3001, like what do u actually read
+other|what's the basic flow for entering grades by hand on the site?
+other|Where's the setting that controls who can see my profile photo?
+other|录完成绩后要单独提交还是自动保存？
+other|日历重复事件怎么设成每周三的 tutorial reminder？
+other|what's the tutorial for setting up a course by hand instead of auto?
+other|文献引用APA格式和MLA格式主要区别是什么？
+other|录入成绩时怎么设平时和期末比例？
+other|第一次用點樣入分？
+other|百分制85分在常见的4.0绩点制里大概对应多少？
+other|what does the manual scheduling screen look like for a beginner?

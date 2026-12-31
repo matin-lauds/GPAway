@@ -49,7 +49,11 @@ module.exports = async function legalDocuments(request, response) {
       const result = await supabaseRest(env, table + '?select=' + select);
       if (!result.ok) throw new Error('read failed');
       const documents = { ...defaults };
-      for (const row of await result.json()) documents[row.doc_key] = row;
+      for (const row of await result.json()) {
+        const pinned = defaults[row.doc_key];
+        // An older published revision must not replace the text a new release asks users to accept.
+        if (pinned && row.revision >= pinned.revision) documents[row.doc_key] = row;
+      }
       return response.json({ documents });
     }
 

@@ -88,7 +88,7 @@
 
     // 只接受本站实际开放的应用路径和订阅锚点，不保留查询串或完整 URL。
     function isAppDestination(path) {
-      return typeof path === 'string' && /^\/app(?:\/(?:ai(?:\/[A-Za-z0-9_-]{1,128})?|dashboard|keanwise|calendar|courses(?:\/(?:us(?:\/(?:registered|planned|minor|guide|forecast))?|china(?:\/(?:guide|forecast))?)?)?|settings(?:\/(?:profile|sync|term|rules|backup|privacy))?)?)?(?:#subscription)?$/.test(path);
+      return typeof path === 'string' && /^\/app(?:\/(?:ai(?:\/[A-Za-z0-9_-]{1,128})?|dashboard|keanwise|calendar|favorites|courses(?:\/(?:us(?:\/(?:registered|planned|minor|guide|forecast))?|china(?:\/(?:guide|forecast))?)?)?|settings(?:\/(?:profile|sync|term|rules|backup|privacy))?)?)?(?:#subscription)?$/.test(path);
     }
 
     // 随本次授权请求保存入口，手机密码页临时使用 #login 时仍记得订阅入口。
@@ -116,6 +116,10 @@
       } catch {}
     }
 
+    window.__gpawaySetAppPath = path => {
+      if (isAppDestination(path)) setAppPath(path)
+    }
+
     /** 规范化路径（去掉尾斜杠，并将旧的 /courses/*、/settings/* 映射至 /app/*）。 */
     function normalizeAppPath(rawPath) {
       const trimmed = (rawPath || '/app').replace(/\/+$/, '') || '/';
@@ -135,34 +139,33 @@
       try {
         if (p === '/app/courses' || p === '/app/courses/us' || p === '/app/courses/us/registered') {
           canonical = '/app/courses/us/registered';
-          document.querySelector('[data-usview="registered"]')?.click();
+          document.querySelector('#us-course-dock [data-usview="registered"]')?.click();
         } else if (p === '/app/courses/us/planned') {
           document.querySelector('[data-usview="planned"]')?.click();
         } else if (p === '/app/courses/us/minor') {
           document.querySelector('[data-usview="minor"]')?.click();
         } else if (p === '/app/courses/us/forecast') {
-          document.querySelector('[data-usview="forecast"]')?.click();
+          window.__gpawayNavigateCourses?.('US','forecast');
         } else if (p === '/app/courses/us/guide') {
           document.querySelector('#us-course-dock [data-usview="guide"], #course-navigation [data-usview="guide"]')?.click();
-        } else if (p === '/app/courses/china/forecast' || p === '/app/courses/china/guide') {
+        } else if (p === '/app/courses/china/forecast') {
+          window.__gpawayNavigateCourses?.('China','forecast');
+        } else if (p === '/app/courses/china' || p === '/app/courses/china/guide') {
           canonical = '/app/courses/china';
           document.querySelector('[data-system="China"]')?.click();
-        } else if (p === '/app/courses/china') {
-          document.querySelector('[data-system="China"]')?.click();
-        } else if (p === '/app/keanwise') {
-          document.querySelector('[data-page="keanwise"]')?.click();
-        } else if (p === '/app/calendar') {
-          document.querySelector('[data-page="calendar"]')?.click();
+        } else if (['/app/keanwise','/app/calendar','/app/favorites'].includes(p)) {
+          window.__gpawayNavigatePage?.(p.slice(5));
         } else if (p === '/app/settings') {
           document.querySelector('[data-page="settings"]')?.click();
           document.querySelector('[data-settings-back]')?.click();
-        } else if (p.startsWith('/app/settings/')) {
+        } else if (p.startsWith('/app/settings/') && isAppDestination(p)) {
           const sub = p.slice('/app/settings/'.length);
           document.querySelector('[data-page="settings"]')?.click();
           document.querySelector(`[data-settings-open="${sub}"]`)?.click();
         } else {
           canonical = isAppDestination(p) ? p : '/app';
           document.querySelector('[data-page="analysis"]')?.click();
+          document.getElementById('analysis-page')?.firstElementChild?.__applyAppPath?.(canonical);
         }
       } finally {
         syncingFromPath = false;
@@ -174,10 +177,16 @@
       if (syncingFromPath || appShell.hidden) return;
       const t = e.target.closest('button, a');
       if (!t) return;
-      if (t.matches('[data-page="home"], [data-page="analysis"], [data-m-tab="analysis"]')) setAppPath('/app');
-      else if (t.matches('[data-page="keanwise"], [data-m-tab="keanwise"]')) setAppPath('/app/keanwise');
-      else if (t.matches('[data-page="calendar"], [data-m-tab="calendar"]')) setAppPath('/app/calendar');
-      else if (t.matches('[data-page="settings"]')) setAppPath('/app/settings');
+      if (t.matches('[data-page="home"], [data-page="analysis"], [data-m-tab="analysis"]')) {
+        const workspace = document.getElementById('analysis-page')?.firstElementChild;
+        setAppPath(workspace?.__appPath?.() || '/app');
+      }
+      else if (t.matches('[data-page="settings"], [data-m-tab="settings"]')) setAppPath('/app/settings');
+      else if (t.matches('[data-us-root], [data-m-tab="courses"], [data-m-sys="US"]')) {
+        const cn = document.querySelector('#course-navigation [data-system="China"][aria-current="page"]');
+        const view = document.querySelector('#us-course-dock [aria-current="page"]')?.dataset.usview || 'registered';
+        setAppPath(cn ? '/app/courses/china' : '/app/courses/us/' + view);
+      }
       else if (t.matches('[data-usview="registered"], [data-m-view="registered"]')) setAppPath('/app/courses/us/registered');
       else if (t.matches('[data-usview="planned"], [data-m-view="planned"]')) setAppPath('/app/courses/us/planned');
       else if (t.matches('[data-usview="guide"], [data-m-view="guide"]')) setAppPath('/app/courses/us/guide');
@@ -186,7 +195,6 @@
       else if (t.matches('[data-usview="minor"], [data-m-view="minor"]')) setAppPath('/app/courses/us/minor');
       else if (t.matches('[data-usview="forecast"], [data-m-view="forecast"]')) setAppPath('/app/courses/us/forecast');
       else if (t.matches('[data-system="China"], [data-m-sys="China"]')) setAppPath('/app/courses/china');
-      else if (t.matches('[data-m-sys="US"]')) setAppPath('/app/courses/us/registered');
       else if (t.matches('[data-start="US"]')) setAppPath('/app/courses/us/registered');
       else if (t.matches('[data-settings-open]')) {
         const sub = t.getAttribute('data-settings-open');
@@ -241,7 +249,7 @@
     btn.disabled = true;
     btn.setAttribute('data-login-spinner', '');
     btn.setAttribute('aria-busy', 'true');
-    const wait = window.__gpawayCloudReady || new Promise(resolve => {
+    const wait = window.__gpawayEnsureCloud?.() || window.__gpawayCloudReady || new Promise(resolve => {
       const timer = setInterval(() => {
         if (window.__gpawayCloud) { clearInterval(timer); resolve(); }
       }, 50);
@@ -278,339 +286,37 @@
     }
   });
 
-  // 7. 挂载「KeanWISE 课程」与「日历」两个 Dock 栏目、桌面导航、页面容器与统一云端状态桥接
-  // 在 glisse-ui.js 执行前同步插入 5 栏目 Dock，使液态玻璃底栏原生接管 5 个标签。
-  (function mountKeanwiseAndCalendar() {
-    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
-    const STORAGE_KEY = 'gpaway.v1';
-    const tabbar = document.querySelector('header.masthead nav.tabbar');
-    const favDesk = tabbar?.querySelector('button[data-page="favorites"]');
-    const settingsDesk = tabbar?.querySelector('button[data-page="settings"]');
-    const anchorDesk = favDesk || settingsDesk;
-    if (tabbar && anchorDesk && !tabbar.querySelector('[data-page="keanwise"]')) {
-      const calBtn = document.createElement('button');
-      calBtn.type = 'button';
-      calBtn.dataset.page = 'calendar';
-      calBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18M8 13.5h2M14 13.5h2M8 17.5h2M14 17.5h2"/></svg><span>日历</span>';
-      const kwBtn = document.createElement('button');
-      kwBtn.type = 'button';
-      kwBtn.dataset.page = 'keanwise';
-      kwBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg><span>KeanWISE 课程</span>';
-      // 侧栏顺序：Matins → 课程 → 日历 → KeanWISE 课程 → 课程收藏 → 设置
-      anchorDesk.before(calBtn, kwBtn);
-    }
+  // 7. 课程目录和日历共用主应用的导航、账号数据与保存入口。
+  (function mountPlannerBridge() {
+    if (typeof document.createElement !== 'function') return;
+    // 与主站共享同一份账号快照，未加载时绝不读写无账号前缀的存储键。
+    const readData = () => window.__gpawayReadCoreData?.() || {};
+    const showToast = (text, undo) => window.__gpawayAnnounce?.(text, undo);
 
-    const dock = document.getElementById('mobile-dock');
-    const settingsDock = dock?.querySelector('button[data-m-tab="settings"]');
-    if (dock && settingsDock && !dock.querySelector('[data-m-tab="keanwise"]')) {
-      const calTab = document.createElement('button');
-      calTab.type = 'button';
-      calTab.className = 'mobile-dock-tab';
-      calTab.dataset.mTab = 'calendar';
-      calTab.setAttribute('aria-label', '日历');
-      calTab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18M8 13.5h2M14 13.5h2M8 17.5h2M14 17.5h2"/></svg><span>日历</span>';
-      const kwTab = document.createElement('button');
-      kwTab.type = 'button';
-      kwTab.className = 'mobile-dock-tab';
-      kwTab.dataset.mTab = 'keanwise';
-      kwTab.setAttribute('aria-label', 'KeanWISE 课程');
-      kwTab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg><span>KeanWISE</span>';
-      // 底部 Dock 顺序与桌面一致：Matins → 课程 → 日历 → KeanWISE → 设置
-      settingsDock.before(calTab, kwTab);
-    }
-
-    const main = document.querySelector('#app-shell main.wrap');
-    if (main && !document.getElementById('keanwise-page')) {
-      const kwPage = document.createElement('section');
-      kwPage.id = 'keanwise-page';
-      kwPage.setAttribute('aria-labelledby', 'keanwise-title');
-      kwPage.hidden = true;
-      const calPage = document.createElement('section');
-      calPage.id = 'calendar-page';
-      calPage.setAttribute('aria-labelledby', 'calendar-title');
-      calPage.hidden = true;
-      main.append(kwPage, calPage);
-    }
-
-    const selfVer = (document.currentScript?.src || '').match(/[?&]v=([a-f0-9]+)/i)?.[1] || '20261230v6';
-    const bundleVer = (document.querySelector('script[src*="/assets/core-bundle.js"]')?.getAttribute('src') || '').match(/[?&]v=([a-f0-9]+)/i)?.[1] || '';
-    const assetVer = bundleVer ? `${selfVer}-${bundleVer}` : selfVer;
-
-    if (!document.querySelector('link[href^="/assets/keanwise-calendar.css"]')) {
-      const css = document.createElement('link');
-      css.rel = 'stylesheet';
-      css.href = `/assets/keanwise-calendar.css?v=${assetVer}`;
-      document.head.append(css);
-    }
-
-    /** 顺序加载脚本并保证执行依赖。 */
-    function loadScripts(urls) {
-      let chain = Promise.resolve();
-      for (const src of urls) {
-        const base = src.split('?')[0];
-        if (document.querySelector(`script[src^="${base}"]`)) continue;
-        chain = chain.then(() => new Promise(resolve => {
-          const s = document.createElement('script');
-          s.src = src;
-          s.onload = s.onerror = resolve;
-          document.body.append(s);
-        }));
-      }
-      return chain;
-    }
-
-    const ready = loadScripts([
-      `/assets/term-planner-store.js?v=${assetVer}`,
-      `/assets/keanwise-catalog.js?v=${assetVer}`,
-      `/assets/calendar-planner.js?v=${assetVer}`
-    ]);
-
-    /** 读取当前账号作用域下的共享学业状态对象（优先复用 Core.load 避免云端账号 key 不一致）。 */
-    function readData() {
-      if (typeof window.__gpawayReadCoreData === 'function') {
-        try { return window.__gpawayReadCoreData(); } catch {}
-      }
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch {}
-      return { version: 1, currentTerm: null, US: { records: {}, rules: '' }, China: { records: {}, rules: '' } };
-    }
-
-    /** 写入共享学业状态（回退路径，主路径走 __gpawayWriteCoreData 写入当前账号作用域并同步云端）。 */
-    function writeData(next) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {}
-    }
-
-    /** 显示全局 Toast 提示，并在 3 秒后自动收起。 */
-    function showToast(text, undo) {
-      clearTimeout(window.__kwToastTimer);
-      if (typeof window.__gpawayRenderToast === 'function') {
-        window.__gpawayRenderToast(text, undo);
-        if (text) {
-          window.__kwToastTimer = setTimeout(() => {
-            try { window.__gpawayRenderToast(''); } catch {}
-          }, 3000);
-        }
-        return;
-      }
-      const el = document.getElementById('toast');
-      if (!el) return;
-      el.textContent = text;
-      el.classList.add('is-visible');
-      window.__kwToastTimer = setTimeout(() => el.classList.remove('is-visible'), 3000);
-    }
-
-    /** 同步顶部导航与底部 5 栏目 Dock 激活态。 */
-    function syncNavActive(target) {
-      for (const name of ['home', 'courses', 'analysis', 'favorites', 'keanwise', 'calendar', 'settings']) {
-        const el = document.getElementById(name + '-page');
-        if (el) el.hidden = name !== target;
-      }
-      document.querySelectorAll('header.masthead nav [data-page]').forEach(btn => {
-        if (btn.dataset.page === target) btn.setAttribute('aria-current', 'page');
-        else btn.removeAttribute('aria-current');
-      });
-      const courseNav = document.getElementById('course-navigation');
-      if (courseNav) {
-        courseNav.toggleAttribute('data-active', target === 'courses');
-        if (target !== 'courses') courseNav.querySelector('[aria-current="page"]')?.removeAttribute('aria-current');
-      }
-      const tabs = Array.from(document.querySelectorAll('#mobile-dock .mobile-dock-tab'));
-      const idx = tabs.findIndex(b => b.dataset.mTab === target);
-      if (dock && idx >= 0) dock.dataset.activeIdx = String(idx);
-      tabs.forEach(b => {
-        if (b.dataset.mTab === target) b.setAttribute('aria-current', 'page');
-        else b.removeAttribute('aria-current');
-      });
-    }
-
-    /** 打开「KeanWISE 课程」或「日历」页面。 */
-    function openCustomPage(target) {
-      window.__gpawayLeaveNativePage?.();
-      syncNavActive(target);
-      try {
-        const path = '/app/' + target;
-        if (location.pathname !== path) history.pushState(null, '', path);
-      } catch {}
-      window.scrollTo({ top: 0, behavior: 'auto' });
-      ready.then(() => {
-        if (target === 'keanwise') window.GPAwayKeanwiseCatalog?.render?.();
-        if (target === 'calendar') window.GPAwayCalendarPlanner?.render?.();
-      });
-    }
-
-    const origNav = window.__gpawayNavigatePage;
-    window.__gpawayNavigatePage = targetPage => {
-      if (targetPage === 'keanwise' || targetPage === 'calendar') {
-        openCustomPage(targetPage);
-        return;
-      }
-      document.getElementById('keanwise-page')?.setAttribute('hidden', '');
-      document.getElementById('calendar-page')?.setAttribute('hidden', '');
-      origNav?.(targetPage);
-    };
-
-    const origSync = window.__gpawaySyncKeanwise;
-    if (typeof origSync === 'function') {
-      window.__gpawaySyncKeanwise = function (...args) {
-        const res = origSync.apply(this, args);
-        ready.then(() => window.GPAwayCalendarPlanner?.syncFromPluginItems?.(args[0]));
-        return res;
-      };
-    }
-
-    /** 将 KeanWISE 学期编码（如 2026FAW / 2027SPW）映射为 GPAway 注册学期键（如 0-秋季 / 1-春季）。 */
-    function resolveTermKey(next, termCode) {
-      const fallback = (() => {
-        const d = next || readData();
-        return typeof d.currentTerm === 'number'
-          ? Math.floor(d.currentTerm / 2) + (d.currentTerm % 2 ? '-春季' : '-秋季')
-          : (d.currentTerm || '0-秋季');
-      })();
-      const raw = String(termCode || '').trim().toUpperCase();
-      const m = raw.match(/^(\d{4})(FA|SP|SU|S1|S2|WI|WB)(?:WZ|W)?$/);
-      if (!m) return fallback;
-      const year = parseInt(m[1], 10);
-      const season = m[2];
-      const enroll = Number.isInteger(next?.enrollmentYear) ? next.enrollmentYear : null;
-      if (enroll === null) return fallback;
-      const seasonMap = { FA: [0, '秋季'], WI: [-1, '冬季'], WB: [-1, '冬季'], SP: [-1, '春季'], SU: [-1, '夏季'], S1: [-1, '夏季'], S2: [-1, '夏季'] };
-      const entry = seasonMap[season];
-      if (!entry) return fallback;
-      const yIdx = year - enroll + entry[0];
-      if (yIdx < 0 || yIdx > 3) return fallback;
-      return `${yIdx}-${entry[1]}`;
+    function notifyDataChanged() {
+      window.GPAwayKeanwiseCatalog?.syncPlannedButtons?.();
+      window.GPAwayCalendarPlanner?.onDataChanged?.();
     }
 
     window.GPAwayPlannerBridge = {
       getData: readData,
-      resolveTermKey,
-      getCurrentTermKey: () => {
-        const d = readData();
-        return typeof d.currentTerm === 'number'
-          ? Math.floor(d.currentTerm / 2) + (d.currentTerm % 2 ? '-春季' : '-秋季')
-          : (d.currentTerm || '0-秋季');
-      },
-      lookupCourseTitle: code => window.__gpawayCatalogLookup?.(code)?.name || window.__gpawayOfficialTitle?.(code) || '',
-      syncRegistrationCourse: (next, termKey, courseCode, action, sec = null) => {
-        if (!termKey || !courseCode) return;
-        const normCode = String(courseCode || '').trim().toUpperCase().replace(/\s+/g, ' ');
-        const hit = window.__gpawayCatalogLookup?.(normCode);
-        const courseId = hit?.system === 'US' ? hit.id : normCode;
-        if (!courseId) return;
-        if (!hit) {
-          if (!next.kwCourseMeta || typeof next.kwCourseMeta !== 'object') next.kwCourseMeta = {};
-          const cnTitle = window.__gpawayOfficialTitle?.(normCode) || '';
-          next.kwCourseMeta[courseId] = {
-            id: courseId,
-            code: normCode,
-            name: cnTitle || sec?.title || normCode,
-            credits: Number.isFinite(sec?.credits) ? sec.credits : 3,
-            system: 'US',
-            category: ''
-          };
-          window.__gpawayKwCourseMeta = next.kwCourseMeta;
+      resolveTermKey: (data, code) => window.GPAwayTermPlanner.resolveTermKey(data, code),
+      updateData(change, opts = {}) {
+        try {
+          if (typeof window.__gpawayWriteCoreData !== 'function') throw new Error('请等待账号数据加载完成。');
+          window.__gpawayWriteCoreData(change, opts.targetTermKey);
+        } catch (err) {
+          showToast(err.message);
+          return false;
         }
-        if (!next.registrations || typeof next.registrations !== 'object') next.registrations = {};
-        const list = Array.isArray(next.registrations[termKey]) ? next.registrations[termKey] : [];
-        if (action === 'add') {
-          if (!list.includes(courseId)) next.registrations[termKey] = [...list, courseId];
-        } else if (action === 'remove') {
-          const rec = next.US?.records?.[courseId];
-          if (!rec || (!rec.grade && rec.status !== 2)) {
-            next.registrations[termKey] = list.filter(id => id !== courseId);
-          }
-        }
+        notifyDataChanged();
+        return true;
       },
-      updateData: (change, opts = {}) => {
-        if (typeof window.__gpawayWriteCoreData === 'function') {
-          window.__gpawayWriteCoreData(change, opts?.targetTermKey);
-        } else {
-          const next = readData();
-          change(next);
-          writeData(next);
-          window.__gpawayReloadFromStorage?.();
-          if (window.__gpawayActiveAccount?.cloud) window.__gpawayCloud?.save?.();
-        }
-        window.GPAwayKeanwiseCatalog?.syncPlannedButtons?.();
-        window.GPAwayCalendarPlanner?.onDataChanged?.();
-      },
+      notifyDataChanged,
       showToast,
-      openPage: target => {
-        if (target === 'keanwise' || target === 'calendar') {
-          openCustomPage(target);
-          return;
-        }
-        window.__gpawayNavigatePage?.(target);
-      },
-      openPlannedCourses: () => window.__gpawayNavigateCourses?.('US', 'registered')
+      openPage: (target, termCode) => window.__gpawayNavigatePage?.(target, termCode)
     };
 
-    document.addEventListener('click', e => {
-      const btn = e.target.closest('button[data-page="keanwise"], button[data-page="calendar"], button[data-m-tab="keanwise"], button[data-m-tab="calendar"]');
-      if (btn) {
-        const target = btn.dataset.page || btn.dataset.mTab;
-        openCustomPage(target);
-        return;
-      }
-      const otherNav = e.target.closest('button[data-page], button[data-m-tab], #course-navigation button');
-      if (otherNav) {
-        const kw = document.getElementById('keanwise-page');
-        const cal = document.getElementById('calendar-page');
-        if (kw) kw.hidden = true;
-        if (cal) cal.hidden = true;
-      }
-    });
-
-    /** 为「设置」页功能卡片注入简约手绘风格简笔画图标、副标题。 */
-    function decorateSettingsCards() {
-      const rootView = document.getElementById('settings-root-view');
-      if (!rootView || rootView.dataset.sketchDecorated === '1') return;
-      rootView.dataset.sketchDecorated = '1';
-
-      const tileMeta = {
-        sync: {
-          desc: '通过插件自动同步两校课表、班级与成绩',
-          svg: '<path d="M6.5 14.5a3.5 3.5 0 0 1-.4-6.97 5 5 0 0 1 9.6-1.33A3.2 3.2 0 0 1 18 14.5"/><path d="M9.5 14.5 12 12l2.5 2.5"/><path d="M12 12v7"/><path d="M9.5 17.5 12 20l2.5-2.5"/>'
-        },
-        term: {
-          desc: '校准入学级数与当前学期状态',
-          svg: '<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M8 3.5v3.5M16 3.5v3.5M4 10h16"/><path d="M8.5 14l2 2 5-4.5"/>'
-        },
-        rules: {
-          desc: '查阅或自定义美方与中方 GPA 换算表',
-          svg: '<path d="M12 4v16M7 20h10"/><path d="M5 8h14"/><path d="M6 8l-2.2 5a2.6 2.6 0 0 0 4.4 0L6 8Z"/><path d="M18 8l-2.2 5a2.6 2.6 0 0 0 4.4 0L18 8Z"/>'
-        },
-        backup: {
-          desc: '导出本地 JSON 备份或跨设备恢复',
-          svg: '<path d="M4.5 7.5A2 2 0 0 1 6.5 5.5h4l2 2h5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-10Z"/><path d="M12 11v5.5M9.5 14l2.5 2.5 2.5-2.5"/>'
-        }
-      };
-
-      for (const [key, info] of Object.entries(tileMeta)) {
-        const row = rootView.querySelector(`.settings-group-row[data-settings-open="${key}"]`);
-        const copy = row?.querySelector('.settings-row-copy');
-        if (!copy || copy.querySelector('.settings-tile-icon')) continue;
-        const titleEl = copy.querySelector('strong');
-        const iconWrap = document.createElement('span');
-        iconWrap.className = 'settings-tile-icon';
-        iconWrap.setAttribute('aria-hidden', 'true');
-        iconWrap.innerHTML = `<svg viewBox="0 0 24 24">${info.svg}</svg>`;
-        const textWrap = document.createElement('span');
-        textWrap.className = 'settings-tile-text';
-        if (titleEl) textWrap.appendChild(titleEl);
-        const sub = document.createElement('span');
-        sub.className = 'settings-tile-desc';
-        sub.textContent = info.desc;
-        textWrap.appendChild(sub);
-        copy.replaceChildren(iconWrap, textWrap);
-      }
-    }
-
-    decorateSettingsCards();
   })();
 
 })();

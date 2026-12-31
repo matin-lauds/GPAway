@@ -15,7 +15,7 @@ function pairs(text){
  return rows.size>24?[]:[...rows]
 }
 // 识别图片文字。
-async function recognize({width,height,gray}){
+async function recognize({width,height,gray,transcript}){
  const core=await require('tesseract.js-core/tesseract-core-lstm.wasm.js')({/* 输出识别日志 */ print:()=>{},/* 输出错误信息 */ printErr:()=>{}})
  const file=require.resolve('@tesseract.js-data/eng/4.0.0/eng.traineddata.gz')
  const trained=require('node:zlib').gunzipSync(require('node:fs').readFileSync(file))
@@ -28,6 +28,7 @@ async function recognize({width,height,gray}){
  api.SetImage(ptr,width,height,1,width)
  const text=api.GetUTF8Text()
  if(api.MeanTextConf()<70) return []
+ if(transcript)return text.slice(0,24000)
  // Re-read duplicated grade glyphs only. Never repair or infer a course identifier.
  const ambiguous=/^([A-Z]{2,7} +\d{4}[A-Z]?) +([A-D]|F|P|W|I)([a-z]) *$/gm
  if(!text.match(ambiguous)) return pairs(text)
@@ -40,13 +41,17 @@ async function recognize({width,height,gray}){
  return pairs(checked)
 }
 // 提取识别文本。
-function extract(scan){
+function validScan(scan) {
  const {width,height,gray}=scan||{}
- if(![width,height].every(n=>Number.isInteger(n)&&n>=16&&n<=2000)||width*height>1500000||
-    typeof gray!=='string'||gray.length!==4*Math.ceil(width*height/3)||!/^[A-Za-z0-9+/]+=*$/.test(gray)||
-    Buffer.from(gray,'base64').length!==width*height) return Promise.resolve([])
+ return [width,height].every(n=>Number.isInteger(n)&&n>=16&&n<=2000) && width*height<=1500000 &&
+    typeof gray==='string' && gray.length===4*Math.ceil(width*height/3) && /^[A-Za-z0-9+/]+=*$/.test(gray) &&
+    Buffer.from(gray,'base64').length===width*height
+}
+function extract(scan,transcript=false){
+ if(!validScan(scan)) return Promise.resolve([])
+ const {width,height,gray}=scan
  return new Promise(resolve=>{
-   const worker=new Worker(__filename,{env:{},workerData:{width,height,gray}})
+   const worker=new Worker(__filename,{env:{},workerData:{width,height,gray,transcript}})
    const timer=setTimeout(()=>finish([]),8000)
    // 完成收尾并返回结果。
    function finish(result){
@@ -60,4 +65,8 @@ function extract(scan){
  })
 }
 if(!isMainThread&&parentPort&&workerData?.gray) recognize(workerData).then(r=>parentPort.postMessage(r)).catch(()=>parentPort.postMessage([]))
-module.exports={extract,pairs}
+async function extractTranscript(scan) {
+  const result=await extract(scan,true)
+  return typeof result==='string'?result:''
+}
+module.exports={extract,extractTranscript,pairs,validScan}

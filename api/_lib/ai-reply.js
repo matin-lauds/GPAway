@@ -1,6 +1,15 @@
 'use strict'
 const {guardStream}=require('./ai-guard')
 
+// Some providers serialize a failed tool call as plain text. Tool arguments
+// are never display text or instructions. Stop at the first protocol marker,
+// even if the stream fragmented the opening tag across several deltas.
+const toolMarkup=/<[ \t]*\/?[ \t]*(?:[|｜][ \t]*(?:DSML|tool[ _▁]calls?|function[ _▁]calls?)|(?:tool_calls?|function_call|invoke|parameter)(?:\s+name\s*=|[ \t]*>))/i
+function visibleReply(text) {
+  const at=text.search(toolMarkup)
+  return at<0?text:text.slice(0,at)
+}
+
 // A citation can span multiple model deltas. Keep the open line until it is safe
 // to release. Ordinary prose can be sent at a sentence boundary before a newline.
 const heading=/^\s*(?:[>*#_\x60-]+\s*)*(?:参考(?:资料|文献|来源|链接)|參考(?:資料|文獻|來源|連結)|引用(?:来源|资料)?|(?:数据|资料|資訊|信息)?来源|出[处處]|sources?|references?|citations?|bibliography)\s*(?:[*_#\x60]*\s*)(?:[：:]|$)/i
@@ -23,7 +32,7 @@ function cleanLine(text){
     .replace(/[（(]\s*[)）]/g,'')
 }
 function replyStream(system,write){
-  let pending='',inReferences=false,inAuditTable=false
+  let pending='',inReferences=false,inAuditTable=false,protocol=false
   function flush(line,ending){
     if(auditHeading.test(line)){inAuditTable=line.includes('|');return}
     if(inAuditTable){
@@ -43,7 +52,13 @@ function replyStream(system,write){
     if(safe || !line.trim())write(safe+ending)
   }
   const guard=guardStream(system,chunk=>{
+    if(protocol)return
     pending+=chunk
+    const visible=visibleReply(pending)
+    if(visible.length<pending.length){
+      protocol=true
+      pending=visible
+    }
     let end
     while((end=pending.indexOf('\n'))!==-1){
       flush(pending.slice(0,end),'\n')
@@ -65,7 +80,7 @@ function replyStream(system,write){
 function cleanReply(value){
   let references=false,audit=false
   const lines=[]
-  for(const line of String(value||'').split('\n')){
+  for(const line of visibleReply(String(value||'')).split('\n')){
     if(auditHeading.test(line)){audit=line.includes('|');continue}
     if(audit){if(auditSeparator.test(line)||auditOnly.test(line)||/^\s*\|/.test(line))continue;audit=false}
     if(heading.test(line)){references=!/[：:]\s*[^*_\s]/u.test(line);continue}

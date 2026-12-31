@@ -37,6 +37,8 @@ for(const school of schools){
 const root=resolve(__dirname,'..'),cache=new Map(),state={rpc:[],kb:0,academic:0}
 const snap={summaries:[{system:'US',gpa:2.7,minimum:2.0,completed:42,remaining:77,inProgress:12,unmatched:3}],academic:{courses:[['美方',2,'MATH 2415','B',4,true,true,'0-秋季']],terms:{'0-秋季':2.7}}}
 const stubs={
+ 'api/_lib/matins-weights.json':require('../api/_lib/matins-weights.json'),
+ 'api/_lib/matins-privacy-weights.json':require('../api/_lib/matins-privacy-weights.json'),
  'api/_lib/supabase':{supabaseRest:async (_env,path,opts)=>{
     assert.equal(path,'/rest/v1/rpc/gpaway_graduate_pages');const body=opts.body;state.rpc.push(...body.p_parts)
     return {ok:true,json:async()=>body.p_parts.filter(k=>pages[k]).map(part=>({part,bundle,payload:brotliCompressSync(Buffer.from(JSON.stringify(pages[part]))).toString('base64')}))}

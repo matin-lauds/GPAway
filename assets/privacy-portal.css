@@ -448,7 +448,7 @@ body.privacy-portal:not([data-privacy-view="policy"]) {
   overflow-wrap: anywhere;
   transition: background-color 140ms ease;
 }
-.history-record summary > span + span { margin-inline-start: 0; }
+.history-record summary > span + span { margin-inline-start: 0; white-space: nowrap; }
 .history-record summary::after {
   content: "";
   margin-inline-start: auto;
@@ -510,6 +510,23 @@ body.privacy-portal:not([data-privacy-view="policy"]) {
 }
 .privacy-portal #del-form .delete-code-row input[type="text"] { width: 100%; max-width: none; padding-inline: 12px; }
 .privacy-portal #del-form .subpage-checkbox { margin: 0; padding: 12px 14px; background: var(--portal-raised); border: 1px solid var(--portal-edge); border-radius: 9px; align-items: center; }
+.privacy-portal #btn-cancel-delete { align-self: stretch; margin-top: 0; }
+/* 大字号下让验证码按钮另起一行，给六位数字和长操作文字留出完整空间。 */
+body.privacy-portal :is(.delete-code-row, .portal-code-row) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+body.privacy-portal :is(.delete-code-row, .portal-code-row) input { flex: 1 1 6.75rem; }
+body.privacy-portal :is(#btn-request-export, #btn-confirm-delete, #btn-hist-to-submit, #mail-pref-action, #btn-ai-withdraw, #privacy-confirm-ok) {
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  padding-block: 8px;
+}
 @media (max-width: 440px) {
   .delete-code-row { grid-template-columns: minmax(0, 1fr); }
   .privacy-portal #btn-confirm-delete { align-self: stretch; }
@@ -851,7 +868,7 @@ body.privacy-portal {
 .portal-sec-dialog::backdrop { background: rgb(0 0 0 / 60%); }
 .portal-sec-dialog h2 { margin: 0 0 8px; font-size: 1.12rem; color: var(--ink); }
 .portal-sec-dialog-desc { margin: 0 0 16px; font-size: 0.9rem; line-height: 1.6; color: var(--ink-secondary); }
-.portal-sec-dialog-body { display: grid; gap: 14px; }
+.portal-sec-dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .portal-sec-dialog .subpage-field { display: grid; gap: 6px; margin: 0; }
 .portal-sec-dialog .subpage-field label { font-size: 0.86rem; color: var(--ink-secondary); }
 .portal-sec-dialog .subpage-field input[type="text"] {
@@ -938,7 +955,8 @@ body.privacy-portal {
   margin-top: 6px;
 }
 .portal-dialog-actions :is(.subpage-btn-black, .subpage-btn-outline) { margin-top: 0; }
-.portal-sec-mode-tabs { margin-bottom: 0; }
+.portal-sec-mode-tabs { margin-bottom: 0; flex-wrap: wrap; }
+.portal-sec-mode-tabs .privacy-seg-btn { flex: auto; }
 .portal-sec-note {
   margin: 0;
   font-size: 0.82rem;
@@ -1115,11 +1133,21 @@ body.privacy-portal dialog::after {
   display: none !important;
 }
 body.privacy-portal :is(#privacy-message, #privacy-confirm-dialog, #portal-totp-dialog, #portal-passkey-dialog) {
+  inset-block: var(--portal-top, 0px) calc(100dvh - var(--portal-top, 0px) - var(--portal-height, 100dvh));
+  max-height: calc(var(--portal-height, 100dvh) - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: #19191b !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.56) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+body.privacy-portal :is(#privacy-message, #privacy-confirm-dialog, #portal-totp-dialog, #portal-passkey-dialog) > * {
+  flex-shrink: 0;
+}
+@media (max-height: 360px) {
+  body.privacy-portal .portal-sec-dialog { padding: 14px 18px; }
 }
 body.privacy-portal :is(#privacy-message, #privacy-confirm-dialog, #portal-totp-dialog, #portal-passkey-dialog)::backdrop {
   background: rgba(0, 0, 0, 0.64) !important;

@@ -1,6 +1,7 @@
 'use strict'
 const {check,guide}=require('./study-joint')
 const {caps}=require('./study-public.json')
+const {scheduledCredits,termCourseDetails,validCredits}=require('../../assets/term-planner-store')
 const calendar=[0,1,2,3].flatMap(y=>Object.keys(caps).map(s=>y+'-'+s))
 function standing(r){
   if(!r||r.status===0)return 'empty'
@@ -32,10 +33,30 @@ function constraints(code,passed,earlier,same){
   }
   return {blocking,review}
 }
+function courseCode(state,id){
+  const raw=state.US?.records?.[id]?.courseCode || id.split('::').at(-1)
+  return String(raw).trim().toUpperCase().replace(/[\s*-]+/g,' ').replace(/^([A-Z]+)(\d{4}[A-Z]?)$/,'$1 $2')
+}
+// record.credit is the grade-credit mode. It never represents credit hours.
+function creditHours(state,id,lookup,term,proposed){
+  const code=courseCode(state,id)
+  // 与站内 courseFlags 保持一致。ESL 班级有标称学时，但不计入注册学分上限。
+  if(/^ESL \d/.test(code))return 0
+  const record=state.US?.records?.[id]
+  const key=term || record?.retakeTerm || calendar.find(t=>state.registrations?.[t]?.includes(id))
+  let value=record?.courseCredits ?? proposed ?? scheduledCredits(state,code,key)
+  if(value==null){
+    const info=lookup(code)
+    if(info?.creditRange)return NaN
+    const details=termCourseDetails(state,code,key)
+    value=info?.credit ?? (details?.creditsPending ? NaN : details?.credits)
+  }
+  return validCredits(value) ? value : NaN
+}
 function validate(state,terms,lookup){
   const records=state.US?.records||{}, registrations=structuredClone(state.registrations||{})
-  const passed=new Set(Object.keys(records).filter(k=>standing(records[k])==='passed'))
-  const seen=new Set(Object.values(registrations).flat()), added=[], warnings=[], errors=[]
+  const passed=new Set(Object.keys(records).filter(k=>standing(records[k])==='passed').map(id=>courseCode(state,id)))
+  const seen=new Set(Object.values(registrations).flat().map(id=>courseCode(state,id))), added=[], warnings=[], errors=[]
   if(!Array.isArray(terms)||terms.length>16)throw Error('学期无效')
   for(const t of terms){
     if(!calendar.includes(t?.term)||calendar.indexOf(t.term)<calendar.indexOf(state.currentTerm)||!Array.isArray(t.courses)||t.courses.length>20)throw Error('请核对学期及课程数量')
@@ -52,10 +73,11 @@ function validate(state,terms,lookup){
   if(!added.length)throw Error('计划内容为空')
   const earlier=new Set()
   for(const term of calendar){
-    const same=new Set(registrations[term]||[])
+    const ids=new Set(registrations[term]||[])
+    const same=new Set([...ids].map(id=>courseCode(state,id)))
     const fresh=added.filter(c=>c.term===term)
     if(fresh.length){
-      const total=[...same].reduce((n,id)=>n+(lookup(id)?.credit||Number(records[id]?.credit)||NaN),0)
+      const total=[...ids].reduce((n,id)=>n+creditHours(state,id,lookup,term),0)
       if(!Number.isFinite(total)||total>caps[term.slice(2)])errors.push(term+' 学分未知或超过上限 '+caps[term.slice(2)])
       for(const {code} of fresh){
         const {blocking,review}=constraints(code,passed,earlier,same)
@@ -67,4 +89,4 @@ function validate(state,terms,lookup){
   }
   return {added,registrations,warnings,errors}
 }
-module.exports={validate,standing,calendar,caps,constraints}
+module.exports={validate,standing,calendar,caps,constraints,courseCode,creditHours}

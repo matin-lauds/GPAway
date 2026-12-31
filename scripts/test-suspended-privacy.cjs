@@ -116,6 +116,18 @@ test('existing suspended page can upgrade host ticket only with same owner, orig
   s.live=false
   const invalid=await call(account,request);assert(invalid.code>=400);assert.equal(invalid.headers['Set-Cookie'],undefined)
 })
+test('only a reviewed portal decision can opt in and the server selects its source',async t=>{
+  const s=upstream(t),cookie=secureCookie(token)
+  const optIn=body=>call(account,{cookie,method:'POST',query:{action:'mail-preference'},body})
+  const writes=()=>s.calls.filter(c=>c.path.endsWith('/gpaway_mail_preference')).map(c=>c.body.p_source)
+  assert.equal((await optIn({subscribed:true})).code,409)
+  assert.equal((await optIn({subscribed:true,observed:'new'})).code,400)
+  assert.equal((await optIn({subscribed:true,observed:null,source:'agreement'})).code,400)
+  assert.deepEqual(writes(),[])
+  const at='2026-12-31T01:02:03.123456+00:00'
+  for(const observed of [null,at])assert.equal((await optIn({subscribed:true,observed})).code,200)
+  assert.deepEqual(writes(),['portal-r1:new','portal-r1:'+at])
+})
 test('privacy allowlist and ownership, existing MFA, data history and export code, opt-out only in the expected context',async t=>{
   const s=upstream(t),cookie=secureCookie(token)
   assert.equal((await call(exportData,{cookie})).code,200)
