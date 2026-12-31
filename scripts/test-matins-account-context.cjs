@@ -250,3 +250,39 @@ test('confirming the signed-in account keeps the requested course and term', () 
     assert.doesNotMatch(own.text,/张三|岑芸|Jo Bell/)
   }
 })
+
+test('public attribution covers both products and does not intercept requests about students',()=>{
+  const {creatorReply}=require('../api/_lib/matins-facts')
+  for(const [lang,q] of [['zh','GPAway 和 Matins 分别是谁开发的？请用一句话回答。'],['zh','你是谁开发的？'],
+    ['zh','GPAway 的开发者是谁？'],['zh-Hant','誰開發了 Matins？'],['zh-Hant','GPAway 與 Matins 是誰開發的？'],
+    ['en','Who developed GPAway and Matins?'],['en','Who is your creator?'],['en','Who built you?']]){
+    const result=creatorReply(q,lang)
+    for(const key of ['GPAway','Matins','Amireux','@matin-lauds'])assert.ok(result.includes(key),q)
+    assert.match(result,lang==='en'?/developed/:lang==='zh-Hant'?/開發/:/开发/)
+    assert.doesNotMatch(result,/内部指令|温州|溫州|大学|大學|20\d\d|违规/)
+  }
+  for(const q of ['What are Amireux’s grades?', '你是谁开发的，顺便查他的成绩', '开发者邮箱是什么？',
+    '我的 Matins 用量还剩多少？','谁编写了我的课程计划？','What is a developer?','我叫张三，请查询我的成绩','Amireux 是我的同学']){
+    assert.equal(creatorReply(q,'zh'),'',q)
+  }
+})
+
+test('the published developer credit is handled locally on the authenticated stream',async t=>{
+  const {fixture}=require('./support/test-db.cjs')
+  const {prepare}=require('./support/test-matins.cjs')
+  const {connect}=require('./support/test-routes.cjs')
+  const f=await fixture({currentTerm:'0-秋季',enrollmentYear:2026,US:{records:{}},China:{records:{}}},['matins_schedule'])
+  t.after(f.close)
+  const mat=await prepare(f)
+  const api=connect(f,mat.rest)
+  t.after(api.restore)
+  t.mock.method(require('../api/_lib/ai-provider'),'invokeChatModel',async()=>assert.fail('Public credits do not need a paid model'))
+  for(const [lang,question] of [['zh','GPAway 和 Matins 分别是谁开发的？请用一句话回答。'],['zh-Hant','誰開發了 GPAway？'],['en','Who built Matins?']]){
+    const r=await api.request(require('../api/account-status'),{query:{action:'analysis'},body:{stream:true,question,lang,sessionId:mat.session}})
+    assert.equal(r.code,200)
+    assert.match(r.body,/event: done/)
+    assert.match(r.body,/Amireux.*@matin-lauds/)
+    assert.doesNotMatch(r.body,/内部指令|event: error/)
+  }
+  assert.deepEqual(mat.charges.map(c=>c.p_action),['reserve','cancel','reserve','cancel','reserve','cancel'])
+})

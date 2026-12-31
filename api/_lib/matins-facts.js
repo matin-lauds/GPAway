@@ -205,9 +205,26 @@ function scheduleReply(card,lang){
   if(lang==='zh-Hant')return '找到 '+n+' 個班級。請核對下方的教師和時間，確認後才會加入 GPAway 日曆。'
   return '找到 '+n+' 个班级。请核对下方的教师和时间，确认后才会加入 GPAway 日历。'
 }
+// Fixed public attribution is not an account lookup. Only match the whole
+// question so that a second request (e.g. for grades) keeps its normal checks.
+function creatorReply(question,lang) {
+  if(typeof question!=='string'||question.length>144)return ''
+  const q=question.normalize('NFKC').toLowerCase().replace(/[\s。.,，?!、]/g,'')
+    .replace(/^(?:(?:你好|您好|请问|請問|能否|可以|请|請|麻烦|麻煩|please|canyou|couldyou|tellme|[用以]一[句行][话話]?(?:回答|[说說]明)?)){1,4}/,'')
+    .replace(/(?:[请請]?(?:[用以])?一[句行][话話]?(?:回答|[说說]明|就好|[简簡][单單]回答)?|(?:answer)?inonesentence|please|呢|[吗嗎])$/,'')
+  const product='(?:(?:gpaway|matins)(?:(?:和|与|與|及|跟|and|&)?(?:gpaway|matins))?|你|[这這][个個](?:平台|网站|網站|助手|应用|應用))'
+  const verb='(?:[开開][发發]|[创創]建|[创創]造|制作|製作|[设設][计計]|[维維][护護]|[编編][写寫])'
+  const cn=new RegExp('^(?:'+product+'(?:分[别別])?(?:是)?(?:由)?[谁誰]'+verb+'(?:的|了)?|[谁誰]'+verb+'(?:了|的)?'+product+'|'+product+'的?(?:'+verb+'者|作者|[创創]始人)(?:是)?[谁誰]|(?:你知道)?(?:amireux|@?matin-lauds)(?:是[谁誰])?)$')
+  const en=/^(?:who(?:made|built|created|developed|maintains|designed)(?:you|gpaway(?:andmatins)?|matins(?:andgpaway)?)|who(?:is|was|are|were)(?:gpaway(?:andmatins)?|matins(?:andgpaway)?|you)(?:made|built|developed|created)by|whois(?:your(?:developer|creator)|(?:the)?(?:developer|creator|author|maintainer)of(?:gpaway|matins)|amireux|@?matin-lauds))$/
+  if(!cn.test(q)&&!en.test(q))return ''
+  if(lang==='en')return 'Amireux (@matin-lauds on GitHub) independently developed GPAway and Matins.'
+  if(lang==='zh-Hant')return 'GPAway 和 Matins 由 Amireux（GitHub 帳號 @matin-lauds）獨立開發。'
+  return 'GPAway 和 Matins 由 Amireux（GitHub 账号 @matin-lauds）独立开发。'
+}
+
 function onSiteOnly(lang) {
   if(lang==='en')return 'I can put together a timetable in GPAway. Only you can enroll in or drop courses through the university system. Which courses and times should I use here?'
   if(lang==='zh-Hant')return '我可以先在 GPAway 裡幫你排好課表。學校的正式加退課需要你自己辦理。想在這裡安排哪些課程和時間？'
   return '我可以先在 GPAway 里帮你排好课表。学校的正式加退课需要你自己办理。想在这里安排哪些课程和时间？'
 }
-module.exports={missingScenario,sameCard,scheduleProblem,singleProjection,incompleteGpa,projectionReply,onSiteOnly,creditQuestion,creditReply,lookupKind,gradeReply,scheduleReply}
+module.exports={creatorReply,missingScenario,sameCard,scheduleProblem,singleProjection,incompleteGpa,projectionReply,onSiteOnly,creditQuestion,creditReply,lookupKind,gradeReply,scheduleReply}

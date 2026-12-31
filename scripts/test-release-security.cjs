@@ -189,3 +189,16 @@ test('passkey parsing accepts canonical bytes and rejects ambiguous or excessive
   assert.throws(()=>decodeCbor(Buffer.from([0xa2,1,2,1,3])),/Duplicate CBOR key/)
   assert.throws(()=>decodeCbor(Buffer.concat([Buffer.alloc(25,0x81),Buffer.from([1])])),/nesting limit/)
 })
+
+test('a blocked stream discards unfinished words and uses the active interface language',()=>{
+  const {replyStream}=require('../api/_lib/ai-reply')
+  const internal='仅用于测试展示时是否会残留半个单词的内部数据需要保留足够长的连续内容以覆盖多个输出分片'
+  for(const [lang,expected] of [['zh',/^这次没能/],['zh-Hant',/^這次沒能/],['en',/^I couldn’t finish/]]){
+    let value=''
+    const stream=replyStream(internal,chunk=>{value+=chunk},lang)
+    for(const chunk of ['GPAwa',...internal,'trailing input'])stream.push(chunk)
+    stream.finish()
+    assert.match(value,expected)
+    assert.doesNotMatch(value,/GPAwa|仅用于测试|trailing input/)
+  }
+})

@@ -158,7 +158,7 @@ async function ask(input,options,research,meta=null) {
     }
     if(choice?.finish_reason!=='stop')throw Error('Incomplete response')
     let guarded=''
-    const output=require('./ai-guard').guardStream(messages.filter(m=>m.role==='system').map(m=>m.content).join('\n'),chunk=>{guarded+=chunk})
+    const output=require('./ai-guard').guardStream(messages.filter(m=>m.role==='system').map(m=>m.content).join('\n'),chunk=>{guarded+=chunk},{lang:input.lang,onBlocked:notice=>{guarded=notice}})
     output.push(String(choice.message?.content||''))
     output.finish()
     const answer=require('./ai-reply').cleanReply(cleanAnswer(guarded,input.question))
@@ -267,6 +267,8 @@ async function handle(req,res) {
       meta.kind='privacy'
       return finish({answer:scope.reply,sources:[]},'boundary')
     }
+    const attribution=!req.body.scan&&require('./matins-facts').creatorReply(input.question,input.lang)
+    if(attribution)return finish({answer:attribution,sources:[]},'local')
     if(scope.self) input.question=scope.text
     input.question=require('./study-intent').normalize(input.question)
     meta.kind=quality.category(input.question,{scan:req.body.scan})

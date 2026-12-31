@@ -232,3 +232,15 @@ test('退订页优先用链接语言，缺失时读取偏好，禁用存储时�
     assert.equal(button.disabled, false)
   }
 })
+
+test('the recovery code prompt preserves the current email address in English',()=>{
+  const en=translator('en')
+  assert.equal(en('请为 student+login@example.invalid 输入任一未使用的离线恢复码。'),'Enter an unused recovery code for student+login@example.invalid.')
+  assert.equal(en('请输入任一未使用的离线恢复码。'),'Enter an unused recovery code.')
+})
+
+test('the sign-up agreement translates both section headings',()=>{
+  const en=translator('en')
+  assert.equal(en('第一部分：GPAway 服务条款'),'Part 1: GPAway Terms of Service')
+  assert.equal(en('第二部分：GPAway 隐私权政策'),'Part 2: GPAway Privacy Policy')
+})
