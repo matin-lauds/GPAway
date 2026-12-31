@@ -17,7 +17,11 @@ const overviewOnly=q=>{
 const admissions=q=>application.test(str(q)) || (school.test(str(q)) && prep.test(str(q))&&!/温州肯恩|溫州肯恩|温肯|溫肯|美国肯恩|美國肯恩|\bWKU\b/i.test(str(q)))
 const gpaConcept=q=>/啥意思|含[义義]|[举舉].{0,4}例|区[别別]|區別|什[么麼]意思|什么是|什麼是|是什么意思|是什麼意思|是什么|是什麼|怎么算|怎麼算|如何计算|如何計算|概念|定义|定義|\b(?:what is|what does|how is|define|definition|meaning|explain|difference)\b/i.test(str(q))&&!/我的|本人|我现在|我現在|算我的|\bmy\b/i.test(str(q))
 const gpaOnly=q=>!gpaConcept(q)&&/\bGPA\b|绩点|績點/i.test(str(q))&&!/毕业|畢業|最低|及格|通过|通過|录取|錄取|申请|申請|申研|研究生|硕士|碩士|博士|留学|留學|门槛|門檻|学分缺口|學分缺口|学分进度|學分進度|警告|资格|資格|辅修|輔修|\b(?:minimum|threshold|graduat\w*|admission\w*|eligib\w*|probation|minor|university)\b/i.test(str(q))
-const wantsSources=q=>!/不要.{0,5}(?:链接|連結|来源|來源|出处|出處)|no (?:links|sources)/i.test(str(q))&&/出处|出處|来源|來源|官方链接|官方連結|官网链接|官網連結|给.{0,5}链接|給.{0,5}連結|\b(?:source|citation|official link|references?)\b/i.test(str(q))
+const wantsSources=q=>{
+ const text=str(q)
+ const decline=/不要.{0,5}(?:链接|連結|来源|來源|出处|出處)|\b(?:no|without|omit|skip|(?:do not|don['’]t)\s+(?:need|add|include|show|give|provide|list))\s+(?:any\s+)?(?:official\s+)?(?:links?|sources?|citations?|references?)\b/i
+ return !decline.test(text)&&/出处|出處|来源|來源|官方链接|官方連結|官网链接|官網連結|给.{0,5}链接|給.{0,5}連結|\b(?:sources?|citations?|official\s+links?|references?)\b/i.test(text)
+}
 const wantsRank=q=>/排名|排第|名次|\brank(?:ing)?\b|\bQS\b/i.test(str(q))
 const wantsCourses=q=>prep.test(str(q))
 const comparison=q=>/对比|對比|比较|比較|(?:有哪些|哪几个|哪幾個|推荐|推薦|有什[么麼]).{0,8}(?:项目|項目|硕士|碩士|学校|學校|方向)|\b(?:compare|list|options|which programs)\b/i.test(str(q))

@@ -1229,9 +1229,37 @@
       })
     }
 
+    // 同一份权限决定首次渲染、异步刷新和点击行为。保留菜单按钮本身和键盘焦点。
+    function canAttach(kind) {
+      return state.tier === 'pro' || (kind === 'image' && state.tier === 'plus')
+    }
+
+    function uploadOptions(t) {
+      return ['image', 'file'].map(kind => {
+        const enabled = canAttach(kind)
+        const image = kind === 'image'
+        const title = image ? (enabled ? t.imgTitleOn : t.imgTitleOff) : (enabled ? t.fileTitleOn : t.fileTitleOff)
+        const badge = enabled ? '' : `<span class="gp-ai-menu-right">${ICONS.lock}<span class="gp-ai-tier-badge">${esc(image ? t.plusOnly : t.proOnly)}</span></span>`
+        return {kind, enabled, title, badge, label:image ? t.uploadImage : t.uploadFile}
+      })
+    }
+
+    function refreshUploadControls(t) {
+      for (const {kind, enabled, title, badge} of uploadOptions(t)) {
+        const button = root.querySelector(`[data-upload-${kind}]`)
+        if (!button) continue
+        button.title = title
+        button.classList.toggle('is-locked', !enabled)
+        const lock = button.querySelector('.gp-ai-menu-right')
+        if (enabled) lock?.remove()
+        else if (!lock) button.insertAdjacentHTML('beforeend', badge)
+      }
+    }
+
     // 就地同步输入区控件。
     function syncComposerControlsInPlace() {
       const t = tr(isEn())
+      refreshUploadControls(t)
       const sel = currentModel()
       const exhausted = isQuotaExhausted()
       const effortLockedByTier = state.tier === 'free'
@@ -2522,6 +2550,18 @@
       }
     }
 
+    // Stored turns keep the original label. Render research stages in the current display language.
+    function researchStepLabel(step) {
+      const running = step.status === 'running'
+      if (step.stage === 'kb_preflight') return running
+        ? archiveText('正在整理相关信息', '正在整理相關資訊', 'Reviewing relevant information')
+        : archiveText('已整理相关信息', '已整理相關資訊', 'Reviewed relevant information')
+      if (step.stage === 'web_search') return running
+        ? archiveText('正在补查公开的院校信息', '正在補查公開的院校資訊', 'Checking public university information')
+        : archiveText('信息整理完成', '資訊整理完成', 'Finished checking public university information')
+      return step.label
+    }
+
     // 生成消息信息栏。
     function renderMetaBarHtml(m, idx, t) {
       const hasSteps = Boolean(m.streaming || m.steps?.length)
@@ -2535,7 +2575,7 @@
         const running = s.status === 'running'
         return `<li class="gp-ai-step-item${running ? ' is-running' : ''}">
           ${running ? '<span class="gp-ai-step-spin" aria-hidden="true"></span>' : `<span class="gp-ai-step-check" aria-hidden="true">${ICONS.check}</span>`}
-          <span>${esc(s.label)}</span>
+          <span>${esc(researchStepLabel(s))}</span>
         </li>`
       }).join('')
 
@@ -3049,8 +3089,6 @@
       if (effortLockedByTier) state.effort = supportedEfforts.includes('off') ? 'off' : supportedEfforts[0]
       else if (!supportedEfforts.includes(state.effort)) state.effort = supportedEfforts[0]
       const effortIdx = Math.max(0, supportedEfforts.indexOf(state.effort))
-      const canImage = ['plus', 'pro'].includes(state.tier)
-      const canFile = state.tier === 'pro'
       const hasImageAttached = state.attachments.some(a => a.kind === 'image')
       const visionWarning = hasImageAttached && selected && !selected.capabilities?.vision
         ? `<div class="gp-ai-fallback-note">${esc(t.visionWarn)}</div>` : ''
@@ -3073,14 +3111,11 @@
               <input type="file" id="gp-ai-file-input" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.json" hidden>
               <button type="button" class="gp-ai-tool-pill" data-plus-toggle aria-expanded="${state.plusOpen}" aria-label="${esc(t.addAttachment)}" title="${esc(t.addAttachment)}">${ICONS.plus}</button>
               <div class="gp-ai-plus-menu" ${state.plusOpen ? '' : 'hidden'}>
-                <button type="button" data-upload-image class="${canImage ? '' : 'is-locked'}" title="${esc(canImage ? t.imgTitleOn : t.imgTitleOff)}">
-                  <span class="gp-ai-menu-left">${ICONS.image}<span>${esc(t.uploadImage)}</span></span>
-                  ${canImage ? '' : `<span class="gp-ai-menu-right">${ICONS.lock}<span class="gp-ai-tier-badge">${esc(t.plusOnly)}</span></span>`}
-                </button>
-                <button type="button" data-upload-file class="${canFile ? '' : 'is-locked'}" title="${esc(canFile ? t.fileTitleOn : t.fileTitleOff)}">
-                  <span class="gp-ai-menu-left">${ICONS.file}<span>${esc(t.uploadFile)}</span></span>
-                  ${canFile ? '' : `<span class="gp-ai-menu-right">${ICONS.lock}<span class="gp-ai-tier-badge">${esc(t.proOnly)}</span></span>`}
-                </button>
+                ${uploadOptions(t).map(({kind, enabled, title, badge, label}) => `
+                  <button type="button" data-upload-${kind} class="${enabled ? '' : 'is-locked'}" title="${esc(title)}">
+                    <span class="gp-ai-menu-left">${ICONS[kind]}<span>${esc(label)}</span></span>
+                    ${badge}
+                  </button>`).join('')}
               </div>
             </div>
             <span class="gp-ai-spacer"></span>
@@ -3704,7 +3739,7 @@
       // Uploads
       root.querySelector('[data-upload-image]')?.addEventListener('click', async () => {
         closePlusMenu()
-        if (!['plus', 'pro'].includes(state.tier)) { bridge.toast(t.imgTierToast); return }
+        if (!canAttach('image')) { bridge.toast(t.imgTierToast); return }
         if(!state.allowVisionRawImage){
           const accept=await openConfirmModal({title:t.visionToggleMain,message:t.visionToggleSub,
             confirmText:archiveText('允许上传','允許上傳','Allow uploads'),cancelText:t.cancel})
@@ -3726,7 +3761,7 @@
       })
       root.querySelector('[data-upload-file]')?.addEventListener('click', () => {
         closePlusMenu()
-        if (state.tier !== 'pro') { bridge.toast(t.fileTierToast); return }
+        if (!canAttach('file')) { bridge.toast(t.fileTierToast); return }
         root.querySelector('#gp-ai-file-input')?.click()
       })
       root.querySelector('#gp-ai-img-input')?.addEventListener('change', e => handleUpload(e.target.files?.[0], 'image', t))

@@ -57,7 +57,7 @@ function normalize(value){
 }
 
 // 流式输出保留一个短窗口，在跨分片的内部原文离开服务器前截断。
-function guardStream(system,write){
+function guardStream(system,write,{lang,onBlocked=write}={}){
   const source=normalize(system)
   const width=28
   const spans=new Set()
@@ -72,7 +72,8 @@ function guardStream(system,write){
       if(!spans.has(normalized.slice(i,i+width)))continue
       blocked=true
       tail=''
-      write('无法提供内部指令，请直接询问自己的学业问题。')
+      onBlocked(lang==='en'?'I couldn’t finish this reply. Try rephrasing the question.':
+        lang==='zh-Hant'?'這次沒能完成回答，請換個問法再試。':'这次没能完成回答，请换个问法再试。')
       return
     }
     let cut=tail.length

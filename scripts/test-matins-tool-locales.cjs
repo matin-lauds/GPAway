@@ -154,3 +154,65 @@ test('排课卡与复核窗口保留教师、时间和原始约束，英文先�
   assert.doesNotMatch(review,/\p{Script=Han}/u)
   assert.match(review,/ENG\*1030 or equivalent and MATH\*1000/)
 })
+
+test('attachment badges, titles and click permissions follow fresh tiers without replacing focused controls',()=>{
+  const t={imgTitleOn:'Add an image',imgTitleOff:'Requires Plus',fileTitleOn:'Add a file',fileTitleOff:'Requires Pro',
+    uploadImage:'Image',uploadFile:'File',plusOnly:'Plus+',proOnly:'Pro'}
+  const state={tier:'free'}
+  function button(){
+    return {
+      count:0,locked:false,focus:'kept',badge:null,
+      querySelector(selector){
+        assert.equal(selector,'.gp-ai-menu-right')
+        return this.badge&&{remove:()=>{this.count--;this.badge=null}}
+      },
+      insertAdjacentHTML(where,html){
+        assert.equal(where,'beforeend')
+        this.count++
+        this.badge=html
+      }
+    }
+  }
+  const buttons={image:button(),file:button()}
+  for(const btn of Object.values(buttons))btn.classList={toggle:(key,v)=>{assert.equal(key,'is-locked');btn.locked=v}}
+  const root={querySelector:key=>buttons[key.match(/^\[data-upload-(image|file)\]$/)?.[1]]}
+  const methods=vm.runInNewContext(section('    function canAttach(','    function syncComposerControlsInPlace(')+
+    '\n({refreshUploadControls,canAttach,uploadOptions})',{state,root,esc:String,ICONS:{lock:'Lock'}})
+  for(const tier of ['free','pro','plus','free','plus','pro']){
+    state.tier=tier
+    methods.refreshUploadControls(t)
+    methods.refreshUploadControls(t)
+    for(const action of methods.uploadOptions(t)){
+      const enabled=tier==='pro'||tier==='plus'&&action.kind==='image'
+      const btn=buttons[action.kind]
+      assert.equal(action.enabled,enabled)
+      assert.equal(methods.canAttach(action.kind),enabled)
+      assert.equal(btn.locked,!enabled)
+      assert.equal(btn.count,Number(!enabled))
+      assert.equal(btn.title,action.title)
+      assert.equal(btn.title.startsWith('Add'),enabled)
+      assert.equal(btn.focus,'kept')
+      if(!enabled)assert.match(btn.badge,action.kind==='image'?/Plus\+/:/Pro/)
+    }
+  }
+  assert.match(section('    function syncComposerControlsInPlace(','    function renderComposer('),/refreshUploadControls\(t\)/)
+})
+
+test('live and saved research steps use the display language while preserving tool-specific labels',()=>{
+  const source=section('    function archiveText(','    function renderHistoryListHtml(')+
+    section('    function researchStepLabel(','    function renderMetaBarHtml(')+'\nresearchStepLabel'
+  const document={documentElement:{dataset:{lang:'en'}}}
+  const label=vm.runInNewContext(source,{document,isEn:()=>document.documentElement.dataset.lang==='en'})
+  for(const [stage,zh,en] of [['kb_preflight','已整理相关信息','Reviewed relevant information'],['web_search','信息整理完成','Finished checking public university information']]){
+    const step={stage,status:'done',label:zh}
+    document.documentElement.dataset.lang='en'
+    assert.equal(label(step),en)
+    assert.doesNotMatch(label({...step,status:'running'}),/\p{Script=Han}/u)
+    document.documentElement.dataset.lang='zh-Hant'
+    assert.match(label(step),/資訊/)
+    document.documentElement.dataset.lang='zh-CN'
+    assert.equal(label(step),zh)
+  }
+  assert.equal(label({stage:'course',label:'MATH*1010'}),'MATH*1010')
+  assert.match(section('    function renderMetaBarHtml(', '    function renderAssistantActionsHtml('),/esc\(researchStepLabel\(s\)\)/)
+})

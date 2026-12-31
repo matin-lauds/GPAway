@@ -31,7 +31,12 @@ function cleanLine(text){
     .replace(/\b[a-f0-9]{32,}\b/gi,'')
     .replace(/[（(]\s*[)）]/g,'')
 }
-function replyStream(system,write){
+function replyStream(system,emit,lang){
+  let sent=false
+  function write(text){
+    if(text)sent=true
+    emit(text)
+  }
   let pending='',inReferences=false,inAuditTable=false,protocol=false
   function flush(line,ending){
     if(auditHeading.test(line)){inAuditTable=line.includes('|');return}
@@ -70,7 +75,12 @@ function replyStream(system,write){
       write(cleanLine(pending.slice(0,cut+1)))
       pending=pending.slice(cut+1)
     }
-  })
+  },{lang,onBlocked(message){
+    // A partial word may still be waiting for the next complete sentence.
+    // Discard it before showing the notice, even if it arrived in an earlier delta.
+    pending=''
+    if(!protocol)write((sent?'\n\n':'')+message)
+  }})
   return {push:guard.push,finish(){
     guard.finish()
     if(pending)flush(pending,'')

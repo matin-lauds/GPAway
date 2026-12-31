@@ -48,3 +48,10 @@ test('catalog questions stay separate from admissions, printing and long-term co
   assert.equal(advisor.route('四年课程规划'),'study')
   assert.equal(advisor.route('香港大学研究生费用'),'other')
 })
+
+test('Matins recognizes singular and plural requests for sources and honors opt-outs',()=>{
+  for(const q of ['Show official links.', 'Any official source?', 'Add citations.', 'Provide a citation', 'Sources?', 'references', '請給我官方連結'])
+    assert.equal(advisor.wantsSources(q),true,q)
+  for(const q of ['No official links.', 'No citations.', 'no sources', 'Without references', 'Do not show sources', 'Don’t add any official links', '不要附上来源', 'Resources on campus?'])
+    assert.equal(advisor.wantsSources(q),false,q)
+})
