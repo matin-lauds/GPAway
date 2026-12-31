@@ -892,7 +892,6 @@
     '暂时没有标记为在修的课程。可以在「注册课程」或中方「课程记录」里核对修读状态。': 'No courses are marked In Progress yet. Check statuses under Registered Courses or Chinese-Side Records.',
     '你好，我是 Matins。今天想查课程，还是看看自己的学业进度？': 'Hello, I am Matins. Would you like to look up a course or review your academic progress today?',
     '我是 Matins，你的学业助手。我可以帮你查课程、解读绩点，也可以根据你的修读记录一起规划下学期的选课。': 'I am Matins, your academic assistant. I can check courses, explain GPA, and help plan next semester using your records.',
-    'GPAway 和 Matins 由 Amireux（GitHub 账号 @matin-lauds）独立开发。': 'Amireux (@matin-lauds on GitHub) independently developed GPAway and Matins.',
     'GPAway 是由温州肯恩大学学生个人开发的独立学业规划平台，方便你管理课程、查看绩点和规划学业。GPAway 并非学校官方平台，成绩和毕业资格以学校公布的结果为准。': 'GPAway is an independent student-built academic planning platform for Wenzhou-Kean University. It is not an official university system; official grades and graduation audits govern.',
     '如需咨询隐私问题，或申请查阅、更正、删除个人数据，请发邮件至 privacy@gpaway.cn。请勿在邮件中提供密码或验证码。': 'For privacy questions or data requests, email privacy@gpaway.cn. Never include passwords or verification codes.',
     '联系 GPAway 开发者或反馈问题，请发邮件至 support@gpaway.cn。': 'For developer support or bug reports, email support@gpaway.cn.',

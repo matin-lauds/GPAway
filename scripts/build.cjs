@@ -5,6 +5,15 @@ require('./build-catalog.cjs')
 require('./build-study.cjs')
 require('./build-plugin.cjs')
 
+// Only the public credit is available to the browser. No other environment
+// values are passed to this entry point.
+esbuild.buildSync({
+  entryPoints:['api/_lib/site-attribution.js'],bundle:true,minify:true,format:'iife',
+  globalName:'GPAwayCreator',outfile:'assets/site-credit.js',charset:'utf8',
+  define:{'process.env.GPAWAY_SITE_CREATOR':JSON.stringify(require('../api/_lib/site-attribution').siteCreator())},
+  footer:{js:"{const node=document.querySelector('[data-site-creator]');if(node&&GPAwayCreator.siteCreator())node.textContent=' · '+GPAwayCreator.siteCreator()}"}
+})
+
 esbuild.buildSync({entryPoints:['assets/cloud-account-entry.js'], bundle:true, minify:true, format:'iife', outfile:'assets/cloud-account.js'})
 
 esbuild.buildSync({

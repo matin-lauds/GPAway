@@ -767,7 +767,8 @@ test('Chat renders known course rows without swallowing advice or exposing PDF l
 })
 
 test('Developer identity replies are scoped to public introduction questions',()=>{
- const answer=loadFunction('assets/core-app.js','studyLocalAnswer',{})
+ const {creatorReply}=require('../api/_lib/site-attribution')
+ const answer=loadFunction('assets/core-app.js','studyLocalAnswer',{GPAwayCreator:{creatorReply:(q,lang)=>creatorReply(q,lang,'')}})
  for(const question of ['你知道 Amireux 吗？','@matin-lauds 是谁','谁开发了 Matins','GPAway 的开发者是谁？','谁开发了 GPAway','你是谁开发的']){
    assert.match(answer(question,[],true),/GPAway 和 Matins 由 Amireux.*@matin-lauds.*独立开发/)
  }
