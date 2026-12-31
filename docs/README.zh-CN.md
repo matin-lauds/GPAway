@@ -1,0 +1,103 @@
+# GPAway 使用指南
+
+[项目概览](../README.md) · [打开 GPAway](https://gpaway.cn/app) · [English](README.en.md) · [隐私中心](https://privacy.gpaway.cn/) · [服务条款](https://gpaway.cn/legal/terms) · [隐私政策](https://gpaway.cn/legal/privacy)
+
+GPAway 是由学生独立维护的学业规划工具。你可以在同一份计划里核对学分、试排下学期的课、跟踪中美两套绩点，再把确定的上课时间订阅到手机日历。界面支持简体中文、繁体中文和英语。
+
+> **站内操作只会修改你的 GPAway 记录。** 选班、移除、导入、标记 Advisor 已批准和 Matins 保存方案都不会向学校提交申请。正式选退课、成绩和学分认定以学校记录为准。
+
+## 排好第一张课表
+
+1. 打开[学期设置](https://gpaway.cn/app/settings/term)，确认当前学年和学期。在[注册课程](https://gpaway.cn/app/courses/us/registered)里登记准备修读的课。
+2. 在[站内 KeanWISE 目录](https://gpaway.cn/app/keanwise)选同一学期，搜索课号或教师。选中具体教学班后，登记记录、目录状态和日历会一起更新。也可以从目录直接加入。
+3. 打开[日历](https://gpaway.cn/app/calendar)检查上课日、地点、时间冲突和总学分。已有 Advisor 批准时可以在提醒右侧标记。更改计划后请重新核对批准范围。
+4. 确定班次后，可以打印周课表，或使用只读订阅。需要保存可恢复的学业记录时，另在[数据备份](https://gpaway.cn/app/settings/backup)导出 JSON。
+
+![含 GPAway 标志、周一至周五上课时段和班级明细的横向打印样张](calendar.png)
+
+*以上为虚构课程数据生成的打印样张。*
+
+### 登记了课程，为什么还看不到时间？
+
+| 看到的情况 | 下一步 |
+| --- | --- |
+| 已登记，但没有班号 | 在同一学期选择具体教学班。仅凭课号无法确定教师和时间。 |
+| 学分待核对 | 可变学分课程以该班实际选定的学分为准。核对前请先检查学分范围和本学期计划。 |
+| 正在同步 | 等待本轮同步结束。离线时恢复连接，再核对云端状态。 |
+| 时间待定或缺少日期 | 检查目录中的班次详情。缺少排课依据时，日历不会编造时间。 |
+| 课程或班次与预期不同 | 先核对学期、校区和班号，再确认是否要换班。收藏只记录感兴趣的班次。 |
+| 官方系统已经变更 | 手动更新站内计划，或重新读取准备导入的学校页面。 |
+
+### 先修要求看哪里？
+
+点击[站内 KeanWISE](https://gpaway.cn/app/keanwise)的班号，可以查看这个学期、校区和班级的先修及同修要求。课程导览显示通用要求。学校为某个班单独设置了规则时，以该班详情为准，可以展开对照通用要求。点击先修课的课号，也可以查看这门课本身的先修与同修要求。
+
+- 同一行里的 `or` 表示可选其一。「可先修或同修」允许之前修读，也允许在同一学期修读。最低成绩、分级考试、同等资格和许可等条件请按原文核对。
+- 「未列出」表示 [KeanWISE 公开页](https://kean-ss.colleague.elluciancloud.com/Student/Courses)没有列出相应要求。「暂时无法核实」时可以重试。这两个状态都不能用于认定选课资格。
+- 也可以问 Matins “FIN 3310 有哪些先修课？”，再指定学期和班号。保存排课方案前，Matins 会重新核对所选班级和本人记录。
+
+### 订阅与打印
+
+在日历里点“订阅日历”，复制链接，在日历客户端选择“订阅日历”并粘贴。站内课表变更会更新订阅内容，实际刷新时间由客户端决定。网站没有单次 ICS 下载入口。
+
+- 免费版首次选定一个学期，Plus 和 Pro 的链接有效期分别为两年和四年。以订阅窗口显示的范围和到期日为准。
+- 可以按学期暂停、恢复、移除或重新添加。删除整条订阅会让原链接失效，站内课程仍保留。请在客户端另行移除旧订阅及其缓存。
+- **持有链接的人能读取日程。** 请勿公开链接或带链接的截图。泄露时立即重置，并在自己的设备上替换旧链接。
+
+打印默认采用 A4 横向。周表列出上课时间、班号和地点，下方列出课名、教师和起止日期。打印前可在预览里检查分页和打印机边距。
+
+## 从已有记录开始
+
+**课程同步扩展**　从[设置 → 课程同步](https://gpaway.cn/app/settings/sync)获取[官方安装包](https://gpaway.cn/assets/GPAway-course-sync-plugin.zip)，解压后在支持的 Chromium 浏览器中加载。在同一浏览器登录 GPAway 和学校系统，打开本人课表或成绩页面，点击扩展，核对学期并勾选要导入的项目。导入后检查结果是否已同步到云端。扩展不会代办选退课。若两个校区使用相同的学期名称，请再核对学期代码。来源页缺少校区且没有唯一匹配时，成绩可以单独更新，课表不会自动新增一个猜测的班级。
+
+**Matins**　在[工作区](https://gpaway.cn/app)单独启用。可以直接提问，也可以要求它根据本人记录准备一份可核对的方案。
+
+- “下学期帮我排 MATH 1010 和 CPS 1032，周四留空，避开早八。”
+- “把这门课换到下午，保留原老师，其他课不要动。”
+- “上学期 ENG 1430 的成绩是多少？这学期重修后呢？”
+- “请记住我偏好下午上课。” 先检查建议，再决定是否存入[记忆](https://gpaway.cn/app/ai/memory)。
+- “这是我的成绩单，先列出可以导入的课程，已有成绩先不覆盖。”
+- “按我的已修课程看，还差哪些先修课？分两个学期安排。”
+
+所有人都可以按“课号 成绩”逐行粘贴。Plus 和 Pro 用户授权后还可以上传成绩截图，Pro 支持文档。请对照原件检查学期、课号、成绩和重复项。需要写入的方案会先展示预览，确认后才更新站内记录。Matins 可以按问题选择是否查公开资料，不能借助姓名切换账号或读取其他学生的档案。
+
+## 学分和绩点怎么算
+
+假设两门计入 GPA 的课程分别为 3 学分 A 和 4 学分 B，另有一门 2 学分 P 只计已获学分。按 A 为 4.0、B 为 3.0 的规则，已获学分合计 9，GPA 为 **(3 × 4.0 + 4 × 3.0) ÷ 7 ≈ 3.43**。没有符合条件的学分时，GPA 暂无结果。重修、课程例外和[自定义换算规则](https://gpaway.cn/app/settings/rules)会影响计算。
+
+[专业培养计划](../assets/major-plans.js)、[辅修要求](../assets/minor-plans.js)和[参考文件](./)用于规划修读顺序。静态课程目录和某一学期实际开放的教学班有不同的更新时间。请按入学年和学校最新文件核实毕业要求。
+
+## 账号、权益和支持
+
+| 需要做什么 | 去哪里 |
+| --- | --- |
+| 设置通行密钥或动态验证器 | [设置 → 更强大的账号保护](https://gpaway.cn/app/settings) |
+| 查看 Free、Plus、Pro 权益 | [升级订阅](https://gpaway.cn/app#subscription)，默认展示五个月学期档。加入候补仅记录意向，不会扣款或开通会员。 |
+| 管理推广邮件 | 首次选择时默认勾选，可取消。之后可随时到[邮件订阅](https://privacy.gpaway.cn/portal/email)退订。验证码和必要安全通知不受影响。 |
+| 管理个人信息和账号安全 | [隐私中心](https://privacy.gpaway.cn/)、[个人信息导出](https://privacy.gpaway.cn/portal/export)、[请求记录](https://privacy.gpaway.cn/portal/history) |
+| 账号受限或需要帮助 | [申诉](https://gpaway.cn/account/appeal) · [产品支持](mailto:support@gpaway.cn) · [隐私联系](mailto:privacy@gpaway.cn) |
+| 反馈普通问题或课程更正 | [GitHub Issues](https://github.com/matin-lauds/GPAway/issues) 可附页面、复现步骤、校区、适用年份和公开资料页码。安全问题请按[私下报告流程](../SECURITY.md)联系。 |
+
+请勿在公开反馈里贴出真实成绩单、学号、姓名、个人邮箱、订阅链接、验证码、恢复码或会话信息。
+
+## 开发与验证
+
+以下步骤供已获授权的维护者使用。在独立工作副本中使用 Node.js 24 和仓库锁文件，执行与 [CI](../.github/workflows/ci.yml) 相同的检查。
+
+```sh
+npm ci
+npm run build
+node --check assets/core-bundle.js
+node scripts/ai-eval.cjs --audit --p0
+node scripts/check-plugin-chromium.cjs
+```
+
+构建会生成前端资源、服务端课程数据和扩展 ZIP，更新静态条款及 HTML 资源校验值，并运行测试。最后一项用离线 Chrome 验证实际安装包，必要时通过 `CHROME_BIN` 指定浏览器路径。常规验证无需学校账号、生产数据库或付费模型。
+
+[运行架构](architecture.md) · [维护与发布](operations.md) · [Matins 验收](../scripts/ai-eval.md) · [维护者指南](../AGENTS.md) · [English development notes](README.en.md#development-and-verification)
+
+## 许可
+
+GPAway 独立于温州肯恩大学与 Kean University。原创内容受[专有使用许可](../LICENSE)保护。超出许可范围的使用须取得事先书面授权，未授权任何 AI 训练用途。学校材料、商标及第三方组件的权利归各自权利人。
+
+字体许可见 [Fraunces](../assets/fonts/fraunces-ofl.txt)、[Noto Sans SC](../assets/fonts/noto-sans-sc-ofl.txt)、[Noto Serif](../assets/fonts/noto-serif-ofl.txt)、[思源宋体](../assets/fonts/source-han-serif-ofl.txt)与 [Tinos](../assets/fonts/tinos-ofl.txt)。

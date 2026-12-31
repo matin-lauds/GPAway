@@ -1,6 +1,6 @@
-# GPAway
+# GPAway User Guide
 
-[Open the app](https://gpaway.cn/app) · [中文](../README.md) · [Privacy portal](https://privacy.gpaway.cn/) · [Terms](https://gpaway.cn/legal/terms) · [Privacy policy](https://gpaway.cn/legal/privacy)
+[Open the app](https://gpaway.cn/app) · [Project overview](../README.md) · [中文](README.zh-CN.md) · [Privacy portal](https://privacy.gpaway.cn/) · [Terms](https://gpaway.cn/legal/terms) · [Privacy policy](https://gpaway.cn/legal/privacy)
 
 GPAway is an independent, student-maintained planner for Wenzhou-Kean students. Track grades under two curricula, compare sections, check degree progress and keep a weekly timetable in one account. The app supports English, Simplified Chinese and Traditional Chinese.
 
@@ -22,6 +22,8 @@ GPAway is an independent, student-maintained planner for Wenzhou-Kean students. 
 For variable-credit courses, check the number of credits selected for this particular section. If two terms have the same label, check their codes. A grade can be recorded separately when the campus is missing and there is no unique section match.
 
 ### Course and section requirements
+
+Select a linked course code in the requirements list to view that course’s own prerequisites and corequisites.
 
 Open a section number in [GPAway’s KeanWISE directory](https://gpaway.cn/app/keanwise) to check the requirements for that term, campus and section. The course guide shows general requirements. An individual section can override them. Expand the comparison to see the difference.
 

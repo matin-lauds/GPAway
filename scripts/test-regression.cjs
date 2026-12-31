@@ -768,10 +768,10 @@ test('Chat renders known course rows without swallowing advice or exposing PDF l
 
 test('Developer identity replies are scoped to public introduction questions',()=>{
  const answer=loadFunction('assets/core-app.js','studyLocalAnswer',{})
- for(const question of ['你知道黄兴翊吗？','黄兴翊是谁','GPAway 的开发者是谁？','谁开发了 GPAway','你是谁开发的']){
-   assert.match(answer(question,[],true),/黄兴翊是 GPAway 平台的开发者.*温州肯恩大学.*2026 级金融学（国际金融方向）/)
+ for(const question of ['你知道 Amireux 吗？','@matin-lauds 是谁','谁开发了 Matins','GPAway 的开发者是谁？','谁开发了 GPAway','你是谁开发的']){
+   assert.match(answer(question,[],true),/GPAway 和 Matins 由 Amireux.*@matin-lauds.*独立开发/)
  }
- assert.equal(answer('黄兴翊的成绩是多少',[]),'')
+ assert.equal(answer('Amireux 的成绩是多少',[]),'')
 })
 
 test('Matins gives distinct local identity, support and privacy answers',()=>{
@@ -864,9 +864,9 @@ test('Admin pagination stays in the work area and portal navigation reuses verif
 
 test('Named student lookups stop before local course rendering and provider calls',()=>{
  const privacy=require('../api/_lib/study-privacy')
- for(const q of ['student@example.invalid这个账号的注册课程是哪些','请问黄兴翊的注册的课程有哪些','黄 兴 翊 的 GPA','张三的注册课程','李四选了什么课','学号123456的成绩','那他的呢','她的课呢','王小明这学期上什么课','What are Alice’s courses?'])
+ for(const q of ['student@example.invalid这个账号的注册课程是哪些','请问王小明的注册的课程有哪些','王 小 明 的 GPA','Amireux 的成绩','@matin-lauds 的成绩','张三的注册课程','李四选了什么课','学号123456的成绩','那他的呢','她的课呢','王小明这学期上什么课','What are Alice’s courses?'])
    assert.match(privacy(q),/只能分析当前登录账号/,q)
- for(const q of ['我注册了哪些课程','黄兴翊是谁','我想辅修经济学','金融学的课程有哪些','解读当前绩点','帮我分析自己的成绩','我的课表','ECON 3300 的先修课程是什么']) assert.equal(privacy(q),'',q)
+ for(const q of ['我注册了哪些课程','Amireux 是谁','@matin-lauds 是谁','我想辅修经济学','金融学的课程有哪些','解读当前绩点','帮我分析自己的成绩','我的课表','ECON 3300 的先修课程是什么']) assert.equal(privacy(q),'',q)
  const local=loadFunction('assets/core-app.js','studyLocalAnswer',{})
  assert.equal(local('我注册了哪些课程？',[],true),'当前账号的注册课程')
  const browser=source('assets/core-app.js')
@@ -886,7 +886,7 @@ test('Analysis API refuses mismatched account and private lookups without any re
    const {handle}=require(entry)
    const summary={system:'US',gpa:null,minimum:null,completed:0,remaining:10,inProgress:3,unmatched:0}
    const res={/* 设置响应状态 */ status(n){this.code=n;return this},/* 返回JSON数据 */ json(x){return x}}
-   const req={headers:{authorization:'Bearer test','x-gpaway-account':'different'},method:'POST',body:{question:'请问黄兴翊的注册的课程有哪些',online:true,consent:true,history:[],summaries:[summary,{...summary,system:'China'}]}}
+   const req={headers:{authorization:'Bearer test','x-gpaway-account':'different'},method:'POST',body:{question:'请问王小明的注册的课程有哪些',online:true,consent:true,history:[],summaries:[summary,{...summary,system:'China'}]}}
    await handle(req,res)
    assert.equal(res.code,409)
    req.headers['x-gpaway-account']='session-owner'
