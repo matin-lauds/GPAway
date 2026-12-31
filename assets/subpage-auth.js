@@ -466,7 +466,9 @@
         const cfg = await getCloudConfig();
         const gate=await fetch('/api/account-status?action=auth-attempt',{method:'POST',
           headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'signin',email}),signal:AbortSignal.timeout(8000)});
-        if(!gate.ok)throw Error('验证请求失败');
+        if(!gate.ok)throw Object.assign(Error('验证请求失败'), {
+          status:gate.status, retryAfterSeconds:gate.headers?.get?.('Retry-After')
+        });
         const res = await fetch(`${cfg.url.replace(/\/$/, '')}/auth/v1/token?grant_type=password`, {
           signal: AbortSignal.timeout(20000),
           method: 'POST',
@@ -478,7 +480,9 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data?.access_token) {
-          throw new Error('登录失败');
+          throw Object.assign(Error('登录失败'), {
+            status:res.status, retryAfterSeconds:res.headers?.get?.('Retry-After')
+          });
         }
         if (sketchTheme !== 'privacy') await setSessionCookie(data.access_token, data.refresh_token);
         if (stopSketch) { stopSketch(); stopSketch = null; }
@@ -486,7 +490,8 @@
         host.innerHTML = '';
         if (typeof onSuccess === 'function') await onSuccess(data.access_token, 'password', data.refresh_token);
       } catch (error) {
-        showErr(error.name === 'TimeoutError' ? '登录请求超时，请重试。' : '登录失败，请检查邮箱、密码和网络。');
+        if (error.status === 429) showErr(window.GPAwayI18n?.retryAfterMessage?.(error.retryAfterSeconds) || '操作过于频繁，请稍后再试。');
+        else showErr(error.name === 'TimeoutError' ? '登录请求超时，请重试。' : '登录失败，请检查邮箱、密码和网络。');
         setBtnSpinner(submitBtn, false, currentSubmitLabel);
       }
     });

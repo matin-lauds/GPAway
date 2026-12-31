@@ -248,7 +248,27 @@
     return setLang(next, opts);
   }
 
-  const api = { getLang, setLang, toggleLang, isEn, isZhHant, isZh, toTitleCaseCourse, cleanEnTitle, normalizeLang, detectBrowserLang };
+  // Site rate limits supply a delay in seconds. A provider without a
+  // duration should not appear to promise that a code will work in one minute.
+  function retryAfterMessage(seconds) {
+    const wait = Number(seconds);
+    const known = Number.isSafeInteger(wait) && wait > 0 && wait <= 86400;
+    const minutes = wait >= 60;
+    const amount = minutes ? Math.ceil(wait / 60) : wait;
+    if (isEn()) {
+      if (!known) return 'Too many requests. Please try again later.';
+      const unit = (minutes ? 'minute' : 'second') + (amount === 1 ? '' : 's');
+      return 'Too many requests. Try again in ' + amount + ' ' + unit + '.';
+    }
+    if (isZhHant()) return known
+      ? '操作過於頻繁，請在 ' + amount + (minutes ? ' 分鐘' : ' 秒') + '後重試。'
+      : '操作過於頻繁，請稍後再試。';
+    return known
+      ? '操作过于频繁，请在 ' + amount + (minutes ? ' 分钟' : ' 秒') + '后重试。'
+      : '操作过于频繁，请稍后再试。';
+  }
+
+  const api = { retryAfterMessage, getLang, setLang, toggleLang, isEn, isZhHant, isZh, toTitleCaseCourse, cleanEnTitle, normalizeLang, detectBrowserLang };
   if (typeof window !== 'undefined') {
     window.GPAwayI18n = Object.assign(window.GPAwayI18n || {}, api);
   }

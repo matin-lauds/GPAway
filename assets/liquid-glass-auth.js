@@ -1964,8 +1964,12 @@
         ['TypeError','TimeoutError','AbortError','AuthRetryableFetchError'].includes(error?.name);
     }
 
+    function retryHint(error) {
+      return window.GPAwayI18n?.retryAfterMessage?.(error?.retryAfterSeconds) || '操作过于频繁，请稍后再试。';
+    }
+
     function passwordError(error) {
-      if (Number(error?.status) === 429) return '操作过于频繁，请稍后再试。';
+      if (Number(error?.status) === 429) return retryHint(error);
       if (isConnectionError(error)) return connectionHint();
       switch (error?.code) {
         case 'invalid_credentials': return '更改失败，请检查当前密码，或退出后通过邮箱找回密码。';
@@ -1985,7 +1989,7 @@
     }
 
     function emailRequestError(error, verifying) {
-      if (Number(error?.status) === 429) return '验证码请求过于频繁，请稍等一分钟再试。';
+      if (Number(error?.status) === 429) return retryHint(error);
       if (isConnectionError(error)) return connectionHint();
       if (error?.code === 'totp_status') return passwordError(error);
       return verifying ? '验证或保存失败。请核对验证码，或重新获取后再试。' : '验证码发送失败，请稍后重试。';
@@ -2120,7 +2124,10 @@
         }
       } catch (error) {
         if (emailRequest !== request || !emailDialog.open) return;
-        if (resending && error?.status === 429) emailCooldown.start();
+        if (resending && error?.status === 429) {
+          const seconds = error.retryAfterSeconds;
+          emailCooldown.start(Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 86400 ? Date.now() + seconds * 1000 : undefined);
+        }
         showEmailError(pendingResetEmail ? passwordError(error) : emailRequestError(error, verifying));
       } finally {
         if (emailRequest === request) {
@@ -2281,7 +2288,7 @@
         }
       } catch (error) {
         const status = Number(error?.status);
-        if (status === 429) showError('操作过于频繁，请稍后再试。');
+        if (status === 429) showError(retryHint(error));
         else if (mode !== 'register' && error?.code === 'invalid_credentials') {
           showError('电子邮件或密码不正确。');
           triggerShake();
