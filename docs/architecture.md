@@ -76,8 +76,10 @@ flowchart TD
 
 | 查询 | KeanWISE 公开字段 | 使用范围 |
 | --- | --- | --- |
-| `mode=requisites&course=FIN%203310` | `CatalogListing` 的 `CourseFullModels[].CourseRequisites` | 课程导览、辅修、首页、未选班的学习计划 |
+| `mode=requisites&course=FIN%203310` | `CatalogListing` 的 `CourseFullModels[].CourseRequisites` | 课程导览、辅修、未选班的学习计划 |
 | 上述查询另带 `term` 和 `sectionId` 或 `sectionNumber` | `SectionDetails` 的 `RequisiteItems` 与 `OverridesCourseRequisites` | 目录、收藏、日历、Matins 指定班级与排课复核 |
+
+[首页](../welcome.html)的四门金融课只展示课程通用要求。2026-12-31 已通过上表第一种查询逐门核对 FIN 3310、3311、4300 和 4310，结果直接写入 HTML。访问、展开和切换语言均不发起查询。课程目录调整后，逐门核对 `scope=course` 的有效结果，保留分组和任选关系，同步更新[回归测试](../scripts/test-keanwise-requisites-ui.cjs)。查询失败、过期或返回班级数据时保留上一版。站内选班和 Matins 不读取这些示例。
 
 班级和课程分开缓存。班级覆盖可以是空列表。先修栏只显示当前查询结果，加载时显示转圈指示，已核实为空时收起，查询失败时保留重试。课号为纯文本，不触发二次查询。页面隐藏纯同修项目不影响 Matins 对同修条件的核对。只有唯一且同学期同课程同班号的记录能补充本地 ID。接口用 `listed`、`none` 和 `unavailable` 分别表示有要求、页面未列、未能核实。普通课号、班级、旧反馈、课程库和 PDF 不得相互替代作为先修依据。
 

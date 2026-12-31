@@ -598,55 +598,6 @@
     }
   }
 
-  // Only read a public course when its example is expanded and visible.
-  // Re-render the original rules on language changes, including during a read.
-  const examples = qsa('#courses details[name="finance"]');
-  const publicRules = new Map();
-  const visible = new Set();
-  function showExample(el) {
-    if (!el.open || !visible.has(el)) return;
-    const code = qs('.course-code',el)?.textContent.trim();
-    const out = qs('p',el);
-    if (!out || !/^FIN \d{4}$/.test(code)) return;
-    const local = (zh,en) => i18n.isEn() ? en : isZhHant() ? toTC(zh) : zh;
-    const row = publicRules.get(code);
-    if (row && row.expires>Date.now()) {
-      const lines = window.GPAwayPrerequisiteLines(row.data, local);
-      out.removeAttribute('aria-busy');
-      out.removeAttribute('aria-label');
-      out.textContent = lines ? lines.join('\n') : local('暂时无法核实先修要求，请重新展开。','Unable to verify prerequisites. Reopen to retry.');
-      return;
-    }
-    out.textContent = '';
-    out.setAttribute('aria-busy','true');
-    out.setAttribute('aria-label',local('正在加载先修要求','Loading prerequisites'));
-    if (row?.pending) return;
-    publicRules.set(code,{pending:true});
-    const finish=data=>{
-      publicRules.set(code,{data,expires:Date.now()+180000});
-      showExample(el);
-      if (!data) publicRules.delete(code);
-    };
-    fetch('/api/keanwise-catalog?mode=requisites&course='+encodeURIComponent(code),{
-      credentials:'omit', redirect:'error', signal:AbortSignal.timeout(14000)
-    }).then(r=>r.ok?r.json():null).then(r=>{
-      if (!r?.ok || r.source!=='KeanWISE' || r.scope!=='course' || r.courseCode!==code || r.stale ||
-          !Array.isArray(r.items) || r.status!==(r.items.length?'listed':'none')) return finish(null);
-      finish(r);
-    }).catch(()=>finish(null));
-  }
-  const observer = 'IntersectionObserver' in window && new IntersectionObserver(entries=>{
-    for (const {target, isIntersecting} of entries) {
-      if(isIntersecting) { visible.add(target); showExample(target); }
-      else visible.delete(target);
-    }
-  });
-  examples.forEach(el=>{
-    if(observer) observer.observe(el);
-    else visible.add(el);
-    el.addEventListener('toggle',()=>showExample(el));
-  });
-
   // 渲染当前视图。
   function render() {
     if (i18n.isEn()) {
@@ -665,7 +616,6 @@
         : isZhHant() ? toTC(source) : source;
     });
     updateToggleLabel();
-    examples.forEach(showExample);
     window.dispatchEvent(new Event('resize'));
   }
 
