@@ -3451,6 +3451,14 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     if (index >= 0) showMinor(catalog.querySelectorAll('[data-campus="wku"]')[index], false)
   }
 
+  // 辅修清单保留方案和成绩要求。具体课程的先修条件只在点开时查询 KeanWISE。
+  function minorCourseRow(campus, code, contents) {
+    const classes = 'course-button minor-course course-row'
+    if (!isKeanCourse(code)) return `<div class="${classes}">${contents}</div>`
+    return `<button type="button" class="${classes}" data-minor-requisites="${escape(code)}"
+      data-minor-campus="${campus}" aria-haspopup="dialog">${contents}</button>`
+  }
+
   // 展示Kean辅修方案。
   function renderKeanMinor(minor, output) {
     output.hidden = false
@@ -3462,20 +3470,18 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       if (code && course.status) statuses.set(courseKey(code), course.status)
     }
     // 生成数据行。
-    const row = ([code, title, units, note, prerequisite, correction]) => {
+    const row = ([code, title, units, note, , correction]) => {
       if (!code && !units) return `<div class="minor-rule">${escape(title)}${note ? ' · ' + escape(note) : ''}</div>`
       const status = isKeanCourse(code) ? statuses.get(courseKey(code)) || 0 : null
       const meta = [correction?.code ?? code, credits(units)].filter(Boolean).join(' · ')
-      const detail = [prerequisite && '先修条件：' + prerequisite, note].filter(Boolean).join(' · ')
-      return `<div class="course-button minor-course course-row">
-        ${mobileCourseRow({code, name:title, credits:units, system:'US', correction}, status == null ? '' : Core.statuses[status], statusClass(status), detail)}
-        <div><span class="course-title">${escape(title)}</span>
+      return minorCourseRow('u', correction?.code ?? code, `
+        ${mobileCourseRow({code, name:title, credits:units, system:'US', correction}, status == null ? '' : Core.statuses[status], statusClass(status), note)}
+        <span><span class="course-title">${escape(title)}</span>
           ${meta ? `<span class="course-meta">${escape(meta)}</span>` : ''}
-          ${prerequisite ? `<span class="course-meta">先修条件：${escape(prerequisite)}</span>` : ''}
           ${note ? `<span class="course-meta">${escape(note)}</span>` : ''}
-        </div>
-        ${status == null ? '' : `<div class="course-actions"><span class="badge${statusClass(status)}">${escape(Core.statuses[status])}</span></div>`}
-      </div>`
+        </span>
+        ${status == null ? '' : `<span class="course-actions"><span class="badge${statusClass(status)}">${escape(Core.statuses[status])}</span></span>`}
+      `)
     }
     // 构造要求区块。
     function requirementBlocks(rows, title, rule) {
@@ -3555,18 +3561,19 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       const statusText = outcome.needsRetake ? '重修' : record.status === 2 && !outcome.requirementMet ? '未满足' : Core.statuses[record.status]
       const detail = [major && '包含在四年计划里', group.choice && record.status === 0 && '待选择',
         !course.minorElective && !Number.isFinite(displayedCredits) && '学分待核对', note].filter(Boolean).join(' · ')
-      return `<div class="course-button minor-course course-row">
-        ${mobileCourseRow({...course, ...record, name:title, credits:displayedCredits, correction}, statusText, badge, detail)}
-        <div>${courseSummary({ ...course, ...record, name: title, credits: displayedCredits, correction })}
+      const reference = {...course, ...record, name:title, credits:displayedCredits, correction}
+      return minorCourseRow('w', referenceIdentity(reference).code, `
+        ${mobileCourseRow(reference, statusText, badge, detail)}
+        <span>${courseSummary(reference)}
           ${major ? '<span class="course-credit-note minor-plan-note">包含在四年计划里</span>' : ''}
           ${group.choice && record.status === 0 ? '<span class="course-credit-note minor-plan-note">待选择</span>' : ''}
           ${!course.minorElective && !Number.isFinite(displayedCredits) ? '<span class="course-credit-note minor-plan-note">学分待核对</span>' : ''}
           ${note ? `<span class="course-meta">${escape(note)}</span>` : ''}
-        </div>
-        <div class="course-actions">
+        </span>
+        <span class="course-actions">
           <span class="badge ${badge}">${statusText}</span>
-        </div>
-      </div>`
+        </span>
+      `)
     }).join('')}</div>` : ''
 
     // 对课程行分组。
@@ -4634,6 +4641,11 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     const button = event.target.closest('button')
     if (!button) return
     const action = button.dataset
+    if (action.minorRequisites) {
+      window.GPAwayKeanwiseCatalog?.openCourseRequirements(action.minorRequisites, action.minorCampus,
+        button.querySelector('.course-title')?.textContent)
+      return
+    }
     if (action.start) startCourses(action.start)
     if (action.page) openPage(action.page)
     if (action.system) {

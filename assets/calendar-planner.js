@@ -385,8 +385,10 @@
       return [timing, place(mt), mt.method, period(mt)].filter(Boolean).join(' · ');
     }) : [[tbd, period(sec)].filter(Boolean).join(' · ')];
     dialog.querySelector('.dialog-body').innerHTML = [sec.faculty.join(', '), ...lines].filter(Boolean)
-      .map(text => `<p>${esc(text)}</p>`).join('');
+      .map(text => `<p>${esc(text)}</p>`).join('') +
+      '<section class="kw-requisites" data-i18n-skip aria-live="polite"></section>';
     dialog.showModal();
+    window.GPAwayKeanwiseCatalog?.renderRequisites?.(dialog.querySelector('.kw-requisites'), sec, dialog);
   }
 
   // 旋转屏幕或某天的并排数变化时，保留左侧可见的星期和当天的相对位置。

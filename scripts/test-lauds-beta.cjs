@@ -7,13 +7,19 @@ const {archive,cleanup}=require('../api/_lib/ai-lifecycle')
 const {handleSessions}=require('../api/_lib/ai-sessions')
 const {handleAttachments}=require('../api/_lib/ai-attachments')
 const {handlePlanApply}=require('../api/_lib/ai-plan-apply')
+const {facts,item,courseResolver}=require('./support/test-kw-requisites.cjs')
+const catalog=require('../api/_lib/keanwise-catalog')
 const uid=crypto.randomUUID()
 const auth={user:{id:uid},env:{url:'https://example.invalid',serviceKey:'fixture',publicKey:'fixture'},bearer:'Bearer fixture'}
 const course=(code)=>({code,credits:0})
 const term=(term,...codes)=>({term,courses:codes.map(course)})
 const state={currentTerm:'1-秋季',US:{records:{}},registrations:{}}
-const check=(s,...terms)=>validate(s,terms,lookupCourseInfo)
-test('FIN 3310 → FIN 3311 → FIN 4300 only prior passes count, permission remains unverified',()=>{
+const rules={
+  'FIN 3311':['FIN*3310'],'FIN 4300':['FIN*3311'],
+  'BIO 1400':['BIO*1300',item('CHEM*1083','corequisite')]
+}
+const check=(s,...terms)=>validate(s,terms,code=>({...lookupCourseInfo(code),requisites:facts(code,rules[code])}))
+test('an explicit KeanWISE prerequisite requires a prior pass, permission clauses need review',()=>{
   for(const record of [{status:1},{status:2,grade:'F'},{status:3},{status:2,grade:'I'},{status:2,grade:''}]){
     const s={...state,US:{records:{'FIN 3310':record}}}
     assert.match(check(s,term('1-春季','FIN 3311')).errors.join(),/FIN 3310/)
@@ -22,8 +28,11 @@ test('FIN 3310 → FIN 3311 → FIN 4300 only prior passes count, permission rem
   const draft=check(s,term('2-秋季','FIN 4300'),term('1-春季','FIN 3311'))
   assert.deepEqual(draft.errors,[])
   assert.match(draft.warnings.join(),/须先通过 FIN 3311/)
-  assert.match(check(state,term('1-春季','FIN 4300')).warnings.join(),/许可尚未核实/)
-  assert.equal(constraints('FIN 4300',new Set(['FIN 3311']),new Set(),new Set()).review.length,0)
+  const permission=facts('FIN 4300',['FIN*3311 or permission of instructor'])
+  const pending=constraints('FIN 4300',new Set(),new Set(),new Set(),permission)
+  assert.deepEqual(pending.blocking,[])
+  assert.match(pending.review.join(),/FIN\*3311 or permission of instructor/)
+  assert.equal(constraints('FIN 4300',new Set(['FIN 3311']),new Set(),new Set(),facts('FIN 4300',['FIN*3311'])).review.length,0)
   assert.equal(standing({status:2,grade:'NP'}),'failed')
   assert.equal(standing({status:2,grade:'W'}),'unknown')
 })
@@ -35,6 +44,82 @@ test('same-term prerequisites, duplicate registration, forged credits, corequisi
   assert.throws(()=>check(state,term('0-秋季','FIN 3310')))
   assert.throws(()=>check(state,term('1-秋季','FAKE 9999')))
   assert.deepEqual(state.registrations,{})
+})
+test('KeanWISE course lines are conjunctive, individual alternatives are not',()=>{
+  const code='FIN 3310'
+  const requisites=facts(code,['ACCT*2200','ECON*1020 or ECON*1021','MATH*1044 or MATH*1054'])
+  const lookup=id=>({...lookupCourseInfo(id),requisites:id===code?requisites:facts(id)})
+  const draft=(passed,...earlier)=>{
+    const records=Object.fromEntries(passed.map(id=>[id,{status:2,grade:'B'}]))
+    return validate({...state,US:{records}},[term('2-秋季',code),term('1-春季',...earlier)],lookup)
+  }
+  const passed=['ACCT 2200','ECON 1021','MATH 1044']
+  assert.deepEqual(draft(passed).errors,[])
+  const missing=draft(['ACCT 2200'])
+  assert.deepEqual(missing.errors,[
+    'FIN 3310 缺少先修 ECON 1020 或 ECON 1021',
+    'FIN 3310 缺少先修 MATH 1044 或 MATH 1054'
+  ])
+  const earlier=draft(['ACCT 2200','MATH 1054'],'ECON 1021')
+  assert.deepEqual(earlier.errors,[])
+  assert.deepEqual(earlier.warnings,['FIN 3310 须先通过 ECON 1020 或 ECON 1021'])
+  const same=validate(state,[term('1-春季',code,'ACCT 2200','ECON 1020','MATH 1044')],lookup)
+  assert.equal(same.errors.length,3)
+})
+test('a study plan takes only trusted course-level facts and preserves complex conditions for review',()=>{
+  const code='ACCT 2210'
+  const selected=term('1-春季',code)
+  selected.courses[0].requisites=facts(code,[])
+  const check=requisites=>validate(state,[selected],id=>({...lookupCourseInfo(id),prereq:'ECON 1020',requisites}))
+  const missing=check()
+  assert.deepEqual(missing.errors,[])
+  assert.deepEqual(missing.warnings,['ACCT 2210 先修要求待核实'])
+  const none=check(facts(code))
+  assert.deepEqual(none.errors,[])
+  assert.deepEqual(none.warnings,[])
+  assert.deepEqual(check(facts(code,['MATH*1044'])).errors,['ACCT 2210 缺少先修 MATH 1044'])
+  const other=facts({course:code,term:'2027SPW',sectionId:'8',sectionNumber:'W08'},['MATH*1044'])
+  for(const bad of [other,facts('ACCT 2200',['MATH*1044']),facts(code,['MATH*1044'],{stale:true})]){
+    assert.deepEqual(check(bad).warnings,missing.warnings)
+    assert.deepEqual(check(bad).errors,[])
+  }
+  const complex=check(facts(code,[
+    'MATH*1044 with a grade of C or better',item('ACCT*2200','prerequisite',{required:false}),
+    item('ECON*1020','prerequisite',{invalid:true})
+  ]))
+  assert.deepEqual(complex.errors,[])
+  assert.equal(complex.warnings.length,3)
+  assert.match(complex.warnings.join(),/MATH\*1044 with a grade of C or better/)
+})
+test('a concurrent requirement differs from a prior-or-concurrent option',()=>{
+  const run=(kind,passed=[],same=[])=>constraints('ENG 1300',new Set(passed),new Set(),new Set(same),
+    facts('ENG 1300',[item('ESL*0305 or ESL*0303',kind)]))
+  assert.deepEqual(run('corequisite',['ESL 0305']).blocking,['需同修 ESL 0305 或 ESL 0303'])
+  assert.deepEqual(run('corequisite',[],['ESL 0303']).blocking,[])
+  assert.deepEqual(run('either',['ESL 0303']).blocking,[])
+  assert.deepEqual(run('either',[],['ESL 0305']).blocking,[])
+})
+test('a registration with a failed grade is not a pending prerequisite, and future attempts cannot qualify it early',()=>{
+  const prior='FIN 3310'
+  const audit=(grade,repeat,when='1-冬季')=>{
+    const record={status:2,grade}
+    const registrations={'1-秋季':[prior]}
+    if(repeat!==undefined){
+      registrations[when]=[prior]
+      record.retakes=[{term:when,grade:repeat}]
+    }
+    return check({...state,registrations,US:{records:{[prior]:record}}},term('1-春季','FIN 3311'))
+  }
+  for(const result of [audit('F'),audit('NP'),audit('F','F'),audit('F','A','2-秋季')]){
+    assert.deepEqual(result.errors,['FIN 3311 缺少先修 FIN 3310'])
+    assert.deepEqual(result.warnings,[])
+  }
+  assert.deepEqual(audit('F','').warnings,['FIN 3311 须先通过 FIN 3310'])
+  assert.deepEqual(audit('F','B+').errors,[])
+  assert.deepEqual(audit('F','B+').warnings,[])
+  const uncertain=audit('C','F')
+  assert.deepEqual(uncertain.errors,[])
+  assert.deepEqual(uncertain.warnings,['FIN 3311 重修后的先修资格待核实 FIN 3310'])
 })
 test('GPA threshold never rounds down to a grade below the target',()=>{
   assert.match(pointToLetter(3.75),/^A /)
@@ -101,6 +186,7 @@ test('Free cannot use pinning, preset editing, signed uploads or manual member n
   }
 })
 test('plan generation and preview are read-only and apply revalidates changed grades',async t=>{
+  t.mock.method(catalog,'requisitesFor',courseResolver(rules))
   const record={status:2,grade:'A'}
   const account={...state,US:{records:{'FIN 3310':record}}}
   const session=crypto.randomUUID(),message=crypto.randomUUID()

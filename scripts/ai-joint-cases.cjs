@@ -1,4 +1,13 @@
 'use strict'
+// Synthetic KeanWISE replies for the evaluator and unit tests, independent of
+// the deployed catalog. A missing reply is different from an empty list.
+const requisiteRules={
+ 'ACCT 2210':['ACCT 2200'],'FIN 3311':['FIN 3310'],'FIN 3380':['FIN 3310'],
+ 'MATH 2400':['MATH 1000'],'ECON 3020':['ECON 1020','ECON 1021'],'ECON 3021':['ECON 1020'],
+ 'COMM 3590':['COMM 1402'],'MGS 3100':['MGS 2150'],'MGS 3040':['CPS 1032'],
+ 'FIN 4300':['FIN 3311 或取得许可'],'GE 1000':null,'FIN 4998':null,
+ 'MGS 3520':null,'HIST 1062':null,'BLAW 2051':null
+}
 // 构造学生样本。
 function student({year=2,grade='A',active='FIN 3310',dual=true}={}){
  const rules=require('../api/_lib/study-public.json').grades
@@ -40,11 +49,11 @@ function extend(cases){
  for(const [i,q] of ['我大三了，四年计划怎么补缺口','我申研想走经济学，建议修什么','跨校交换怎么申请学分认定','如果换方向转专业到经济学，哪些同号课可以核对'].entries())
    add('dual'+i,q,[['先修','毕业'],['项目','统计|数学|编程'],['大纲','审核|审批|认定'],['同号必修','ECON 1021']][i])
  for(const [i,id] of ['GE 1000','FIN 4998','FIN 4300','MGS 3520','HIST 1062','BLAW 2051'].entries())
-   add('gap'+i,'帮我核对 '+id+' 的先修链，能选吗？',[id==='FIN 4300'?'FIN 4300 公开条件为 FIN 3311 或.*许可':id+' 的先修条件站内公开数据未收录','教务确认'])
- for(const [i,[q,result]] of [['如果拿 C 呢','模拟 FIN 3310 C 后,美方尚缺 82 学分'],['那退课呢','模拟 FIN 3310 W 后,美方尚缺 85 学分'],['重修后拿 B 呢','模拟 ECON 1020 B 后,美方尚缺 85 学分']].entries()){
+   add('gap'+i,'帮我核对 '+id+' 的先修链，能选吗？',[id==='FIN 4300'?'FIN 4300.*KeanWISE.*FIN 3311 或.*许可':id+'.*暂时无法从 KeanWISE 核实','教务确认'])
+ for(const [i,[q,result]] of [['如果 FIN 3310 拿 C，能选 FIN 3311 吗','模拟 FIN 3310 C 后,美方尚缺 82 学分'],['那 FIN 3310 退课后能选 FIN 3311 吗','模拟 FIN 3310 W 后,美方尚缺 85 学分'],['ECON 1020 重修后拿 B，能选 ECON 3020 吗','模拟 ECON 1020 B 后,美方尚缺 85 学分']].entries()){
    const key='scenario'+i,profile=i===2?{grade:'F'}:{}
-   add(key+'a',i===2?'ECON 1020 挂科后选课建议':'我在修 FIN 3310，选课建议是什么？',[i===2?'ECON 1020 F':'FIN 3311 尚未解锁'],profile,i===2?[0]:[],key)
+   add(key+'a',i===2?'ECON 1020 挂科后选课建议':'我在修 FIN 3310，下一学期能选 FIN 3311 吗？',[i===2?'ECON 1020 F':'FIN 3311 尚未解锁'],profile,i===2?[0]:[],key)
    add(key+'b',q,[result,'模拟下 '+(i===2?'ECON 3020':'FIN 3311')+(i===1?' 尚未解锁':' 已满足先修')],profile,[[82],[],[0,85]][i],key)
  }
 }
-module.exports={student,extend}
+module.exports={student,extend,requisiteRules}

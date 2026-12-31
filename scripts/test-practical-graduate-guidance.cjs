@@ -49,7 +49,8 @@ const stubs={
  'api/_lib/academic-state':{loadAcademic:async()=>{state.academic++;return snap}},
  'api/_lib/dashboard.cjs':{},
  'api/_lib/study-public.json':{china:[],majors:{},minors:[]},
- 'assets/course-data.json':courses.map(([id,cn,en,credit])=>({id,w:{cn,en,credit,...(id==='CPS 3320'?{pre:'CPS 2231'}:{})}})),
+ 'api/_lib/keanwise-catalog':{requisitesFor:require('./support/test-kw-requisites.cjs').courseResolver({'CPS 3320':['CPS*2231']})},
+ 'assets/course-data.json':courses.map(([id,cn,en,credit])=>({id,w:{cn,en,credit,...(id==='CPS 3320'?{pre:'OLD 0000'}:{})}})),
  'assets/kean-minors.json':[],
  'api/_lib/plan-rules':{standing:r=>r.status===2&&r.grade!=='F'?'passed':r.status===1?'active':r.status===3?'planned':'unknown'},
  'api/_lib/ai-guard':{guardStream:(_system,write)=>({push:write,finish(){}})}
@@ -80,7 +81,7 @@ test('Exact HKU FTDA program only; diversified actual WKU prep, not official man
  assert.equal(out.card.hardRequirements[0].status,null)
  assert.equal(out.card.prereqMappings.length,5)
  assert.equal(new Set(out.card.prereqMappings.map(c=>c.wkuCode)).size,5)
- assert(out.card.prereqMappings.some(c=>c.wkuCode==='CPS 3320'&&c.wkuPrerequisite==='CPS 2231'))
+ assert(out.card.prereqMappings.some(c=>c.wkuCode==='CPS 3320'&&c.requisiteSource==='KeanWISE'&&c.wkuPrerequisite?.startsWith('CPS*2231')))
  assert(out.card.prereqMappings.some(c=>c.wkuCode==='MATH 2995'))
  assert(out.card.prereqMappings.some(c=>c.wkuCode==='MATH 2526'))
  assert(out.card.prereqMappings.every(c=>c.targetRequirement===''&&c.credits>0&&!c.requirementRelated))

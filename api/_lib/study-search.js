@@ -1,5 +1,6 @@
 'use strict'
 const pages=require('./study-pages.json')
+const {requisites}=require('./study-intent')
 const db=require('./study-public.json')
 const programs=[...Object.values(db.majors),...db.minors,...require('../../assets/kean-minors.json')]
 const vocabulary=('日本 东京大学 京都大学 大阪大学 早稻田大学 日本留学 日语 香港大学 香港中文大学 香港科技大学 新加坡国立大学 南洋理工大学 伦敦大学学院 伦敦政治经济学院 牛津大学 剑桥大学 哥伦比亚大学 纽约大学 耶鲁大学 哈佛大学 斯坦福大学 麻省理工学院 GPA 雅思 托福 tuition deadline 截止 截止时间 入学要求 录取要求 申请要求 研究生申请 硕士 博士 学士 学院 申请材料 先修课 保持学籍 双学位 科研 留学费用 交换生 考研 GRE GMAT IELTS TOEFL SAT QS MBA CFA FRM CPA 英国 美国 香港 新加坡 留学申请 学费 奖学金 招生 申请 截止日期 申请条件 转专业 辅修 专业 绩点 学分 重修 选课 注册 退课 培养方案 学历认证 校历 学历 放假 开学 毕业 课程 先修 考试 实习 交换 留学 研究生 保研 宿舍 图书馆 教务 成绩单 语言要求 托福 雅思 转学 暑期 寒假 秋季 春季 夏季 冬季 通识 体育 免修 缓考 补考 学术诚信 学术警告 排名 校区 竞赛 社团 校车 通知 政策 计算机 金融 数学 物理 化学 人工智能').split(' ')
@@ -17,6 +18,8 @@ function documents(ctx){
     const file=item.document
     if(!file||!pages[file]) continue
     pages[file].forEach((text,i)=>{
+      // These curriculum PDFs predate the current course requirements.
+      if(requisites.test(text))return
       const pos=codes.map(c=>normalized(text).indexOf(c)).find(n=>n>=0)
       const relevant=names.has(file)||pos!=null
       const score=(names.has(file)?5:0)+(pos!=null?3:0)+(relevant?keywords.filter(k=>text.toLowerCase().includes(k)).length:0)

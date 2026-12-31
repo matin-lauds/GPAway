@@ -103,17 +103,20 @@ async function ask(input,options,research,meta=null) {
   if(/预设|預設|试算|試算|模拟|模擬|what[ -]?if/i.test(input.question)&&!ctx.预设场景?.length) return {notice:'还没有可用的模拟场景。请先在预设成绩里选择课程和假设成绩。'}
   const {documents,admissions}=require('./study-search')
   ctx.申请方向=admissions(input.question,input.history)
-  const evidence=await research.preflight().catch(()=>null)
+  const requisites=input.layer==='general'?null:await require('./study').requisites(ctx)
+  const evidence=requisites?.size?null:await research.preflight().catch(()=>null)
   if(ctx.申请方向==='待确认')delete ctx.申请方向
-  ctx.文档=input.layer==='general'||ctx.申请方向?[]:documents(ctx)
+  ctx.文档=input.layer==='general'||ctx.申请方向||requisites?.size?[]:documents(ctx)
   if(evidence?.web?.length)ctx.互联网资料=evidence.web.map(item=>({title:item.title,text:item.excerpt}))
   const general=input.layer==='general'
   let failure=null
-  const verify=general?null:prepare(ctx,reason=>{failure=reason},input.layer)
+  const verify=general?null:prepare(ctx,reason=>{failure=reason},input.layer,requisites)
   const planning=input.layer==='planning'&&!ctx.引用模式
   if((planning||general)&&!input.safe.limited){
     ctx.问题=input.safe.question
-    ctx.最近对话=general?input.safe.turns.filter(t=>require('./study-route').layer(t.question)==='general'):input.safe.turns
+    // Old assistant replies may cite a superseded catalog.
+    ctx.最近对话=general?input.safe.turns.filter(t=>require('./study-route').layer(t.question)==='general')
+      :requisites?.size?input.history:input.safe.turns
   }
   if(!ctx.问题&&!ctx.引用模式) return {notice:'我还不能确认你想了解的内容，请补充具体课程或学业问题。'}
   meta.called=true
@@ -323,7 +326,7 @@ async function handle(req,res) {
     }
     if(!options) return res.status(403).json({error:'该模型暂未开放'})
     if(req.body.file) return res.status(400).json({error:'为保护隐私，不接收原始附件。请刷新后只提交课号。'})
-    const unknown=(!input.extracted&&input.safe.question.match(/[A-Z]{2,8}\s*\d{3,4}[A-Z]?(?!\d)/gi)||[])
+    const unknown=(!input.extracted&&input.safe.question.match(/[A-Z]{2,10}(?:\s*|[*-])\d{3,4}[A-Z]?(?!\d)/gi)||[])
       .some(c=>!require('./study').knownCourse(c)&&!/[234]000$/.test(c))
     if(unknown&&input.layer!=='general') return finish({answer:'暂时无法核实这个课号，请核对课号或课程大纲。',sources:[]},'unknown')
     const research=require('./ai-research').researchForTurn(auth.env,{

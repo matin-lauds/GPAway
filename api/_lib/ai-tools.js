@@ -6,6 +6,7 @@ const { researchForTurn, brief } = require('./ai-research')
 const advisor=require('./advisor-intent')
 const gradeContext=require('./matins-grade-context')
 const {practicalCourses,meaningful,officialLinks,gpaThreshold}=require('./graduate-guidance')
+const {classify,labels,canonicalCourse}=require('./keanwise-requisites')
 const studyPublic = require('./study-public.json')
 const courseData = require('../../assets/course-data.json')
 const { catalogCreditRange } = require('../../assets/term-planner-store')
@@ -217,12 +218,28 @@ function lookupCourseInfo(rawCode) {
     en: w?.en || u?.en || '',
     credit: !creditRange && Number.isFinite(parseFloat(w?.credit ?? u?.credit)) ? parseFloat(w?.credit ?? u?.credit) : null,
     ...(creditRange ? { creditRange } : {}),
-    prereq: w?.pre || u?.pre || null,
-    coreq: w?.co || u?.co || null,
     offeringStatus: (w?.terms?.length || w?.evidence?.length) ? 'historical_record' : 'unconfirmed',
     offeringLabel: (w?.terms?.length || w?.evidence?.length) ? '历史开课（当期未确认）' : '当期开课待确认',
     historicalTerms: w?.terms || u?.terms || []
   }
+}
+
+// Never attach the previous catalog's prerequisite text to a current
+// lookup. Keep unverified entries distinct from a verified empty list.
+async function courseRules(codes) {
+  const catalog=require('./keanwise-catalog')
+  const keys=[...new Set(codes.map(canonicalCourse).filter(Boolean))]
+  const items=keys.length?await catalog.requisitesFor(keys):new Map()
+  const facts=code=>{
+    const row=items.get(code)
+    return row?.scope==='course' && row.courseCode===code && !row.termCode && !row.sectionId ? row : null
+  }
+  const fields=code=>({...labels(facts(code)),requisiteSource:'KeanWISE'})
+  const lookup=code=>{
+    const row=lookupCourseInfo(code)
+    return row ? {...row,requisites:facts(row.code)} : null
+  }
+  return {facts,fields,lookup}
 }
 
 // 按名称查找主修方案。
@@ -286,16 +303,12 @@ function displayTerm(key, cohort, lang) {
   return year ? year+' 年'+season : '大'+['一','二','三','四'][index]+season
 }
 
-// Use the catalog's original wording only for a matching requirement. Preserve unfamiliar checks verbatim.
 function englishPlanWarning(code,warning) {
   const rule=warning.slice(code.length+1)
-  const row=catalogByCode.get(norm(code))?.w
-  const [pre,co]=String(row?.original||'').split(/(?:^|；)同修：/)
-  if(rule===row?.pre && pre.startsWith('先修：'))return code+' · Check prerequisite · '+pre.slice('先修：'.length)
-  if(rule==='同修待核实 '+row?.co && co)return code+' · Check corequisite · '+co
-  if(rule==='先修要求待核实')return code+' · Verify prerequisites'
-  if(rule.startsWith('须先通过 '))return code+' · Must first pass '+rule.slice('须先通过 '.length)
-  if(rule==='须通过 FIN 3311 或取得许可，许可尚未核实')return code+' · Pass FIN 3311 or obtain permission. Permission has not been verified.'
+  if(rule==='先修要求待核实')return code+' · Verify requirements in KeanWISE'
+  if(rule.startsWith('须先通过 '))return code+' · Must first pass '+rule.slice('须先通过 '.length).replaceAll(' 或 ',' or ')
+  if(rule.startsWith('重修后的先修资格待核实 '))return code+' · Check eligibility after the retake of '+rule.slice('重修后的先修资格待核实 '.length).replaceAll(' 或 ',' or ')
+  if(rule.startsWith('KeanWISE · '))return code+' · '+rule
   return warning
 }
 
@@ -373,7 +386,7 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
     const matches = []
     for (const code of Array.isArray(safeArgs.courseCodes) ? safeArgs.courseCodes.slice(0, 12) : []) {
       const info = lookupCourseInfo(code)
-      if (info) matches.push(info)
+      if (info && !matches.some(c=>c.code===info.code)) matches.push(info)
     }
     if (safeArgs.keyword) {
       const kw = norm(safeArgs.keyword)
@@ -385,19 +398,20 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
         }
       }
     }
+    const current=await courseRules(matches.map(c=>c.code))
     const major = getMajorObjByName(safeArgs.majorName)
     const minor = getMinorObjByName(safeArgs.minorName)
     step('catalog','done',`匹配到 ${matches.length} 门课程${major ? '及培养方案' : ''}`,
       `Found ${matches.length} ${matches.length===1?'course':'courses'}${major?' and a degree plan':''}`)
     return {
       result: {
-        courses: matches.filter(Boolean),
+        courses: matches.map(info=>({...info,...current.fields(info.code)})),
         major: major ? { name: major.name, terms: major.terms, termCaps: studyPublic.caps } : null,
         minor: minor ? { name: minor.name, campus: minor.campus, groups: minor.groups } : null,
-        note: '排课记录仅代表历史开课证据，正式当期开课请以学校教务系统课表为准。'
+        note: '先修与同修只看 KeanWISE。以下为通用课程要求，具体班级可以另有规定。none 表示该页未列，unavailable 表示未核实，不能凭记忆补写或断定免修。排课历史不代表本学期开班。'
       },
       card: null,
-      sources: [{ type: 'catalog', title: local('GPAway 双校课程导览与培养方案','GPAway course catalog and degree plans') }]
+      sources: [{ type: 'catalog', title: local('KeanWISE 课程要求与 GPAway 培养方案','KeanWISE requirements and GPAway degree plans') }]
     }
   }
 
@@ -563,8 +577,7 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
         en: cat?.en || '',
         credits: Number(c.credits) || 0,
         term: [c.year, c.semester].filter(Boolean).join(' · ') || null,
-        isElectiveSlot,
-        prereq: cat?.prereq || null
+        isElectiveSlot
       }
       if (c.requirementMet ?? c.earnsCredit) {
         met.push(entry)
@@ -583,6 +596,11 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
       }
     }
 
+    if (/先修|前置|同修|共修|(?:pre|co)[ -]?req/i.test(question)) {
+      const rows=unmet.filter(r=>!r.isElectiveSlot && canonicalCourse(r.code))
+      const current=await courseRules(rows.map(r=>r.code))
+      for (const row of rows) Object.assign(row,current.fields(canonicalCourse(row.code)))
+    }
     const unselectedElectiveCount = unmet.filter(x => x.selectionStatus === 'unselected').length
     const usSummary = summaries.find(s => s.system === 'US') || {}
     const cnSummary = summaries.find(s => s.system === 'China') || {}
@@ -652,7 +670,10 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
       if(/\bGRE\b/i.test(question)&&meaningful(best.gre)&&!/^未核实|项目页未核实|未列/.test(best.gre))
         hardRequirements.push({program:best.name,gpaRaw:brief(best.gre,220),status:null})
     }
-    const prereqMappings=prep?practicalCourses(best,{status:snap?.academic?.courses?.length?courseStatus:null,lookup:lookupCourseInfo,limit:5,sanitize:brief}):[]
+    const prepOptions={status:snap?.academic?.courses?.length?courseStatus:null,limit:5,sanitize:brief}
+    const suggestions=prep?practicalCourses(best,prepOptions):[]
+    const courses=await courseRules(suggestions.map(row=>row.wkuCode))
+    const prereqMappings=suggestions.length?practicalCourses(best,{...prepOptions,lookup:courses.fields}):[]
     // Only the preferred exact match feeds the card. Do not append unrelated old
     // structured records or status placeholders from other schools/programs.
     const card=best&&(hardRequirements.length||prereqMappings.length)?{
@@ -723,7 +744,7 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
           if (!/^[A-Z]{2,8}\s*\d{4}[A-Z]?$/i.test(String(code || ''))) continue
           if (done.has(norm(code)) || active.has(norm(code))) continue
           if (candidates.some(c => norm(c.code) === norm(code))) continue
-          const info = lookupCourseInfo(code) || { code, cn: row[1] || '', en: '', credit: Number(row[2]) || 3, prereq: null, offeringLabel: '待核实当期开课' }
+          const info = lookupCourseInfo(code) || { code, cn: row[1] || '', en: '', credit: Number(row[2]) || 3, offeringLabel: '待核实当期开课' }
           candidates.push(info)
         }
       }
@@ -736,6 +757,7 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
       calendar.includes(t)?t:mapToGpawayTermKey(t,t,state.enrollmentYear)):[]
     const terms=requested.length?future.filter(t=>requested.includes(t)).slice(0,limitTerms||8):
       future.filter(t=>/[春秋]/.test(t)).slice(0,limitTerms||4)
+    const current=await courseRules(terms.length?candidates.map(c=>c.code):[])
     const termBuckets=[], pending=new Map(candidates.map(c=>[c.code,c]))
     const reasons=new Map()
     const warningLabels=new Map()
@@ -749,16 +771,17 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
         // codes already in the candidate pool, never infer an elective.
         const linked=new Set([c])
         for(const course of linked){
-          for(const code of String(course.coreq||'').split(/\s*(?:和|、|以及)\s*/)){
+          const {concurrent,either}=classify(current.facts(course.code))
+          for(const code of [...concurrent,...either]){
             if(pending.has(code))linked.add(pending.get(code))
           }
         }
-        const entries=[...linked].map(course=>({...course,credits:course.credit}))
+        const entries=[...linked].map(course=>({...course,...current.fields(course.code),credits:course.credit}))
         const credits=entries.reduce((sum,entry)=>sum+entry.credits,0)
         if(existingCredits+bucket.totalCredits+credits>limit)continue
         const draft=[...termBuckets,{term,courses:[...bucket.courses,...entries]}]
         try{
-          const result=validate(state,draft,lookupCourseInfo)
+          const result=validate(state,draft,current.lookup)
           if(result.errors.length){reasons.set(id,result.errors);continue}
           for(const entry of entries){
             const code=entry.code
@@ -795,7 +818,7 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
     // Presentation labels stay out of both the model result and the terms submitted for review.
     const termLabels=Object.fromEntries(termBuckets.map(({term})=>[term,displayTerm(term,state.enrollmentYear,lang)]))
     return { result: card, card: {...card,receiptVersion:1,termLabels,...(warningLabels.size?{warningLabels:Object.fromEntries(warningLabels)}:{})},
-      sources: [{ type: 'catalog', title: local('GPAway 培养方案与先修校验','GPAway degree plans and prerequisite checks') }] }
+      sources: [{ type: 'catalog', title: local('GPAway 培养方案与 KeanWISE 课程要求','GPAway degree plans and KeanWISE requirements') }] }
   }
 
   if (name === 'compare_options') {
@@ -824,6 +847,7 @@ module.exports = {
   TOOL_DEFINITIONS,
   executeTool,
   lookupCourseInfo,
+  courseRules,
   displayTerm,
   getRawAccountState, pointToLetter, computeGpaPoints
 }

@@ -5,6 +5,7 @@ const {randomUUID}=require('node:crypto')
 const {fixture}=require('./support/test-db.cjs')
 const {connect}=require('./support/test-routes.cjs')
 const {prepare}=require('./support/test-matins.cjs')
+const {item,facts}=require('./support/test-kw-requisites.cjs')
 const {plan,review,instructorMatches}=require('../api/_lib/matins-schedule')
 const {lookupCourseInfo:lookup,executeTool}=require('../api/_lib/ai-tools')
 const planner=require('../assets/term-planner-store')
@@ -34,7 +35,7 @@ const search = (sections=rows())=>async query=>{
   assert.deepEqual(Object.keys(query).sort(),['page','pageSize','subject','term'])
   return {stale:false,totalPages:1,sections:sections.filter(s=>s.courseCode.startsWith(query.subject+' '))}
 }
-const draft = (args={},s=state(),sections=rows())=>plan(s,{...request,...args},lookup,search(sections))
+const draft = (args={},s=state(),sections=rows(),resolve)=>plan(s,{...request,...args},lookup,search(sections),resolve)
 
 test('Matins checks GPAway first, resolves academic terms, and keeps source data read only',async ()=>{
   for (const q of ['帮我排课','我的课表有没有时间冲突','請幫我換班','Show my class schedule']) {
@@ -128,7 +129,8 @@ test('Matins preserves grades, checks other terms, prerequisites, duplicates and
   delete s.US.records['MATH 1010']
   s.registrations['0-秋季']=['CPS 1032']
   await assert.rejects(draft({},s),/其他学期/)
-  await assert.rejects(draft({courses:['ACCT 2210']},state(),[section('ACCT 2210',7,'Q Chen',[2],600)]),/先修 ACCT 2200/)
+  await assert.rejects(draft({courses:['ACCT 2210']},state(),[section('ACCT 2210',7,'Q Chen',[2],600)],
+    async query=>facts(query,['MATH*1044'])),/先修 MATH 1044/)
   const overloaded=state()
   overloaded.kwCourseMeta={'DEMO 1010':{credits:15}}
   overloaded.US.records['DEMO 1010']={credit:0}
@@ -136,6 +138,129 @@ test('Matins preserves grades, checks other terms, prerequisites, duplicates and
   await assert.rejects(draft({},overloaded),/21 学分.*Advisor/)
   overloaded.advisorApprovals['2027SPW']=21
   assert.equal((await draft({},overloaded)).card.totalCredits,21)
+})
+
+test('schedule checks only selected sections and never substitutes course, stale or mismatched rules',async t=>{
+  const args={courses:['ACCT 2210']}
+  const s={...state(),registrations:{}}
+  const sections=[section('ACCT 2210',7,'Q Chen',[2],600)]
+  const selected={course:'ACCT 2210',term:'2027SPW',sectionId:'7',sectionNumber:'W07'}
+  const missing=async resolve=>{
+    const {card}=await draft(args,s,sections,resolve)
+    assert.equal(card.warnings.length,1)
+    assert.match(card.warnings[0],/ACCT 2210.*先修要求待核实/)
+    assert.doesNotMatch(card.warnings[0],/ACCT 2200|MATH/)
+  }
+  const defaultResolve=t.mock.method(catalog,'getRequisites',async()=>assert.fail('An injected catalog must stay offline'))
+  await missing()
+  assert.equal(defaultResolve.mock.callCount(),0)
+  await missing(async()=>{throw Error('offline')})
+  await missing(async()=>facts('ACCT 2210',['MATH*1044']))
+  for(const overrides of [{stale:true},{status:'unavailable'},{courseCode:'ACCT 2200'},
+    {termCode:'2028SPW'},{sectionId:'8'},{sectionNumber:'W08'}])
+    await missing(async q=>facts(q,['MATH*1044'],overrides))
+  const noRules=await draft(args,s,sections,async q=>{
+    assert.deepEqual(q,selected)
+    return facts(q,[],{overridesCourse:true})
+  })
+  assert.deepEqual(noRules.card.warnings,[])
+  const complex=await draft(args,s,sections,async q=>facts(q,['MATH*1044 or equivalent']))
+  assert.match(complex.card.warnings.join(),/MATH\*1044 or equivalent/)
+  await assert.rejects(review(s,noRules.card,['7'],lookup,search(sections),async q=>facts(q,['MATH*1044'])),/缺少先修 MATH 1044/)
+  assert.deepEqual(s.registrations,{})
+})
+
+test('partial schedule confirmation rechecks the remaining section and its concurrent option',async()=>{
+  const queries=[]
+  const resolve=async q=>{
+    queries.push(q)
+    return facts(q,q.course==='MATH 1010'?[item('CPS*1032 or ACCT*2200','either')]:[])
+  }
+  const {card}=await draft({},state(),rows(),resolve)
+  assert.deepEqual(queries.map(q=>q.sectionId),['2','5'])
+  assert.deepEqual(card.warnings,[])
+  await assert.rejects(review(state(),card,['2'],lookup,search(),resolve),/须先修或同修 CPS 1032 或 ACCT 2200/)
+  assert.deepEqual(queries.map(q=>q.sectionId),['2','5','2'])
+  const passed=state()
+  passed.US.records['ACCT 2200']={status:2,grade:'P'}
+  const reduced=await review(passed,card,['2'],lookup,search(),resolve)
+  assert.deepEqual(reduced.warnings,[])
+})
+
+test('automatic section choice can use a verified override, never an unknown substitute or a different pinned section',async()=>{
+  const s={...state(),registrations:{}}
+  const code='MATH 2400'
+  const sections=[1,2,3,4].map(i=>section(code,i,'Instructor',[i],540))
+  const seen=[]
+  const resolve=async q=>{
+    seen.push(q.sectionNumber)
+    if(q.sectionId==='1')return facts(q,['MATH*1044'])
+    if(q.sectionId==='2')throw Error('unavailable')
+    return facts(q,[],{overridesCourse:true})
+  }
+  const {card}=await draft({courses:[code]},s,sections,resolve)
+  assert.deepEqual(seen,['W01','W02','W03'])
+  assert.deepEqual(card.choices.map(c=>c.sectionId),['3'])
+  assert.deepEqual(card.warnings,[])
+  seen.length=0
+  await assert.rejects(draft({courses:['MATH*2400*W01']},s,sections,resolve),/W01 缺少先修 MATH 1044/)
+  assert.deepEqual(seen,['W01'])
+  seen.length=0
+  await assert.rejects(review(s,card,['3'],lookup,search(sections),async q=>{
+    seen.push(q.sectionNumber)
+    return facts(q,q.sectionId==='3'?['MATH*1044']:[])
+  }),/W03 缺少先修 MATH 1044/)
+  assert.deepEqual(seen,['W03'])
+  seen.length=0
+  await assert.rejects(draft({courses:[code],avoidDays:[3,4]},s,sections,resolve),/W02 先修或同修资格待核实/)
+  assert.deepEqual(seen,['W01','W02'])
+  seen.length=0
+  await assert.rejects(draft({courses:[code]},s,sections,async q=>{
+    seen.push(q.sectionNumber)
+    return facts(q,q.sectionNumber==='W04'?[]:['MATH*1044'])
+  }),e=>/仅尝试核对/.test(e.message)&&!e.message.includes('W04'))
+  assert.deepEqual(seen,['W01','W02','W03'])
+  assert.deepEqual(s.registrations,{})
+})
+
+test('alternate section search keeps instructor and clash constraints, reuses checks and respects the query budget',async()=>{
+  const seen=[]
+  const resolve=async q=>{
+    seen.push(q.sectionId)
+    return facts(q,q.sectionId==='1'?['ACCT*2200']:[])
+  }
+  const options=[
+    section('MATH 1010',1,'Allowed',[1],540),
+    section('MATH 1010',2,'Avoid',[2],540),
+    section('MATH 1010',3,'Allowed',[3],540),
+    section('MATH 1010',4,'Allowed',[4],540),
+    section('CPS 1032',5,'Allowed',[3],540)
+  ]
+  const {card}=await draft({avoidInstructors:['Avoid']},state(),options,resolve)
+  assert.deepEqual(card.choices.map(s=>s.sectionId),['4','5'])
+  assert.deepEqual(seen,['1','5','4'])
+  seen.length=0
+  const codes=Array.from({length:8},(_,i)=>'DEMO '+(1001+i))
+  const many=codes.map((code,i)=>section(code,i+1,'Allowed',[1],480+i*90,{credits:2}))
+  many.push(section(codes[0],9,'Allowed',[2],540,{credits:2}))
+  await assert.rejects(draft({courses:codes},{...state(),registrations:{}},many,resolve),/仅尝试核对/)
+  assert.deepEqual(seen,['1','2','3','4','5','6','7','8'])
+})
+
+test('the same prior-attempt history is checked on a schedule draft and on later review',async()=>{
+  const code='ACCT 2210',prior='ACCT 2200'
+  const s=state()
+  s.registrations={'0-秋季':[prior],'0-冬季':[prior]}
+  const record=s.US.records[prior]={status:2,grade:'F',retakes:[{term:'0-冬季',grade:'B+'}]}
+  const sections=[section(code,1,'Instructor',[2],540)]
+  const resolve=async q=>facts(q,['ACCT*2200'])
+  const {card}=await draft({courses:[code]},s,sections,resolve)
+  assert.deepEqual(card.warnings,[])
+  const recheck=()=>review(s,card,['1'],lookup,search(sections),resolve)
+  record.retakes[0].grade='F'
+  await assert.rejects(recheck(),/缺少先修 ACCT 2200/)
+  record.grade='C'
+  assert.match((await recheck()).warnings.join(),/重修后的先修资格待核实 ACCT 2200/)
 })
 
 test('Authenticated Matins schedule preview, atomic apply, persisted receipt and revision-safe undo',async t=>{
@@ -148,6 +273,8 @@ test('Authenticated Matins schedule preview, atomic apply, persisted receipt and
   const savedSearch=catalog.searchCatalog
   t.after(()=>{catalog.searchCatalog=savedSearch})
   catalog.searchCatalog=search()
+  let required=[]
+  t.mock.method(catalog,'getRequisites',async q=>facts(q,q.course==='MATH 1010'?required:[]))
   const auth={env:{url:process.env.GPAWAY_SUPABASE_URL,publicKey:'test-only',serviceKey:'local-only'},user:{id:f.uid},bearer:'Bearer test-token'}
   const output=await executeTool('plan_keanwise_schedule',request,{auth,question:'帮我排课'})
   assert.equal(output.card?.type,'schedule_draft',JSON.stringify(output.result))
@@ -169,6 +296,14 @@ test('Authenticated Matins schedule preview, atomic apply, persisted receipt and
   assert.equal(preview.body.totalCredits,6)
   assert.deepEqual((await current()).state,s)
   const apply={...preview.body,confirmed:true,reviewed:true}
+  required=['ACCT*2200']
+  const rejected=await post('apply',apply)
+  assert.equal(rejected.code,422)
+  assert.match(rejected.body.error,/缺少先修 ACCT 2200/)
+  required=['ACCT*2200 or permission']
+  assert.equal((await post('apply',apply)).code,409)
+  assert.deepEqual(await current(),{state:s,revision:1})
+  required=[]
   assert.equal((await post('apply',{...apply,expires:0})).code,409)
   assert.equal((await post('apply',{...apply,schedule:{...schedule,sectionIds:['2']}})).code,409)
   await f.db.exec('update gpaway_ai_sessions set archived=true')

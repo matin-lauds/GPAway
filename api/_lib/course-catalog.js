@@ -3,8 +3,8 @@
 const {guideKey, planKey, minorKey} = require('../../assets/course-corrections')
 const definitions = {
   cn: ['中文名', 200], en: ['英文名', 240], code: ['显示课号', 80],
-  credit: ['学分或范围', 36], pre: ['先修条件', 1200], co: ['同修条件', 800],
-  terms: ['排课学期', 300], original: ['先修条件原文', 1200],
+  credit: ['学分或范围', 36],
+  terms: ['排课学期', 300],
   title: ['课程或要求名称', 250], credits: ['学分', 180], note: ['说明', 1600],
   name: ['辅修名称', 180], grade: ['成绩要求', 300], minimum: ['最低等级', 3],
   creditNote: ['学分说明', 1600], rule: ['选课要求', 1600]
@@ -35,9 +35,8 @@ function buildCatalog(study, guides, kean) {
     for (const row of side==='cn' ? study.china : guides) {
       const r = row[side==='cn' ? 'w' : side]
       if (!r) continue
-      const {cn,en,credit,pre,co,original,terms}=r
-      add(guideKey(side,row),campus+' · '+row.subject,{code:row.id,cn,en,credit,terms,
-        ...(side==='cn' ? {} : {pre,co,original})},row.id ? ['code'] : [])
+      const {cn,en,credit,terms}=r
+      add(guideKey(side,row),campus+' · '+row.subject,{code:row.id,cn,en,credit,terms},row.id ? ['code'] : [])
     }
   }
   for (const [major,m] of Object.entries(study.majors)) {
@@ -62,9 +61,9 @@ function buildCatalog(study, guides, kean) {
         const group = label+' · '+g.title
         add(minorKey(campus,m,i),label+' · 分组要求',{title:g.title,...(w ? {note:g.note} : {rule:g.rule,credits:g.credits})},['title'])
         const rows=(w ? g.courses : g.rows) || []
-        rows.forEach(([code,title,credits,note,pre],j)=>{
+        rows.forEach(([code,title,credits,note],j)=>{
           if (!code && ['或','且'].includes(title)) return
-          add(minorKey(campus,m,i,j),group,{...(code ? {code,en:english.get(code)} : {}),title,credits,note,...(w || !code ? {} : {pre})},['title'])
+          add(minorKey(campus,m,i,j),group,{...(code ? {code,en:english.get(code)} : {}),title,credits,note},['title'])
         })
       })
     }

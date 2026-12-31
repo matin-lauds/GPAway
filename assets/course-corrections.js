@@ -18,6 +18,13 @@
     return key.join('|')
   }
 
+  // Prerequisites belong to the live directory. Ignore old correction
+  // payloads without discarding unrelated edits from the same record.
+  function displayFields(fields) {
+    const { pre, co, original, review, ...rest } = fields || {}
+    return rest
+  }
+
   function guide(rows, china, patches, normalize) {
     if (!patches?.size) return rows
     const campuses = china ? ['cn'] : ['w', 'u']
@@ -27,11 +34,7 @@
         const prop = side === 'cn' ? 'w' : side
         const patch = patches.get(guideKey(side, original))
         if (!patch || !original[prop]) continue
-        const view = { ...original[prop], ...patch }
-        if ('pre' in patch) {
-          view.review = view.pre ? '已列先修' : '未列先修'
-          if (!('original' in patch)) view.original = view.pre
-        }
+        const view = { ...displayFields(original[prop]), ...displayFields(patch) }
         view.key = normalize([view.code, view.cn, view.en, original[prop].key].join('|'))
         row = { ...row, [prop]: view }
       }
@@ -71,15 +74,15 @@
       if (g[prop]) group[prop] = g[prop].map((row, j) => {
         const patch = patches.get(minorKey(campus, source, i, j))
         if (!patch) return row
-        const [code, title, credits, note, pre] = row
-        return [code, patch.title ?? title, patch.credits ?? credits, patch.note ?? note, patch.pre ?? pre, patch]
+        const [code, title, credits, note] = row
+        return [code, patch.title ?? title, patch.credits ?? credits, patch.note ?? note, undefined, displayFields(patch)]
       })
       return group
     })
     return view
   }
 
-  const api = { guideKey, planKey, minorKey, guide, plan, minor }
+  const api = { guideKey, planKey, minorKey, guide, plan, minor, displayFields }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else window.GPAwayCorrections = api
 })()

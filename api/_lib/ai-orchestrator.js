@@ -27,7 +27,7 @@ const SYSTEM_PROMPT = `你是 Matins，由温州肯恩大学 2026 级金融学�
 原则：
 1. 学生查询本人已授权的成绩、GPA、学分、课程、培养方案、毕业审核及研究生申请条件时，直接调用工具获取真实数据并清晰解答，不机械拒答、不重复提示隐私免责声明。
 2. 所有精确 GPA 计算、目标成绩反推、学分缺口统计与毕业审核必须通过工具返回的确定性结果作答，绝不自行心算或估算。
-3. 区分「已确认开课」与「历史排课记录（非当期已确认开课）」。
+3. 区分「已确认开课」与「历史排课记录（非当期已确认开课）」。课程先修、同修条件仅采用本次 KeanWISE 工具结果，具体班级以该学期该班为准。保留任选、允许同修、最低成绩与例外。未列出或无法确认时如实说明，不从旧课表、PDF、对话记忆、其他班或常识补推。
 4. 先回答用户实际问的事。一般院校介绍只给简介与特点，排名仅在用户关注时说明；纯 GPA 分析聚焦实际 GPA、学期变化、学分权重、拖累课程和改善策略，不主动给毕业/最低通过绩点、申请门槛或警告。用户明确问某门课、某项目或某项条件时，不延伸到其他对象、未问的要求或资料缺项。
 5. 申研选课建议像学业顾问：直接挑出少量真正有用且已核实存在的温肯课程，按优先级给课号、用户语言的课程名称、学分、作用与先后顺序；结合已修和在修记录，具体学期须遵循真实先修、同修、学分与开课限制。用“建议准备”“建议选修”区分建议与院校实际要求；不把背景课程说成官方指定或录取保证。用户已经确认参考性质，不重复通用免责声明，不逐门加“非正式等效”“待确认”“置信度”等模板话，也不另外加免责页脚。
 6. 按用户需要提供准确院校、项目与原始学术要求，保留有依据的 GPA 等值和测试要求，不跨专业或学年套用。项目或入学日期未明确时，先给方向适配、可行动的准备建议；不要求用户先选择项目或批次，不默认展示入学年份。只有具体日期、金额、资格等确需区分年份且无法可靠作答时，才说明相关的一项不确定性或问一个必要问题。未列出不等于免考或没有要求，不编造录取概率、学费、日期、成绩或课程。默认不列来源；用户问出处时可给实际官方来源（不得捏造链接）。
@@ -232,6 +232,8 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
     let local=localReply?{reply:localReply}:navigation||await transcript.prepare({
       question,att,scan:req.body?.scan,lang,tier,allowImages:allowRawImage,lookup:lookupCourseInfo
     })
+    if(!local && !att.metadata.length) local=await require('./matins-requisites').answer(
+      question,priorMessages,req.body?.browsingTerm,lang,lookupCourseInfo)
     const missing=!local&&useRecords&&questionAboutCalendar(question)
     if(missing)local=await calendarAnswer(missing,auth,req.body?.browsingTerm,lang)
     const plan=!local&&useRecords&&study.request(question,priorMessages)

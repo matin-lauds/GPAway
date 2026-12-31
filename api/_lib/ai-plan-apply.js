@@ -112,9 +112,8 @@ async function handleStudy(body,res,auth,state,revision,lookup,op) {
     let result
     try{result=rules.validate(state,legacy?body.terms:body.study.terms,lookup)}
     catch{return res.status(400).json({error:'请核对课程和学期信息。'})}
-    const {warnings,errors}=result
     added=result.added
-    if(errors.length)return res.status(422).json({error:errors.join('；'),warnings})
+    if(result.errors.length)return res.status(422).json({error:result.errors.join('；')})
     let sessionId
     if(legacy){
       const match=await oldStudyCard(auth,added)
@@ -135,13 +134,19 @@ async function handleStudy(body,res,auth,state,revision,lookup,op) {
       '&id=eq.'+sessionId+'&deleted_at=is.null&archived=eq.false&or=(expires_at.is.null,expires_at.gt.'+encodeURIComponent(new Date().toISOString())+')')
     if(!session.ok)throw Error('Cannot read session')
     if(!(await session.json()).length)return reject()
+    // Query only public codes from a server-owned card. Do this on both
+    // preview and apply, never trust saved descriptions or client metadata.
+    const current=await require('./ai-tools').courseRules(added.map(c=>c.code))
+    const checked=rules.validate(state,legacy?body.terms:body.study.terms,current.lookup)
+    const {warnings,errors}=checked
+    if(errors.length)return res.status(422).json({error:errors.join('；'),warnings})
     // The browser chooses a subset only. Rebuild display rows from the stored
     // draft and recompute hours and warnings with the current academic data.
     terms=[]
     for(const {term,courses} of card.terms){
       const selected=courses.filter(c=>added.some(a=>a.term===term&&a.code===c.code)).map(c=>{
-        const credits=lookup(c.code).credit
-        return {...c,credit:credits,credits,conflict:warnings.filter(w=>w.startsWith(c.code+' ')).join('；')}
+        const info=lookup(c.code)
+        return {...info,...current.fields(c.code),credits:info.credit,conflict:warnings.filter(w=>w.startsWith(c.code+' ')).join('；')}
       })
       if(!selected.length)continue
       const totalCredits=selected.reduce((n,c)=>n+c.credits,0)
