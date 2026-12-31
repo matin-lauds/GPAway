@@ -79,7 +79,7 @@ flowchart TD
 | `mode=requisites&course=FIN%203310` | `CatalogListing` 的 `CourseFullModels[].CourseRequisites` | 课程导览、辅修、首页、未选班的学习计划 |
 | 上述查询另带 `term` 和 `sectionId` 或 `sectionNumber` | `SectionDetails` 的 `RequisiteItems` 与 `OverridesCourseRequisites` | 目录、收藏、日历、Matins 指定班级与排课复核 |
 
-班级和课程分开缓存。班级覆盖可以是空列表。只有唯一且同学期同课程同班号的记录能补充本地 ID。接口用 `listed`、`none` 和 `unavailable` 分别表示有要求、页面未列、未能核实。普通课号、班级、旧反馈、课程库和 PDF 不得相互替代作为先修依据。
+班级和课程分开缓存。班级覆盖可以是空列表。先修栏只显示当前查询结果，加载时显示转圈指示，已核实为空时收起，查询失败时保留重试。课号为纯文本，不触发二次查询。页面隐藏纯同修项目不影响 Matins 对同修条件的核对。只有唯一且同学期同课程同班号的记录能补充本地 ID。接口用 `listed`、`none` 和 `unavailable` 分别表示有要求、页面未列、未能核实。普通课号、班级、旧反馈、课程库和 PDF 不得相互替代作为先修依据。
 
 [要求分类](../api/_lib/keanwise-requisites.js)只自动判断明确的课号、先修或同修顺序和纯课号任选组。复杂限制保留原文。排课只在学生未指定班级时进一步核对替代班，不能借此忽略教师或时间条件。预览和确认均重新检查授课安排与先修，避免按已变化的规则直接写入。
 

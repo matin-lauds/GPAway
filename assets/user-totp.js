@@ -958,13 +958,19 @@
   // Keep the same focusable control and its click handler when the state changes.
   function renderMethodAction(card, button, configured, resetLabel, setupLabel) {
     if (!card || !button) return;
-    const slot = card.querySelector(configured ? '.gp-totp-copy' : '.gp-totp-head-actions');
+    const compact = compactSettings.matches;
+    const inlineReset = compact && configured;
+    const slot = card.querySelector(inlineReset ? '.gp-totp-copy' : '.gp-totp-head-actions');
     if (!slot) return;
     button.disabled = false;
-    button.className = configured ? 'gp-sec-reset-btn' : 'button secondary';
-    if (button.parentElement !== slot) slot.insertBefore(button, configured ? null : slot.firstChild);
-    if (!configured) {
-      button.textContent = compactSettings.matches ? '添加' : setupLabel;
+    button.className = inlineReset ? 'gp-sec-reset-btn' : configured ? 'button danger-soft' : 'button secondary';
+    if (button.parentElement !== slot) {
+      const focused = document.activeElement === button;
+      slot.insertBefore(button, inlineReset ? null : slot.firstChild);
+      if (focused) button.focus({preventScroll:true});
+    }
+    if (!inlineReset) {
+      button.textContent = configured ? '重置' : compact ? '添加' : setupLabel;
       return;
     }
     if (!button.querySelector('svg')) {

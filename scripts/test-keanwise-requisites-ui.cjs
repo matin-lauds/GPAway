@@ -5,7 +5,8 @@ const fs = require('node:fs')
 const vm = require('node:vm')
 const planner = require('../assets/term-planner-store')
 const {toTraditional} = require('../assets/i18n-zh-hant')
-const script = fs.readFileSync('assets/keanwise-catalog.js','utf8')
+const script = ['keanwise-prerequisites','keanwise-catalog']
+  .map(file => fs.readFileSync('assets/'+file+'.js','utf8')).join('\n')
 const tick = () => new Promise(resolve => setImmediate(resolve))
 const normal = {courseCode:'DEMO 2345', campus:'w'}
 const section = {courseCode:'DEMO*2345', termCode:'27/SPWZ', sectionId:'987', sectionNumber:'W01'}
@@ -21,47 +22,13 @@ function fixture(lang='en') {
   const window = { GPAwayTermPlanner:planner, __gpawayActiveAccount:{keyId:'synthetic-a'},
     GPAwayI18n:{getLang:()=>lang,isEn:()=>lang==='en',toTraditional} }
   const dialog = Object.assign(new EventTarget(),{open:true})
-  const field = () => ({ textContent:'', links:[],
-    append(...parts) {
-      for (const part of parts) {
-        if (typeof part !== 'string') this.links.push(part)
-        this.textContent += part.textContent ?? part
-      }
-    }
-  })
-  function slot() {
-    const retry = {}
-    const comparison = {open:false, querySelector:()=>comparison.host}
-    return { isConnected:true, innerHTML:'', retry, comparison, focus(){ this.focused=true },
-      caption: field(),
-      setAttribute(key,value) { this[key]=value },
-      querySelectorAll(selector) {
-        assert.equal(selector,'li')
-        this.rows=Array.from(this.innerHTML.matchAll(/<li>/g),()=>({
-          value:field(),note:field(),append(panel){ this.panel=panel },
-          querySelector(name) { return name==='.kw-req-value' ? this.value : this.note }
-        }))
-        return this.rows
-      },
-      querySelector(selector) {
-        if (selector==='.kw-req-source') return this.caption
-        if (selector==='button' && this.innerHTML.includes('<button')) return retry
-        if (selector==='details' && this.innerHTML.includes('<details>')) {
-          comparison.host = slot()
-          return comparison
-        }
-        return null
-      }
+  const host = { isConnected:true, innerHTML:'', retry:{}, focus(){ this.focused=true },
+    querySelector(selector) {
+      assert.equal(selector,'button')
+      return this.innerHTML.includes('<button') ? this.retry : null
     }
   }
-  const host = slot()
-  const document = {createElement(tag) {
-    if(tag==='div') return slot()
-    return { closest:()=>host, setAttribute(key,value){this[key]=value},focus(){this.focused=true},
-      append(title,close,content){Object.assign(this,{title,close,content})},
-      remove(){this.content.isConnected=false}
-    }
-  }}
+  const document = {}
   const queue = []
   const fetch = async (path,opts) => {
     assert.equal(opts.credentials,'omit')
@@ -82,109 +49,63 @@ function fixture(lang='en') {
 }
 
 for (const [lang, labels] of [
-  ['zh', ['先修与同修','必须满足','同修','先修或同修','非必需','标为无效','上次缓存']],
-  ['zh-Hant', ['先修與同修','必須滿足','同修','先修或同修','非必需','標為無效','上次快取']],
-  ['en', ['Prerequisites and corequisites','Required','Corequisite','Prerequisite or corequisite',
-    'Optional','Marked invalid','Cached result']]
+  ['zh', ['先修要求','可同修','非必需','需核实','上次缓存']],
+  ['zh-Hant', ['先修要求','可同修','非必需','需核實','上次快取']],
+  ['en', ['Prerequisites','May be taken concurrently','Optional','Check with the university','Cached result']]
 ]) {
-  test(lang+' keeps the official conditions, notes, status and symbols in course details', async () => {
+  test(lang+' shows plain prerequisites and keeps grades, permissions and alternatives intact', async () => {
     const {host,requests,render} = fixture(lang)
     const items = [rule,{...rule,kind:'corequisite',text:'LAB 1111'},
-      {...rule,kind:'either',text:'BIO 1111',required:false},
-      {...rule,kind:'other',text:'<b>Grade & "approval"</b>',required:null,invalid:true}]
+      {...rule,kind:'either',text:'BIO 1111',required:false,note:'Must be taken either prior to or at the same time as this course.'},
+      {...rule,kind:'other',text:'<b>Grade & "approval"</b>',note:'Instructor permission',required:null,invalid:true}]
     await render({...normal,pre:'legacy',co:'legacy',review:'未列先修'},
       {...course,items,stale:true,cachedAt:'2027-02-01T12:05:00Z'})
     assert.deepEqual(requests[0].params,{mode:'requisites',course:course.courseCode,campus:'w'})
     const html = host.innerHTML
-    for(const text of labels) assert.ok(html.includes(text),text)
-    assert.deepEqual(host.rows.map(r=>r.value.textContent),items.map(v=>v.text))
-    assert.deepEqual(host.rows.map(r=>r.note.textContent),items.map(v=>v.note))
-    assert.doesNotMatch(html,/<b>|legacy|未列先修/)
-    assert.equal(host.querySelector('button'),null)
-    assert.equal(host.querySelector('details'),null)
+    for (const text of [...labels,rule.text,'Instructor permission','&lt;b&gt;Grade &amp;']) assert.ok(html.includes(text),text)
+    assert.doesNotMatch(html,/<b>|legacy|未列先修|LAB 1111|Must be|<button|<a |<details|KeanWISE|查看原文|Show original/)
     await render({...normal,campus:'u'},course)
     assert.equal(requests[1].params.campus,'u')
     assert.ok(!host.innerHTML.includes(labels.at(-1)))
   })
 }
 
-test('a section override with no listed rules offers the separate course only on demand', async () => {
-  const {host,requests,queue,render} = fixture()
-  await render(section,{...selected,status:'none',items:[],overridesCourse:true})
-  assert.deepEqual(requests.map(r=>r.params),[{mode:'requisites',course:course.courseCode,term:'2027SPW',sectionId:'987',sectionNumber:'W01'}])
-  assert.match(host.innerHTML,/take precedence/)
-  assert.match(host.innerHTML,/lists no prerequisites or corequisites for this section/)
-  assert.match(host.innerHTML,/does not confirm eligibility/)
-  assert.ok(!host.innerHTML.includes(rule.text))
-  const toggle = host.comparison
-  queue.push(course)
-  toggle.open = true
-  toggle.ontoggle()
-  await tick()
-  assert.deepEqual(requests[1].params,{mode:'requisites',course:course.courseCode})
-  assert.equal(toggle.host.rows[0].value.textContent,rule.text)
-  assert.equal(toggle.ontoggle,null)
-  assert.ok(!host.innerHTML.includes(rule.text))
-})
-
-test('only exact mandatory boilerplate with matching rule type can be folded',async()=>{
-  const {host,render}=fixture('zh')
-  const standard = [
-    rule,
-    {...rule,kind:'corequisite',note:'Must be taken at the same time as this course.'},
-    {...rule,kind:'either',note:'Must be taken either prior to or at the same time as this course.'}
-  ]
-  const extra = [
-    {...rule,note:rule.note+' Minimum grade C+.'},
-    {...rule,note:rule.note+' Permission is required.'},
-    {...rule,required:false},{...rule,required:null},{...rule,kind:'either'},
-    {...rule,invalid:true},{...rule,text:''}
-  ]
-  const items = [...standard,...extra]
-  await render(section,{...selected,items})
-  assert.deepEqual(host.rows.map(r=>r.note.textContent),items.map(item=>item.note))
-  const hidden = () => host.rows.filter(row=>row.note.hidden)
-  assert.deepEqual(hidden(),host.rows.slice(0,3))
-  assert.equal(host.caption.links.length,1)
-  const [button]=host.caption.links
-  assert.equal(button.textContent,'查看原文')
-  button.onclick()
-  assert.equal(button['aria-expanded'],'true')
-  assert.equal(hidden().length,0)
-  button.onclick()
-  assert.deepEqual(hidden(),host.rows.slice(0,3))
-})
-
-test('related codes keep the exact text, open just one level on demand and return keyboard focus',async()=>{
-  const {host,queue,requests,render} = fixture()
-  const text = '(ACCT*2200 or ECON 1020) AND 1021, GPA 3.0, DEMO*2345'
-  await render(section,{...selected,items:[{...rule,text},{...rule,invalid:true},{...rule,kind:'other'}]})
-  const [row,invalid,other]=host.rows
-  assert.equal(row.value.textContent,text)
-  assert.deepEqual(row.value.links.map(button=>button.textContent),['ACCT*2200','ECON 1020'])
-  assert.equal(invalid.value.links.length+other.value.links.length,0)
-  assert.equal(requests.length,1)
-  const [acct,econ]=row.value.links
+test('loading uses only an accessible spinner, then a non-interactive prerequisite', async () => {
+  const {host,requests,render} = fixture('zh')
   let finish
-  queue.push(new Promise(resolve=>{finish=resolve}))
-  acct.onclick()
-  const prior=row.panel.content
-  assert.equal(acct['aria-expanded'],'true')
-  queue.push({...course,courseCode:'ECON 1020'})
-  econ.onclick()
-  finish({...course,courseCode:'ACCT 2200'})
-  await tick()
-  assert.equal(requests.length,3)
-  assert.deepEqual(requests.at(-1).params,{mode:'requisites',course:'ECON 1020',campus:'w'})
-  assert.equal(acct['aria-expanded'],'false')
-  assert.equal(requests[1].signal.aborted,true)
-  assert.equal(prior.isConnected,false)
-  assert.equal(row.panel.content.rows[0].value.links.length,0)
-  assert.equal(row.panel.content.rows[0].value.textContent,rule.text)
-  row.panel.onkeydown({key:'Escape',preventDefault(){},stopPropagation(){}})
-  assert.ok(econ.focused)
-  assert.equal(econ['aria-expanded'],'false')
-  assert.equal(row.panel.content.isConnected,false)
+  const loading=render(section,new Promise(resolve=>{finish=resolve}))
+  assert.match(host.innerHTML,/class="kw-spinner" role="status" aria-label="正在加载先修要求"/)
+  assert.equal(host.innerHTML.replace(/<[^>]*>/g,''),'')
+  finish({...selected,overridesCourse:true,items:[{...rule,text:'ACCT*2200'}]})
+  await loading
+  assert.equal(host.innerHTML,'<h3>先修要求</h3><ul><li>ACCT*2200</li></ul>')
+  assert.deepEqual(requests.map(r=>r.params),[{mode:'requisites',course:course.courseCode,term:'2027SPW',sectionId:'987',sectionNumber:'W01'}])
+})
+
+test('verified empty sections, courses and concurrent-only listings omit the entire block',async()=>{
+  const {host,requests,render} = fixture()
+  for(const data of [selected,course]){
+    const source=data===course?normal:section
+    await render(source,{...data,status:'none',items:[],overridesCourse:true})
+    assert.equal(host.innerHTML,'')
+    await render(source,{...data,items:[{...rule,kind:'corequisite',text:'LAB*1111'}]})
+    assert.equal(host.innerHTML,'')
+  }
+  assert.equal(requests.length,4)
+  await render(section,{...selected,status:'none',items:[],stale:true})
+  assert.match(host.innerHTML,/Unable to verify/)
+})
+
+test('omit stock timing notes without dropping extra conditions or exposing raw markup',async()=>{
+  const {host,render} = fixture('zh')
+  const items=[rule,{...rule,note:rule.note+' Minimum grade C+.'},
+    {...rule,note:'Placement test or <em>permission</em>.'},
+    {...rule,kind:'either',note:'Must be completed prior to or at the same time as this course.'}]
+  await render(section,{...selected,items})
+  assert.doesNotMatch(host.innerHTML,/Must be|<em>|<button|<details/)
+  assert.match(host.innerHTML,/Minimum grade C\+\./)
+  assert.match(host.innerHTML,/Placement test or &lt;em&gt;permission&lt;\/em&gt;\./)
+  assert.match(host.innerHTML,/可同修/)
 })
 
 test('unverified, malformed and mismatched listings never claim there is no prerequisite', async () => {
@@ -203,7 +124,7 @@ test('unverified, malformed and mismatched listings never claim there is no prer
   queue.push(selected)
   host.retry.onclick()
   await tick()
-  assert.ok(host.focused && host.rows[0].value.textContent===rule.text)
+  assert.ok(host.focused && host.innerHTML.includes(rule.text))
   await render(normal,{...course,termCode:'2027SP'})
   assert.match(host.innerHTML,/Unable to verify/)
 })
@@ -218,8 +139,20 @@ test('late responses cannot replace a newer class or follow a closed dialog or s
     if (action==='switch') window.__gpawayActiveAccount={keyId:'synthetic-b'}
     finish(selected)
     await pending
-    assert.ok(!host.rows)
+    assert.doesNotMatch(host.innerHTML,/DEMO\*1234/)
     if (action!=='switch') assert.equal(requests[0].signal.aborted,true)
-    if (action==='replace') assert.match(host.innerHTML,/lists no prerequisites or corequisites for this course/)
+    if (action==='replace') assert.equal(host.innerHTML,'')
+  }
+})
+
+test('the landing examples and app use the same prerequisite formatter before their entry points',()=>{
+  for (const [file,entry] of [['welcome.html','welcome-i18n'],['index.html','keanwise-catalog']]) {
+    const html=fs.readFileSync(file,'utf8')
+    const scripts=[...html.matchAll(/<script\b[^>]*\bsrc="\/assets\/([\w-]+)\.js\?v=[a-f0-9]{12}"[^>]*>/g)]
+    const order=scripts.map(s=>s[1])
+    const helper=order.indexOf('keanwise-prerequisites')
+    assert.ok(helper>=0 && helper<order.indexOf(entry),file)
+    assert.ok(scripts[helper][0].includes('defer'))
+    assert.match(fs.readFileSync('assets/'+entry+'.js','utf8'),/window\.GPAwayPrerequisiteLines\(/)
   }
 })

@@ -40,19 +40,61 @@ test('public examples contain no calendar access links', () => {
   }
 })
 
-test('project overview shows the documented English interface and links to both guides', () => {
+function desktopSize(file) {
+  const image = fs.readFileSync(path.join(root, file))
+  if (file.endsWith('.png')) {
+    assert.equal(image.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', file)
+    return [image.readUInt32BE(16), image.readUInt32BE(20)]
+  }
+  // Lossless WebP stores two 14-bit dimensions minus one, directly after 0x2f.
+  assert.equal(image.toString('ascii', 0, 4), 'RIFF', file)
+  assert.equal(image.readUInt32LE(4) + 8, image.length, file)
+  assert.equal(image.toString('ascii', 8, 16), 'WEBPVP8L', file)
+  assert.equal(image[20], 0x2f, file)
+  const size = image.readUInt32LE(21)
+  return [(size & 16383) + 1, ((size >>> 14) & 16383) + 1]
+}
+
+test('the feature guide pairs desktop views with descriptions and includes every shipped screenshot once', () => {
   const page = fs.readFileSync(path.join(root, 'README.md'), 'utf8')
-  for (const file of ['docs/README.en.md', 'docs/README.zh-CN.md', 'LICENSE']) {
+  const images = [...page.matchAll(/!\[([^\]]*)\]\((docs\/screenshots\/[^)\s]+)\)/g)]
+  const shipped = fs.readdirSync(path.join(root, 'docs/screenshots'), { recursive: true })
+    .filter(f => /\.(png|webp)$/i.test(f)).map(f => 'docs/screenshots/' + f.replaceAll('\\', '/')).sort()
+  for (const row of page.split('\n')) {
+    assert.ok((row.match(/!\[/g) || []).length <= 2, 'Limit screenshot rows to two columns')
+  }
+  assert.deepEqual(images.map(([, ,file]) => file).sort(), shipped)
+  for (const [, alt, file] of images) {
+    assert.ok(alt.trim().length > 12, file)
+    const [width, height] = desktopSize(file)
+    if (/\/extension\/plugin-(?:schedule|grades|core|grades-receipt)\.webp$/.test(file)) {
+      assert.ok(width >= 340 && height >= 230, file)
+    } else {
+      // Staff workspace excerpts can be shorter than a complete browser view.
+      const minimum = file.includes('/staff/') ? 200 : 600
+      assert.ok(width >= 1024 && width > height && height >= minimum, file)
+    }
+  }
+  for (const feature of ['calendar.png', 'catalog.png', 'matins.png', 'extension/plugin-schedule.webp',
+    'records/us-registration.webp', 'keanwise/kw-single.webp', 'keanwise/kw-retry.webp', 'subscriptions/sub-manage.webp',
+    'calendar/calendar-print.webp', 'grading/china-records.webp', 'matins/transcript-review.webp',
+    'settings/settings-backup.webp', 'privacy/privacy-delete.webp', 'overview/membership.webp']) {
+    assert.ok(shipped.includes('docs/screenshots/' + feature), feature)
+  }
+  const panels = [...page.matchAll(/<details>([\s\S]+?)<\/details>/g)]
+  assert.equal(panels.length, page.split('<details>').length - 1)
+  for (const [, block] of panels) {
+    assert.match(block, /<summary>.+<\/summary>/)
+    assert.match(block, /!\[.+?\]\(docs\/screenshots\//)
+  }
+})
+
+test('the English project overview links to both guides and identifies the GitHub maintainer', () => {
+  const page = fs.readFileSync(path.join(root, 'README.md'), 'utf8')
+  for (const file of ['docs/README.en.md', 'docs/README.zh-CN.md', 'SECURITY.md', 'LICENSE']) {
     assert.ok(page.includes('](' + file + ')'), file)
   }
-  const images = [...page.matchAll(/!\[[^\]]+\]\((docs\/screenshots\/[a-z-]+\.png)\)/g)]
-  assert.deepEqual(images.map(([, file]) => path.basename(file)), ['calendar.png', 'catalog.png', 'matins.png'])
-  for (const [, file] of images) {
-    const png = fs.readFileSync(path.join(root, file))
-    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
-    const width = png.readUInt32BE(16), height = png.readUInt32BE(20)
-    assert.ok(width >= 1024 && width > height && height >= 600, file)
-  }
+  assert.doesNotMatch(page, /\p{Script=Han}/u)
   for (const name of ['README.md', 'LICENSE']) {
     const body = fs.readFileSync(path.join(root, name), 'utf8')
     assert.match(body, /Amireux \(@matin-lauds\)/)
@@ -83,6 +125,7 @@ test('the generated site credit matches the server configuration and appears on 
   }
   for(const name of ['index.html','welcome.html']){
     const html=fs.readFileSync(path.join(root,name),'utf8')
+    if (name==='welcome.html') assert.match(html,/<span data-site-creator data-i18n-skip translate="no"><\/span>/)
     assert.match(html,/src="\/assets\/site-credit\.js\?v=[a-f0-9]{12}"/)
   }
 })

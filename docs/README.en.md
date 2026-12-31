@@ -21,15 +21,13 @@ GPAway is an independent, student-maintained planner for Wenzhou-Kean students. 
 
 For variable-credit courses, check the number of credits selected for this particular section. If two terms have the same label, check their codes. A grade can be recorded separately when the campus is missing and there is no unique section match.
 
-### Course and section requirements
+### Prerequisites
 
-Select a linked course code in the requirements list to view that course’s own prerequisites and corequisites.
+Select a section in [KeanWISE](https://gpaway.cn/app/keanwise), Favorites or Calendar to see its prerequisites. GPAway checks the matching term, campus and section. The course guide and minor lists show course-level requirements, which can differ from those of a specific section.
 
-Open a section number in [GPAway’s KeanWISE directory](https://gpaway.cn/app/keanwise) to check the requirements for that term, campus and section. The course guide shows general requirements. An individual section can override them. Expand the comparison to see the difference.
-
-- An “or” group gives alternatives. “Prior or concurrent” allows either earlier completion or simultaneous enrollment. Read the original text for placement, minimum grades, equivalents or permission.
-- The [public KeanWISE catalog](https://kean-ss.colleague.elluciancloud.com/Student/Courses) may list no rules, or the lookup may fail. Neither confirms eligibility. Retry if the lookup failed.
-- Ask Matins about a course, then specify a term and section. It checks the selected sections again before saving a schedule.
+- Courses joined by “or” are alternatives. “May be taken concurrently” means the course can also be taken in the same semester. Check any minimum grades, placement, equivalents or permission requirements.
+- If the [public catalog](https://kean-ss.colleague.elluciancloud.com/Student/Courses) lists no prerequisites, GPAway omits that part of the panel. If the lookup fails, select Retry. Neither result confirms eligibility.
+- Ask Matins about prerequisites or corequisites for a specific term and section. It checks the selected sections again before saving a schedule.
 
 ### Calendar subscriptions
 
@@ -60,7 +58,7 @@ Review proposed changes before confirming. Check each term, course code and grad
 
 ## Credits and GPA
 
-For a three-credit A and a four-credit B, a scale of 4.0 for A and 3.0 for B gives **(3 × 4.0 + 4 × 3.0) ÷ 7 ≈ 3.43**. An additional two-credit P that earns credit but carries no grade points brings the earned total to nine. Seven credits still count toward this GPA. Repeat attempts, course exceptions and [custom grade scales](https://gpaway.cn/app/settings/rules) can change the calculation.
+Each curriculum has its own [grade scale and credit rules](https://gpaway.cn/app/settings/rules). Earned credits and GPA-eligible credits can differ. Review retakes and course exceptions in the [desktop feature guide](../README.md#degree-progress-and-gpa).
 
 The [major plans](../assets/major-plans.js), [minor requirements](../assets/minor-plans.js) and [reference documents](./) support planning. The static catalog and live section listings update separately. Confirm graduation requirements for your entering class with the university.
 
