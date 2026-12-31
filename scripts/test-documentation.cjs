@@ -7,7 +7,7 @@ const path = require('node:path')
 const root = path.resolve(__dirname, '..')
 
 const pages = [
-  'README.md', 'docs/zh-CN.md', 'docs/gallery.md', 'AGENTS.md', 'SECURITY.md', 'docs/README.en.md', 'docs/README.zh-CN.md', 'docs/architecture.md',
+  'README.md', 'docs/zh-CN.md', 'AGENTS.md', 'SECURITY.md', 'docs/README.en.md', 'docs/README.zh-CN.md', 'docs/architecture.md',
   'docs/operations.md', 'docs/lauds-beta-audit.md', 'scripts/ai-eval.md'
 ]
 
@@ -55,18 +55,18 @@ function desktopSize(file) {
   return [(size & 16383) + 1, ((size >>> 14) & 16383) + 1]
 }
 
-test('the feature guide pairs desktop views with descriptions and includes every shipped screenshot once', () => {
-  const page = fs.readFileSync(path.join(root, 'docs/gallery.md'), 'utf8')
-  const images = [...page.matchAll(/!\[([^\]]*)\]\((screenshots\/[^)\s]+)\)/g)]
+test('the README embeds every desktop screenshot once and limits rows to two images', () => {
+  const page = fs.readFileSync(path.join(root, 'README.md'), 'utf8')
+  const images = [...page.matchAll(/!\[([^\]]*)\]\((docs\/screenshots\/[^)\s]+)\)/g)]
   const shipped = fs.readdirSync(path.join(root, 'docs/screenshots'), { recursive: true })
     .filter(f => /\.(png|webp)$/i.test(f)).map(f => 'docs/screenshots/' + f.replaceAll('\\', '/')).sort()
   for (const row of page.split('\n')) {
     assert.ok((row.match(/!\[/g) || []).length <= 2, 'Limit screenshot rows to two columns')
   }
-  assert.deepEqual(images.map(([, ,file]) => 'docs/' + file).sort(), shipped)
+  assert.deepEqual(images.map(([, ,file]) => file).sort(), shipped)
   for (const [, alt, file] of images) {
-    assert.ok(alt.trim().length > 12, file)
-    const [width, height] = desktopSize('docs/' + file)
+    assert.match(alt.trim(), /[A-Za-z]{3,}/, file)
+    const [width, height] = desktopSize(file)
     if (/\/extension\/plugin-(?:schedule|grades|core|grades-receipt)\.webp$/.test(file)) {
       assert.ok(width >= 340 && height >= 230, file)
     } else {
@@ -81,13 +81,37 @@ test('the feature guide pairs desktop views with descriptions and includes every
     'settings/settings-backup.webp', 'privacy/privacy-delete.webp', 'overview/membership.webp']) {
     assert.ok(shipped.includes('docs/screenshots/' + feature), feature)
   }
-  const panels = [...page.matchAll(/<details>([\s\S]+?)<\/details>/g)]
-  assert.equal(panels.length, page.split('<details>').length - 1)
-  for (const [, block] of panels) {
-    assert.match(block, /<summary>.+<\/summary>/)
-    assert.match(block, /!\[.+?\]\(screenshots\//)
-  }
 })
+
+function collapsedOverview(text) {
+  const lines = []
+  const sections = []
+  const stack = []
+  for (const line of text.split(/\r?\n/)) {
+    if (line === '<details>') {
+      stack.push({ title: '', images: 0 })
+    } else if (line === '</details>') {
+      const panel = stack.pop()
+      assert.ok(panel?.title, 'Each disclosure needs a title')
+      if (stack.length) {
+        assert.ok(panel.images > 0, panel.title)
+        sections.push(panel.images)
+      } else {
+        assert.equal(panel.images, 0, 'Additional images belong inside a topic')
+      }
+    } else if (!stack.length) {
+      lines.push(line)
+    } else {
+      const panel = stack.at(-1)
+      const title = line.match(/^<summary>(.+)<\/summary>$/)
+      if (title) panel.title = title[1].trim()
+      panel.images += (line.match(/!\[/g) || []).length
+    }
+  }
+  assert.equal(stack.length, 0, 'Unclosed screenshot section')
+  assert.ok(sections.length > 0)
+  return { visible: lines.join('\n'), sections }
+}
 
 test('the concise English and Chinese overviews present the same features, images and destinations', () => {
   const page = fs.readFileSync(path.join(root, 'README.md'), 'utf8')
@@ -100,12 +124,24 @@ test('the concise English and Chinese overviews present the same features, image
     .map(([,href]) => new URL(href,'https://example.invalid/'+base).href)
     .filter(href => !/\/(?:README|zh-CN)\.md$/.test(href))
   assert.deepEqual(links(page,''),links(zh,'docs/'))
-  for (const text of [page,zh]) {
-    assert.ok(text.length < 1500)
-    for (const item of ['KeanWISE','Course Sync','Matins','gallery.md','LICENSE','SECURITY.md','Amireux (@matin-lauds)']) {
-      assert.ok(text.includes(item), item)
+  assert.equal(fs.existsSync(path.join(root, 'docs/gallery.md')), false)
+  const english = collapsedOverview(page)
+  const chinese = collapsedOverview(zh)
+  assert.deepEqual(english.sections, chinese.sections)
+  for (const text of [page, zh]) {
+    assert.doesNotMatch(text, /gallery\.md|Feature gallery|功能图集/i)
+    for (const [, alt] of text.matchAll(/!\[([^\]]*)\]/g)) {
+      assert.ok(alt.trim().length > 0)
+      if (text === zh) assert.match(alt, /\p{Script=Han}/u)
     }
-    assert.equal((text.match(/!\[/g)||[]).length,3)
+  }
+  for (const { visible } of [english, chinese]) {
+    assert.ok(visible.length < 1500)
+    for (const item of ['KeanWISE','Course Sync','Matins','LICENSE','SECURITY.md','Amireux (@matin-lauds)']) {
+      assert.ok(visible.includes(item), item)
+    }
+    assert.deepEqual([...visible.matchAll(/!\[.*?\]\((?:docs\/)?screenshots\/(.*?)\)/g)].map(m => m[1]),
+      ['calendar.png', 'catalog.png', 'matins.png'])
   }
   for (const name of ['README.md', 'LICENSE']) {
     const body = fs.readFileSync(path.join(root, name), 'utf8')

@@ -1,6 +1,6 @@
 # GPAway 使用指南
 
-[项目概览](zh-CN.md) · [功能图集](gallery.md) · [打开 GPAway](https://gpaway.cn/app) · [English](README.en.md) · [隐私中心](https://privacy.gpaway.cn/) · [服务条款](https://gpaway.cn/legal/terms) · [隐私政策](https://gpaway.cn/legal/privacy)
+[项目概览](zh-CN.md) · [打开 GPAway](https://gpaway.cn/app) · [English](README.en.md) · [隐私中心](https://privacy.gpaway.cn/) · [服务条款](https://gpaway.cn/legal/terms) · [隐私政策](https://gpaway.cn/legal/privacy)
 
 GPAway 是由学生独立维护的学业规划工具。你可以在同一份计划里核对学分、试排下学期的课、跟踪中美两套绩点，再把确定的上课时间订阅到手机日历。界面支持简体中文、繁体中文和英语。
 
@@ -63,7 +63,7 @@ GPAway 是由学生独立维护的学业规划工具。你可以在同一份计�
 
 ## 学分与绩点
 
-美方和中方课程分别使用各自的[换算规则](https://gpaway.cn/app/settings/rules)。已获学分与计入绩点的学分可能不同。重修记录、课程例外和成绩试算可参阅[桌面功能图览](gallery.md#degree-progress-and-gpa)。
+美方和中方课程分别使用各自的[换算规则](https://gpaway.cn/app/settings/rules)。已获学分与计入绩点的学分可能不同。查看[绩点试算](screenshots/grading/china-forecast.webp)时，请一并核对[重修记录](screenshots/grading/china-retake-history.webp)。
 
 [专业培养计划](../assets/major-plans.js)、[辅修要求](../assets/minor-plans.js)和[参考文件](./)用于规划修读顺序。静态课程目录和某一学期实际开放的教学班有不同的更新时间。请按入学年和学校最新文件核实毕业要求。
 
