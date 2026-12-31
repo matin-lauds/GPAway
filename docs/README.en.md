@@ -21,6 +21,14 @@ GPAway is an independent, student-maintained planner for Wenzhou-Kean students. 
 
 For variable-credit courses, check the number of credits selected for this particular section. If two terms have the same label, check their codes. A grade can be recorded separately when the campus is missing and there is no unique section match.
 
+### Course and section requirements
+
+Open a section number in [GPAway’s KeanWISE directory](https://gpaway.cn/app/keanwise) to check the requirements for that term, campus and section. The course guide shows general requirements. An individual section can override them. Expand the comparison to see the difference.
+
+- An “or” group gives alternatives. “Prior or concurrent” allows either earlier completion or simultaneous enrollment. Read the original text for placement, minimum grades, equivalents or permission.
+- The [public KeanWISE catalog](https://kean-ss.colleague.elluciancloud.com/Student/Courses) may list no rules, or the lookup may fail. Neither confirms eligibility. Retry if the lookup failed.
+- Ask Matins about a course, then specify a term and section. It checks the selected sections again before saving a schedule.
+
 ### Calendar subscriptions
 
 Choose **Subscribe** in the calendar, then paste the read-only link into your calendar app’s subscription field. Updates follow your calendar app’s refresh schedule. GPAway offers no one-time ICS download.

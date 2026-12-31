@@ -14,6 +14,9 @@ const current=()=>store.getStore()
 const nativeFetch=global.fetch
 const lib='../api/_lib/'
 const {knownCourse}=require(lib+'study')
+// Even when testing a live model, course facts belong to the synthetic fixture.
+const {courseResolver}=require('./support/test-kw-requisites.cjs')
+require(lib+'keanwise-catalog').requisitesFor=courseResolver(require('./ai-joint-cases.cjs').requisiteRules)
 const model=process.argv.includes('--pro')?'pro':'flash'
 const owner='fixture'
 require.cache[require.resolve(lib+'portal-user')]={/* 提供模块入口 */ exports:async()=>({env:{serviceKey:'offline-fixture',url:'https://db.invalid'},user:{id:owner}})}
@@ -50,8 +53,8 @@ if(reviewed){
 const grounding=require(lib+'study-grounding')
 const prepare=grounding.prepare
 // 准备回答依据。
-grounding.prepare=(ctx,report,layer)=>{
- const verify=prepare(ctx,reason=>{current().fallback=reason;report?.(reason)},layer)
+grounding.prepare=(ctx,report,layer,requisites)=>{
+ const verify=prepare(ctx,reason=>{current().fallback=reason;report?.(reason)},layer,requisites)
  current().facts=ctx.核对结论?{F0:ctx.核对结论[0],F1:ctx.核对结论[1]}:ctx.可引用事实
  current().graph=ctx.联合分析
  current().student=ctx.用户状态

@@ -1,5 +1,6 @@
 'use strict'
 const {supabaseRest} = require('./supabase')
+const {displayFields} = require('../../assets/course-corrections')
 const sections = ['guide','plan','minor']
 
 async function read(env,path,options) {
@@ -35,7 +36,7 @@ async function handle(req,res,{env,user}) {
       if (!Number.isSafeInteger(offset) || offset<0 || offset>50000) return res.status(400).json({error:'invalid'})
       // Only published display fields. No reviews, admin/user IDs, submission details or edit history.
       const rows=await read(env,'gpaway_course_corrections?select=target,fields&fields=neq.%7B%7D&order=target.asc&limit=101&offset='+offset)
-      return res.json({items:rows.slice(0,100).map(({target,fields})=>({target,fields})),more:rows.length>100})
+      return res.json({items:rows.slice(0,100).map(({target,fields})=>({target,fields:displayFields(fields)})),more:rows.length>100})
     }
     if (req.method==='GET') return res.json(await rpc(env,'course_reward_info',{p_user:user.id}))
     if (req.method!=='POST') return res.status(405).end()

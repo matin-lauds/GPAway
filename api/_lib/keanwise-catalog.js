@@ -10,6 +10,7 @@ const KEANWISE_BASE = 'https://kean-ss.colleague.elluciancloud.com';
 const CATALOG_PAGE_URL = `${KEANWISE_BASE}/Student/Courses/Search?searchResultsView=SectionListing`;
 const ADVANCED_SEARCH_URL = `${KEANWISE_BASE}/Student/Courses/GetCatalogAdvancedSearch`;
 const SEARCH_ASYNC_URL = `${KEANWISE_BASE}/Student/Courses/PostSearchCriteria`;
+const SECTION_DETAILS_URL = KEANWISE_BASE + '/Student/Courses/SectionDetails';
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 const GUEST_SESSION_TTL_MS = 12 * 60 * 1000;
@@ -656,10 +657,34 @@ function buildCascadeMeta(allSections) {
   };
 }
 
+// All public directory reads use the same anonymous session, pacing and
+// cooldown. Only the two fixed read views below ever receive these requests.
+async function guestPost(url, body, fetchImpl) {
+  for (const refresh of [false, true]) {
+    const session = await getGuestSession(fetchImpl, refresh);
+    await throttleUpstream();
+    const res = await fetchImpl(url, {
+      redirect: 'error',
+      method: 'POST',
+      headers: buildAjaxHeaders(session),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    });
+    if (!refresh && (res.status === 400 || res.status === 401)) continue;
+    if (res.status === 403 || res.status === 429) {
+      const retryAfterSeconds = triggerCooldown(res.status);
+      throw Object.assign(new Error('KEANWISE_BLOCKED_' + res.status), { status: res.status, retryAfterSeconds });
+    }
+    if (!res.ok) throw new Error('KEANWISE_SEARCH_HTTP_' + res.status);
+    const result = await res.json();
+    if (!result || result.ErrorMessage) throw new Error('KEANWISE_INVALID_PAGE');
+    clearCooldown();
+    return result;
+  }
+}
+
 // 共享中的请求只返回上游数据，每个调用方再分别做本地筛选。
 async function fetchSearchData(q, fetchImpl) {
-  let session = await getGuestSession(fetchImpl);
-
   /** 向 KeanWISE PostSearchCriteria 请求指定页码（仅本科 UG）。 */
   async function fetchPage(pageNum) {
     const searchParams = {
@@ -677,38 +702,8 @@ async function fetchSearchData(q, fetchImpl) {
       searchResultsView: 'SectionListing'
     };
 
-    await throttleUpstream();
-    let res = await fetchImpl(SEARCH_ASYNC_URL, {
-      redirect: 'error',
-      method: 'POST',
-      headers: buildAjaxHeaders(session),
-      body: JSON.stringify(searchParams),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-    });
-
-    if (res.status === 400 || res.status === 401) {
-      session = await getGuestSession(fetchImpl, true);
-      await throttleUpstream();
-      res = await fetchImpl(SEARCH_ASYNC_URL, {
-        redirect: 'error',
-        method: 'POST',
-        headers: buildAjaxHeaders(session),
-        body: JSON.stringify(searchParams),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-      });
-    }
-
-    if (res.status === 403 || res.status === 429) {
-      const retryAfterSeconds = triggerCooldown(res.status);
-      const err = new Error(`KEANWISE_BLOCKED_${res.status}`);
-      err.status = res.status;
-      err.retryAfterSeconds = retryAfterSeconds;
-      throw err;
-    }
-    if (!res.ok) throw new Error(`KEANWISE_SEARCH_HTTP_${res.status}`);
-    const result = await res.json();
-    if (!Array.isArray(result?.Sections) || result.ErrorMessage) throw new Error('KEANWISE_INVALID_PAGE');
-    clearCooldown();
+    const result = await guestPost(SEARCH_ASYNC_URL, searchParams, fetchImpl);
+    if (!Array.isArray(result.Sections)) throw new Error('KEANWISE_INVALID_PAGE');
     return result;
   }
 
@@ -831,6 +826,12 @@ async function searchCatalog(rawQuery = {}, { fetchImpl = fetch, now = new Date(
   }
 }
 
+const details = require('./keanwise-details').createReader({
+  postCatalog: (body, fetchImpl = fetch) => guestPost(SEARCH_ASYNC_URL, body, fetchImpl),
+  postSection: (body, fetchImpl = fetch) => guestPost(SECTION_DETAILS_URL, body, fetchImpl),
+  searchCatalog, normalizeQuery, ttl: SEARCH_CACHE_TTL_MS, maxInFlight: MAX_IN_FLIGHT
+});
+
 async function handle(request, response) {
   const { applyCors } = require('./supabase');
   applyCors(request, response, 'GET, OPTIONS');
@@ -842,13 +843,22 @@ async function handle(request, response) {
   response.setHeader('Cache-Control', 'no-store');
 
   const mode = String(request.query?.mode || 'search').toLowerCase();
-  if (!['meta', 'search'].includes(mode)) return response.status(400).json({ ok: false, error: '查询类型无效' });
+  if (!['meta', 'search', 'requisites'].includes(mode)) return response.status(400).json({ ok: false, error: '查询类型无效' });
   try {
-    const result = mode === 'meta' ? await fetchCatalogMeta() : await searchCatalog(request.query || {});
-    if (!result.stale) response.setHeader('Cache-Control', 'public, max-age=30, s-maxage=90, stale-while-revalidate=300');
+    const result = mode === 'meta' ? await fetchCatalogMeta() : mode === 'requisites'
+      ? await details.getRequisites(request.query) : await searchCatalog(request.query || {});
+    if (!result.stale && result.status !== 'unavailable') {
+      // A prior response must not silently authorize a newer schedule.
+      // Keep the edge and the in-process reader within one freshness window.
+      if (mode === 'requisites') {
+        const age = Math.max(0, Date.now() - Date.parse(result.cachedAt));
+        const remaining = Math.max(0, Math.floor((SEARCH_CACHE_TTL_MS - age) / 1000));
+        if (remaining > 0) response.setHeader('Cache-Control', `public, max-age=0, s-maxage=${Math.min(remaining, 90)}, must-revalidate`);
+      } else response.setHeader('Cache-Control', 'public, max-age=30, s-maxage=90, stale-while-revalidate=300');
+    }
     return response.status(200).json({ ok: true, ...result });
   } catch (err) {
-    if (err.status === 400) return response.status(400).json({ ok: false, error: '学期编码无效' });
+    if (err.status === 400) return response.status(400).json({ ok: false, error: mode === 'requisites' ? '课程、学期或班号无效' : '学期编码无效' });
     if (err.retryAfterSeconds) response.setHeader('Retry-After', String(err.retryAfterSeconds));
     const status = err.status === 429 || err.status === 403 ? 503 : 502;
     return response.status(status).json({
@@ -869,6 +879,7 @@ function resetRuntimeForTest() {
   runtime.guestSession = null;
   runtime.metaCache = null;
   runtime.searchCache.clear();
+  details.reset();
   runtime.inFlightSession = null;
   runtime.nextSlot = Promise.resolve();
   runtime.lastUpstreamAt = 0;
@@ -880,6 +891,8 @@ function resetRuntimeForTest() {
 
 module.exports = {
   handle,
+  getRequisites: details.getRequisites,
+  requisitesFor: details.requisitesFor,
   fetchCatalogMeta,
   searchCatalog,
   pickDefaultTerm,

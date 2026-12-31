@@ -6,12 +6,15 @@ const {fixture,migration}=require('./support/test-db.cjs')
 const {prepare}=require('./support/test-matins.cjs')
 const {connect}=require('./support/test-routes.cjs')
 const {executeTool}=require('../api/_lib/ai-tools')
+const {item,courseResolver}=require('./support/test-kw-requisites.cjs')
 const account=require('../api/account-status')
 const fs=require('node:fs')
 const vm=require('node:vm')
 
 const terms=(...codes)=>[{term:'0-春季',courses:codes.map(code=>({code}))}]
 async function setup(t){
+  const rules={}
+  t.mock.method(require('../api/_lib/keanwise-catalog'),'requisitesFor',courseResolver(rules))
   const state={currentTerm:'0-秋季',enrollmentYear:2026,major:'finance',US:{records:{}},China:{records:{}},
     registrations:{'0-春季':['MATH 1010']},preferences:{theme:'dark'}}
   const f=await fixture(state,['matins_schedule','study_plan_receipts'])
@@ -34,6 +37,7 @@ async function setup(t){
   t.after(api.restore)
   const auth={env:{url:process.env.GPAWAY_SUPABASE_URL,publicKey:'test-only',serviceKey:'local-only'},user:{id:f.uid},bearer:'Bearer test-token'}
   const {card}=await executeTool('generate_study_plan_draft',{termCount:2},{auth,question:'Draft a two-semester study plan',lang:'en'})
+  rules['ENG 1300']=[item('ESL*0305','either')]
   const post=(op,body={},headers={})=>api.request(account,{headers,query:{action:'ai-plan-apply'},body:{op,...body}})
   const current=async(uid=f.uid)=>(await read('select state,revision from gpaway_account_state where user_id=$1',[uid]))[0]
   const reload=async id=>{
@@ -41,11 +45,11 @@ async function setup(t){
     assert.equal(r.code,200,JSON.stringify(r.body))
     return r.body.messages.find(m=>m.id===id).cards[0]
   }
-  return {state,f,mat,api,card,post,current,reload}
+  return {state,f,mat,api,card,post,current,reload,rules}
 }
 
 test('selected study courses persist on the original card, survive a reopen and undo exactly once',async t=>{
-  const {state,f,mat,api,card,post,current,reload}=await setup(t)
+  const {state,f,mat,api,card,post,current,reload,rules}=await setup(t)
   const messageId=await mat.addCard(card)
   const selection=terms('CPS 1032')
   const study={messageId,index:0,terms:selection}
@@ -72,6 +76,14 @@ test('selected study courses persist on the original card, survive a reopen and 
   assert.deepEqual(preview.body.added,[{term:'0-春季',code:'CPS 1032'}])
   assert.equal(preview.body.terms[0].totalCredits,3)
   const apply={study,confirmed:true,reviewed:true,revision:preview.body.revision,receipt:preview.body.receipt,expires:preview.body.expires}
+  rules['CPS 1032']=['ACCT*2200']
+  const blocked=await post('apply',apply)
+  assert.equal(blocked.code,422)
+  assert.match(blocked.body.error,/缺少先修 ACCT 2200/)
+  rules['CPS 1032']=null
+  assert.equal((await post('apply',apply)).code,409)
+  assert.deepEqual(await current(),{revision:1,state})
+  rules['CPS 1032']=[]
   for(const override of [{receipt:''},{expires:0},{reviewed:false},{revision:4},{study:{...study,terms:terms('CPS 1032','ESL 0303')}}]){
     assert.equal((await post('apply',{...apply,...override})).code,409)
   }

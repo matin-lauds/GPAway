@@ -841,8 +841,252 @@
     return dialog;
   }
 
+  // 课程导览按校区查询，班级详情只接受所选学期和班级。旧收藏、插件导入的本地 ID 不外发。
+  function requisiteQuery(source) {
+    const planner = window.GPAwayTermPlanner;
+    const course = planner.normalizeCourseCode(source.courseCode);
+    if (!/^[A-Z][A-Z0-9]{0,9} \d{3,4}[A-Z0-9]{0,4}$/.test(course)) return null;
+    const query = new URLSearchParams({mode:'requisites', course});
+    if (source.compareCourse) return query;
+    if (!source.termCode && (source.campus === 'w' || source.campus === 'u')) {
+      query.set('campus', source.campus);
+    } else {
+      const term = planner.canonicalTerm(source.termCode);
+      if (!term) return null;
+      query.set('term', term);
+      const id = String(source.sectionId || '');
+      const number = String(source.sectionNumber || '').trim().toUpperCase();
+      if (/^\d+$/.test(id)) query.set('sectionId', id);
+      if (/^[A-Z0-9-]{1,16}$/.test(number)) query.set('sectionNumber', number);
+      if (!query.has('sectionId') && !query.has('sectionNumber')) return null;
+    }
+    return query;
+  }
+
+  function matchesRequisites(row, query) {
+    const planner = window.GPAwayTermPlanner;
+    if (!row?.ok || row.source !== 'KeanWISE' || planner.normalizeCourseCode(row.courseCode) !== query.get('course')) return false;
+    const term = planner.canonicalTerm(row.termCode);
+    if (query.has('term')) {
+      return row.scope === 'section' && term === query.get('term') && Boolean(row.sectionId && row.sectionNumber) &&
+        (!query.has('sectionId') || String(row.sectionId) === query.get('sectionId')) &&
+        (!query.has('sectionNumber') || String(row.sectionNumber).toUpperCase() === query.get('sectionNumber'));
+    }
+    if (row.termCode && (!term || (query.has('campus') && term.endsWith('W') !== (query.get('campus') === 'w')))) return false;
+    return row.scope === 'course';
+  }
+
+  function reqText(zh, en) {
+    const i18n = window.GPAwayI18n;
+    if (i18n?.isEn?.()) return en;
+    return i18n?.getLang?.() === 'zh-Hant' ? i18n.toTraditional(zh) : zh;
+  }
+
+  function requisiteDetails(row) {
+    if (!Array.isArray(row.items)) return '';
+    const t = reqText;
+    const kinds = {
+      prerequisite: t('先修', 'Prerequisite'),
+      corequisite: t('同修', 'Corequisite'),
+      either: t('先修或同修', 'Prerequisite or corequisite'),
+      other: t('其他要求', 'Other requirement')
+    };
+    const scope = row.scope === 'course' ? t('课程通用要求', 'Course-level requirements')
+      : t('班级 ', 'Section ') + row.sectionNumber;
+    const caption = ['KeanWISE', row.termCode, scope].filter(Boolean).join(' · ');
+    let html = `<p class="kw-req-source">${esc(caption)}</p>`;
+    if (row.scope === 'section' && row.overridesCourse) html += `<p>${t(
+      'KeanWISE 为本班单独设置了要求，选课时以本班为准。',
+      'KeanWISE sets separate requirements for this section. These take precedence.')}</p>`;
+    if (row.stale) {
+      const stamp = formatTimeStamp(row.cachedAt);
+      html += `<p class="kw-req-warning">${esc(t('上次缓存', 'Cached result') + (stamp ? ' · ' + stamp : '') +
+        t('，请在 KeanWISE 核对最新要求。', '. Check KeanWISE for updates.'))}</p>`;
+    }
+    if (row.status === 'none' && !row.items.length) {
+      const notice = row.scope === 'section' ? t(
+        'KeanWISE 未列出本班的先修或同修要求。', 'KeanWISE lists no prerequisites or corequisites for this section.') : t(
+        'KeanWISE 未列出本课程的先修或同修要求。', 'KeanWISE lists no prerequisites or corequisites for this course.');
+      return html + `<p>${notice}${t('选课资格仍需学校确认。', ' This does not confirm eligibility.')}</p>`;
+    }
+    if (row.status !== 'listed' || !row.items.length) return '';
+    const items = [];
+    for (const item of row.items) {
+      if (!item || !Object.hasOwn(kinds, item.kind) || typeof item.text !== 'string' ||
+          (item.note != null && typeof item.note !== 'string') || !(item.text.trim() || item.note?.trim())) return '';
+      const required = item.required === true ? t('必须满足', 'Required')
+        : item.required === false ? t('非必需', 'Optional') : '';
+      const label = [kinds[item.kind], required].filter(Boolean).join(' · ');
+      const warning = item.invalid ? t('KeanWISE 标为无效，请向学校核实。', 'Marked invalid by KeanWISE. Check with the university.') : '';
+      items.push(`<li><strong>${esc(label)}</strong>
+        ${item.text ? '<p class="kw-req-value"></p>' : ''}
+        ${item.note ? '<p class="kw-req-note"></p>' : ''}
+        ${warning ? `<p class="kw-req-warning">${warning}</p>` : ''}</li>`);
+    }
+    return html + `<ul>${items.join('')}</ul>`;
+  }
+
+  const requisiteLoads = new Map();
+
+  const standardNotes = {
+    prerequisite: 'Must be completed prior to taking this course.',
+    corequisite: 'Must be taken at the same time as this course.',
+    either: 'Must be taken either prior to or at the same time as this course.'
+  };
+
+  // 仅将规则正文中的完整课号设为入口。原文和说明都作为文本插入，不重组条件或补全省略的课号。
+  function fillRequisites(host, items, source, campus, dialog) {
+    const rows = host.querySelectorAll('li');
+    const originals = [];
+    items.forEach((item, i) => {
+      const li = rows[i];
+      if (item.note) {
+        const note = li.querySelector('.kw-req-note');
+        note.textContent = item.note;
+        // 标签已完整表达标准说明时按需查看。附加分数、许可、例外等文字始终直接显示。
+        if (item.required === true && !item.invalid && item.text.trim() && item.note.trim() === standardNotes[item.kind]) {
+          note.hidden = true;
+          originals.push(note);
+        }
+      }
+      if (!item.text) return;
+      const value = li.querySelector('.kw-req-value');
+      if (source.related || item.kind === 'other' || item.invalid) {
+        value.textContent = item.text;
+        return;
+      }
+      let start = 0;
+      for (const match of item.text.matchAll(/\b([A-Z]{2,6})(?:\*|[ \u00a0]+)(\d{3,4}[A-Z]?)\b(?!\*|[-–—]\d)/g)) {
+        const code = match[1] + ' ' + match[2];
+        if (/^(AND|OR|NOT|OF|GPA)$/.test(match[1]) || code === window.GPAwayTermPlanner.normalizeCourseCode(source.courseCode)) continue;
+        const button = document.createElement('button');
+        button.className = 'kw-req-code';
+        button.type = 'button';
+        button.textContent = match[0];
+        button.title = reqText(`查看 ${code} 的要求`, `View requirements for ${code}`);
+        button.setAttribute('aria-label', button.title);
+        button.setAttribute('aria-expanded', 'false');
+        button.onclick = () => toggleRelated(button, li, {courseCode:code, campus, related:true}, dialog);
+        value.append(item.text.slice(start,match.index), button);
+        start = match.index + match[0].length;
+      }
+      value.append(item.text.slice(start));
+    });
+    if (originals.length) {
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'kw-req-original';
+      const setVisible = show => {
+        for (const note of originals) note.hidden = !show;
+        toggle.setAttribute('aria-expanded', String(show));
+        toggle.textContent = show ? reqText('收起原文', 'Hide original') : reqText('查看原文', 'Show original');
+      };
+      setVisible(false);
+      toggle.onclick = () => setVisible(originals[0].hidden);
+      host.querySelector('.kw-req-source').append(' ', toggle);
+    }
+  }
+
+  // 同一张卡片（含班级和通用要求对照）一次只打开一门，不递归查询下一层。
+  const expandedCourse = new WeakMap();
+  function toggleRelated(button, li, source, dialog) {
+    const card = button.closest('.kw-requisites');
+    const previous = expandedCourse.get(card);
+    previous?.close();
+    if (previous?.button === button) return button.focus();
+    const panel = document.createElement('section');
+    panel.className = 'kw-req-related';
+    const title = document.createElement('strong');
+    title.textContent = source.courseCode;
+    const dismiss = document.createElement('button');
+    dismiss.type = 'button';
+    dismiss.textContent = reqText('收起', 'Collapse');
+    const content = document.createElement('div');
+    content.setAttribute('aria-live', 'polite');
+    panel.append(title, dismiss, content);
+    li.append(panel);
+    button.setAttribute('aria-expanded', 'true');
+    const close = () => {
+      requisiteLoads.get(content)?.abort();
+      panel.remove();
+      button.setAttribute('aria-expanded','false');
+      button.onkeydown = null;
+      expandedCourse.delete(card);
+    };
+    const restore = () => {
+      close();
+      button.focus();
+    };
+    panel.onkeydown = button.onkeydown = event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      restore();
+    };
+    dismiss.onclick = restore;
+    expandedCourse.set(card, {button,close});
+    renderRequisites(content, source, dialog);
+  }
+
+  async function renderRequisites(host, source, dialog) {
+    const query = requisiteQuery(source);
+    const campus = query?.has('term') ? (query.get('term').endsWith('W') ? 'w' : 'u') : source.campus;
+    const owner = window.__gpawayActiveAccount?.keyId;
+    const controller = new AbortController();
+    const live = () => requisiteLoads.get(host) === controller && host.isConnected && dialog.open &&
+      owner === window.__gpawayActiveAccount?.keyId;
+    const cancel = () => { if (!live()) controller.abort(); };
+    requisiteLoads.get(host)?.abort();
+    requisiteLoads.set(host, controller);
+    dialog.addEventListener('close', cancel);
+    const heading = source.compareCourse || source.related ? '' : `<h3>${reqText('先修与同修', 'Prerequisites and corequisites')}</h3>`;
+    host.innerHTML = heading + `<p>${reqText('正在查询 KeanWISE…', 'Checking KeanWISE…')}</p>`;
+    const timer = setTimeout(() => controller.abort(), 12000);
+    let details = '';
+    let items;
+    try {
+      if (query) {
+        const response = await fetch(`${API_ENDPOINT}?${query}`, {
+          cache:'no-store', credentials:'omit', signal:controller.signal
+        });
+        const row = response.ok && await response.json();
+        if (!controller.signal.aborted && matchesRequisites(row, query)) {
+          details = requisiteDetails(row);
+          if (details && row.status === 'listed') items = row.items;
+          if (details && row.scope === 'section' && row.overridesCourse) {
+            details += `<details><summary>${reqText('对照课程通用要求', 'Compare course-level requirements')}</summary>
+              <div aria-live="polite"></div></details>`;
+          }
+        }
+      }
+    } catch { /* 无法核实的课程不能显示为无先修。 */ }
+    finally {
+      clearTimeout(timer);
+      dialog.removeEventListener('close', cancel);
+      if (live()) {
+        host.innerHTML = heading + (details || `<p>${reqText(
+          '暂时无法核实 KeanWISE 要求，请稍后重试。', 'Unable to verify the KeanWISE requirements. Try again later.')}</p>
+          ${query ? `<button type="button" class="button secondary kw-btn-sm">${reqText('重新查询', 'Retry')}</button>` : ''}`);
+        if (items) fillRequisites(host, items, source, campus, dialog);
+        const comparison = host.querySelector('details');
+        if (comparison) comparison.ontoggle = () => {
+          if (!comparison.open || !dialog.open || !host.isConnected) return;
+          comparison.ontoggle = null;
+          renderRequisites(comparison.querySelector('div'), {courseCode:query.get('course'), compareCourse:true, campus}, dialog);
+        };
+        const retry = !details && host.querySelector('button');
+        if (retry) retry.onclick = () => {
+          host.tabIndex = -1;
+          host.focus({preventScroll:true});
+          renderRequisites(host, source, dialog);
+        };
+      }
+      if (requisiteLoads.get(host) === controller) requisiteLoads.delete(host);
+    }
+  }
+
   /**
-   * 打开单个课程 Section 的课程简介弹窗（仅展示课程简介，不重复展示列表已有的学分/时间/座位信息）。
+   * 打开班级详情，按所选学期和班级获取 KeanWISE 先修与同修要求。
    * @param {object} sec 已与原行核对的班级
    */
   function openSectionDetail(sec) {
@@ -857,6 +1101,7 @@
     dialog.querySelector('#kw-detail-kicker').textContent = `${displayCode} · ${sec.termLabel || sec.termCode}`;
     dialog.querySelector('#kw-detail-title').textContent = displayTitle || displayCode;
     dialog.querySelector('#kw-detail-body').innerHTML = `
+      <section class="kw-requisites" data-i18n-skip aria-live="polite"></section>
       <div class="kw-detail-only-desc">
         <h3>课程简介</h3>
         <p class="kw-detail-desc"${sec.description ? ' data-i18n-skip' : ''}>${esc(sec.description || '暂无课程简介。')}</p>
@@ -868,6 +1113,21 @@
     `;
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
+    renderRequisites(dialog.querySelector('.kw-requisites'), sec, dialog);
+  }
+
+  // 辅修清单没有班级。只在学生点开具体课程时加载该校区课程级信息。
+  function openCourseRequirements(courseCode, campus, title) {
+    const dialog = ensureDetailDialog();
+    const location = campus === 'w' ? reqText('温州肯恩大学', 'Wenzhou-Kean') : reqText('美国肯恩大学', 'Kean USA');
+    dialog.querySelector('#kw-detail-kicker').textContent = courseCode + ' · ' + location;
+    dialog.querySelector('#kw-detail-title').textContent = title || courseCode;
+    dialog.querySelector('#kw-detail-body').innerHTML =
+      '<section class="kw-requisites" data-i18n-skip aria-live="polite"></section>';
+    dialog.querySelector('#kw-detail-actions').innerHTML =
+      '<button type="button" class="button secondary" data-kw-detail-close>关闭</button>';
+    dialog.showModal();
+    renderRequisites(dialog.querySelector('.kw-requisites'), {courseCode, campus}, dialog);
   }
 
   /**
@@ -1252,6 +1512,8 @@
   }
 
   function reset() {
+    for (const controller of requisiteLoads.values()) controller.abort();
+    requisiteLoads.clear();
     navigation++;
     clearTimeout(state.searchDebounce);
     searchController?.abort();
@@ -1278,6 +1540,8 @@
 
   window.GPAwayKeanwiseCatalog = {
     render, reset,
+    renderRequisites,
+    openCourseRequirements,
     openForTerm,
     syncPlannedButtons,
     renderFavoritesInto,

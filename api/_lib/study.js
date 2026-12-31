@@ -1,6 +1,7 @@
 'use strict'
 const db=require('./study-public.json')
 const kean=require('../../assets/kean-minors.json')
+const {canonicalCourse,labels}=require('./keanwise-requisites')
 // 归一化输入。
 const norm=s=>String(s||'').toUpperCase().replace(/[\s*-]/g,'')
 const china=db.china.slice()
@@ -32,7 +33,7 @@ const index=catalog.map(row=>({
 function course(row){
   // 整理详细信息。
   function details(c){
-    if(c) return {名称:c.cn,英文:c.en,学分:c.credit,先修:c.pre,共修:c.co,先修核对:c.review,排课学期:c.terms,排课记录:c.evidence,学分依据:c.basis,其他名称:c.variants?.slice(0,8)}
+    if(c) return {名称:c.cn,英文:c.en,学分:c.credit,排课学期:c.terms,排课记录:c.evidence,学分依据:c.basis,其他名称:c.variants?.slice(0,8)}
   }
   return china.includes(row)?{课号:row.id,中方:details(row.w)}:
     {课号:row.id,温肯:details(row.w),美肯:details(row.u)}
@@ -61,6 +62,43 @@ function guideMatches(lookup){
   if(exact.length) return exact
   return index.map(x=>({...x,score:Math.max(0,...x.titles.filter(t=>t.length>=2&&lookup.includes(t)).map(t=>t.length))}))
     .filter(x=>x.score).sort((a,b)=>b.score-a.score)
+}
+// Only resolve courses named in this request. The guide also contains the
+// student's records and plan candidates, neither of which is a lookup list.
+function namedCourses(text,allowTitle,previous){
+  const explicit=String(text).toUpperCase().replace(/\s+/g,' ').match(/(?<![A-Z0-9])[A-Z]{2,10}[ *-]?\d{3,4}[A-Z]?(?![A-Z0-9])/g)
+  if(explicit)return [...new Set(explicit.map(canonicalCourse).filter(id=>{
+    const key=norm(id),row=byCode.get(key)
+    return row ? !china.includes(row) : publicNames.has(key)
+  }))]
+  if(!allowTitle)return []
+  const [best,next]=guideMatches(norm(text))
+  if(!best&&previous)return namedCourses(previous,true)
+  // A two-character fragment such as 研究 in 研究生 is not a course reference.
+  if(!best?.score||best.score<3||best.score===next?.score||china.includes(best.row))return []
+  const code=canonicalCourse(best.row.id)
+  return code?[code]:[]
+}
+async function requisites(ctx,read=require('./keanwise-catalog').requisitesFor){
+  const q=ctx.问题
+  const eligibility=/解锁|解鎖|(?:能否|可以|能|可)(?:直接|同时|同時)?(?:修|选|選|上)|can i (?:take|enroll)/i
+  if(ctx.图片课程||(!require('./study-intent').requisites.test(q)&&!eligibility.test(q)))return new Map()
+  const previous=/这门|這門|那门|那門|刚才|剛才|^那|this course|what about/i.test(q)&&ctx.最近对话?.at(-1)?.question
+  const codes=namedCourses(q,!ctx.申请方向,previous)
+  if(!codes.length)return new Map()
+  let rows
+  try { rows=await read(codes) } catch {}
+  return new Map(codes.map(code=>{
+    const row=rows?.get?.(code)
+    return [code,row?.scope==='course'&&row.courseCode===code?row:undefined]
+  }))
+}
+function describeRequisites(code,facts){
+  const {prereq,coreq,requisiteStatus}=labels(facts)
+  if(requisiteStatus==='none')return code+' 在 KeanWISE 未列出先修或同修条件'
+  if(requisiteStatus!=='listed')return code+' 的先修和同修条件暂时无法从 KeanWISE 核实'
+  const prior=facts.items.every(i=>['prerequisite','corequisite'].includes(i.kind))?'先修 ':'先修或其他条件 '
+  return code+' 的 KeanWISE 条件为 '+[prereq&&prior+prereq,coreq&&'同修 '+coreq].filter(Boolean).join('；')
 }
 // 比较专业方案。
 function comparePrograms(major,minor,records,priority){
@@ -204,4 +242,4 @@ function context({question,history,summaries,academic={}}){
   refs.课程导览=[...new Set([...priorityCourses,...hits.slice(0,10).map(x=>x.row),...ids])].slice(0,18).map(course)
   return out
 }
-module.exports={context,guideMatches,comparePrograms,/* 判断课程是否已收录 */ knownCourse:code=>byCode.has(norm(code))||publicNames.has(norm(code))}
+module.exports={context,guideMatches,comparePrograms,requisites,describeRequisites,/* 判断课程是否已收录 */ knownCourse:code=>byCode.has(norm(code))||publicNames.has(norm(code))}

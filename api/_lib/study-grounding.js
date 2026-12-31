@@ -8,7 +8,7 @@ const topics=/金融|经济学|数据科学|硕士|申研|实际|分析|解读|�
 // 处理学期信息。
 const term=t=>t?'大'+'一二三四'[Number(t[0])]+t.slice(2):''
 // 准备回答依据。
-function prepare(ctx,onFallback,layer){
+function prepare(ctx,onFallback,layer,requisites){
  const q=ctx.问题
  const pureGpa=require('./advisor-intent').gpaOnly(q)
  if(ctx.互联网资料) ctx.互联网资料=ctx.互联网资料.map(({title,text})=>({title,text}))
@@ -18,7 +18,7 @@ function prepare(ctx,onFallback,layer){
  ctx.问题=intent(q)
  ctx.最近对话=ctx.最近对话.slice(-1).map(t=>intent(t.question)).filter(Boolean)
  const mode=layer!=='fact'&&require('./study-intent').mode(q)
- const joint=mode&&!ctx.图片课程&&require('./study-joint').build(ctx,q,mode)
+ const joint=mode&&!ctx.图片课程&&require('./study-joint').build(ctx,q,mode,requisites)
  if(joint){
    for(const k of Object.keys(ctx)) delete ctx[k]
    Object.assign(ctx,require("./study-prompt").focusContext(joint))
@@ -43,7 +43,7 @@ function prepare(ctx,onFallback,layer){
    Object.assign(ctx,{问题:topics,当前专业:major,已知课程:courses,模式:'升学选课',平台资料:{},最近对话:[]})
  }
  if(ctx.图片课程) ctx.问题='核对图片课号和等级'
- const focused=planning?[]:require('./study-focus').focus(q,ctx)
+ const focused=planning&&!requisites?.size?[]:require('./study-focus').focus(q,ctx,requisites)
  require('./study-intent').compress(ctx)
  const facts=[]
  if(planning) ctx.可引用事实={}

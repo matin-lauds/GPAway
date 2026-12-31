@@ -70,6 +70,19 @@ flowchart TD
 3. `/api/keanwise-catalog` 由 [legal-documents.js](../api/legal-documents.js) 分发给[目录处理器](../api/_lib/keanwise-catalog.js)。站内只读取公开目录。缓存或后台补全结果到达时应核对学期、账号、班号、请求批次及用户随后作出的更改。
 4. 班次调整要在同一事务或本地快照中更新相关登记和日历，同时保护成绩与独立收藏。超过上限时显示 Advisor 提示，用户自行标记的批准只适用于站内计划。测试换班、跨校区同学期、重复导入、撤销和版本冲突。
 
+### 课程与班级的先修要求
+
+[公开目录读取](../api/_lib/keanwise-details.js)与课程检索共用访客会话、限频和退避。只提交公开课号、科目或班级标识。班级查询中的 `studentId` 始终为 `null`。不转发 GPAway 凭据、成绩、教师偏好和聊天正文。
+
+| 查询 | KeanWISE 公开字段 | 使用范围 |
+| --- | --- | --- |
+| `mode=requisites&course=FIN%203310` | `CatalogListing` 的 `CourseFullModels[].CourseRequisites` | 课程导览、辅修、首页、未选班的学习计划 |
+| 上述查询另带 `term` 和 `sectionId` 或 `sectionNumber` | `SectionDetails` 的 `RequisiteItems` 与 `OverridesCourseRequisites` | 目录、收藏、日历、Matins 指定班级与排课复核 |
+
+班级和课程分开缓存。班级覆盖可以是空列表。只有唯一且同学期同课程同班号的记录能补充本地 ID。接口用 `listed`、`none` 和 `unavailable` 分别表示有要求、页面未列、未能核实。普通课号、班级、旧反馈、课程库和 PDF 不得相互替代作为先修依据。
+
+[要求分类](../api/_lib/keanwise-requisites.js)只自动判断明确的课号、先修或同修顺序和纯课号任选组。复杂限制保留原文。排课只在学生未指定班级时进一步核对替代班，不能借此忽略教师或时间条件。预览和确认均重新检查授课安排与先修，避免按已变化的规则直接写入。
+
 ## 打印与日历订阅
 
 - 打印由[日历](../assets/calendar-planner.js)生成独立周表、班级明细与日期。空课表、时间待定、冲突叠放、周末和多页分别验收。打印预览应移除侧栏、操作按钮、提醒与订阅地址。

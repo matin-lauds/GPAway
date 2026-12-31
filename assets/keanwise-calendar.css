@@ -807,6 +807,96 @@
   font-size: 14px;
   line-height: 1.65;
   color: var(--ink, #1f2430);
+  overflow-wrap: anywhere;
+}
+
+.kw-requisites {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.kw-requisites + .kw-detail-only-desc,
+.cg-detail .kw-requisites,
+#cal-meeting-detail .kw-requisites {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--separator);
+}
+
+.kw-requisites :is(h3, ul, li, p) {
+  margin: 0;
+  padding: 0;
+}
+
+.kw-requisites h3 { font-size: inherit; }
+.kw-requisites ul { list-style: none; }
+.kw-requisites li + li { margin-top: 10px; }
+.kw-requisites li p { white-space: pre-wrap; }
+.kw-requisites :is(strong, .kw-req-note, .kw-req-source) {
+  color: var(--ink-secondary);
+  font-size: 13px;
+}
+.cg-detail .kw-requisites { margin-bottom: 10px; }
+.kw-requisites .kw-req-warning {
+  color: var(--ink);
+  border-inline-start: 2px solid #d97706;
+  padding-inline-start: 8px;
+}
+.kw-requisites button { justify-self: start; }
+.kw-requisites .kw-req-code,
+.kw-requisites .kw-req-original,
+.kw-req-related > button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--ink-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--ink-secondary);
+}
+.kw-requisites .kw-req-original { margin-inline-start: 5px; white-space: nowrap; }
+.kw-requisites .kw-req-code[aria-expanded="true"] { font-weight: 700; }
+.kw-req-related {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  margin-top: 8px;
+  padding: 6px 10px 10px;
+  border-radius: 10px;
+  background: var(--glass-control);
+}
+.kw-req-related > button { min-height: 32px; font-size: 13px; }
+.kw-req-related > div { grid-column: 1 / -1; display: grid; gap: 6px; }
+.kw-requisites summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-strong);
+  cursor: pointer;
+  font-size: 13px;
+  padding-block: 8px;
+}
+.kw-requisites summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: rotate(-45deg);
+}
+.kw-requisites details[open] summary::after { transform: rotate(45deg); }
+.kw-requisites details > div {
+  display: grid;
+  gap: 6px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--separator);
 }
 
 .kw-col-course {

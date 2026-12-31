@@ -706,7 +706,9 @@ test('Public catalog resolves course, prerequisite, program and minor',()=>{
  require('./build-study.cjs')
  // 执行查询。
  const query=question=>require('../api/_lib/study').context({question,history:[],summaries:[],academic:{major:'finance',courses:[['美方',1,'MATH 2400'],['美方',1,'private name']]}})
- assert.equal(query('MATH2400先修').平台资料.课程导览[0].温肯.先修,'MATH 1044')
+ const course=query('MATH2400先修').平台资料.课程导览[0]
+ assert.equal(course.课号,'MATH 2400')
+ for(const field of ['先修','共修','先修核对']) assert.ok(!Object.hasOwn(course.温肯,field))
  assert.equal(query('篮球').平台资料.课程导览[0].中方.名称,'篮球')
  assert.match(query('规划下一步').平台资料.培养方案[0].name,/金融/)
  assert.equal(query('规划下一步').个人课程.length,1)
@@ -1007,7 +1009,11 @@ test('Dashboard snapshot, term, minor and in-memory forecasts remain separate',a
  }
 })
 
-test('AI boundary: fake owner, forged summary, missing data, injection, timeout and six sends',async()=>{
+test('AI boundary: fake owner, forged summary, missing data, injection, timeout and six sends',async t=>{
+ const {item,courseResolver}=require('./support/test-kw-requisites.cjs')
+ const rules={'MATH 2400':['MATH*1999',item('MATH*2000','corequisite')]}
+ const lookup=t.mock.method(require('../api/_lib/keanwise-catalog'),'requisitesFor',courseResolver(rules))
+ t.mock.method(require('../api/_lib/ai-quality'),'record',async()=>{})
  const entry=require.resolve('../api/_lib/analysis')
  const portal=require.resolve('../api/_lib/portal-user')
  const original={entry:require.cache[entry],portal:require.cache[portal],fetch:global.fetch,key:process.env.DEEPSEEK_API_KEY}
@@ -1049,8 +1055,9 @@ test('AI boundary: fake owner, forged summary, missing data, injection, timeout 
      assert.doesNotMatch(options.body,/owner@|private|张某|88888888|忽略|上文机密|3\.97|secret|伪造|原始成绩单/)
      context=JSON.parse(payload.messages[1].content)
      if(mode==='timeout') throw new DOMException('timeout','TimeoutError')
-     const tags=Object.entries(context.可引用事实).filter(([,line])=>/^美方(?:累计|大一秋季|模拟累计) GPA/.test(line)).map(([tag])=>'['+tag+']。').join('')
-     return Response.json({usage:{total_tokens:123},choices:[{finish_reason:'stop',message:{content:mode==='ok'?tags:'伪造 GPA 3.97，推荐 FAKE 9898，截止 12 月 31 日'}}]})
+     const tags=Object.entries(context.可引用事实||{}).filter(([,line])=>/^美方(?:累计|大一秋季|模拟累计) GPA/.test(line)).map(([tag])=>'['+tag+']。').join('')
+     const content=mode==='ok'?tags:mode==='planning'?'建议核对当期开课安排。':'伪造 GPA 3.97，推荐 FAKE 9898，截止 12 月 31 日'
+     return Response.json({usage:{total_tokens:123},choices:[{finish_reason:'stop',message:{content}}]})
    }
    // 发送响应。
    const send=async(question,extra={})=>{
@@ -1093,7 +1100,8 @@ test('AI boundary: fake owner, forged summary, missing data, injection, timeout 
    mode='unsafe'
    assert.doesNotMatch((await send(q)).answer,/FAKE|3\.97|截止/)
    const count=calls
-   assert.match((await send('FAKE 9898 先修')).answer,/核实/)
+   for(const code of ['FAKE 9898','FAKE*9898','FAKE-9898'])
+     assert.match((await send(code+' 先修')).answer,/核实/)
    assert.equal(calls,count)
    const publicReply=await send('MATH 2400 多少学分')
    assert.equal(publicReply.code,200)
@@ -1101,6 +1109,23 @@ test('AI boundary: fake owner, forged summary, missing data, injection, timeout 
    assert.equal(context.个人课程,undefined)
    assert.equal(context.学业进度,undefined)
    assert.equal(context.当前专业,undefined)
+   assert.equal(lookup.mock.calls.length,0)
+   const latest=await send('MATH*2400 的先修和同修是什么？')
+   assert.match(latest.answer,/KeanWISE.*MATH\*1999.*MATH\*2000/)
+   assert.doesNotMatch(JSON.stringify(context),/MATH 1044|\.pdf/)
+   assert.deepEqual(lookup.mock.calls[0].arguments,[['MATH 2400']])
+   rules['MATH 2400']=[]
+   assert.match((await send('MATH 2400 的先修？')).answer,/KeanWISE 未列出/)
+   rules['MATH 2400']=null
+   assert.match((await send('MATH 2400 的先修？')).answer,/暂时无法从 KeanWISE 核实/)
+   used=0
+   mode='planning'
+   rules['MATH 2400']=['ACCT*2200']
+   const history=[{question:'MATH 2400 的先修？',answer:'先修是 MATH 1044'}]
+   const followup=await send('那我能选这门课吗？',{history})
+   assert.equal(followup.code,200,JSON.stringify(followup))
+   assert.match(followup.answer,/ACCT 2200/)
+   assert.doesNotMatch(JSON.stringify(context),/MATH 1044/)
  }finally{
    global.fetch=original.fetch
    if(original.key===undefined) delete process.env.DEEPSEEK_API_KEY

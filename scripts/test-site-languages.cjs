@@ -103,32 +103,22 @@ test('隐私门户与登录提示覆盖空状态、重置、撤回、凭据类�
 })
 
 // 逐校区验证生产目录的显示结果。直接读源数据，独立运行测试时无需先生成 course-data.json。
-test('课程英文详情覆盖全部校区记录并保留原始课号与条件中的数值', () => {
+test('课程导览保留全部校区的学分翻译，静态课库不再写入先修和同修结论', () => {
   const src = read('assets/guide.js')
   const beforeDom = src.indexOf('const starsNav=')
   assert.ok(beforeDom > 0)
-  const { englishRequirement, englishCredits } = vm.runInNewContext(
-    src.slice(0, beforeDom) + 'return {englishRequirement,englishCredits}})()', {})
+  const { englishCredits } = vm.runInNewContext(
+    src.slice(0, beforeDom) + 'return {englishCredits}})()', {})
   const data = JSON.parse(gunzipSync(Buffer.from(read('scripts/course-catalog.json.gz.b64'), 'base64')))
   let records = 0
   for (const course of data) {
     for (const r of [course.w, course.u].filter(Boolean)) {
       records++
-      const pre = /未列先修|明确无先修|未见公开要求/.test(r.review) ? '' : r.original || r.pre
-      for (const raw of [pre, r.co].filter(Boolean)) {
-        const text = englishRequirement(raw)
-        assert.doesNotMatch(text, han, course.id)
-        const codes = value => value.match(/[A-Z]{2,6}[* ]?\d{3,4}[A-Z]?/g) || []
-        assert.deepEqual(codes(text), codes(raw), course.id)
-        for (const n of raw.match(/\d+(?:\.\d+)?/g) || []) assert.ok(text.includes(n), course.id)
-      }
+      for (const key of ['pre','co','original','review']) assert.equal(Object.hasOwn(r,key),false,course.id)
       assert.doesNotMatch(englishCredits(r.credit, true), han, course.id)
     }
   }
   assert.ok(records >= 5000)
-  assert.equal(englishRequirement('先修：MATH*1044；同修：BIO*1234'), 'Prerequisite: MATH*1044; Corequisite: BIO*1234')
-  assert.equal(englishRequirement('ID 1400 或 CPS 1231 或 CPS 2231（对于非专业）'), 'ID 1400 or CPS 1231 or CPS 2231 (for non-majors)')
-  assert.equal(englishRequirement('X*1111 and (Y*2222 or Z*3333)'), 'X*1111 and (Y*2222 or Z*3333)')
   assert.equal(englishCredits('30（NCLEX 考试认定）', true), '30 credits (awarded for passing the NCLEX)')
 })
 
@@ -152,7 +142,7 @@ test('主修、两校辅修的标题、学分和先修说明都能显示英文�
   const minorRows = minors.flatMap(m => m.groups.flatMap(g => g.courses || g.rows || []))
   const signature = () => [...majorRows, ...minorRows].map(row => [row[0], row[2]])
   const before = signature()
-  const pre = minorRows.map(row => row[4])
+  assert.ok(minorRows.every(row => !row[4]))
   i18n.applyEnglishCatalog(overrides, catalog, kean)
   i18n.applyEnglishAppPlans()
   assert.deepEqual(signature(), before)
@@ -165,10 +155,9 @@ test('主修、两校辅修的标题、学分和先修说明都能显示英文�
     for (const key of ['name', 'grade', 'note', 'creditNote', 'credits']) check(m[key])
     for (const g of m.groups) for (const key of ['title', 'note', 'rule']) check(g[key])
   }
-  const codes = v => String(v || '').match(/[A-Z]{2,6}[* ]?\d{3,4}[A-Z]?/g) || []
-  for (const [i, row] of minorRows.entries()) {
+  for (const row of minorRows) {
     for (const n of [1, 3, 4]) check(row[n])
-    assert.deepEqual(codes(row[4]), codes(pre[i]), row[1])
+    assert.ok(!row[4], row[1])
   }
   for (const label of ['大一 · 入学前课程', '最低成绩要求 C（等级制）', 'Required · 4 门 · 12 学分',
     '包含在四年计划里 · 待选择', '邮箱验证码 · Sample', '移除 2 个凭据', '恢复码 · 编号 00000000-000',

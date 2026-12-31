@@ -255,34 +255,29 @@
     }
 
     // Section 02: Course Guide (#courses), official English course titles from catalog
-    setText(qs('#courses .eyebrow'), '02  Course Guide');
-    setHtml(qs('#courses h2'), 'What comes before your<br>next Finance course?');
+    setText(qs('#courses .eyebrow'), '02  KeanWISE and Calendar');
+    setHtml(qs('#courses h2'), 'Find a section.<br>Plan your week.');
     setText(
       qs('#courses .copy-col > p'),
-      'Search by course code or keyword to check prerequisites, corequisites, and recent term offerings. Expand any course below to see how the sequence connects.'
+      'Search public Wenzhou and US sections by term, course, instructor or seat availability. Pick a section to update your GPAway schedule.'
     );
     const cList = qsa('#courses .feature-list li');
     if (cList[0]) {
-      setText(qs('strong', cList[0]), 'Cross-Campus View');
-      setText(qs('span', cList[0]), 'Compare the same course code across Wenzhou-Kean and Kean USA, including credits, prerequisites, and term history, before planning an exchange semester.');
+      setText(qs('strong', cList[0]), 'Schedule and conflict alerts');
+      setText(qs('span', cList[0]), 'Check overlaps and credit limits in the weekly view. Print a landscape timetable or subscribe in your calendar app.');
     }
     if (cList[1]) {
-      setText(qs('strong', cList[1]), 'ESL and Track Grouping');
-      setText(qs('span', cList[1]), 'United States courses are organized by level with non-credit ESL clearly separated. Chinese-side courses are sorted by General Studies, Physical Education, and Arts with international student notes.');
+      setText(qs('strong', cList[1]), 'Course and section requirements');
+      setText(qs('span', cList[1]), 'Expand a course to see general KeanWISE requirements. Individual sections may differ. Check the section details before making a choice.');
     }
-    setAttr(qs('#courses figure'), 'aria-label', 'Wenzhou-Kean Finance prerequisite example');
+    setAttr(qs('#courses figure'), 'aria-label', 'General KeanWISE requirements for Finance courses');
     const finDetails = qsa('#courses details');
-    const finData = [
-      ['Corporate Finance I', '3 credits', '3 credits · Prerequisites: Principles of Economics I and II, Principles of Accounting I (ACCT 2200), and MATH 1044 or MATH 1054.'],
-      ['Corporate Finance II', '3 credits', '3 credits · Prerequisite: FIN 3310. Unlocks Investments (FIN 4300).'],
-      ['Investments', '3 credits', '3 credits · Prerequisite: FIN 3311, or permission of instructor, Finance Coordinator, or Executive Director.'],
-      ['Financial Institutions and Markets', '3 credits', '3 credits · Prerequisite: FIN 3310. Shares the same prerequisite foundation as Corporate Finance II.']
-    ];
+    const finData = ['Corporate Finance I', 'Corporate Finance II', 'Investments', 'Financial Institutions and Markets'];
     finDetails.forEach((d, i) => {
       if (!finData[i]) return;
-      setText(qs('.course-title', d), finData[i][0]);
-      setText(qs('.course-credit', d), finData[i][1]);
-      setText(qs('p', d), finData[i][2]);
+      setText(qs('.course-title', d), finData[i]);
+      setText(qs('.course-credit', d), '3 credits');
+      setText(qs('p', d), 'See KeanWISE course requirements');
     });
 
     // Section 03: Curriculum and Minors (#minor)
@@ -424,7 +419,7 @@
       },
       '#ai-grad': {
         q: 'I am targeting a Master’s in Finance or Data Science. What Wenzhou-Kean courses should I take to cover prerequisites?',
-        a: 'Based on your completed and in-progress courses, prioritize calculus, linear algebra, probability and statistics, econometrics, and programming coursework to cover common quantitative prerequisites. Enable web search to check specific program admission thresholds.',
+        a: 'Based on your completed and in-progress courses, prioritize calculus, linear algebra, probability and statistics, econometrics, and programming coursework to cover common quantitative prerequisites. I can check public sources when needed for a specific program.',
         tags: ['Graduate Prerequisite Mapping', 'Public Web Search', 'DeepSeek, Qwen, Kimi, GLM']
       }
     };
@@ -448,7 +443,7 @@
     setHtml(qs('#ai .copy-col h2'), 'Matins,<br>your personal academic assistant');
     setHtml(
       qs('#ai .copy-col > p'),
-      'Your built-in academic assistant in GPAway, letting you switch freely across DeepSeek, Qwen, Kimi, and GLM with four reasoning levels<sup class="fn"><a href="#fn-3" aria-label="Note 3">3</a></sup>. Grounded in your transcript, degree plan, and course catalog, it calculates GPA, checks major and minor gaps, plans upcoming terms, and maps graduate prerequisites to your campus courses with optional web search<sup class="fn"><a href="#fn-4" aria-label="Note 4">4</a></sup>.'
+      'Your built-in academic assistant in GPAway, letting you switch freely across DeepSeek, Qwen, Kimi, and GLM with four reasoning levels<sup class="fn"><a href="#fn-3" aria-label="Note 3">3</a></sup>. Grounded in your transcript, degree plan, and course catalog, it calculates GPA, checks major and minor gaps, plans upcoming terms, and maps graduate prerequisites to your campus courses using public sources when needed<sup class="fn"><a href="#fn-4" aria-label="Note 4">4</a></sup>.'
     );
     const aList = qsa('#ai .feature-list li');
     if (aList[0]) {
@@ -604,6 +599,62 @@
     }
   }
 
+  // Only read a public course when its example is expanded and visible.
+  // Re-render the original rules on language changes, including during a read.
+  const examples = qsa('#courses details[name="finance"]');
+  const publicRules = new Map();
+  const visible = new Set();
+  function showExample(el) {
+    if (!el.open || !visible.has(el)) return;
+    const code = qs('.course-code',el)?.textContent.trim();
+    const out = qs('p',el);
+    if (!out || !/^FIN \d{4}$/.test(code)) return;
+    const local = (zh,en) => i18n.isEn() ? en : isZhHant() ? toTC(zh) : zh;
+    const row = publicRules.get(code);
+    if (row && row.expires>Date.now()) {
+      const data=row.data;
+      if (data?.status==='listed') {
+        const kinds = {
+          prerequisite:local('先修','Prerequisite'), corequisite:local('同修','Corequisite'),
+          either:local('先修或同修','Prior or concurrent'), other:local('其他要求','Other requirement')
+        };
+        out.textContent=data.items.map(item=>{
+          const type=kinds[item.kind]||kinds.other;
+          const note=item.kind==='other'||item.required!==true||item.invalid ? item.note : '';
+          const verify=item.invalid ? local('待核对','Check with the school') : '';
+          return [type,item.text,note,verify].filter(Boolean).join(' · ');
+        }).join('\n');
+      } else if (data?.status==='none') out.textContent=local('KeanWISE 未列出通用先修或同修要求。','KeanWISE lists no general requirements here.');
+      else out.textContent=local('暂时无法核对 KeanWISE 要求，请稍后重新展开。','Could not verify KeanWISE requirements. Reopen to retry.');
+      return;
+    }
+    out.textContent=local('正在读取 KeanWISE 课程要求…','Checking KeanWISE requirements…');
+    if (row?.pending) return;
+    publicRules.set(code,{pending:true});
+    const finish=data=>{
+      publicRules.set(code,{data,expires:Date.now()+(data?180000:3000)});
+      showExample(el);
+    };
+    fetch('/api/keanwise-catalog?mode=requisites&course='+encodeURIComponent(code),{
+      credentials:'omit', redirect:'error', signal:AbortSignal.timeout(14000)
+    }).then(r=>r.ok?r.json():null).then(r=>{
+      if (!r?.ok || r.source!=='KeanWISE' || r.scope!=='course' || r.courseCode!==code || r.stale ||
+          !Array.isArray(r.items) || r.status!==(r.items.length?'listed':'none')) return finish(null);
+      finish(r);
+    }).catch(()=>finish(null));
+  }
+  const observer = 'IntersectionObserver' in window && new IntersectionObserver(entries=>{
+    for (const {target, isIntersecting} of entries) {
+      if(isIntersecting) { visible.add(target); showExample(target); }
+      else visible.delete(target);
+    }
+  });
+  examples.forEach(el=>{
+    if(observer) observer.observe(el);
+    else visible.add(el);
+    el.addEventListener('toggle',()=>showExample(el));
+  });
+
   // 渲染当前视图。
   function render() {
     if (i18n.isEn()) {
@@ -622,6 +673,7 @@
         : isZhHant() ? toTC(source) : source;
     });
     updateToggleLabel();
+    examples.forEach(showExample);
     window.dispatchEvent(new Event('resize'));
   }
 

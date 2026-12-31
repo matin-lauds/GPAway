@@ -4,9 +4,10 @@
 // the university. The only upstream operation is the existing guest catalog.
 const planner = require('../../assets/term-planner-store')
 const catalog = require('./keanwise-catalog')
-const {calendar, courseCode, creditHours, constraints, standing} = require('./plan-rules')
+const {calendar, courseCode, creditHours, constraints, priorCourses} = require('./plan-rules')
 const {isDeepStrictEqual} = require('node:util')
 const MAX_COURSES = 8
+const MAX_REQUISITE_ROUNDS = 3
 const MAX_NODES = 12000
 const noChange = '没有修改 GPAway 课表。'
 
@@ -241,17 +242,47 @@ function choose(groups,prefs) {
   return groups.map(group=>best.get(group[0].courseCode))
 }
 
-function planChecks(state,term,rows,sections,chosen,lookup) {
+// Only check sections the solver would actually use. An explicit section or
+// receipt is pinned. A different section may override a course requirement,
+// but it must be verified before replacing an ineligible first choice.
+async function eligibleChoice(groups,courses,prefs,term,resolve,assess) {
+  const checks=new Map(),issues=[]
+  const label=s=>s.courseCode+' '+(s.sectionNumber||s.sectionId)
+  const pinned=courses.map(c=>Boolean(c.section||c.sectionId))
+  for(let round=0;round<MAX_REQUISITE_ROUNDS;round++){
+    let chosen
+    try { chosen=choose(groups,prefs) }
+    catch(e){
+      if(!round||!(e instanceof ScheduleError))throw e
+      break
+    }
+    const pending=chosen.filter(s=>!checks.has(s))
+    if(checks.size+pending.length>MAX_COURSES)break
+    const facts=await Promise.all(pending.map(async ({courseCode:course,sectionId,sectionNumber})=>{
+      try { return await resolve?.({course,term:term.code,sectionId,sectionNumber}) }
+      catch { return null }
+    }))
+    pending.forEach((s,i)=>checks.set(s,assess(s,facts[i])))
+    const rejected=new Set()
+    for(const section of chosen){
+      const {blocking,review}=checks.get(section)
+      if(!blocking.length&&!(round&&pending.includes(section)&&review.length))continue
+      rejected.add(section)
+      issues.push(label(section)+' '+(blocking.join('、')||'先修或同修资格待核实'))
+    }
+    if(!rejected.size)return {chosen,checks}
+    if(chosen.some((s,i)=>pinned[i]&&rejected.has(s)))break
+    groups=groups.map((g,i)=>pinned[i]?[chosen[i]]:g.filter(s=>!rejected.has(s)))
+    if(groups.some(g=>!g.length))break
+  }
+  throw new ScheduleError(issues.join('；')+'。本次仅尝试核对 '+[...checks.keys()].map(label).join('、')+'，请在 KeanWISE 核对班级要求。')
+}
+
+function planChecks(state,term,rows,sections,chosen,lookup,checks) {
   const errors = [], warnings = []
   const known = new Map([...sections,...chosen].map(s=>[s.courseCode,s]))
-  const same = new Set([...rows.map(r=>r.code),...known.keys()])
-  const earlier = new Set(), passed = new Set()
-  for (const k of calendar.slice(0,calendar.indexOf(term.key))) {
-    for (const id of state.registrations?.[k]||[]) earlier.add(courseCode(state,id))
-  }
   for (const [id,r] of Object.entries(state.US?.records||{})) {
     const code = courseCode(state,id)
-    if (standing(r)==='passed') passed.add(code)
     if (chosen.some(s=>s.courseCode===code) && (r?.grade || r?.letterGrade || r?.score ||
         r?.retakes?.length || r?.status===2 || r?.unlinkedGrade)) errors.push(code+' 已有成绩或重修记录，请在注册课程中核对。')
   }
@@ -264,8 +295,7 @@ function planChecks(state,term,rows,sections,chosen,lookup) {
   }
   for (const section of chosen) {
     const code = section.courseCode
-    const {blocking,review} = constraints(code,passed,earlier,same)
-    errors.push(...blocking.map(m=>code+' '+m))
+    const {review} = checks.get(section)
     warnings.push(...review.map(m=>code+' 请核对先修或同修要求 · '+m))
     if (section.isHonors) warnings.push(code+' 请核对荣誉班资格。')
     if (!section.faculty.length) warnings.push(code+' 任课教师待定。')
@@ -350,7 +380,7 @@ function targets(args,rows,active,term) {
   return {pending,preserved}
 }
 
-async function solve(state,term,rows,active,courses,prefs,lookup,search) {
+async function solve(state,term,rows,active,courses,prefs,lookup,search,resolve) {
   check(!term.past, '不能给已过的学期排课。')
   for(const c of courses){
     if(prefs.courseRules?.[c.code]?.sameInstructor)check(!unknownFaculty(c.previous),
@@ -377,15 +407,20 @@ async function solve(state,term,rows,active,courses,prefs,lookup,search) {
     return options
   })
   check(!errors.length, errors.join(' '))
-  const chosen=choose(groups,prefs)
-  const checks=planChecks(state,term,rows,occupied,chosen,lookup)
+  // Injected catalogs stay offline unless supplied with their own resolver.
+  if(resolve===undefined&&search===catalog.searchCatalog)resolve=catalog.getRequisites
+  const {passed,earlier,disputed}=priorCourses(state,term.key)
+  const same=new Set([...rows.map(r=>r.code),...occupied.map(s=>s.courseCode),...courses.map(c=>c.code)])
+  const {chosen,checks}=await eligibleChoice(groups,courses,prefs,term,resolve,
+    (s,facts)=>constraints(s.courseCode,passed,earlier,same,facts,s,disputed))
+  const result=planChecks(state,term,rows,occupied,chosen,lookup,checks)
   const choices=chosen.map((s,i)=>({
     ...summary(s),previous:courses[i].previous ? summary(courses[i].previous) : null
   }))
-  return {chosen,choices,...checks}
+  return {chosen,choices,...result}
 }
 
-async function plan(state,args,lookup,search=catalog.searchCatalog) {
+async function plan(state,args,lookup,search=catalog.searchCatalog,resolve) {
   check(state, '请先建立 GPAway 学业档案。')
   const term = resolveTerm(state,args.term)
   const rows = registered(state,term.key,lookup)
@@ -427,7 +462,7 @@ async function plan(state,args,lookup,search=catalog.searchCatalog) {
     rule.avoidInstructors=[...new Set([...rule.avoidInstructors,...previous.faculty])]
     delete rule.differentInstructor
   }
-  const {chosen,choices,warnings,totalCredits}=await solve(state,term,rows,active,pending,prefs,lookup,search)
+  const {chosen,choices,warnings,totalCredits}=await solve(state,term,rows,active,pending,prefs,lookup,search,resolve)
   const card={type:'schedule_draft',termCode:term.code,termLabel:planner.termBucket(state,term.code)?.termLabel || chosen[0].termLabel || term.code,
     prefs,choices,totalCredits,warnings,confirmed:false}
   return {card,result:{...card,preserved,scope:'GPAway',status:'待学生确认。尚未写入，不涉及学校选课。'}}
@@ -435,7 +470,7 @@ async function plan(state,args,lookup,search=catalog.searchCatalog) {
 
 // Re-read a server-generated message, never take section facts or faculty
 // constraints from the browser. Only a subset of the offered IDs can be saved.
-async function review(state,card,ids,lookup,search=catalog.searchCatalog) {
+async function review(state,card,ids,lookup,search=catalog.searchCatalog,resolve) {
   check(card?.type==='schedule_draft' && card.confirmed===false,'该方案已经处理或不可用，请重新排课。')
   check(Array.isArray(ids) && ids.length && ids.length<=MAX_COURSES && new Set(ids).size===ids.length,
     '请保留至少一个班级。')
@@ -450,7 +485,7 @@ async function review(state,card,ids,lookup,search=catalog.searchCatalog) {
       '原有课表已经变化，请重新排课。')
     return {code:c.code,sectionId:c.sectionId,previous:matched[0]}
   })
-  const {chosen,choices,totalCredits,warnings}=await solve(state,term,rows,active,courses,card.prefs,lookup,search)
+  const {chosen,choices,totalCredits,warnings}=await solve(state,term,rows,active,courses,card.prefs,lookup,search,resolve)
   check(isDeepStrictEqual(selected,choices),'班级、教师或时间已经变化，请重新排课。')
   const next=structuredClone(state)
   let bucket

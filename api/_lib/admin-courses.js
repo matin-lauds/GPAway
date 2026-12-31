@@ -1,6 +1,7 @@
 'use strict'
 const {read,rpc,sections}=require('./course-feedback')
 const uuid=require('./uuid')
+const {displayFields}=require('../../assets/course-corrections')
 const {catalog,cleanChanges,normalize}=require('./course-catalog')
 const feedback='gpaway_course_feedback'
 const corrections='gpaway_course_corrections'
@@ -70,7 +71,7 @@ async function review(env,admin,body,res) {
 
 function entry(item,latest) {
   const {target,section,context,base,controls,name}=item
-  return {target,section,context,base,controls,name,revision:latest?.revision||0,fields:latest?.fields||{},updated:latest?.updated_at||null}
+  return {target,section,context,base,controls,name,revision:latest?.revision||0,fields:displayFields(latest?.fields),updated:latest?.updated_at||null}
 }
 
 async function search(env,q,res) {
@@ -88,7 +89,10 @@ async function search(env,q,res) {
   const changes=new Map()
   for (let skip=0;skip<table.size;skip+=250) {
     const chunk=await read(env,corrections+'?select=target,fields&target=like.'+section+'%7C*&fields=neq.%7B%7D&order=target.asc&limit=250&offset='+skip)
-    for (const row of chunk) changes.set(row.target,row.fields)
+    for (const row of chunk) {
+      const fields=displayFields(row.fields)
+      if (Object.keys(fields).length) changes.set(row.target,fields)
+    }
     if (chunk.length<250) break
   }
   const needle=normalize(query)

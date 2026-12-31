@@ -11,8 +11,9 @@ function followUp(question,history){
  return question
 }
 // 提取问题焦点。
-function focus(q,ctx){
+function focus(q,ctx,requisites){
  if(ctx.图片课程?.length) return ctx.图片课程.map(([code,g])=>'图片识别（待核对，未写入成绩） '+code+' 等级 '+g)
+ if(requisites?.size)return Array.from(requisites,([code,facts])=>require('./study').describeRequisites(code,facts))
  const rows=[]
  const scope=/美方/.test(q)&&!/中方/.test(q)?'美方':/中方/.test(q)&&!/美方/.test(q)?'中方':''
  // 匹配候选项。
@@ -25,13 +26,6 @@ function focus(q,ctx){
    for(const c of ctx.重修核对){
      if(!match(c.side)||(!mentions(c.code)&&/[a-z]{2,8}\s*\d{4}/i.test(q))) continue
      rows.push(c.code+' 成绩 '+c.grade+'，'+(c.retry?'显示重修':'不显示重修')+'，按当前成绩计入 '+c.earned+' 学分')
-   }
- }else if(/先修|前置|先决/.test(q)&&!/还差|能否|能选|满足|建议|规划/.test(q)){
-   for(const c of ctx.平台资料.课程导览){
-     if(!mentions(c.课号)) continue
-     const side=/美肯|美国肯恩/.test(q)?'美肯':c.中方?'中方':'温肯'
-     const pre=c[side]?.先修
-     if(pre) rows.push(side+' '+c.课号+' 的先修要求为 '+pre)
    }
  }else if(/已修|在修/.test(q)&&/课|科目/.test(q)&&!/绩点|GPA|学分|规划|建议|辅修/i.test(q)){
    for(const [side,status,code] of ctx.个人课程||[])

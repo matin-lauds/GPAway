@@ -2381,7 +2381,8 @@
           return `<div class="gp-ai-plan-course"><span><strong>${esc(p.wkuCode)}</strong> ${esc(local(name))}
             ${p.credits!=null?` · ${esc(p.credits)} ${esc(local(t.creditsShort))}`:''}
             ${reason?`<br><small style="color:var(--ink-secondary);">${esc(local(reason))}</small>`:''}
-            ${meaningful(p.wkuPrerequisite)&&!/^(?:无|無|none|n\/a)$/i.test(p.wkuPrerequisite)?`<br><small style="color:var(--ink-secondary);">${esc(lang==='en'?'WKU prerequisite: ':lang==='zh-Hant'?'溫肯先修：':'温肯先修：')}${esc(local(p.wkuPrerequisite))}</small>`:''}
+            ${p.requisiteSource==='KeanWISE' ? [p.wkuPrerequisite,p.wkuCorequisite].filter(meaningful).map(text=>
+              `<br><small style="color:var(--ink-secondary);">KeanWISE · ${esc(local(text))}</small>`).join(''):''}
             </span>${status?`<span class="gp-ai-card-tag ${p.taken===true?'is-ok':''}">${esc(local(status))}</span>`:''}</div>`
         }).join('')
         if(!reqs&&!prereqs)return ''

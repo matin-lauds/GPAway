@@ -5,6 +5,8 @@ const advisor=require('../api/_lib/advisor-intent')
 const study=require('../api/_lib/matins-study')
 const {executeTool,lookupCourseInfo}=require('../api/_lib/ai-tools')
 const {validate}=require('../api/_lib/plan-rules')
+const {item,courseResolver}=require('./support/test-kw-requisites.cjs')
+const catalog=require('../api/_lib/keanwise-catalog')
 const {fixture}=require('./support/test-db.cjs')
 const {prepare}=require('./support/test-matins.cjs')
 const {connect}=require('./support/test-routes.cjs')
@@ -56,6 +58,7 @@ test('study requests distinguish audit, draft, withdrawal, section choice and ot
 })
 
 test('the existing planning rules validate all selected terms, registered credits and co-requisite groups',async t=>{
+  t.mock.method(catalog,'requisitesFor',courseResolver({'ENG 1300':[item('ESL*0305','either')]}))
   const state=profile()
   const auth={user:{id:'local'},env:{url:'https://db.example.invalid'}}
   t.mock.method(global,'fetch',async url=>{
@@ -84,6 +87,7 @@ test('the existing planning rules validate all selected terms, registered credit
 
 test('audit → two-semester draft → discard works with no provider for the last two turns and no enrollment changes',async t=>{
   const state=profile()
+  t.mock.method(catalog,'requisitesFor',courseResolver())
   const f=await fixture(state,['matins_schedule'])
   t.after(f.close)
   const matins=await prepare(f)

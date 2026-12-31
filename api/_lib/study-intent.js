@@ -1,4 +1,5 @@
 'use strict'
+const requisites=/先修|先决|先決|前置|同修|共修|并修|並修|[要须須]先[上学學]|(?:同时|同時|一起)[修选選]|\b(?:pre|co)[\s-]*req(?:uisite)?s?\b/i
 // 规范化输入。
 function normalize(q){
  return q.normalize('NFKC').replace(/绩奌|积点|鸡点|绩典|绩电/g,'绩点').replace(/学份|学汾/g,'学分').replace(/g\s*p\s*a/gi,'GPA')
@@ -50,7 +51,7 @@ function compress(ctx){
  const refs=ctx.平台资料
  if(refs){
    delete refs.专业目录
-   if(refs.课程导览) refs.课程导览=refs.课程导览.slice(0,8).map(c=>({课号:c.课号,名称:c.温肯?.名称||c.美肯?.名称,先修:c.温肯?.先修}))
+   if(refs.课程导览) refs.课程导览=refs.课程导览.slice(0,8).map(c=>({课号:c.课号,名称:c.温肯?.名称||c.美肯?.名称}))
    if(ctx.模式){
      const main=Object.values(require('./study-public.json').majors).find(m=>m.name===ctx.当前专业)
      ctx.平台资料={主辅修对照:refs.主辅修对照,课程导览:refs.课程导览,主修示例:main&&Object.entries(main.terms).map(([term,rows])=>[term,rows.slice(0,4).map(x=>x[1])])}
@@ -63,4 +64,4 @@ function compress(ctx){
    ctx.历史摘要='仅保留相关及部分已修记录，不能据此判断未修。'
  }
 }
-module.exports={normalize,boundary,planning,compress,mode}
+module.exports={normalize,boundary,planning,compress,mode,requisites}

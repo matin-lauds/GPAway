@@ -1,4 +1,7 @@
 'use strict'
+const {facts,courseResolver}=require('./support/test-kw-requisites.cjs')
+const catalog=require('../api/_lib/keanwise-catalog')
+const requirement='ENG*1030 or equivalent and MATH*1000'
 const {test,mock,after}=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
@@ -71,9 +74,12 @@ test('两方 GPA 卡区分所需平均绩点和每门等级相同的示例，保
   }
 })
 
-test('目录、档案、申请、排课及对比工具的进度提示遵循问答语言',async()=>{
+test('目录、档案、申请、排课及对比工具的进度提示遵循问答语言',async t=>{
+  t.mock.method(catalog,'requisitesFor',courseResolver({'CPS 1032':[requirement]}))
   for(const lang of ['zh','zh-Hant','en']){
     const lookup=await run(lang,'query_catalog_and_programs','Tell me about CPS 1032',{courseCodes:['CPS 1032']})
+    assert.match(lookup.result.courses[0].prereq,/ENG\*1030 or equivalent/)
+    assert.equal(lookup.result.courses[0].requisiteSource,'KeanWISE')
     if(lang==='en')assert.match(lookup.progress,/Found 1 course$/)
     await run(lang,'get_student_academic_profile','Which courses have I taken?')
     await run(lang,'analyze_grad_admissions','How can I prepare for a graduate program?')
@@ -83,7 +89,8 @@ test('目录、档案、申请、排课及对比工具的进度提示遵循问�
   }
 })
 
-test('学期草案的课号、学期键与预览警示原文不随展示语言改变',async()=>{
+test('学期草案的课号、学期键与预览警示原文不随展示语言改变',async t=>{
+  t.mock.method(catalog,'requisitesFor',courseResolver({'CPS 1032':[requirement]}))
   const args={targetTerms:['1-秋季','1-春季'],focusCourses:['CPS 1032']}
   const draft=lang=>run(lang,'generate_study_plan_draft','Help me create a four-year plan for my degree',args)
   const zh=await draft('zh'),hant=await draft('zh-Hant'),en=await draft('en')
@@ -122,6 +129,7 @@ test('学期草案的课号、学期键与预览警示原文不随展示语言�
 })
 
 test('排课卡与复核窗口保留教师、时间和原始约束，英文先修条件来自同一课程',async t=>{
+  t.mock.method(catalog,'getRequisites',async query=>facts(query,query.course==='CPS 1032'?[requirement]:[]))
   const rows=['MATH 1010','CPS 1032'].map((code,i)=>({
     termCode:'2027SPW',termLabel:'Spring 2027 Wenzhou',courseCode:code,sectionId:String(i+1),
     sectionNumber:'W01',faculty:['Instructor '+i],credits:3,available:10,location:'Wenzhou',

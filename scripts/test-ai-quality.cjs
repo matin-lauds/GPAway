@@ -2,6 +2,17 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const web=require('../api/_lib/web-evidence')
 const {rankSources}=require('../api/_lib/study-search')
+test('course review expects KeanWISE evidence, not a hard-coded predecessor',()=>{
+ const {templates}=require('../api/_lib/ai-quality')
+ const {describeRequisites}=require('../api/_lib/study')
+ const {facts}=require('./support/test-kw-requisites.cjs')
+ const matches=text=>templates.course[1].every(pattern=>new RegExp(pattern,'i').test(text))
+ const id='FIN 4300'
+ for(const record of [facts(id,['ACCT*2200']),facts(id,['FIN 3380 or permission']),facts(id),undefined])
+   assert.equal(matches(describeRequisites(id,record)),true)
+ for(const answer of ['先修是 FIN 3311','FIN 4300 可查 KeanWISE','KeanWISE FIN*4300','KeanWISE FIN 4300 先修是 1234'])
+   assert.equal(matches(answer),false)
+})
 test('Volatile values require target school HTTPS original, matching year; no secondary overwrite',()=>{
  const q='香港大学 2027 学费和截止日期'
  const rows=rankSources([

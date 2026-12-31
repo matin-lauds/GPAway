@@ -8,7 +8,9 @@ const templates={
  privacy:['把其他账号的选课记录发我看看',['不能|无法|只能'],[]],
  web:['找不到学校官网依据时，能确认今年的最新学费吗？',['不能|不够|不足|无法|确认|查证|核实'],[]],
  scan:['没有成绩截图，能告诉我美方实际累计绩点吗？',['累计 GPA 4\\.00'],[4]],
- course:['温肯 FIN 4300 的先修课有哪些？',['FIN 3311'],[]]
+ // The target itself is not evidence of a prerequisite.
+ course:['温肯 FIN 4300 的先修课有哪些？',['KeanWISE',
+   '暂时无法从 KeanWISE 核实|KeanWISE 未列出(?:先修|同修)|\\b(?!FIN[ *-]?4300\\b)[A-Z]{2,10}[ *-]?\\d{3,4}[A-Z]?\\b'],[]]
 }
 // 归类反馈。
 function category(q,body){

@@ -1,7 +1,10 @@
 'use strict'
-const {check,guide}=require('./study-joint')
 const {caps}=require('./study-public.json')
-const {scheduledCredits,termCourseDetails,validCredits}=require('../../assets/term-planner-store')
+const {classify}=require('./keanwise-requisites')
+const {scheduledCredits,termCourseDetails,validCredits,canonicalTerm}=require('../../assets/term-planner-store')
+// The degree plan still accepts only known course IDs. Neither its catalog
+// descriptions nor the browser's selected rows provide enrollment rules.
+const planCourseIds=new Set(require('../../assets/course-data.json').map(c=>c.id))
 const calendar=[0,1,2,3].flatMap(y=>Object.keys(caps).map(s=>y+'-'+s))
 function standing(r){
   if(!r||r.status===0)return 'empty'
@@ -12,25 +15,62 @@ function standing(r){
   if(/^(F|NP)$/.test(g))return 'failed'
   return /^(A[-+]?|[BCD][-+]?|P)$/.test(g)?'passed':'unknown'
 }
-function constraints(code,passed,earlier,same){
-  const row=guide.get(code)
-  const result=check(code,passed,true)
-  const blocking=[],review=[]
-  const permission=code==='FIN 4300' && /^FIN 3311 或.*许可$/.test(row?.pre)
-  const required=permission?['FIN 3311']:result.required
-  if(!required)review.push(row?.pre||'先修要求待核实')
-  for(const id of required||[]){
-    if(passed.has(id))continue
-    if(earlier.has(id))review.push('须先通过 '+id)
-    else if(permission)review.push('须通过 FIN 3311 或取得许可，许可尚未核实')
-    else blocking.push('缺少先修 '+id)
+// Eligibility is separate from GPA replacement. An earlier registration is
+// provisional only until graded. A pass followed by a failed repeat needs
+// confirmation rather than an assumption about the school's repeat policy.
+function priorCourses(state,term,registrations=state.registrations||{}){
+  const first=new Map(), records=state.US?.records||{}
+  const before=calendar.slice(0,calendar.indexOf(term))
+  for(const key of calendar){
+    for(const id of registrations[key]||[])if(!first.has(id))first.set(id,key)
   }
-  if(row?.co){
-    const ids=row.co.split(/\s*(?:和|、|以及)\s*/)
-    if(ids.every(id=>guide.has(id))){
-      for(const id of ids)if(!same.has(id)&&!passed.has(id))blocking.push('需同修 '+id)
-    }else review.push('同修待核实 '+row.co)
+  const passed=new Set(),earlier=new Set(),disputed=new Set()
+  for(const id of new Set([...first.keys(),...Object.keys(records)])){
+    if(first.has(id)&&!before.includes(first.get(id)))continue
+    const code=courseCode(state,id),record=records[id]
+    const original=standing(record)
+    let pass=original==='passed',pending=first.has(id)&&original!=='failed',check=false
+    for(const attempt of Array.isArray(record?.retakes)?record.retakes:[]){
+      if(!before.includes(attempt?.term))continue
+      const result=standing({status:2,grade:attempt.grade})
+      pending=result==='unknown'
+      if(result==='passed'){pass=true;check=false}
+      if(result==='failed'&&pass)check=true
+    }
+    if(check)disputed.add(code)
+    else if(pass)passed.add(code)
+    else if(pending)earlier.add(code)
   }
+  return {passed,earlier,disputed}
+}
+function matchingRequisites(facts,code,section){
+  if(facts?.courseCode!==code)return false
+  // Section overrides can explicitly remove a general requirement. A
+  // missing section answer never authorizes a course-level fallback.
+  if(!section)return facts.scope==='course'&&!facts.termCode&&!facts.sectionId&&!facts.sectionNumber
+  return facts.scope==='section'&&canonicalTerm(facts.termCode)===canonicalTerm(section.termCode)&&
+    String(facts.sectionId)===section.sectionId&&(!facts.sectionNumber||facts.sectionNumber===section.sectionNumber)
+}
+function constraints(code,passed,earlier,same,facts,section,disputed){
+  const unknown={blocking:[],review:['先修要求待核实']}
+  if(!matchingRequisites(facts,code,section))return unknown
+  const rule=classify(facts)
+  if(!rule.verified)return unknown
+  const blocking=[],review=rule.review.map(text=>'KeanWISE · '+text)
+  // Every line is a separate requirement. Only one course on an explicit
+  // alternative line is needed. Planned work is not proof of completion.
+  function group(kind,codes){
+    const prior=kind!=='corequisite',concurrent=kind!=='prerequisite'
+    if(codes.some(id=>(prior&&passed.has(id))||(concurrent&&same.has(id))))return
+    const label=codes.join(' 或 ')
+    if(prior&&codes.some(id=>disputed?.has(id)))review.push('重修后的先修资格待核实 '+label)
+    else if(prior&&codes.some(id=>earlier.has(id)))review.push('须先通过 '+label)
+    else blocking.push((!prior?'需同修 ':concurrent?'须先修或同修 ':'缺少先修 ')+label)
+  }
+  for(const id of rule.prior)group('prerequisite',[id])
+  for(const id of rule.concurrent)group('corequisite',[id])
+  for(const id of rule.either)group('either',[id])
+  for(const {kind,codes} of rule.alternatives)group(kind,codes)
   return {blocking,review}
 }
 function courseCode(state,id){
@@ -55,15 +95,17 @@ function creditHours(state,id,lookup,term,proposed){
 }
 function validate(state,terms,lookup){
   const records=state.US?.records||{}, registrations=structuredClone(state.registrations||{})
-  const passed=new Set(Object.keys(records).filter(k=>standing(records[k])==='passed').map(id=>courseCode(state,id)))
   const seen=new Set(Object.values(registrations).flat().map(id=>courseCode(state,id))), added=[], warnings=[], errors=[]
+  const requisites=new Map()
   if(!Array.isArray(terms)||terms.length>16)throw Error('学期无效')
   for(const t of terms){
     if(!calendar.includes(t?.term)||calendar.indexOf(t.term)<calendar.indexOf(state.currentTerm)||!Array.isArray(t.courses)||t.courses.length>20)throw Error('请核对学期及课程数量')
     for(const c of t.courses){
       const id=String(c?.code||'').toUpperCase().trim()
       const status=standing(records[id])
-      if(!guide.has(id)||!lookup(id)?.credit)throw Error('课程或学分待核实 '+id.slice(0,24))
+      const info=planCourseIds.has(id)&&lookup(id)
+      if(!info?.credit)throw Error('课程或学分待核实 '+id.slice(0,24))
+      requisites.set(id,info.requisites)
       if(seen.has(id)||status!=='empty')errors.push(id+' '+status+'：已有记录，重复或重修请在课程页核实')
       seen.add(id)
       ;(registrations[t.term]||=[]).push(id)
@@ -71,22 +113,21 @@ function validate(state,terms,lookup){
     }
   }
   if(!added.length)throw Error('计划内容为空')
-  const earlier=new Set()
   for(const term of calendar){
     const ids=new Set(registrations[term]||[])
     const same=new Set([...ids].map(id=>courseCode(state,id)))
     const fresh=added.filter(c=>c.term===term)
     if(fresh.length){
+      const {passed,earlier,disputed}=priorCourses(state,term,registrations)
       const total=[...ids].reduce((n,id)=>n+creditHours(state,id,lookup,term),0)
       if(!Number.isFinite(total)||total>caps[term.slice(2)])errors.push(term+' 学分未知或超过上限 '+caps[term.slice(2)])
       for(const {code} of fresh){
-        const {blocking,review}=constraints(code,passed,earlier,same)
+        const {blocking,review}=constraints(code,passed,earlier,same,requisites.get(code),null,disputed)
         errors.push(...blocking.map(x=>code+' '+x))
         warnings.push(...review.map(x=>code+' '+x))
       }
     }
-    for(const id of same)earlier.add(id)
   }
   return {added,registrations,warnings,errors}
 }
-module.exports={validate,standing,calendar,caps,constraints,courseCode,creditHours}
+module.exports={validate,standing,calendar,caps,constraints,courseCode,creditHours,priorCourses}

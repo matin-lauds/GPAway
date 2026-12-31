@@ -19,6 +19,7 @@ GPAway 是学生自主管理的学业规划工具。涉及“加课”“退课�
 | 扩展 | [页面读取](assets/plugin/content-keanwise.js)、[站内桥接](assets/plugin/content-gpaway.js)、[弹窗](assets/plugin/popup.js) | 读取用户当前打开的学校页面，预览并确认后只写站内。不要自动化学校登录、点击学校选退课、提交表单、转存凭据或扩大主机权限。用离线页面验证发出的请求。 |
 | 订阅、打印 | [订阅窗口](assets/calendar-subscription.js)、[订阅接口](api/_lib/calendar-feed.js)、[日程格式](api/_lib/calendar-format.js) | 站内提供订阅和打印。保护私密链接，暂停、恢复、删除、重置和校验旧版本都要测试。日历客户端的刷新周期由客户端控制。打印保留品牌、学期、课程和必要的日程信息。 |
 | 登录、同步、门户 | [会话入口](index.html)、[云账号](assets/cloud-account-entry.js)、[子站](assets/subpage-auth.js)、[会话服务](api/_lib/browser-session.js) | 使用服务端核验身份。会话恢复与同步保留版本和账号检查，切号或退出时丢弃迟到的结果。未拉到云记录时不能把空白页当作新账号覆盖云端。 |
+| 课程与先修 | [公开详情](api/_lib/keanwise-details.js)、[条件判读](api/_lib/keanwise-requisites.js)、[学业校验](api/_lib/plan-rules.js) | 仅按 KeanWISE 查询当次要求。区分通用课程与具体教学班，保留空覆盖、读取失败、任选与允许同修的差异。禁止从压缩课库、管理修正、旧方案或历史对话补写先修。测试简单课号、重修和班级差异。 |
 | Matins | [工作区](assets/ai-workspace.js)、[会话编排](api/_lib/ai-orchestrator.js)、[账号指代](api/_lib/account-question.js)、[工具](api/_lib/ai-tools.js) | 姓名和代词只解释问题，账号由已验证会话决定。普通建议无需带入私人记录。公开检索只使用允许的公开条件，禁止附带对话、成绩、身份或附件。工具授权在服务端执行。 |
 | 会员、条款、邮件 | [权益](api/_lib/subscriptions.js)、[协议正文](api/_lib/legal-defaults.json)、[协议版本](api/_lib/consent-release.json)、[邮件偏好](api/_lib/mail-preferences.js) | 对外展示权益倍数和有效期。候补不扣款。首次可选邮件默认勾选，允许取消，保留既有选择。读取失败或关闭不产生订阅，过期页面不可覆盖退订。必要安全邮件单独处理。 |
 

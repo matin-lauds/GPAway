@@ -50,7 +50,8 @@ function practicalCourses(p,{status=null,lookup=null,limit=5,sanitize=(s,n)=>Str
     (standing==='not_taken'?8:standing==='active'?5:standing==='passed'?1:0)+(advanced?-4:4)
   const candidate={wkuCode:r.code,wkuCn:sanitize(r.cn,100),wkuEn:sanitize(r.en,100),credits:Number(r.credits),standing,
     taken:standing===null?null:standing==='passed',group,priority:0,requirementRelated:Boolean(req),targetRequirement:req,
-    reason:langs(reasons.map(s=>sanitize(s,130))),wkuPrerequisite:sanitize(course?.prereq,150)||null,wkuCorequisite:sanitize(course?.coreq,150)||null,
+    reason:langs(reasons.map(s=>sanitize(s,130))),wkuPrerequisite:sanitize(course?.prereq,1500)||null,wkuCorequisite:sanitize(course?.coreq,1500)||null,
+    requisiteSource:course?.requisiteSource,requisiteStatus:course?.requisiteStatus,
     score,highlighted:Boolean(r.highlighted)}
   if(!candidate.wkuCn||!candidate.wkuEn)continue
   list.push(candidate)
@@ -66,7 +67,7 @@ function practicalCourses(p,{status=null,lookup=null,limit=5,sanitize=(s,n)=>Str
  for(let j=0;j<selected.length;j++){
    const row=selected[j],pre=row.wkuPrerequisite
    if(!pre)continue
-   const idx=selected.findIndex((other,i)=>i>j&&pre.includes(other.wkuCode))
+   const idx=selected.findIndex((other,i)=>i>j&&pre.replaceAll('*',' ').includes(other.wkuCode))
    if(idx>=0){const first=selected.splice(idx,1)[0];selected.splice(j,0,first)}
  }
  return selected.map(({score,highlighted,...c},i)=>({...c,priority:i+1}))
