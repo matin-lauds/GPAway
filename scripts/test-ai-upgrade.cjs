@@ -262,7 +262,7 @@ test('UI Redesign: standalone home nav removed and fused academic overview wired
 
   // Round-3: creator identity, no-emoji rule, blue pills, editable streaming composer, scroll-jump fix, Gemini thinking rail & Admin native layout
   const orchSrc = fs.readFileSync('api/_lib/ai-orchestrator.js', 'utf8')
-  assert.ok(orchSrc.includes('黄兴翊') && orchSrc.includes('2026 级金融学（国际金融方向）'), 'system prompt must identify creator 黄兴翊')
+  assert.ok(orchSrc.includes('Amireux') && orchSrc.includes('@matin-lauds'), 'system prompt must credit the published GitHub identity')
   assert.ok(orchSrc.includes('不使用任何 emoji'), 'system prompt must prohibit decorative emoji')
 
   assert.ok(wsJs.includes('gp-ai-think-dots'), 'must render Gemini 3-dot loader')
@@ -554,7 +554,8 @@ test('Round 7: Matins rename, cross-subdomain SSO, Privacy Portal link, disclaim
     const content = fs.readFileSync(f, 'utf8')
     assert.doesNotMatch(content, /GPAway(?:\s|&nbsp;)*AI\b/i, `${f} 仍包含旧助手名称`)
     if (f !== 'assets/legal-reader.js') {
-      assert.doesNotMatch(content, /\bLauds\b/i, `${f} 仍包含旧助手名称 Lauds`)
+      // The owner's GitHub login is a credit, not the former assistant name.
+    assert.doesNotMatch(content.replaceAll('matin-lauds', ''), /\bLauds\b/i, `${f} 仍包含旧助手名称 Lauds`)
     }
   }
 
