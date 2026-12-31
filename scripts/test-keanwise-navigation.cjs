@@ -124,10 +124,10 @@ test('目录只在支持 selectedcontent 时收起长文本，保留原生选项
   }
 })
 
-for (const [lang, add, unstar, teacher, page, closeLabel] of [
-  ['zh', '加入课表', '取消收藏', '教师', '第 2 / 2 页', '关闭课程详情'],
-  ['zh-Hant', '加入課表', '取消收藏', '教師', '第 2 / 2 頁', '關閉課程詳情'],
-  ['en', 'Add to schedule', 'Remove from favorites', 'Instructor', 'Page 2 of 2', 'Close course details']
+for (const [lang, add, unstar, teacher, page, closeLabel, heading, noDescription] of [
+  ['zh', '加入课表', '取消收藏', '教师', '第 2 / 2 页', '关闭课程详情', '课程简介', '暂无课程简介。'],
+  ['zh-Hant', '加入課表', '取消收藏', '教師', '第 2 / 2 頁', '關閉課程詳情', '課程簡介', '目前沒有課程簡介。'],
+  ['en', 'Add to schedule', 'Remove from favorites', 'Instructor', 'Page 2 of 2', 'Close course details', 'Course description', 'No course description available.']
 ]) {
   test(lang + ' 目录翻页、切换学期、从收藏回到详情和取消收藏时保留外部原文与控件含义', async () => {
     const {catalog, label, click, el, data} = fixture(lang)
@@ -147,7 +147,8 @@ for (const [lang, add, unstar, teacher, page, closeLabel] of [
     await catalog.render(fall.termCode)
     await tick()
     click('kw-results', 'detail', fall.sectionId)
-    assert.match(html('kw-detail-body'),/^<section class="kw-requisites" data-i18n-skip aria-live="polite"><\/section>$/)
+    assert.match(html('kw-detail-body'),/<section class="kw-requisites" data-i18n-skip aria-live="polite"><\/section>/)
+    assert.equal(detail(html('kw-detail-body').match(/class="kw-detail-desc">([^<]+)/)[1]), noDescription)
     click(dialog, 'detail-close', '')
     catalog.renderFavoritesInto(el('stars'))
     const attrs = {'aria-label': html('stars').match(/aria-label="([^"]+)"/)[1], 'data-label': '教师'}
@@ -157,7 +158,9 @@ for (const [lang, add, unstar, teacher, page, closeLabel] of [
     assert.match(html(dialog), /id="kw-detail-title" data-i18n-skip/)
     assert.equal(el('kw-detail-title').textContent, spring.title)
     assert.equal(detail(html('kw-detail-actions').match(/data-kw-detail-add="[^"]+">([^<]+)/)[1]), add)
-    assert.doesNotMatch(html('kw-detail-body'), /kw-detail-desc|课程简介|加入课表/)
+    assert.equal(detail(html('kw-detail-body').match(/<h3>([^<]+)/)[1]), heading)
+    assert.match(html('kw-detail-body'), /class="kw-detail-desc" data-i18n-skip>加入课表</)
+    assert.equal(label(dialog, spring.description, {}, true), spring.description)
     const close = {'aria-label': html(dialog).match(/aria-label="([^"]+)"/)[1]}
     label(dialog, '', close)
     assert.equal(close['aria-label'], closeLabel)
@@ -343,4 +346,16 @@ test('同一学期 ID 与班号互相矛盾时不覆盖收藏或登记，重置�
   assert.equal(el('kw-section-detail-dialog').open, true)
   catalog.reset()
   assert.equal(el('kw-section-detail-dialog').open, false)
+})
+
+test('a section description stays separate from pending or failed prerequisite checks and renders as text',async()=>{
+  const external = 'First topic <strong>and</strong> second topic & analysis'
+  const {catalog, click, el} = fixture('en',[{...spring,description:external}])
+  await catalog.render()
+  click('kw-results','detail',spring.sectionId)
+  const body=el('kw-detail-body').innerHTML
+  assert.match(body,/<section class="kw-requisites"[^>]*><\/section>\s*<div class="kw-detail-only-desc">/)
+  assert.match(body,/data-i18n-skip>First topic &lt;strong&gt;and&lt;\/strong&gt; second topic &amp; analysis<\/p>/)
+  await tick()
+  assert.equal(el('kw-detail-body').innerHTML,body)
 })

@@ -795,6 +795,21 @@
   width: min(560px, calc(100% - 28px));
 }
 
+.kw-detail-only-desc h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted, #6b7280);
+}
+
+.kw-detail-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink, #1f2430);
+  overflow-wrap: anywhere;
+}
+
 .kw-requisites {
   display: grid;
   align-items: start;
@@ -816,6 +831,7 @@
 .kw-requisites small { color: var(--ink-secondary); }
 .kw-requisites button { justify-self: start; }
 
+.kw-requisites:not(:empty) + .kw-detail-only-desc,
 .cg-detail .kw-requisites,
 #cal-meeting-detail .kw-requisites {
   margin-top: 16px;

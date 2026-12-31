@@ -948,8 +948,15 @@
 
     dialog.querySelector('#kw-detail-kicker').textContent = `${displayCode} · ${sec.termLabel || sec.termCode}`;
     dialog.querySelector('#kw-detail-title').textContent = displayTitle || displayCode;
-    dialog.querySelector('#kw-detail-body').innerHTML =
-      '<section class="kw-requisites" data-i18n-skip aria-live="polite"></section>';
+    // Only the prerequisite section is replaced by the asynchronous lookup.
+    const description = String(sec.description || '').trim();
+    dialog.querySelector('#kw-detail-body').innerHTML = `
+      <section class="kw-requisites" data-i18n-skip aria-live="polite"></section>
+      <div class="kw-detail-only-desc">
+        <h3>课程简介</h3>
+        <p class="kw-detail-desc"${description ? ' data-i18n-skip' : ''}>${esc(description || '暂无课程简介。')}</p>
+      </div>
+    `;
     dialog.querySelector('#kw-detail-actions').innerHTML = `
       <button type="button" class="button secondary" data-kw-detail-close>关闭</button>
       <button type="button" class="button ${planned ? 'secondary is-added' : 'primary'}" ${sectionAttributes(sec)} data-kw-detail-add="${esc(sec.sectionId)}">${planned ? '已加入（点击移出）' : status === 'registered' ? '已注册，关联此班级' : status === 'alternate' ? '选择此班级' : '加入课表'}</button>
