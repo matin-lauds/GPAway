@@ -342,3 +342,35 @@ test('future registrations stay in their own terms without moving the current te
   assert.throws(()=>sync([{...row,grade:'A'}],2026),/storage unavailable/)
   assert.equal(JSON.stringify(ctx.data),original)
 })
+
+test('only active or upcoming sections count toward missing meeting warnings on a mixed transcript import',async()=>{
+  const a=app()
+  a.window.GPAwayCalendarPlanner={async preparePluginItems(items){for(const item of items)item.schedule={}}}
+  a.window.GPAwayTermPlanner={scheduleGaps:()=>({time:true,dates:true})}
+  await a.scan()
+  const courses=[{...row,section:'W01'},{...row,code:'MATH 1010',state:'IN_PROGRESS',grade:'',section:'W02'}]
+  const result=await a.sync({...payload,courses})
+  assert.equal(result.ok,true)
+  assert.equal(result.imported,2)
+  assert.equal(result.pendingTimes,1)
+  assert.equal(result.pendingDates,1)
+})
+
+test('guide and degree-plan CNCC codes match the same slots without relying on the course title',()=>{
+  const core=readFileSync('assets/core-app.js','utf8')
+  const popup=readFileSync('assets/plugin-ui/popup.js','utf8')
+  const popupSlot=vm.runInNewContext(popup.slice(popup.indexOf('function resolveChinaId('),popup.indexOf('function targetStatusForItem('))+'\nresolveChinaId')
+  const ids=['critical','society','history','culture','thought','policy','security']
+  const ctx={window:{},plan:{China:[...ids,'pe1'].map(id=>({id,name:id}))},data:{China:{records:{}}}}
+  const start=core.indexOf('window.__gpawayChinaLookup =')
+  vm.runInNewContext(core.slice(start,core.indexOf('\n  }',start)+4),ctx)
+  for(const [i,id] of ids.entries()){
+    for(const prefix of ['CNCC 240','CNCC 250']){
+      const code=prefix+(i+1)
+      assert.equal(popupSlot(code),id)
+      assert.equal(ctx.window.__gpawayChinaLookup(code).id,id)
+    }
+  }
+  assert.equal(ctx.window.__gpawayChinaLookup('321008').id,'pe1')
+  assert.equal(ctx.window.__gpawayChinaLookup('321014'),null)
+})

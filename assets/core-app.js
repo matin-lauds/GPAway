@@ -5068,12 +5068,12 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     const t = String(rawName || '').trim()
     if (!t) return null
     const rules = [
-      ['critical', /CNCC\s*2401|Arguing\s+and\s+Thinking|辨与思|马克思主义基本原理/i],
-      ['society', /CNCC\s*2402|Social\s+Concerns|我与社会|思想道德/i],
-      ['history', /CNCC\s*2403|Approaching\s+History|古与今|中国近现代史/i],
-      ['culture', /CNCC\s*2404|Inheritance|Cultural\s+Heritage|文化传承|毛泽东思想/i],
-      ['thought', /CNCC\s*2405|Xi\s+Jinping|习近平新时代|习思想/i],
-      ['policy', /CNCC\s*2406|Situation\s+and\s+Polic|形势与政策/i],
+      ['critical', /CNCC\s*2[45]01\b|Arguing\s+and\s+Thinking|辨与思|马克思主义基本原理/i],
+      ['society', /CNCC\s*2[45]02\b|Social\s+Concerns|我与社会|思想道德/i],
+      ['history', /CNCC\s*2[45]03\b|Approaching\s+History|古与今|中国近现代史/i],
+      ['culture', /CNCC\s*2[45]04\b|Inheritance|Cultural\s+Heritage|文化传承|毛泽东思想/i],
+      ['thought', /CNCC\s*2[45]05\b|Xi\s+Jinping|习近平新时代|习思想/i],
+      ['policy', /CNCC\s*2[45]06\b|Situation\s+and\s+Polic|形势与政策/i],
       ['security', /CNCC\s*2[45]07|National\s+Security|国家安全/i]
     ]
     for (const [id, re] of rules) {
@@ -5082,7 +5082,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
         if (cn) return { system: 'China', id: cn.id, code: t, name: cn.name, credits: cn.credits }
       }
     }
-    if (/^PE\s*\d{4}\b|Physical\s+Education|Tai\s*Chi|Basketball|Volleyball|Soccer|Tennis|Badminton|Yoga|Aerobics|Baseball|Swimming|Orienteering|体育|太极拳|羽毛球|篮球|网球|乒乓球|足球|游泳|瑜伽|健美操|排球|健身|体能/i.test(t)) {
+    if (/^3210(?:0[1-9]|1[0-35-9]|20)\b|^PE\s*\d{4}\b|Physical\s+Education|Tai\s*Chi|Basketball|Volleyball|Soccer|Tennis|Badminton|Yoga|Aerobics|Baseball|Swimming|Orienteering|体育|太极拳|羽毛球|篮球|网球|乒乓球|足球|游泳|瑜伽|健美操|排球|健身|体能/i.test(t)) {
       const slots = ['pe1', 'pe2', 'pe3', 'pe4']
       const key = t.toUpperCase().replace(/\s/g,'')
       const previous = slots.find(id => data.China.records[id]?.courseCode?.toUpperCase().replace(/\s/g,'') === key)
@@ -5170,7 +5170,8 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       }
     }
     for (const [id, rec] of Object.entries(data.China?.records || {})) {
-      if (rec && (rec.status > 0 || rec.grade)) {
+      // Upcoming and planned imports use status 0. Keep their original slot on the next scan.
+      if (rec && (rec.status > 0 || rec.grade || (rec.confirmed && rec.syncTerm))) {
         china[id] = { status: rec.status || 0, grade: rec.grade || '', score: rec.gradeMode === 'score' ? rec.score : undefined, courseCode: rec.courseCode || '', courseName: rec.courseName || '', notes: rec.notes || '' }
       }
     }

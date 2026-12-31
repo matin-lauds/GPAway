@@ -509,12 +509,18 @@
     return docs;
   }
 
+  // Only the Chinese-side guide lists six-digit PE codes. Keep unrelated IDs out of the course list.
+  function chinaCode(text) {
+    const value = clean(text);
+    return value.match(/^(3210(?:0[1-9]|1[0-35-9]|20))(?=$|\s|[-–—:])/i)?.[1] || codeFromTitle(value);
+  }
+
   // 解析课程标题。
   function parsePsCourseHeader(raw) {
     const txt = clean(raw);
     const m = txt.match(/^([A-Z]{2,5})\s*(\d{4}[A-Z]?)\s*[-–—:]\s*(.+)$/i);
     if (m) return { code: m[1].toUpperCase() + ' ' + m[2].toUpperCase(), title: clean(m[3]) };
-    const code = codeFromTitle(txt);
+    const code = chinaCode(txt);
     return { code, title: txt };
   }
 
@@ -585,7 +591,7 @@
           const idx = idxMatch[1];
 
           const rawCode = clean(nameDiv.textContent);
-          const code = codeFromTitle(rawCode);
+          const code = chinaCode(rawCode);
           if (!code) return;
 
           const title = clean(doc.getElementById('CRSE_DESCR$' + idx)?.textContent || '');
@@ -620,10 +626,10 @@
         histRows.forEach(tr => {
           const cells = Array.from(tr.querySelectorAll('td')).map(td => clean(td.textContent));
           if (cells.length < 3) return;
-          const codeCell = cells.find(c => codeFromTitle(c));
-          const code = codeFromTitle(codeCell || '');
+          const codeCell = cells.find(c => chinaCode(c));
+          const code = chinaCode(codeCell || '');
           if (!code) return;
-          const title = cells[1] && !codeFromTitle(cells[1]) ? cells[1] : '';
+          const title = cells[1] && !chinaCode(cells[1]) ? cells[1] : '';
           const rowTerms = new Set(cells.map(termFromPeopleSoft).filter(Boolean));
           const term = rowTerms.size === 1 ? [...rowTerms][0]
             : !rowTerms.size && tr.id?.startsWith('trTERM_CLASSES$') ? pageTerm : '';

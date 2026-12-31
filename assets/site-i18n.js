@@ -95,6 +95,18 @@
       const name = Object.hasOwn(forecastTitles, title) ? forecastTitles[title] : title;
       return lead + name + ' · ' + EXACT['重修'] + trail;
     }
+    const synced = core.match(/^已(实时)?同步\s*(\d+)\s*门(美方|中方)课程(至云端)?$/);
+    if (synced) {
+      const side = synced[3] === '美方' ? 'United States' : 'Chinese-side';
+      return lead + 'Synced ' + synced[2] + ' ' + side + (synced[2] === '1' ? ' course' : ' courses') +
+        (synced[4] ? ' to the cloud' : '') + trail;
+    }
+    const grade = core.match(/^成绩\s+([A-Z]{1,2}[+-]?|-|\d{1,3}(?:\.\d+)?|优(?:秀)?|良(?:好)?|中(?:等)?|不?及格|(?:不|未)?通过|不?合格)$/);
+    if (grade) {
+      const labels = { 优:'Excellent', 优秀:'Excellent', 良:'Good', 良好:'Good', 中:'Average', 中等:'Average',
+        及格:'Pass', 合格:'Pass', 通过:'Pass', 不及格:'Fail', 不合格:'Fail', 未通过:'Fail', 不通过:'Fail' };
+      return lead + 'Grade ' + (labels[grade[1]] || grade[1]) + trail;
+    }
     // 搜索结果把学分和已注册状态拼在一起。只匹配整行标签，兼容学分缺失或已译成英文的情况。
     const registered = core.match(/^(?:(\d+(?:\.\d+)?)\s*(?:学分|credits?)\s*)?·\s*已注册$/);
     if (registered) {
