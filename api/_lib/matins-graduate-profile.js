@@ -185,9 +185,8 @@ function academicEvidence(program,facts,student,prep,lang){
   }
   const intake=String(program?.intake||'').match(/\b20\d{2}\b/)?.[0]
   return {program:program?{school:safe(program.schoolEn),name:safe(program.name),intake:safe(program.intake)||intake,
-      listingDate:/^20\d\d-\d\d-\d\d$/.test(program.checked)?program.checked:undefined,
       liveVerified:!!facts.verified,matchingIntake:facts.correctYear,required:labels(facts.required),preferred:labels(facts.preferred),
-      regulations:r?{reviewed:r.reviewed,from:r.from,through:r.through,qualification:r.qualification,
+      regulations:r?{from:r.from,through:r.through,qualification:r.qualification,
         provisional:r.provisional?.includes(Number(intake)),conditionalExam:r.conditionalExam,preferredFields:r.preferredFields,
         alignedCoursework:prep.preferredMatches.slice(0,6).map(({course,areas})=>({code:course.code,status:course.status,areas}))}:undefined}:null,
     degree:{major:safe(student.major),gpa:!degree.unmatched&&Number.isFinite(degree.gpa)?+degree.gpa.toFixed(2):null,

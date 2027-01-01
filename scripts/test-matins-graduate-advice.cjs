@@ -257,7 +257,7 @@ test('A Traditional Chinese question receives localized steps and preserves code
   assert.match(reply,/2028 年春季/)
   assert.doesNotMatch(reply,/请|学分|课程|我建议/)
 })
-test('When the official site cannot be reached, cite the dated listing and recognize scheduled courses',async t=>{
+test('When the official site cannot be reached, cite the program and recognize scheduled courses',async t=>{
   const dns=t.mock.method(require('node:dns/promises'),'lookup',async()=>[{address:'127.0.0.1',family:4}])
   const state=student({'MATH 2415':'A'})
   state.registrations['1-秋季']=['CPS 1231','CPS 2231']
@@ -265,7 +265,7 @@ test('When the official site cannot be reached, cite the dated listing and recog
   const {reply,sources}=await ask('Look at the official website.',history(gaps))
   assert.equal(dns.mock.callCount(),1)
   assert.equal(sources[0].url,'https://alder.example/program/0')
-  assert.match(reply,/2026-11-01/)
+  assert.doesNotMatch(reply,/2026-11-01/)
   assert.match(reply,/https:\/\/alder.example\/program\/0/)
   assert.match(reply,/CPS 1231 and CPS 2231 are already on your schedule/)
   assert.match(reply,/annual reports/)
@@ -393,13 +393,15 @@ test('Incomplete live proof retains the older subject and honours conditions und
   t.mock.method(official,'verify',async({program,school})=>({verified:true,required:requirements,
     preferred:[],curriculum:[],asOf:'2027-01-03',sources:official.publishedLink(program,school)}))
   const {reply}=await ask(applied+' Consult the official website.')
-  assert.match(reply,/2027-01-03.*bachelor.*2026-11-01.*2:1/i)
+  assert.match(reply,/bachelor.*2:1/i)
+  assert.doesNotMatch(reply,/2027-01-03|2026-11-01/)
   assert.doesNotMatch(reply,/lists .* is required/i)
   const other=await ask(dataScience+' Look at the official website.')
-  assert.match(other.reply,/2026-11-01.*programming.*introductory statistics/i)
+  assert.match(other.reply,/programming.*introductory statistics/i)
   requirements=['Two references are required.']
   const partial=await ask(dataScience+' 请查看官方网页。')
-  assert.match(partial.reply,/couldn’t verify.*2026-11-01/)
+  assert.match(partial.reply,/couldn’t verify/)
+  assert.doesNotMatch(partial.reply+other.reply,/2026-11-01/)
   assert.match(partial.reply,/MATH 2415/)
   assert.doesNotMatch(partial.reply,/checked on 2027|Two references/i)
 })
