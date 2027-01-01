@@ -77,6 +77,11 @@ async function open(t,options={}){
   const publicQueries=[],verifyRequests=[]
   const api=connect(f,async (u,opts,uid)=>{
     if(u.pathname==='/rest/v1/gpaway_account_state')assert.equal(opts.method||'GET','GET')
+    if(options.busy&&u.pathname.endsWith('/gpaway_analysis_quota')){
+      const body=JSON.parse(opts.body)
+      matins.charges.push(body)
+      return Response.json({status:'busy',remaining:10,limit:10})
+    }
     if(u.pathname==='/rest/v1/gpaway_subscriptions'){
       assert.equal(u.searchParams.get('user_id'),'eq.'+uid)
       return Response.json((await f.db.query('select tier from gpaway_subscriptions where user_id=$1 and expires_at>now()',[uid])).rows)

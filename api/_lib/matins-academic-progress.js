@@ -131,12 +131,14 @@ function creditComparison(db,text,L) {
 // planning aid, not evidence that one course is a prerequisite for another.
 function priorities(rows,courses,L) {
   const groups=new Map()
+  const sequence=[]
   const failed=[]
   for(const row of rows){
     const code=canonicalCourse(row.code)
     const course=courses.get(code)
     if(!code||row.note||row.isElectiveSlot||row.planned||course?.countsCredits===false||/^ESL /.test(code))continue
     if(course?.needsRetake){failed.push(code);continue}
+    sequence.push(code)
     const subject=code.split(' ')[0]
     if(!groups.has(subject))groups.set(subject,[])
     groups.get(subject).push(code)
@@ -146,10 +148,10 @@ function priorities(rows,courses,L) {
   if(failed.length)lines.push(L(`先安排重修 **${join(failed)}**。`,`Prioritize retaking **${join(failed)}**.`))
   const [subject,group]=[...groups].sort((a,b)=>b[1].length-a[1].length)[0]||[]
   if(group?.length>=3)lines.push(L(
-    `还有 **${group.length} 门 ${subject} 课程**没排进课表。按培养方案的顺序，接下来优先看 ${join(group.slice(0,2))}。`,
-    `You still have **${group.length} ${subject} courses** to schedule. I’d look at ${join(group.slice(0,2))} first.`))
-  else if(group)lines.push(L(`接下来优先看还没安排的 ${join([...groups.values()].flat().slice(0,3))}。`,
-    `Next, make room for ${join([...groups.values()].flat().slice(0,3))} in your plan.`))
+    `还有 **${group.length} 门 ${subject} 课程**没排进课表。按培养方案的顺序，接下来优先看 ${join(sequence.slice(0,2))}。`,
+    `You still have **${group.length} ${subject} courses** to schedule. The next outstanding courses in your degree plan are ${join(sequence.slice(0,2))}.`))
+  else if(group)lines.push(L(`接下来优先看还没安排的 ${join(sequence.slice(0,3))}。`,
+    `Next, make room for ${join(sequence.slice(0,3))} in your plan.`))
   return lines
 }
 

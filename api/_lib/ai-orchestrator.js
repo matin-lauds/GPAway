@@ -149,19 +149,27 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
     sseWrite(res,'done',{degraded:true,meter})
     return res.end()
   }
-  const slot = await quota('reserve', requestedModel.includes('pro') ? 'pro' : 'flash')
-  if (slot.status !== 'ok') {
+  const reserve=()=>quota('reserve',requestedModel.includes('pro')?'pro':'flash')
+  const academic=require('./matins-academic-advice')
+  let slot=await reserve()
+  const canRead=!attachmentIds.length&&!req.body?.scan&&['progress','target','load'].includes(academic.kind(question,[]))
+  // Give a just-stopped request time to settle. Never cancel a different request's reservation.
+  if(slot.status==='busy'&&!canRead){
+    for(const delay of [250,650]){
+      await new Promise(resolve=>setTimeout(resolve,delay))
+      if(res.destroyed)return
+      slot=await reserve()
+      if(slot.status!=='busy')break
+    }
+  }
+  const recordsOnly=slot.status==='busy'&&canRead
+  const busyMessage=lang==='en'?'The previous request is still being released. Please retry shortly.':
+    lang==='zh-Hant'?'上一個請求尚未結束，請稍後重試。':'上一个请求尚未结束，请稍后重试。'
+  if (slot.status !== 'ok'&&!recordsOnly) {
     if (slot.status === 'limit') return degraded(slot.meter)
-    if (slot.status === 'busy') return res.status(409).json({ error: '正在分析中，请稍候或先停止当前生成。' })
+    if (slot.status === 'busy') return res.status(409).json({code:'analysis_busy',error:busyMessage})
     return res.status(503).json({ error: '暂时无法确认分析额度，请重试。' })
   }
-
-  // Set up SSE headers
-  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8')
-  res.setHeader('Cache-Control', 'private, no-store, no-transform')
-  res.setHeader('Connection', 'keep-alive')
-  res.setHeader('X-Accel-Buffering', 'no')
-  res.flushHeaders?.()
 
   const abortCtrl = new AbortController()
   res.on('close', () => {
@@ -198,10 +206,16 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
     sseWrite(res, 'progress', { step: entry, steps })
   }
 
-  const tier = await getUserTier(auth.env, auth.user.id)
-
-  let settling=false
+  let settling=recordsOnly
   try {
+    if(res.destroyed)throw new DOMException('Disconnected','AbortError')
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8')
+    res.setHeader('Cache-Control', 'private, no-store, no-transform')
+    res.setHeader('Connection', 'keep-alive')
+    res.setHeader('X-Accel-Buffering', 'no')
+    res.flushHeaders?.()
+    const tier=await getUserTier(auth.env,auth.user.id)
+    abortCtrl.signal.throwIfAborted()
     if(tier==='free' && effort!=='off')throw Object.assign(Error('当前免费计划仅支持快速模式，升级 Plus 可解锁全部思考档位。'),{status:403})
     if(sessionId){
       const own=await supabaseRest(auth.env,'/rest/v1/gpaway_ai_sessions?select=id&id=eq.'+sessionId+'&user_id=eq.'+encodeURIComponent(auth.user.id)+'&archived=eq.false&deleted_at=is.null&or=(expires_at.is.null,expires_at.gt.'+encodeURIComponent(new Date().toISOString())+')')
@@ -225,7 +239,7 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
 
     // Load prior multi-turn history from DB
     let priorMessages = []
-    if (sessionId) {
+    if (sessionId&&!isNewSession) {
       const mr = await supabaseRest(
         auth.env,
         `/rest/v1/gpaway_ai_messages?session_id=eq.${encodeURIComponent(sessionId)}&user_id=eq.${encodeURIComponent(auth.user.id)}&order=created_at.desc&limit=${tier==='free'?12:32}`
@@ -239,7 +253,6 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
     const scope=resolveQuestion(question,auth.user,priorMessages,lang)
     question=scope.text||question
     const scoped=accountHistory(priorMessages,auth.user,lang)
-    const academic=require('./matins-academic-advice')
     const clarify=scoped.denied&&!scope.self&&!scope.general&&!scope.reply&&question.length<=90&&
       !academic.kind(question,[])&&!/(?:我自己|本人|我的|\b(?:i|my|mine)\b)/i.test(question)&&
       (academic.kind(question,priorMessages)||
@@ -270,7 +283,7 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
     const loadCheck=useRecords&&!localReply&&academic.kind(question,priorMessages)==='load'
     const navigation=!localReply && !loadCheck && !att.metadata.length &&
       (handoff(question,req.body?.browsingTerm,lang,priorMessages)||memoryHandoff(question,lang))
-    let local=localReply?{reply:localReply}:navigation||await transcript.prepare({
+    let local=localReply?{reply:localReply}:recordsOnly?null:navigation||await transcript.prepare({
       question,att,history:priorMessages,scan:req.body?.scan,lang,tier,allowImages:allowRawImage,lookup:lookupCourseInfo
     })
     // Read from the same authenticated account as the dashboard. Resolve
@@ -278,7 +291,14 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
     const plan=!local&&useRecords&&study.request(question,priorMessages)
     const advising=useRecords&&!['draft','discard','ambiguous'].includes(plan?.mode)
     const missing=!local&&advising&&questionAboutCalendar(question)
-    if(missing)local=await calendarAnswer(missing,auth,req.body?.browsingTerm,lang)
+    if(missing&&!recordsOnly)local=await calendarAnswer(missing,auth,req.body?.browsingTerm,lang)
+    if(recordsOnly&&!local){
+      if(advising&&['progress','target','load'].includes(academic.kind(question,priorMessages))){
+        local=await academic.answer({question,history:priorMessages,browsingTerm:req.body?.browsingTerm,lang,auth,emitStep,
+          executeTool,getRawAccountState,lookupCourseInfo,signal:abortCtrl.signal})
+      }
+      if(!local?.reply){sseWrite(res,'error',{error:busyMessage,status:409});return res.end()}
+    }
     let adviceKind=''
     if(!local&&advising){
       const args={question,history:priorMessages,browsingTerm:req.body?.browsingTerm,lang,auth,emitStep,
@@ -352,6 +372,8 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
 
     if (local?.reply) {
       if(local.card)cards.push(local.card)
+      const earlyCard=adviceKind==='progress'||adviceKind==='target'
+      if(earlyCard&&local.card)sseWrite(res,'card',{card:local.card})
       const advisingReply=Boolean(adviceKind&&local.evidence&&steps.every(s=>s.status==='done'))
       if(advisingReply&&(requestedModel||req.body?.advising===true)&&authorizedProviders.length&&
         !require('./matins-graduate-target').offline.test(question)){
@@ -363,11 +385,12 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
           const tokenCap=()=>allowedOutput(slot,used(),input.messages,null,maxTokens)
           const label=(en,zh,tw)=>lang==='en'?en:lang==='zh-Hant'?tw:zh
           emitStep({stage:'advice',status:'running',label:label('Comparing your options','正在比较可行方案','正在比較可行方案')})
-          const signal=AbortSignal.any([abortCtrl.signal,AbortSignal.timeout(65000)])
+          const fast=effort==='off'&&['progress','load','target','eligibility'].includes(adviceKind)
+          const signal=AbortSignal.any([abortCtrl.signal,AbortSignal.timeout(fast?12000:65000)])
           let result,answer,issue
           // The model writes the entire response. If a check fails it gets one
           // correction pass with a defect category, never a pre-written answer.
-          for(let attempt=0;attempt<2&&tokenCap()>=384&&!signal.aborted;attempt++){
+          for(let attempt=0;attempt<(fast?1:2)&&tokenCap()>=384&&!signal.aborted;attempt++){
             try{
               const generated=await invokeChatModel(auth.env,{
                 requestedSlug:requestedModel,authorizedProviders,tokenCap,effort,maxTokens,
@@ -390,7 +413,7 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
           emitStep({stage:'advice',status:answer?'done':'failed',label:answer?
             label('Reviewed your options','已核对方案','已核對方案'):label('Analysis unavailable','未能核实分析','未能核實分析')})
           if(!answer)console.warn('[matins] advising response unavailable',issue||'provider_unavailable')
-          local.reply=answer||writer.summary(input,lang)
+          local.reply=answer||(fast&&local.evidence.US?local.reply:writer.summary(input,lang))
           if(used()||result?.content){
             finalProvider=result?.provider
             finalModel=result?.model||requestedModel
@@ -401,7 +424,7 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
             finalAnswer=local.reply
             sources.push(...(local.sources||[]))
             sseWrite(res,'delta',{text:finalAnswer,advising:Boolean(answer)})
-            if(local.card)sseWrite(res,'card',{card:local.card})
+            if(local.card&&!earlyCard)sseWrite(res,'card',{card:local.card})
             return await finishModel(result?.modelSlug||requestedModel,Boolean(local.verified),answer?'ok':'filtered')
           }
         }else{
@@ -417,10 +440,10 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
       })
       if (!saved.ok) throw Error('会话不可用')
       const messageId=(await saved.json())[0]?.id
+      const release=recordsOnly?null:await (local.scanned ? quota('finish','flash',Math.max(1,Math.ceil((req.body.scan.width*req.body.scan.height)/1024))) : quota('cancel'))
       settling=true
-      const release=await (local.scanned ? quota('finish','flash',Math.max(1,Math.ceil((req.body.scan.width*req.body.scan.height)/1024))) : quota('cancel'))
       sseWrite(res,'delta',{text:local.reply,...(advisingReply&&steps.every(s=>s.status==='done')?{advising:true}:{})})
-      if(local.card)sseWrite(res,'card',{card:local.card})
+      if(local.card&&!earlyCard)sseWrite(res,'card',{card:local.card})
       sseWrite(res,'done',{requestId,sessionId,messageId,sessionTitle,
         cards,steps,sources:local.sources||[],meter:release?.meter||slot.meter})
       return res.end()
@@ -611,8 +634,8 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
       // Settle student token quota once
       const usedTokens = Math.max(1, totalUsage.total_tokens, (totalUsage.prompt_tokens + totalUsage.completion_tokens) || Math.ceil((question.length + finalAnswer.length) / 2))
       totalUsage.total_tokens = usedTokens
-      settling=true
       const doneQuota = await quota('finish', finalModel?.includes('pro') ? 'pro' : 'flash', usedTokens)
+      settling=true
 
       if(doneQuota?.status!=='ok')throw Error('Settlement unavailable')
       // Record quality & usage log
@@ -728,6 +751,7 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
   } catch (err) {
     const consumed=Math.max(totalUsage.total_tokens,totalUsage.prompt_tokens+totalUsage.completion_tokens)
     if(!settling)await (consumed ? quota('finish',finalModel?.includes('pro')?'pro':'flash',consumed) : quota('cancel')).catch(()=>{})
+    if(res.destroyed)return
     if(err?.code==='quota')return degraded(slot.meter)
     const L=(zh,en,tw)=>lang==='en'?en:lang==='zh-Hant'?tw:zh
     const msg=err?.isRisk?L('请换个说法，或直接给我课号。','Please rephrase the question or give a course code.','請換個說法，或直接給我課號。'):

@@ -850,23 +850,6 @@
     })
   }
 
-  // Give the student time to see the actual review steps on fast advisory
-  // replies. Network and inference time count toward the same two seconds.
-  async function waitForAdvice(start,signal) {
-    signal.throwIfAborted()
-    const remaining = 2000 - (performance.now() - start)
-    if (remaining <= 0) return
-    await new Promise(resolve => {
-      const timer = setTimeout(finish,remaining)
-      function finish() {
-        clearTimeout(timer)
-        signal.removeEventListener('abort',finish)
-        resolve()
-      }
-      signal.addEventListener('abort',finish,{once:true})
-    })
-    signal.throwIfAborted()
-  }
 
   // 校验头像地址。
   function isSafeAvatar(raw) {
@@ -4107,7 +4090,6 @@
       state.busy = true
       closeAllPopovers()
       state.abortCtrl = new AbortController()
-      const started = performance.now()
       const signal = state.abortCtrl.signal
 
       const userMsg = { role: 'user', content: text, attachments: sentAtts }
@@ -4266,7 +4248,7 @@
               root.dataset.sessionKey = data.sessionId
             } else if (evtName === 'progress') { assistantMsg.steps = data.steps || []; dirty.meta = true; scheduleImmediate() }
             else if (evtName === 'delta') {
-              if (data.advising && !assistantMsg.content) await waitForAdvice(started,signal)
+              signal.throwIfAborted()
               assistantMsg.content += data.text || ''
               dirty.prose = true
               scheduleDelta()
