@@ -351,7 +351,7 @@ GPAway is available in English, Simplified Chinese and Traditional Chinese. The 
 
 ### Accounts and settings
 
-**Account setup** pairs a platform preview with college, major, entry year and term selection.
+**Account setup** asks for your college, major and entry year. GPAway uses the Wenzhou-Kean academic calendar to determine your class standing and semester.
 
 <details>
 <summary>8 screenshots</summary>

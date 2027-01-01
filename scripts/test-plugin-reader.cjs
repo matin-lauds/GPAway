@@ -5,6 +5,31 @@ const {readFileSync}=require('node:fs')
 const vm=require('node:vm')
 const reader=readFileSync('assets/plugin/content-keanwise.js','utf8')
 
+test('the toolbar action can only select the exact Timeline tab on the current planning page',()=>{
+  const src=readFileSync('assets/plugin/popup.js','utf8')
+  const fn=src.slice(src.indexOf('function inspectKeanwiseView('),src.indexOf('async function openTimeline('))
+  const origin='https://kean-ss.colleague.elluciancloud.com'
+  const path='/Student/Planning/DegreePlans'
+  for(const scenario of ['valid','login','edit','modal','hidden','disabled','otherHost','iframe','duplicate','wrongTarget','handler','unrelated','noPanel','detached','redirect']){
+    let clicks=0
+    const el={getClientRects:()=>[{}],classList:{contains:()=>true}}
+    const tab={...el,click(){clicks++},hasAttribute:n=>scenario==='handler'&&n==='onclick',
+      closest:()=>scenario==='detached'?null:{querySelector:()=>scenario!=='unrelated'},
+      getAttribute:k=>({'href':scenario==='wrongTarget'?'/Student/Registration':'#schedplan-dp',
+        'data-toggle':'tab','aria-disabled':scenario==='disabled'?'true':'false'}[k])}
+    const location=new URL((scenario==='otherHost'?'https://example.invalid':origin)+(scenario==='login'?'/Student/Account/Login':path))
+    const window={},document={hidden:scenario==='hidden',readyState:'complete',getElementById:()=>scenario==='noPanel'?null:el,
+      querySelectorAll:s=>s.startsWith('a#')?(scenario==='duplicate'?[tab,tab]:[tab]):
+        s.startsWith('input,')?(scenario==='edit'?[{...el,value:'unfinished',defaultValue:''}]:[]):scenario==='modal'?[el]:[]}
+    window.top=scenario==='iframe'?{}:window
+    const inspect=vm.runInNewContext(fn+';inspectKeanwiseView',{window,location,document,getComputedStyle:()=>({visibility:'visible'})})
+    assert.equal(inspect(scenario==='redirect'?origin+'/Student':location.href,'start'),scenario==='valid'?'selected':'blocked',scenario)
+    assert.equal(clicks,scenario==='valid'?1:0)
+    assert.equal(inspect(location.href,'wait')==='selected',false)
+    assert.equal(clicks,scenario==='valid'?1:0,'no second click')
+  }
+})
+
 // 仅读取自建的内存节点，运行正式内容脚本及其消息监听。没有网络、账号或浏览器依赖。
 function element(text='',one={},many={},extra={}){
   return {
@@ -133,6 +158,52 @@ test('24 小时、中文星期、全角冒号、日期、教师及学分可混�
     assert.equal(row.endDate,'2027-06-01')
     assert.deepEqual(row.meetings.map(m=>[m.days,m.startMin,m.endMin]),[[days,start,end]],time)
   }
+})
+
+test('同班折叠卡片和可见课次互补，教师占位符不覆盖姓名，不能混入另一个班的教师',()=>{
+  const cards=[card('W03','Registered','M 10:00 AM - 11:15 AM',{teacher:'Instructor: TBA'}),
+    card('W03','Registered','Th 1:00 PM - 2:15 PM',{teacher:'Instructors: Riley Demo'}),
+    card('W05','Planned','Tu 12:00-13:15',{teacher:'Other Person'})]
+  for(const entries of [cards,[...cards].reverse()]){
+    const {courses:[row]}=scan({cards:entries})
+    assert.equal(row.section,'W03')
+    assert.deepEqual(row.faculty,['Riley Demo'])
+    assert.deepEqual(row.meetings.map(m=>m.startMin).sort((a,b)=>a-b),[600,780])
+  }
+})
+
+test('授课信息仅在本卡片的独立文字、无障碍标签或折叠区时也能读到',()=>{
+  const c=card('W03','Registered','',{teacher:''})
+  c.textContent+=' Instructor: Riley Demo\nM/Th 11:30 AM – 2:15 PM'
+  const title=element('TEST*1710*W03')
+  const original=c.querySelector
+  c.querySelector=s=>s==='.schedule-listitem-header-title'?title:original(s)
+  const labels=[element('',{},{},{getAttribute:n=>n==='aria-label'?'Instructor: Riley Demo':null}),
+    element('',{},{},{getAttribute:n=>n==='title'?'M/Th 11:30 AM – 2:15 PM':null})]
+  c.querySelectorAll=s=>s.includes('[aria-label]')?labels:[]
+  const {courses:[row]}=scan({cards:[c]})
+  assert.deepEqual(row.faculty,['Riley Demo'])
+  assert.deepEqual(row.meetings.map(m=>[m.days,m.startMin,m.endMin]),[[[1,4],690,855]])
+})
+
+test('Timeline uses each term heading and full section, actual credits and grade or enrollment status',()=>{
+  const bubble=(id,title,credit,mark)=>element(id+': '+title+' Credits: '+credit+' Credits, Pass/Fail only '+mark,{
+    '.dp-planneditemlink, a[id^="timeline-schedule-listitem-header-"]':element(id+': '+title),
+    '.dp-gradedisplay, span[id^="display-grade-"]':element(mark)
+  },{},{classList:{contains:()=>false}})
+  const column=(label,rows)=>element('',{'.dp-termheader':element(label+' ×',{a:element(label)})},{'div.dp-coursebubble':rows})
+  const timeline=[column('Fall 2026 Wenzhou',[bubble('DEMO*1100*W01','First Studio',6,'P')]),
+    column('Winter 2027 Wenzhou',[bubble('TEST*1011*W03','Math Lab',4,'✓')]),
+    column('Spring 2027 Wenzhou',[bubble('TEST*0221*W12','Practice',3,'✔'),bubble('TEST*2999*WHS01','Example',2,'')]),
+    column('Fall 2027',[bubble('TEST*1010*01','Art',1,'')])]
+  const {courses}=scan({timeline})
+  assert.deepEqual(courses.map(r=>[r.termCode,r.code,r.section,r.title,r.credits,r.grade,r.state]),[
+    ['2026FAW','DEMO 1100','W01','First Studio',6,'P','COMPLETED'],
+    ['2027WIW','TEST 1011','W03','Math Lab',4,'','REGISTERED_NOT_STARTED'],
+    ['2027SPW','TEST 0221','W12','Practice',3,'','REGISTERED_NOT_STARTED'],
+    ['2027SPW','TEST 2999','WHS01','Example',2,'','PLANNED'],
+    ['2027FA','TEST 1010','01','Art',1,'','PLANNED']
+  ])
 })
 
 test('可变学分区间不代表所选学分，单独列明的本次学分才可导入',()=>{

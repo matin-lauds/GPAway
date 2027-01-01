@@ -27,7 +27,10 @@
     '确认导入':'Import selected','取消全选':'Deselect all','全选':'Select all','已登录':'Signed in',
     '中方课程':'Chinese-side courses','其他学期':'Other terms',
     '退课 · 移除同步记录':'Dropped · Remove synced record',
-    '请先进入 KeanWISE 的 Plan & Schedule 或 Grades 页面。':'Open Plan & Schedule or Grades in KeanWISE.',
+    '请先进入 KeanWISE 的 Plan & Schedule → Timeline 或 Grades。':'Open Plan & Schedule → Timeline or Grades in KeanWISE.',
+    '未切换页面。请检查是否已登录或有未完成的操作，再到 Plan & Schedule → Timeline 打开插件。':'Could not open Timeline. Check your sign-in and any unfinished edits. Open Plan & Schedule → Timeline and try again.',
+    'Timeline · 导入后自动核对班级、教师、时间和教室。计划中的课程默认不选。':'Timeline · GPAway checks sections, instructors, times and rooms after import. Planned courses are unchecked.',
+    '正在读取课程，打开 Timeline 时请稍候…':'Reading courses. If Timeline opens, please wait…',
     '请先在温肯教务系统进入 My Class Schedule（我的课表）页面。':'Open My Class Schedule in PeopleSoft.',
     '当前 CCC 报告尚无在修/已修记录，请切换至 My Class Schedule（我的课表）页面同步。':'No current or completed courses in this report. Open My Class Schedule to sync.',
     '当前页面未识别到课程记录。':'No courses found on this page.',
@@ -199,7 +202,8 @@
       const statusChanged = targetStatus !== prevStatus && !(prevStatus === 2 && prevGrade && !targetGrade);
       const times = (item.meetings || []).filter(m => !m.isTbd).map(m => [m.days.join(','),m.startMin,m.endMin].join(':')).sort();
       // 旧站摘要不含这些字段。源页面没有提供的信息也不能清空已有记录。
-      const names = list => list.map(name => name.trim().replace(/\s+/g, ' ').toLowerCase()).sort();
+      const names = list => list.map(name => name.trim().replace(/\s+/g, ' ').toLowerCase())
+        .filter(n=>!/^(?:(?:instructors?|faculty)\s*[:：]\s*)?(?:t\.?\s*b\.?\s*[ad]\.?|staff|unknown|unassigned|not assigned|to be (?:announced|assigned|determined)|待定|未定|未公布|待公布)$/i.test(n)).sort();
       // 未给校区且没有唯一同班时，只能比较已保存的成绩和独立学分，不重复请求补同一条空课表。
       const only = prev.schedules?.length === 1 && prev.schedules[0];
       const previousCredits = !prev.schedules?.length ? prev.credits : section ? saved?.credits :
@@ -208,13 +212,20 @@
         Number.isFinite(item.credits) && previousCredits !== item.credits;
       const detailsChanged = saved && (
         ['startDate','endDate'].some(key => item[key] && saved[key] != null && item[key] !== saved[key]) ||
-        (item.faculty?.length && Array.isArray(saved.faculty) && JSON.stringify(names(item.faculty)) !== JSON.stringify(names(saved.faculty)))
+        (item.faculty?.length && names(item.faculty).length && Array.isArray(saved.faculty) && JSON.stringify(names(item.faculty)) !== JSON.stringify(names(saved.faculty)))
       );
       // Final grades without a meeting pattern cannot fill an old timetable.
       // Keep actual schedule changes and retries for active classes visible.
       const retryTime = targetStatus !== 2 && (!saved?.hasTime || saved?.missingDates);
+      // A collapsed card may show Monday only even though the catalog has M/W and a lab.
+      const slots = patterns => (patterns||[]).flatMap(pattern=>{
+        const [days,start,end]=pattern.split(':');
+        return days.split(',').map(day=>[day,start,end].join(':'));
+      });
+      const known = new Set(slots(saved?.times));
+      const newTime = slots(times).some(slot=>!known.has(slot));
       const needsScheduleSync = mode !== 'CHINA' && (active || Boolean(section && (termCode || saved))) && (prev.schedules
-        ? !saved || retryTime || detailsChanged || (times.length && JSON.stringify(times) !== JSON.stringify(saved.times))
+        ? !saved || retryTime || detailsChanged || newTime || (item.source==='timeline' && saved.lookupPending)
         : prev.hasSchedule === false);
 
       if (gradeChanged || statusChanged || needsScheduleSync || creditsChanged) {
@@ -423,7 +434,8 @@
 
     const groups = new Map();
     extractedCourses.forEach((item, idx) => {
-      const t = item.term || (data.mode === 'CHINA' ? '中方课程' : '其他学期');
+      const t = (item.term || (data.mode === 'CHINA' ? '中方课程' : '其他学期')) +
+        (data.mode === 'US' && /WZ?$/i.test(item.termCode || '') ? '|Wenzhou' : '');
       if (!groups.has(t)) groups.set(t, []);
       groups.get(t).push({ item, idx });
     });
@@ -431,7 +443,8 @@
     for (const [termName, entries] of groups.entries()) {
       const head = document.createElement('div');
       head.className = 'term-group-head';
-      head.textContent = termLabel(termName);
+      const [season,campus] = termName.split('|');
+      head.textContent = termLabel(season) + (campus ? (lang==='en' ? ' Wenzhou' : lang==='zh-Hant' ? ' 溫州' : ' 温州') : '');
       checklistEl.appendChild(head);
 
       for (const { item, idx } of entries) {
@@ -439,7 +452,7 @@
         row.className = 'course-check-row';
         const cb = document.createElement('input');
         cb.type = 'checkbox';
-        cb.checked = selectAll;
+        cb.checked = selectAll && !(data.mode === 'US' && item.state === 'PLANNED');
         cb.dataset.idx = String(idx);
         cb.addEventListener('change', () => {
           showResult('');
@@ -467,6 +480,8 @@
     }
 
     listWrap.hidden = false;
+    if (!data.skippedCount && data.stats?.timeline?.count)
+      setStatus('Timeline · 导入后自动核对班级、教师、时间和教室。计划中的课程默认不选。');
     btnConfirm.hidden = false;
     updateSelectionUI();
     requestAnimationFrame(() => {
@@ -477,19 +492,19 @@
 
   // 扫描当前教务页面。
   async function scanCurrentPage() {
-    setStatus('正在识别新增与状态变更的课程…');
+    setStatus('正在读取课程，打开 Timeline 时请稍候…');
     listWrap.hidden = true;
     btnConfirm.hidden = true;
     showResult('');
 
-    const res = await rpc('SCAN_ACTIVE_TAB', { calibratedTerm });
+    const res = await rpc('SCAN_ACTIVE_TAB', { calibratedTerm }, 26000);
     if (!res || !res.ok) {
       setStatus(res?.message || '请打开 KeanWISE（美方课表/成绩）或温肯中方教务系统（My Class Schedule）后再点开插件。', res?.warn ? 'warn' : '');
       return;
     }
     const data = res.data || {};
     if (data.mode === 'US' && data.recognized === false) {
-      setStatus('请先进入 KeanWISE 的 Plan & Schedule 或 Grades 页面。', 'warn');
+      setStatus('请先进入 KeanWISE 的 Plan & Schedule → Timeline 或 Grades。', 'warn');
       return;
     }
     if (data.mode === 'CHINA' && data.recognized === false) {

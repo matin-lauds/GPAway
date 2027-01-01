@@ -39,7 +39,7 @@ test('optional subscription failures wait for the matching account screen, never
  for(const [early,switched] of [[true,false],[false,false],[false,true]]){
   const notices=[],pending=Promise.withResolvers(),account={id:'first'}
   let entered
-  const env={account,active:account,keyId:'cloud-first',local:null,remote:null,
+  const env={account,active:account,keyId:'cloud-first',local:null,remote:null,loginMethod:'password',
    needsAgreement:true,user:{id:account.id,email:'first@example.invalid'},
    activeSession:{access_token:'synthetic'},AbortSignal,fetch:()=>pending.promise,notify:m=>notices.push(m),
    window:{__gpawayTakeMailChoice:()=>({subscribed:false,observed:null}),__gpawayEnterCloud:(_,cb)=>{entered=cb}}}
@@ -52,6 +52,22 @@ test('optional subscription failures wait for the matching account screen, never
   if(!early)pending.resolve({ok:false})
   await new Promise(resolve=>setImmediate(resolve))
   assert.deepEqual(notices,switched?[]:['请前往隐私门户确认邮件订阅状态。'])
+ }
+})
+test('only an explicit sign-in on the active account checks planned classes after the app is ready',()=>{
+ const enter=get(auth,'window.__gpawayEnterCloud({ keyId,','if (shared && loginMethod)')
+ for(const loginMethod of [undefined,'password','email_code','google','microsoft','passkey','recovery_code']){
+  for(const mode of ['normal','conflict','switched']){
+   const account={conflict:mode==='conflict'}
+   let entered,checks=0
+   const ctx={account,active:account,keyId:'fixture',local:'{}',remote:null,user:{},loginMethod,mailSaved:null,
+    window:{__gpawayEnterCloud:(_,callback)=>{entered=callback},GPAwayCalendarPlanner:{refreshPlanned(){checks++}}}}
+   vm.runInNewContext(enter,ctx)
+   assert.equal(checks,0)
+   if(mode==='switched')ctx.active={}
+   entered()
+   assert.equal(checks,loginMethod && mode==='normal'?1:0)
+  }
  }
 })
 test('only the immediate email return waits for a choice, then reloads even after a failed save',async()=>{

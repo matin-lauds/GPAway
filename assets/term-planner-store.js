@@ -93,6 +93,34 @@
     return year + ({ 秋季: 'FA', 冬季: 'WI', 春季: 'SP', 夏季: 'SU' })[season] + 'W';
   }
 
+  // Published teaching dates only. Registration and move-in days do not start a term.
+  // https://www.wku.edu.cn/zh-hans/academics/cal (2026-27, checked 2027-01-01)
+  const wkuTeachingDates = [
+    ['2026S2W','2026-08-17','2026-08-28'],
+    ['2026FAW','2026-08-31','2026-12-17'],
+    ['2027WIW','2027-01-04','2027-01-22'],
+    ['2027SPW','2027-02-15','2027-06-02'],
+    ['2027S1W','2027-06-07','2027-07-16']
+  ];
+  function wkuTermKey(data, now = new Date(), initial = false) {
+    const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai'}).format(now);
+    // During a break, only new profiles need the most recently started term.
+    const term = wkuTeachingDates.findLast(([,first,last])=>first <= today && (today <= last || initial));
+    if (!term || today > wkuTeachingDates.at(-1)[2]) return null;
+    const mapped = mapToGpawayTermKey(term[0], '', data.enrollmentYear);
+    return mapped && Number.isInteger(data.studyYear) && data.studyYear >= 0 && data.studyYear <= 3
+      ? data.studyYear + '-' + mapped.split('-')[1] : mapped;
+  }
+
+  function followsWkuCalendar(data) {
+    if (typeof data.followWkuCalendar === 'boolean') return data.followWkuCalendar;
+    // Never assume the Wenzhou calendar for an account with another campus.
+    return !Object.values(data.termPlans || {}).some(bucket => {
+      const code = canonicalTerm(bucket.termCode);
+      return code && !code.endsWith('W') && getActivePlan(data,code)?.sections.length;
+    });
+  }
+
   function termBucket(data, code) {
     const terms = data?.termPlans;
     const normalized = canonicalTerm(code);
@@ -291,17 +319,54 @@
     return `${yearIdx}-${meta.seasonCn}`;
   }
 
+  // A staff placeholder is valid, but cannot outrank an actual name from the same section.
+  const unassigned = /^(?:t\.?\s*b\.?\s*[ad]\.?|staff|unknown|unassigned|not assigned|to be (?:announced|assigned|determined)|待定|未定|未公布|待公布)$/i;
+  function facultyNames(list) {
+    const labels = Array.isArray(list) ? list : typeof list === 'string' ? [list] : [];
+    const values = [...new Set(labels.filter(s => typeof s === 'string').map(s => s.trim()
+      .replace(/^(?:instructors?|faculty|professors?|任[课課]教[师師]|授[课課]教[师師])\s*[:：]\s*/i, '')
+      .replace(/\s+/g,' ').slice(0,80)).filter(Boolean))];
+    // A team may have one known instructor and another still unassigned.
+    return values.slice(0,8);
+  }
+  function hasInstructor(list) {
+    return facultyNames(list).some(n => !unassigned.test(n));
+  }
+
+  function meetingMinutes(value) {
+    const m = String(value || '').trim().match(/^(\d{1,2}):(\d{2})(?::[0-5]\d)?\s*(AM|PM)?$/i);
+    if (!m) return null;
+    const h=Number(m[1]), min=Number(m[2]);
+    if (min>59 || (m[3] ? h<1 || h>12 : h>23)) return null;
+    return (m[3] ? h%12 + (/PM/i.test(m[3]) ? 12 : 0) : h)*60 + min;
+  }
+
+  // KeanWISE displays both M/Th and Monday, Thursday. Never parse unrelated prose as days.
+  function meetingWeekdays(days, display) {
+    const values = Array.isArray(days) ? days.filter(n => /^[0-6]$/.test(String(n))).map(Number) : [];
+    if (!values.length && display) {
+      const labels = String(display).trim().toLowerCase().split(/[\s,\/]+/);
+      const map = {su:0,sun:0,sunday:0,m:1,mon:1,monday:1,t:2,tu:2,tue:2,tues:2,tuesday:2,
+        w:3,wed:3,wednesday:3,r:4,th:4,thu:4,thur:4,thurs:4,thursday:4,f:5,fri:5,friday:5,sa:6,sat:6,saturday:6};
+      for (const label of labels) {
+        if (Object.hasOwn(map,label)) values.push(map[label]);
+        else if (/^(?:th|tu|su|sa|[mtwrf]){2,7}$/.test(label)) {
+          values.push(...label.match(/th|tu|su|sa|[mtwrf]/g).map(day=>map[day]));
+        } else return [];
+      }
+    }
+    return [...new Set(values)].sort((a,b)=>a-b);
+  }
+
   /**
    * 将单个上课时间段对象清洗为安全可持久化的结构。
    * @param {object} m 原始 meeting 对象
    * @returns {object} 清洗后的 meeting 对象
    */
   function sanitizeMeeting(m) {
-    const days = Array.isArray(m?.days)
-      ? [...new Set(m.days.filter(n => /^[0-6]$/.test(String(n))).map(Number))].sort((a, b) => a - b)
-      : [];
-    const startMin = numeric(m?.startMin);
-    const endMin = numeric(m?.endMin);
+    const days = meetingWeekdays(m?.days,m?.daysDisplay);
+    const startMin = numeric(m?.startMin) ?? meetingMinutes(m?.startTime);
+    const endMin = numeric(m?.endMin) ?? meetingMinutes(m?.endTime);
     const valid = Number.isInteger(startMin) && Number.isInteger(endMin) && startMin >= 0 && endMin <= 1440 && startMin < endMin;
     return {
       days,
@@ -313,7 +378,10 @@
       method: String(m?.method || '').slice(0, 40),
       room: String(m?.room || '').slice(0, 120),
       isOnline: Boolean(m?.isOnline),
-      isTbd: Boolean(m?.isTbd) || !days.length || !valid,
+      // A saved TBA flag can accompany old numeric slots. Only override it
+      // when a matching pair of displayed wall clocks verifies this meeting.
+      isTbd: !days.length || !valid || (Boolean(m?.isTbd) &&
+        (meetingMinutes(m?.startTime) !== startMin || meetingMinutes(m?.endTime) !== endMin)),
       startDate: validDate(m?.startDate),
       endDate: validDate(m?.endDate)
     };
@@ -331,7 +399,7 @@
       ...(validCredits(source.credits) ? {credits:source.credits} : {}),
       ...(source.creditsPending === true ? {creditsPending:true} : {}),
       startDate:validDate(source.startDate), endDate:validDate(source.endDate),
-      faculty:Array.isArray(source.faculty) ? source.faculty.slice(0,8).map(f => String(f).trim().slice(0,80)).filter(Boolean) : [],
+      faculty:facultyNames(source.faculty),
       meetings:Array.isArray(source.meetings) ? source.meetings.slice(0,8).map(sanitizeMeeting) : []
     };
   }
@@ -352,9 +420,7 @@
     if (sectionNumber && !/^[A-Z0-9-]+$/.test(sectionNumber)) return null;
     const hours = numeric(sec.credits);
     const credits = validCredits(hours) ? hours : 0;
-    const faculty = Array.isArray(sec.faculty)
-      ? sec.faculty.map(f => String(f || '').trim().slice(0, 80)).filter(Boolean).slice(0, 8)
-      : [];
+    const faculty = facultyNames(sec.faculty);
     const meetings = Array.isArray(sec.meetings) ? sec.meetings.slice(0, 8).map(sanitizeMeeting) : [];
     return {
       sectionId,
@@ -379,6 +445,7 @@
       ...(sec.registrationId && typeof sec.registrationId === 'string' && !['constructor','__proto__','prototype'].includes(sec.registrationId)
         ? { registrationId: sec.registrationId.slice(0, 180) } : {}),
       ...(typeof sec.pluginRegistered === 'boolean' ? { pluginRegistered: sec.pluginRegistered } : {}),
+      ...(['pending','verified'].includes(sec.pluginLookup) ? {pluginLookup:sec.pluginLookup} : {}),
       ...(typeof sec.pluginSourceTitle === 'string' && sec.pluginSourceTitle.trim()
         ? {pluginSourceTitle:sec.pluginSourceTitle.trim().slice(0,160)} : {}),
       isHonors: Boolean(sec.isHonors) || /^WHS/i.test(sectionNumber),
@@ -1103,6 +1170,8 @@
     catalogTermLabel,
     pendingCourse,
     registeredTermCode,
+    wkuTermKey,
+    followsWkuCalendar,
     resolveTermKey,
     termResolutionMessage,
     termBucket,
@@ -1130,6 +1199,10 @@
     toReadableSentence,
     formatDisplayTitle,
     normalizeCourseCode,
+    facultyNames,
+    hasInstructor,
+    meetingMinutes,
+    meetingWeekdays,
     courseReference,
     sectionLabel,
     parseTermMeta,

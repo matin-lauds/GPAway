@@ -941,6 +941,8 @@ function decode(source, persistRepair) {
   if (data.major) restored.major = majorId
   if (typeof data.majorChange === 'string') restored.majorChange = data.majorChange
   if (Number.isInteger(data.enrollmentYear)) restored.enrollmentYear = data.enrollmentYear
+  if (typeof data.followWkuCalendar === 'boolean') restored.followWkuCalendar = data.followWkuCalendar
+  if (Number.isInteger(data.studyYear) && data.studyYear >= 0 && data.studyYear <= 3) restored.studyYear = data.studyYear
   // 备份解码只读当前副本，不能借用另一个账号的目录外课号，也不能改动正在展示的账号。
   const planner = typeof GPAwayTermPlanner === 'undefined' ? null : GPAwayTermPlanner
   const extras = {}
@@ -3706,22 +3708,24 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
 
   // 构造学期选择器。
   function termPicker(id, label, selected, optional = false) {
-    const options = plan.years.map((year, index) => `
-      <details class="registration-year">
-        <summary><span>${escape(year)}</span><span class="disclosure-control">${disclosureLabel}</span></summary>
-        <div class="registration-seasons">${registrationSeasonGroups.map(({ name, seasons }) => `
+    const seasons = index => registrationSeasonGroups.map(({ name, seasons }) => `
           <div class="registration-season-group" role="group" aria-label="${name}">
             <p class="registration-season-heading">${name}</p>
             ${seasons.map(season => {
               const value = index + '-' + season
               return `<button type="button" data-term-choice="${value}" aria-pressed="${value === selected}">${season}学期</button>`
             }).join('')}
-          </div>`).join('')}</div>
+          </div>`).join('')
+    const options = optional ? seasons(data.studyYear ?? selected?.split('-')[0] ?? 0) : plan.years.map((year, index) => `
+      <details class="registration-year">
+        <summary><span>${escape(year)}</span><span class="disclosure-control">${disclosureLabel}</span></summary>
+        <div class="registration-seasons">${seasons(index)}</div>
       </details>`).join('')
+    const title = optional && selected ? selected.split('-')[1] + '学期' : registrationTermLabel(selected)
     return `<div class="registration-term-field">
       <label for="${id}">${label}</label>
       <button id="${id}" class="term-picker-trigger" type="button" popovertarget="${id}-menu">
-        <span>${escape(registrationTermLabel(selected))}</span><span class="picker-action" aria-hidden="true">选择</span>
+        <span>${escape(title)}</span><span class="picker-action" aria-hidden="true">选择</span>
       </button>
       <div id="${id}-menu" class="term-picker-menu" popover aria-label="${label}">
         ${optional ? `<div class="registration-season-group"><button type="button" data-term-choice="" aria-pressed="${!selected}">暂未设置</button></div>` : ''}
@@ -3827,7 +3831,10 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       menu.hidePopover()
       if (menu.id === 'current-term-menu') {
         try {
-          updateData(next => { next.currentTerm = value || null })
+          updateData(next => {
+            next.currentTerm = value || null
+            next.followWkuCalendar = false
+          })
           if (value) selectPlanningTerm(value)
           announce('当前学期已保存')
         } catch (error) {
@@ -4430,7 +4437,10 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       renderUnlinkedGrades()
       const major = Core.getMajor(data.major)
       $('settings-major-name').textContent = major.name
-      $('current-term-picker').innerHTML = termPicker('current-term', '美方当前学期', Core.currentTermKey(data), true)
+      const activeTerm = Core.currentTermKey(data)
+      $('current-study-year').value = String(data.studyYear ?? activeTerm?.split('-')[0] ?? 0)
+      $('current-term-picker').innerHTML = termPicker('current-term', '美方当前学期', activeTerm, true)
+      $('wku-term-auto').checked = window.GPAwayTermPlanner.followsWkuCalendar(data)
       $('rules-us-state').textContent = data.US.rules.trim() ? '已配置' : '待配置'
       $('rules-china-state').textContent = data.China.rules.trim() ? '已配置' : '待配置'
     }
@@ -4998,19 +5008,80 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   window.__gpawayDismissToast = dismissToast
   // 获取当前学期。
   window.__gpawayGetCurrentTerm = () => Core.currentTermKey(data)
+  // The local academic calendar never contacts KeanWISE. Browsing another
+  // semester is independent of advancing the student's current term.
+  function syncWkuTerm() {
+    const owner = window.__gpawayActiveAccount
+    const planner = window.GPAwayTermPlanner
+    if (!owner || owner.needsSetup || !planner?.followsWkuCalendar(data) ||
+        document.hidden || $('app-shell').hidden || !window.__gpawayCloud?.canSyncTerm?.(owner)) return
+    const key = planner.wkuTermKey(data,new Date(),!Core.currentTermKey(data))
+    if (!key || key === Core.currentTermKey(data)) return
+    try {
+      updateData(next => { next.currentTerm = key })
+      if (!browsingTerm) registrationTerm = key
+      render()
+    } catch (error) { announce(error.message) }
+  }
+  window.__gpawaySyncWkuTerm = syncWkuTerm
+  document.addEventListener('visibilitychange', syncWkuTerm)
+  function scheduleWkuMidnight() {
+    // Mainland China stays at UTC+8. Re-check locally when a tab spans midnight.
+    const delay = 86400000 - (Date.now() + 8 * 3600000) % 86400000
+    setTimeout(() => { syncWkuTerm(); scheduleWkuMidnight() }, delay + 50)
+  }
+  scheduleWkuMidnight()
+  $('current-study-year').addEventListener('change', event => {
+    const year = Number(event.target.value)
+    if (!Number.isInteger(year) || year < 0 || year > 3) return
+    const previous = Core.currentTermKey(data)
+    const official = window.GPAwayTermPlanner.wkuTermKey({enrollmentYear:data.enrollmentYear},new Date(),true)
+    const season = (previous || (window.GPAwayTermPlanner.followsWkuCalendar(data) && official) || '').split('-')[1]
+    const term = season && year + '-' + season
+    try {
+      updateData(next => {
+        if (official && year === Number(official.split('-')[0])) delete next.studyYear
+        else next.studyYear = year
+        if (term) next.currentTerm = term
+      })
+      if (term) selectPlanningTerm(term)
+      render()
+      announce('学期设置已保存')
+    } catch (error) {
+      event.target.value = String(data.studyYear ?? previous?.split('-')[0] ?? 0)
+      announce(error.message)
+    }
+  })
+  $('wku-term-auto').addEventListener('change', event => {
+    const enabled = event.target.checked
+    const key = enabled && window.GPAwayTermPlanner.wkuTermKey(data)
+    try {
+      updateData(next => {
+        next.followWkuCalendar = enabled
+        if (key) next.currentTerm = key
+      })
+      if (key) selectPlanningTerm(key)
+      render()
+      announce('学期设置已保存')
+    } catch (error) {
+      event.target.checked = !enabled
+      announce(error.message)
+    }
+  })
   // 读取主修专业。
   window.__gpawayGetMajor = () => data.major || 'finance'
   // 判断是否需要选择专业。
   window.__gpawayNeedsMajor = () => !data.major && !Object.keys(data.US.records).length &&
     !Object.values(data.registrations || {}).some(ids => ids.length)
   // 完成初始设置。
-  window.__gpawayCompleteSetup = (term, major, cohort) => {
+  window.__gpawayCompleteSetup = (major, cohort) => {
     if (!Number.isInteger(cohort) || cohort < 2018 || cohort > 2035) {
-      throw new Error('请选择你的入学级数（如 2026 级）。')
+      throw new Error('请选择入学年份。')
     }
-    if (!/^[0-3]-(秋季|冬季|春季|夏季)$/.test(term) || !Object.hasOwn(GPAwayMajors, major)) {
-      throw new Error('请选择学院、专业、年级和学期。')
+    if (!Object.hasOwn(GPAwayMajors, major)) {
+      throw new Error('请选择学院和专业。')
     }
+    const term = window.GPAwayTermPlanner.wkuTermKey({enrollmentYear:cohort},new Date(),true)
     const selected = window.__gpawayNeedsMajor() ? major : data.major || 'finance'
     // Persist a single, validated academic profile, including on the first
     // login after an interrupted setup. Never publish a partial cohort change.
@@ -5018,6 +5089,8 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       next.major = selected
       next.currentTerm = term
       next.enrollmentYear = cohort
+      next.followWkuCalendar = true
+      delete next.studyYear
     })
     selectPlanningTerm(term)
     render()
@@ -5197,6 +5270,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
           faculty: s.faculty, startDate: s.startDate, endDate: s.endDate,
           missingDates: planner.scheduleGaps(s).dates,
           hasTime: s.meetings.some(m => !m.isTbd),
+          lookupPending: s.pluginLookup === 'pending',
           times: s.meetings.filter(m => !m.isTbd).map(m => [m.days.join(','),m.startMin,m.endMin].join(':')).sort()
         }))
         const info = { status: rec.status || 0, grade: rec.grade || '', score: rec.gradeMode === 'score' ? rec.score : undefined,
@@ -5339,7 +5413,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
           section.pluginSourceTitle = data.kwPendingCourses.splice(index,1)[0].title
           if (!data.kwPendingCourses.length) delete data.kwPendingCourses
         } else if (old?.pluginSourceTitle) section.pluginSourceTitle = old.pluginSourceTitle
-        if (!old || synced.includes(old) || old.pluginRegistered != null) section.pluginRegistered = active
+        if (!old || synced.includes(old) || old.pluginRegistered != null) section.pluginRegistered = active && !rec.grade
         // 同校区同学期换班只替换唯一已同步的在册班，保留目录手选、不同校区和其他分段。
         const former = synced.filter(s => planner.canonicalTerm(s.termCode) === planner.canonicalTerm(incoming.termCode))
         planner.registerSection(data, section, {mode:'keep', course:known})
@@ -5362,6 +5436,22 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
         continue
       }
       const route = syncRoute(rec,syncTerm,hasFinal ? 'COMPLETED' : item.state,registered)
+      // A Schedule scan after Grades may enrich a single imported attempt. Keep
+      // its grade, credits and term, and never replace a different class.
+      if (route === 'hold' && item.schedule && !hasFinal && hit.system === 'US' &&
+          rec.grade && rec.syncTerm === syncTerm && registered === syncTerm && !rec.retakes?.length &&
+          ['IN_PROGRESS','REGISTERED_NOT_STARTED','COMPLETED'].includes(item.state) &&
+          previous.length <= 1 && previous.every(s => planner.sameSection(s,item.schedule) &&
+            (s.pluginLookup || s.pluginRegistered || s.sectionId === planner.canonicalTerm(s.termCode)+':'+s.sectionName))) {
+        const credits = planner.scheduledCredits(data,item.schedule.courseCode,syncTerm)
+        if (planner.validCredits(credits)) {
+          item.schedule.credits = credits
+          delete item.schedule.creditsPending
+        }
+        setSchedule()
+        count++
+        continue
+      }
       if (route === 'hold') { deferred.push(item); continue }
       if (route === 'remove') {
         if (hit.system==='US') {

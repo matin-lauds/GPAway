@@ -64,6 +64,89 @@
   // 等待指定时长。
   const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
+  // Runs in the top frame only while this action popup is open. The school does
+  // not have a persistent content script. Never click a control by text, screen
+  // position or a URL taken from a page.
+  function inspectKeanwiseView(expected, step) {
+    if (window !== window.top || location.href !== expected || location.protocol !== 'https:' ||
+        !['kean-ss.colleague.elluciancloud.com','selfservice.kean.edu'].includes(location.hostname) ||
+        location.port || location.username || location.password || document.hidden ||
+        !/^\/Student(?:\/|$)/i.test(location.pathname)) return 'blocked';
+    const visible = el => !!el?.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
+    if (document.readyState === 'loading') return 'loading';
+    if (/\/(?:login|signin|signout|logout|account|auth|payment|checkout|consent)(?:\/|$)/i.test(location.pathname) ||
+        [...document.querySelectorAll('input[type="password"], [aria-modal="true"], [role="dialog"], [role="alertdialog"], dialog[open]')].some(visible)) return 'blocked';
+    const path = location.pathname.replace(/\/$/,'').toLowerCase();
+    if (path === '/student/student/grades') return 'grades';
+    const degree = path === '/student/planning/degreeplans';
+    const timeline = degree && document.querySelectorAll('a#schedplan-timeline-tablink[role="tab"]');
+    if (degree && timeline.length === 1 && timeline[0].getAttribute('aria-expanded') === 'true') {
+      const panel = document.getElementById('schedplan-dp');
+      if (!visible(panel) || timeline[0].getAttribute('href') !== '#schedplan-dp') return 'loading';
+      const cards = panel.querySelectorAll('li.dp-termouter div.dp-coursebubble');
+      const terms = panel.querySelectorAll('li.dp-termouter');
+      if (!terms.length || !cards.length || panel.getAttribute('aria-busy') === 'true') return 'loading';
+      return 'timeline:' + terms.length + ':' + cards.length;
+    }
+    if (step === 'wait') return 'loading';
+    // Never leave an edit unfinished. Also guard against controls inside a form
+    // whose containing dialog has not yet been marked as modal.
+    for (const el of document.querySelectorAll('input, select, textarea, [contenteditable="true"]')) {
+      if (!visible(el) || el.disabled || el.readOnly || ['submit','button','reset','hidden'].includes(el.type)) continue;
+      if (el.isContentEditable || el.type === 'file' && el.files?.length) return 'blocked';
+      if (el.tagName === 'SELECT') {
+        if (Array.from(el.options).some(option => option.selected !== option.defaultSelected) &&
+            (el.selectedIndex > 0 || Array.from(el.options).some(option => option.defaultSelected))) return 'blocked';
+      } else if (['checkbox','radio'].includes(el.type) ? el.checked !== el.defaultChecked : el.value !== el.defaultValue) return 'blocked';
+    }
+    if (!degree) return step === 'start' ? 'navigate' : 'blocked';
+    if (!timeline.length) return 'loading';
+    const tab = timeline[0], group = tab.closest('[role="tablist"]');
+    const panel = document.getElementById('schedplan-dp');
+    if (timeline.length !== 1 || !visible(tab) || !group || !panel?.classList.contains('esg-tab__panel') ||
+        !tab.classList.contains('esg-tab__link') || tab.getAttribute('data-toggle') !== 'tab' ||
+        tab.getAttribute('href') !== '#schedplan-dp' || tab.getAttribute('aria-disabled') === 'true' ||
+        tab.hasAttribute('onclick') || tab.hasAttribute('download') || tab.hasAttribute('target') ||
+        !group.querySelector('a#schedplan-schedule-tablink[role="tab"][href="#schedplan-schedule"]')) return 'blocked';
+    if (step === 'start' || step === 'select') {
+      tab.click();
+      return 'selected';
+    }
+    return 'blocked';
+  }
+
+  async function openTimeline(tab, version) {
+    const first = new URL(tab.url);
+    if (!['kean-ss.colleague.elluciancloud.com','selfservice.kean.edu'].includes(first.hostname)) return tab;
+    if (first.protocol !== 'https:' || first.port || first.username || first.password) return null;
+    const target = new URL('/Student/Planning/DegreePlans', first.origin).href;
+    let expected = tab.url, step = 'start', last = '';
+    const deadline = Date.now() + 16000;
+    while (Date.now() < deadline && version === revision) {
+      const current = await chrome.tabs.get(tab.id);
+      if (!current.active || current.url !== expected || version !== revision) return null;
+      const [check] = await chrome.scripting.executeScript({
+        target:{tabId:tab.id}, func:inspectKeanwiseView, args:[expected,step]
+      });
+      const state = check?.result;
+      if (!state || state === 'blocked' || version !== revision) return null;
+      if (state === 'grades' || (state.startsWith('timeline:') && last === state)) return current;
+      if (state === 'navigate' && step === 'start') {
+        const before = await chrome.tabs.get(tab.id);
+        if (version !== revision || !before.active || before.url !== expected || before.pendingUrl) return null;
+        expected = target;
+        step = 'select';
+        await chrome.tabs.update(tab.id,{url:target});
+        await waitForTabComplete(tab.id,9000);
+      } else {
+        if (state === 'selected' || state.startsWith('timeline:')) step = 'wait';
+        await sleep(240);
+      }
+      last = state;
+    }
+    return null;
+  }
+
   // 等待标签页加载完成。
   function waitForTabComplete(tabId, timeoutMs = 8000) {
     return new Promise((resolve) => {
@@ -164,7 +247,7 @@
       const version = ++revision;
       const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!activeTab || !activeTab.id) return { ok: false, message: '无法获取当前标签页。', warn: true };
-      const url = activeTab.url || '';
+      let url = activeTab.url || '';
       let host
       try {
         const site = new URL(url)
@@ -176,6 +259,11 @@
       const isCN = host === 'ps.wku.edu.cn'
       if (!isUS && !isCN) {
         return { ok: false, message: '请打开 KeanWISE（美方课表/成绩）或温肯中方教务系统（My Class Schedule）后再点开插件。' };
+      }
+      if (isUS) {
+        const ready = await openTimeline(activeTab,version).catch(()=>null);
+        if (!ready) return {ok:false,warn:true,message:'未切换页面。请检查是否已登录或有未完成的操作，再到 Plan & Schedule → Timeline 打开插件。'};
+        url = ready.url;
       }
       const res = await sendWithInject(activeTab.id, 'content-keanwise.js', {
         type: 'KEANWISE_EXTRACT',

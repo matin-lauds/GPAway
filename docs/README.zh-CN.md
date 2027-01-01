@@ -51,9 +51,15 @@ GPAway 是由学生独立维护的学业规划工具。你可以在同一份计�
 
 ## 从已有记录开始
 
-**课程同步扩展**　从[设置 → 课程同步](https://gpaway.cn/app/settings/sync)获取[官方安装包](https://gpaway.cn/assets/GPAway-course-sync-plugin.zip)，解压后在支持的 Chromium 浏览器中加载。更新时替换原目录，在扩展管理页重新加载，并刷新 GPAway 和学校页面。在同一浏览器登录两个网站，打开本人课表或成绩页面，点击扩展，核对学期并勾选要导入的项目。
+**课程同步扩展**　从[设置 → 课程同步](https://gpaway.cn/app/settings/sync)获取[官方安装包](https://gpaway.cn/assets/GPAway-course-sync-plugin.zip)，解压后在支持的 Chromium 浏览器中加载。更新时替换原目录，在扩展管理页重新加载，并刷新 GPAway 和学校页面。
 
-扩展会保留 `Fall 2026 Wenzhou` 与 `Fall 2026` 的校区区别。若学校页面只显示 `MATH*2400*W03`，GPAway 会从该学期、该校区的目录查询 W03 的课次和日期。旧记录缺少校区时，只会自动关联唯一匹配的班级。成绩可以单独更新。换设备前检查云端状态。扩展不会代办学校选退课。
+1. 在同一浏览器登录 GPAway 和 KeanWISE。在 KeanWISE 首页点扩展，扩展会打开 **Student Planning → Plan & Schedule → Timeline**。也可以在 Timeline 直接点。页面有未保存的输入或弹窗时，请先处理完再试。
+2. 核对学期、班号和成绩，勾选后确认。仅计划、未注册的班级默认不勾选。只同步成绩可在 **Grades** 点扩展。扩展不会自动启动，也不会操作学校选退课。
+3. GPAway 按学期、校区和完整班号查询课次，例如在 `Fall 2026 Wenzhou` 查询 `MATH*2400*W03`。没有 Wenzhou 的同名学期单独匹配。保留 GPAway 页面直到课表补齐，换设备前检查云端状态。
+
+**自动更新**　登录 GPAway 时，系统仅核对计划中、尚未开课的班级。每个账号跨设备每 24 小时最多一轮。教师、时间和教室有变化时自动写回站内课表，不会用空白或 TBA 覆盖已知教师。修读中和已修完的课程不参与登录检查。主动使用扩展导入不受此限制。
+
+注册时选择学院、专业和入学年份。GPAway 按[温肯教学校历](https://www.wku.edu.cn/zh-hans/academics/cal)推算当前年级与学期。北京时间开课日自动切换，假期和未公布的学期保留原选择。假期首次设置时沿用最近开课的学期。在[学期设置](https://gpaway.cn/app/settings/term)单独改年级不会更改入学年份，也不会关闭校历跟随。手动选择当前学期会关闭跟随，浏览其他学期不受影响。
 
 **Matins**　在[工作区](https://gpaway.cn/app)单独启用。可以直接提问，也可以要求它根据本人记录准备一份可核对的方案。
 

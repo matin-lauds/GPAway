@@ -127,6 +127,13 @@
     return isFutureTerm(termStr, now, calibratedTerm) ? 'REGISTERED_NOT_STARTED' : 'IN_PROGRESS';
   }
 
+  const placeholder = /^(?:t\.?\s*b\.?\s*[ad]\.?|staff|unassigned|unknown|to be (?:announced|assigned|determined)|待定|未定|未公布)$/i;
+  function mergeFaculty(values) {
+    const all = [...new Set(values.filter(Boolean))];
+    const assigned = all.filter(name => !placeholder.test(name));
+    return assigned.length ? assigned : all.slice(0,1);
+  }
+
   // 添加课程（保留班级 section、学期码、时间与教师等扩展元数据，供日历自动排课）。
   function addCourse(found, code, term, grade, state, fromTimeline = false, title = '', extra = null) {
     if (!code) return;
@@ -149,8 +156,15 @@
       if (extra.termCode && !target.termCode) target.termCode = extra.termCode;
       if (extra.startDate && !target.startDate) target.startDate = extra.startDate;
       if (extra.endDate && !target.endDate) target.endDate = extra.endDate;
-      if (extra.faculty?.length && !target.faculty?.length) target.faculty = extra.faculty;
-      if (extra.meetings?.length && !target.meetings?.length) target.meetings = extra.meetings;
+      if (fromTimeline) target.source = 'timeline';
+      if (extra.faculty?.length) target.faculty = mergeFaculty([...(target.faculty || []),...extra.faculty]);
+      if (extra.meetings?.length) {
+        const times = target.meetings ||= [];
+        for (const mt of extra.meetings) {
+          if (!times.some(other => String(other.days) === String(mt.days) &&
+              other.startMin === mt.startMin && other.endMin === mt.endMin)) times.push(mt);
+        }
+      }
       if (!Number.isFinite(target.credits)) {
         if (Number.isFinite(extra.credits)) {
           target.credits = extra.credits;
@@ -166,7 +180,8 @@
       return;
     }
     if (title && !prev.title) prev.title = title;
-    if (!prev.section || !extra?.section || prev.section === extra.section) mergeExtra(prev);
+    if ((!prev.section || !extra?.section || prev.section === extra.section) &&
+        (!prev.termCode || !extra?.termCode || canonical(prev.termCode) === canonical(extra.termCode))) mergeExtra(prev);
     if (!prev.grade && grade) {
       prev.grade = grade;
       prev.state = 'COMPLETED';
@@ -262,29 +277,46 @@
     return {term:term || termFromCode(termCode), termCode};
   }
 
+  // A unit range isn't an enrollment. Only carry a single explicit credit value.
+  function courseCredits(text) {
+    const fields = [...clean(text).matchAll(/\b(\d+(?:\.\d+)?)\s*(?:(?:[-–—~～至到]|to)\s*(\d+(?:\.\d+)?)\s*)?(?:Credits?\b|[学學]分)/gi)];
+    const values = new Set(fields.filter(m => !m[2]).map(m => Number(m[1])));
+    const credits = values.size === 1 ? [...values][0] : undefined;
+    return {credits,creditsPending:fields.length > 0 && credits == null};
+  }
+
   // 提取班号、教师、学分以及明确的上课时间。
   function extractScheduleMeta(card, courseCode = '', termCode = '') {
     const titleEl = card.querySelector('.schedule-listitem-header-title');
     const titleText = clean(titleEl ? titleEl.textContent : '');
     const cardText = clean(card.innerText || card.textContent);
+    const labels = [...card.querySelectorAll('[aria-label], [title]')].flatMap(el =>
+      ['aria-label','title'].map(key => clean(el.getAttribute(key))).filter(Boolean));
     const secEl = card.querySelector('[id*="section-name" i], [id*="section-number" i], [class*="section-number" i], a[id*="section" i]');
     const secText = clean(secEl?.textContent).toUpperCase();
     const section = sectionFromTitle(titleText, courseCode)
       || (/^[A-Z]{0,5}\d{1,3}[A-Z]?$/.test(secText) ? secText : sectionFromTitle(secText, courseCode))
-      || sectionFromTitle(cardText, courseCode);
+      || sectionFromTitle(cardText, courseCode) || labels.map(t=>sectionFromTitle(t,courseCode)).find(Boolean) || '';
     const faculty = [];
-    card.querySelectorAll('[data-bind*="Faculty" i], .schedule-listitem-instructor, [id*="instructor" i]').forEach(el => {
-      const name = clean(el.textContent).replace(/^(?:instructor|faculty|任[课課]教[师師]|授[课課]教[师師]|教[师師])\s*[:：]?\s*/i, '');
-      if (name && name.length <= 60 && !faculty.includes(name)) faculty.push(name);
-    });
-    // 1–3 Credits 是范围。只取明确标出的单个值，不把区间末尾识别成已选学分。
-    const fields = [...cardText.matchAll(/\b(\d+(?:\.\d+)?)\s*(?:(?:[-–—~～至到]|to)\s*(\d+(?:\.\d+)?)\s*)?(?:Credits?\b|[学學]分)/gi)];
-    const values = new Set(fields.filter(m => !m[2]).map(m => Number(m[1])));
-    const credits = values.size === 1 ? [...values][0] : undefined;
-    const meetings = parseMeetings(cardText);
+    const remember = raw => {
+      const name = clean(raw).replace(/^(?:instructors?|faculty|任[课課]教[师師]|授[课課]教[师師]|教[师師])\s*[:：]?\s*/i, '');
+      if (name && name.length <= 80 && !/^(?:office hours|contact|email|details|information)\b|@|\d{1,2}:\d{2}/i.test(name)) faculty.push(name);
+    };
+    const links = card.querySelectorAll('a.instructor-details, [data-bind*="FacultyName" i]');
+    const fields = links.length ? links : card.querySelectorAll('[data-bind*="Faculty" i], .schedule-listitem-instructor, [id*="instructor" i]');
+    for (const el of fields) remember(el.textContent);
+    if (!faculty.some(name=>!placeholder.test(name))) {
+      for (const label of labels) if (/^(?:instructors?|faculty|任[课課]教[师師])\s*[:：]/i.test(label)) remember(label);
+    }
+    const {credits,creditsPending} = courseCredits(cardText);
+    const times = [cardText, ...labels.filter(t=>/\d:\d/.test(t))];
+    for (const el of card.querySelectorAll('[data-bind*="MeetingsDisplay"], [data-bind*="MeetingTimes"], .meeting-info')) {
+      times.push(clean(el.textContent));
+    }
+    const meetings = parseMeetings([...new Set(times)].join(' · '));
     const range = parseDateRange(cardText);
     const date = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
-    return { section, termCode, faculty, meetings, credits, creditsPending: fields.length > 0 && credits == null,
+    return { section, termCode, faculty:mergeFaculty(faculty), meetings, credits, creditsPending,
       startDate: range ? date(range.start) : '', endDate: range ? date(range.end) : '' };
   }
 
@@ -441,17 +473,25 @@
     let count = 0;
     let currentTerm = '';
     terms.forEach(li => {
-      const anchor = li.querySelector('a[id]');
-      const header = li.querySelector('.dp-termheader')?.textContent;
-      const termCode = extractTermCode(anchor?.id) || extractTermCode(header) || termCodeFromLabel(header);
-      const term = termFromCode(termCode) || termFromText(header);
+      const heading = li.querySelector('.dp-termheader');
+      const anchor = heading?.querySelector('a') || li.querySelector('a[id^="timeline-schedule-term-header-"]') || li.querySelector('a[id]');
+      const header = clean(anchor?.textContent || heading?.textContent).replace(/\s*[×✕]\s*$/,'');
+      const column = extractTermCode(anchor?.id) || extractTermCode(header) || termCodeFromLabel(header);
       li.querySelectorAll('div.dp-coursebubble').forEach(bubble => {
         const link = bubble.querySelector('.dp-planneditemlink, a[id^="timeline-schedule-listitem-header-"]');
-        const linkText = link ? link.textContent : '';
+        const source = extractTermCode(link?.id);
+        if (source && column && canonical(source) !== canonical(column)) return;
+        const termCode = column || source;
+        const term = termFromCode(termCode) || termFromText(header);
+        const linkText = clean(link?.textContent || link?.getAttribute('aria-label'));
         const code = codeFromTitle(linkText) || codeFromTitle(bubble.textContent);
         if (!code) return;
         const section = sectionFromTitle(linkText, code) || sectionFromTitle(bubble.textContent, code);
-        const tlExtra = { section, termCode };
+        const title = linkText.replace(/^[^:：]+[:：]\s*/, '');
+        const courseTitle = title === linkText ? '' : title.slice(0,160);
+        const creditsText = bubble.querySelector('.dp-creditstext')?.parentElement?.textContent || bubble.textContent;
+        const tlExtra = { section, termCode, ...courseCredits(creditsText) };
+        const add = (grade,state) => addCourse(found,code,term,grade,state,true,courseTitle,tlExtra);
 
         const gradeDisplay = clean(bubble.querySelector('.dp-gradedisplay, span[id^="display-grade-"]')?.textContent);
         const gradeUpper = gradeDisplay.toUpperCase();
@@ -459,24 +499,24 @@
         const isWaitlisted = /waitlist|候[补補]/i.test(warningTxt);
 
         if (FINAL_GRADE_RE.test(gradeUpper) && gradeUpper !== 'I') {
-          addCourse(found, code, term, gradeUpper, 'COMPLETED', true, '', tlExtra);
+          add(gradeUpper, 'COMPLETED');
           count++;
           return;
         }
         if (isWaitlisted) {
-          addCourse(found, code, term, '', 'PLANNED', true, '', tlExtra);
+          add('', 'PLANNED');
           count++;
           return;
         }
         const isRegistered = /[✓✔]/.test(gradeDisplay) || bubble.classList.contains('dp-coursebubble-complete') || Boolean(bubble.querySelector('section.dp-completedcoursetable'));
         if (isRegistered) {
           const state = isFutureTerm(term, now, calibratedTerm) ? 'REGISTERED_NOT_STARTED' : 'IN_PROGRESS';
-          addCourse(found, code, term, '', state, true, '', tlExtra);
+          add('', state);
           if (state === 'IN_PROGRESS' && term && !currentTerm) currentTerm = term;
           count++;
           return;
         }
-        addCourse(found, code, term, '', 'PLANNED', true, '', tlExtra);
+        add('', 'PLANNED');
         count++;
       });
     });
@@ -486,9 +526,13 @@
   // 提取美方注册课程。
   function extractUSRegisteredCourses(now = new Date(), calibratedTerm = null) {
     const found = new Map();
-    const schedule = readSchedule(found, now, calibratedTerm);
-    const grades = readGrades(found, now, calibratedTerm);
-    const timeline = readTimeline(found, now, calibratedTerm);
+    // Ellucian keeps the last visited Schedule in the DOM behind Timeline.
+    // Only read the selected tab, regardless of what was open before it.
+    const tab = document.getElementById('schedplan-timeline-tablink');
+    const selected = tab?.getAttribute('aria-expanded') === 'true';
+    const schedule = selected ? {cards:0} : readSchedule(found, now, calibratedTerm);
+    const grades = selected ? {tables:0,skippedCount:0} : readGrades(found, now, calibratedTerm);
+    const timeline = tab && !selected ? {terms:0} : readTimeline(found, now, calibratedTerm);
     const recognized = schedule.cards > 0 || grades.tables > 0 || timeline.terms > 0;
     // 缺少学期的记录不能默认落在用户正在查看的学期。
     const courses = Array.from(found.values()).filter(row => row.term);

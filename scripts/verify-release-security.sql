@@ -41,6 +41,21 @@ begin
  -- 未开启动态验证时，邮箱验证足以申请变更许可并读写自己的数据。
  set local role authenticated;
  if not public.gpaway_session_allowed() or public.gpaway_is_suspended() then raise exception 'live gate';end if;
+ if public.gpaway_claim_planned_refresh() is not true then raise exception 'first refresh';end if;
+ if public.gpaway_claim_planned_refresh() is not false then raise exception 'duplicate refresh';end if;
+ if has_table_privilege('authenticated','gpaway_internal.planned_refresh','select,insert,update,delete')
+   or has_function_privilege('anon','public.gpaway_claim_planned_refresh()','execute') then
+   raise exception 'refresh access';
+ end if;
+ reset role;
+ update gpaway_internal.planned_refresh set checked_at=statement_timestamp()-interval '23 hours 59 minutes' where user_id=u;
+ set local role authenticated;
+ if public.gpaway_claim_planned_refresh() is not false then raise exception 'early refresh';end if;
+ reset role;
+ update gpaway_internal.planned_refresh set checked_at=statement_timestamp()-interval '24 hours' where user_id=u;
+ set local role authenticated;
+ if public.gpaway_claim_planned_refresh() is not true then raise exception 'expired refresh';end if;
+ if public.gpaway_claim_planned_refresh() is not false then raise exception 'duplicate after renewal';end if;
  if public.gpaway_prepare_credential('password') is null then raise exception 'permit';end if;
  perform public.gpaway_record_agreement_consent(revision,revision);
  if not exists(select 1 from public.gpaway_agreement_consents where user_id=u and terms_version='v2.5' and cloud_transfer_accepted_at is not null) then raise exception 'consent';end if;
@@ -48,7 +63,9 @@ begin
  reset role;
  -- 绑定后必须先完成本会话的验证。
  insert into public.gpaway_user_totp(user_id,enabled,totp_secrets) values(u,true,'[{"label":"test","secret":"synthetic"}]');
+ update gpaway_internal.planned_refresh set checked_at=statement_timestamp()-interval '25 hours' where user_id=u;
  set local role authenticated;
+ if public.gpaway_claim_planned_refresh() is not false then raise exception 'unverified refresh';end if;
  if public.gpaway_session_allowed() or exists(select 1 from public.gpaway_account_state where user_id=u) then raise exception 'factor denied';end if;
  begin perform public.gpaway_record_agreement_consent(revision,revision);exception when insufficient_privilege then ok:=true;end;
  if not ok then raise exception 'MFA needed';end if;

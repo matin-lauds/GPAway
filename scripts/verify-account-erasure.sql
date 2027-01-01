@@ -11,6 +11,7 @@ begin
   insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)
     values(old_uid,test_mail,now(),'{"gpaway_synthetic":"withdraw-test"}','{}');
   insert into auth.sessions(id,user_id,created_at,updated_at) values(sid,old_uid,now(),now());
+  insert into gpaway_internal.planned_refresh(user_id,checked_at) values(old_uid,now());
   insert into auth.identities(provider_id,user_id,identity_data,provider,created_at,updated_at)
     select old_uid::text,old_uid,jsonb_build_object('sub',old_uid::text,'email',test_mail),p,now(),now()
     from unnest(array['google','azure']) p;
@@ -24,6 +25,7 @@ begin
   if public.gpaway_session_allowed() then raise exception 'session still allowed';end if;
   reset role;
   if exists(select from auth.sessions where user_id=old_uid) or exists(select from auth.identities where user_id=old_uid)
+    or exists(select from gpaway_internal.planned_refresh where user_id=old_uid)
     or exists(select from public.gpaway_ai_consent_audit where user_id=old_uid)
     then raise exception 'old identity or authorization retained';end if;
   insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)

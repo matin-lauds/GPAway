@@ -43,9 +43,15 @@ Print layout defaults to A4 landscape. Check page breaks and device margins in p
 
 ## Start with existing records
 
-Download the [official extension](https://gpaway.cn/assets/GPAway-course-sync-plugin.zip) from [Course sync](https://gpaway.cn/app/settings/sync). Extract the archive and load the unpacked extension in a supported Chromium browser. Sign in to GPAway and the university portal in the same browser profile. Open your own timetable or grades, click the extension and select the records to import. Check the import summary and the cloud sync status before switching devices.
+Download the [official extension](https://gpaway.cn/assets/GPAway-course-sync-plugin.zip) from [Course sync](https://gpaway.cn/app/settings/sync). Extract the archive and load the unpacked extension in a supported Chromium browser. To update, replace the unpacked files, reload the extension and refresh both sites.
 
-To update, replace the unpacked files, reload the extension and refresh both sites. GPAway distinguishes `Fall 2026 Wenzhou` from `Fall 2026`. For `MATH*2400*W03` it looks up W03 in the matching campus and semester. When an older import lacks a campus, GPAway links a section automatically only if the match is unique.
+1. Sign in to GPAway and KeanWISE in the same browser profile. Click the extension on the KeanWISE home page to open **Student Planning → Plan & Schedule → Timeline**. You can also start on Timeline itself. Finish any edits and close open dialogs first.
+2. Review the terms, sections and grades before confirming. Planned sections without enrollment are unchecked by default. For grades only, start on **Grades**. The extension runs only when you click it and never adds or drops classes at the university.
+3. GPAway looks up each section by campus, semester and full number. For example, `MATH*2400*W03` in `Fall 2026 Wenzhou` is separate from the same class in `Fall 2026`. Leave GPAway open while the calendar fills in. Check cloud sync before switching devices.
+
+**Automatic updates** run on sign-in for planned sections that have yet to start, at most once per account every 24 hours across devices. GPAway saves changes to instructors, times and rooms, preserving known instructors if the catalog returns a blank or TBA. It skips in-progress and completed classes. The daily limit does not affect imports you start with the extension.
+
+Choose your college, major and entry year at registration. GPAway uses the [Wenzhou-Kean academic calendar](https://www.wku.edu.cn/en/academics/academic-calendar) to determine your class standing and semester. It switches on the first teaching day in China and keeps the previous selection during breaks and unpublished periods. New accounts created during breaks start with the most recent semester. Change your class standing in [Semester Settings](https://gpaway.cn/app/settings/term) without affecting your entry year or automatic updates. Selecting a current semester manually turns off automatic semester changes. You can still browse other semesters.
 
 ### Work with Matins
 

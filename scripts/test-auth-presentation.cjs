@@ -171,10 +171,10 @@ test('first-use feedback clears only when the missing cohort or major is correct
   const cohort=fields['onboarding-cohort']={id:'onboarding-cohort',value:'',validity:{valid:false},focus(){}}
   const major=fields['onboarding-major']={id:'onboarding-major',value:'',validity:{valid:false}}
   const account={keyId:'fixture',needsSetup:true}
-  const env={setupOwner:account.keyId,onboardingDialog:element(),onboardingYear:{value:'0'},onboardingSeason:{value:'秋季'},
+  const env={setupOwner:account.keyId,onboardingDialog:element(),
     document:{getElementById:id=>fields[id]},onboardingForm:{addEventListener:(name,fn)=>{handlers[name]=fn}},
     window:{gpAction:fn=>fn,__gpawayActiveAccount:account,__gpawayNeedsMajor:()=>true,
-      __gpawayCompleteSetup(){throw Error('请选择学院、专业、年级和学期。')}}}
+      __gpawayCompleteSetup(major,year){assert.equal(year,2026);if(!major)throw Error('请选择学院和专业。')}}}
   vm.runInNewContext(part('const setupFeedback =', '    // 返回认证界面。'),env)
   const submit=()=>handlers.submit({preventDefault(){}})
   const change=(target,value)=>{target.value=value;target.validity.valid=Boolean(value);handlers.change({target})}
@@ -191,6 +191,8 @@ test('first-use feedback clears only when the missing cohort or major is correct
   change(major,'finance')
   assert.equal(feedback.hidden,true)
   assert.equal(account.needsSetup,true)
+  await submit()
+  assert.equal(account.needsSetup,false)
 })
 
 test('keyboard movement waits for a stable viewport and only reveals a still-hidden sign-in field once',()=>{
