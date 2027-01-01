@@ -1,7 +1,7 @@
 'use strict'
 const {caps}=require('./study-public.json')
 const {classify}=require('./keanwise-requisites')
-const {scheduledCredits,termCourseDetails,validCredits,canonicalTerm,registrationIds}=require('../../assets/term-planner-store')
+const {scheduledCredits,termCourseDetails,validCredits,canonicalTerm}=require('../../assets/term-planner-store')
 // The degree plan still accepts only known course IDs. Neither its catalog
 // descriptions nor the browser's selected rows provide enrollment rules.
 const planCourseIds=new Set(require('../../assets/course-data.json').map(c=>c.id))
@@ -32,7 +32,6 @@ function priorCourses(state,term,registrations=state.registrations||{}){
     let pass=original==='passed',pending=first.has(id)&&original!=='failed',check=false
     for(const attempt of Array.isArray(record?.retakes)?record.retakes:[]){
       if(!before.includes(attempt?.term))continue
-      if(record.detachedTerms?.includes(attempt.term)&&!String(attempt.grade||'').trim())continue
       const result=standing({status:2,grade:attempt.grade})
       pending=result==='unknown'
       if(result==='passed'){pass=true;check=false}
@@ -115,7 +114,7 @@ function validate(state,terms,lookup){
   }
   if(!added.length)throw Error('计划内容为空')
   for(const term of calendar){
-    const ids=new Set(registrationIds({...state,registrations},term))
+    const ids=new Set(registrations[term]||[])
     const same=new Set([...ids].map(id=>courseCode(state,id)))
     const fresh=added.filter(c=>c.term===term)
     if(fresh.length){

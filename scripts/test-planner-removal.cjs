@@ -30,6 +30,41 @@ function retake(grade=''){
   return state
 }
 
+test('已注册未开课和计划中均可移除，按校区开课日保护在修，不能用旧状态清除',()=>{
+  for (const [termCode,midnight] of [['2027SPW','2027-02-14T16:00Z'],['2027SP','2027-02-15T05:00Z']]) {
+    const state=blank()
+    state.currentTerm=1
+    const {section:sec}=planner.registerSection(state,{...second,termCode,pluginRegistered:true,
+      meetings:[{startDate:'2027-02-15',days:[1],startMin:720,endMin:780}]})
+    const rec=state.US.records[code]={status:0,confirmed:true,syncTerm:spring}
+    const opening=new Date(midnight),prior=new Date(+opening-1)
+    assert.equal(planner.canRemovePlannedSection(state,sec,undefined,prior),true)
+    assert.equal(planner.canRemovePlannedSection(state,sec,undefined,opening),false)
+    sec.pluginRegistered=false
+    assert.equal(planner.canRemovePlannedSection(state,sec,undefined,opening),true)
+    sec.pluginRegistered=true
+    sec.meetings=[]
+    assert.equal(planner.canRemovePlannedSection(state,sec),false)
+    sec.pluginNotStarted=true
+    assert.equal(planner.canRemovePlannedSection(state,planner.sanitizeSection(sec)),true)
+    rec.status=1
+    assert.equal(planner.removePlannedSection(state,termCode,sec.sectionId),null)
+    assert.equal(planner.getActivePlan(state,termCode).sections.length,1)
+  }
+})
+
+test('清除尚未开始的重修只移除将来的那一次，已出分的原修和重修不可清除',()=>{
+  for(const grade of ['','P']){
+    const state=retake(grade)
+    assert.equal(planner.removePlannedSection(state,first.termCode,first.sectionId),null)
+    assert.equal(Boolean(planner.removePlannedSection(state,second.termCode,second.sectionId)),!grade)
+    assert.equal(state.registrations[spring].includes(code),!!grade)
+    assert.ok(state.registrations[fall].includes(code))
+    assert.equal(state.US.records[code].grade,'F')
+    assert.equal(state.US.records[code].retakes?.length||0,grade?1:0)
+  }
+})
+
 test('同号多班只使用在册班级的元数据，跨校区移除和换班撤销保持一致',()=>{
   for(const campus of ['2027SPW','2027SP']){
     const state=blank(), remaining=section('2027SPW','W01',1,'Studio')
@@ -56,11 +91,7 @@ test('日历移除最后一个班级保留零分、P/F/W 和插件已同步成�
     state.US.records[code]={...mark(grade,fall),...(grade==='0'?{gradeMode:'score',score:'0',letterGrade:'F'}:{})}
     const original=structuredClone(state)
     planner.removeScheduledSection(state,first.termCode,first.sectionId)
-    const {detachedTerms,...preserved}=state.US.records[code]
-    assert.deepEqual(detachedTerms,[fall])
-    assert.deepEqual(preserved,original.US.records[code])
-    assert.deepEqual(planner.registrationIds(state,fall),[])
-    assert.deepEqual(Array.from(planner.registrationIds(dashboard(state).data,fall)),[])
+    assert.deepEqual(state.US,original.US)
     assert.deepEqual(state.registrations,original.registrations)
     assert.deepEqual(state.kwCourseMeta,original.kwCourseMeta)
     assert.equal(dashboard(state).registrationCourse(code,fall).credits,1)

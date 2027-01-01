@@ -3286,6 +3286,7 @@
                 grade: item.grade || '',
                 term: item.term || '',
                 state: item.state,
+                ...(item.source === 'timeline' ? {source:'timeline'} : {}),
                 isUpdate: item.isUpdate === true,
                 title: item.title || hit.name || code,
                 startDate: item.startDate,

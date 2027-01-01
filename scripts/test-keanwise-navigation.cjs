@@ -285,6 +285,8 @@ test('Matins links only direct users to Semester Settings when a relative reques
 test('两个学期复用上游 ID 时，收藏详情、加课、移除与取消收藏都只作用于目标行', async () => {
   const autumn = {...fall, sectionId: spring.sectionId, courseCode: 'DEMO 3930', number: '3930', sectionName: 'DEMO*3930*W03'}
   const {catalog, click, el, data} = fixture('en', [spring, autumn])
+  // Both semesters are still planned in this fixture.
+  Object.assign(data(),{enrollmentYear:2025,currentTerm:'0-春季'})
   const plan = term => planner.getActivePlan(data(), term)?.sections.map(s => s.courseCode) || []
   await catalog.render()
   click('kw-results', 'star-sec', spring.sectionId)
@@ -302,7 +304,7 @@ test('两个学期复用上游 ID 时，收藏详情、加课、移除与取消�
   click('stars', 'add', spring.sectionId, 1)
   assert.deepEqual(plan(spring.termCode), [])
   assert.deepEqual(plan(autumn.termCode), [autumn.courseCode])
-  assert.deepEqual(data().registrations['0-秋季'], [autumn.courseCode])
+  assert.deepEqual(data().registrations['1-秋季'], [autumn.courseCode])
   click('stars', 'star-sec', spring.sectionId, 1)
   assert.deepEqual(data().kwStarredSections.map(s => s.termCode), [autumn.termCode])
   click('kw-results', 'add', autumn.sectionId)
@@ -329,6 +331,7 @@ test('同名课程和同课不同班独立收藏，移除一个班级不误删�
   const other = {...spring, sectionId:'demo-3', sectionNumber:'W04', sectionName:'DEMO*2830*W04'}
   const namesake = {...spring, sectionId:'demo-4', number:'2940', courseCode:'DEMO 2940', sectionName:'DEMO*2940*W03'}
   const {catalog, click, el, data} = fixture('zh-Hant', [spring, other, namesake])
+  data().currentTerm='0-秋季'
   const plan = () => planner.getActivePlan(data(), spring.termCode).sections.map(s => s.sectionName)
   await catalog.render()
   for (const s of [spring, other, namesake]) click('kw-results', 'star-sec', s.sectionId)
@@ -347,6 +350,149 @@ test('同名课程和同课不同班独立收藏，移除一个班级不误删�
   click('stars', 'add', spring.sectionId)
   assert.deepEqual(plan(), [namesake.sectionName])
   assert.deepEqual(data().registrations['0-春季'], [namesake.courseCode])
+})
+
+const alternative = {...spring, sectionId:'demo-4', sectionNumber:'W04', sectionName:'DEMO*2830*W04'}
+const springKey = '0-春季'
+for (const [lang, label] of [['zh','注册课程'],['zh-Hant','註冊課程'],['en','Registered Courses']]) {
+  test(lang + ' 在读、已修班级不能从目录、收藏或详情中移除或替换',async()=>{
+    for (const record of [{status:1},{status:2,grade:'A'}]) {
+      const {catalog,click,el,data,window}=fixture(lang,[spring,alternative])
+      data().currentTerm=springKey
+      planner.registerSection(data(),{...spring,sectionId:'imported-id',pluginRegistered:true})
+      data().US.records[spring.courseCode]={...record,syncTerm:springKey}
+      await catalog.render()
+      for (const sec of [spring,alternative]) click('kw-results','star-sec',sec.sectionId)
+      catalog.renderFavoritesInto(el('stars'))
+      const before=structuredClone(data())
+      const visits=[]
+      window.__gpawaySelectPlanningTerm=term=>visits.push(term)
+      window.__gpawayNavigateCourses=(system,view)=>visits.push(system,view)
+      for(const list of ['kw-results','stars']){
+        const html=el(list).innerHTML
+        assert.doesNotMatch(html,/data-kw-add=/)
+        assert.ok(html.includes(label))
+        for(const sec of [spring,alternative]){
+          // A stale add button may still send an event after the status changed.
+          click(list,'add',sec.sectionId)
+          assert.ok(window.notice.includes(label))
+          assert.ok(!el('kw-plan-confirm-dialog').open)
+          click(list,'detail',sec.sectionId)
+          const actions=el('kw-detail-actions').innerHTML
+          assert.doesNotMatch(actions,/data-kw-detail-add=/)
+          assert.ok(actions.includes(label))
+          const term=actions.match(/data-kw-manage-term="([^"]+)"/)[1]
+          click('kw-section-detail-dialog','manage-term',term)
+          assert.deepEqual(visits.splice(0),[spring.termCode,'US','registered'])
+          assert.equal(el('kw-section-detail-dialog').open,false)
+        }
+      }
+      await catalog.chooseSection(alternative)
+      assert.deepEqual(data(),before)
+    }
+  })
+}
+
+test('已打开的详情与换班确认不能删除刚开始修读或已出分的班级',async()=>{
+  const {catalog,click,el,data}=fixture('zh',[spring,alternative])
+  data().currentTerm='0-秋季'
+  planner.registerSection(data(),spring)
+  await catalog.render()
+  click('kw-results','detail',spring.sectionId)
+  data().currentTerm=springKey
+  data().US.records[spring.courseCode]={status:1}
+  click('kw-section-detail-dialog','detail-add',spring.sectionId)
+  assert.equal(planner.getActivePlan(data(),spring.termCode).sections.length,1)
+  data().currentTerm='0-秋季'
+  delete data().US.records[spring.courseCode]
+  click('kw-results','add',alternative.sectionId)
+  assert.equal(el('kw-plan-confirm-dialog').open,true)
+  data().US.records[spring.courseCode]={status:2,grade:'B+'}
+  const before=structuredClone(data())
+  click('kw-plan-confirm-dialog','choice','replace')
+  await tick()
+  assert.deepEqual(data(),before)
+})
+
+test('计划中仍可替换和移出，已有登记可补班且不改成绩',async()=>{
+  const {catalog,click,el,data}=fixture('zh',[spring,alternative])
+  data().currentTerm='0-秋季'
+  await catalog.render()
+  click('kw-results','add',spring.sectionId)
+  click('kw-results','add',alternative.sectionId)
+  click('kw-plan-confirm-dialog','choice','replace')
+  await tick()
+  const sections=()=>planner.getActivePlan(data(),spring.termCode).sections
+  assert.deepEqual(sections().map(s=>s.sectionNumber),['W04'])
+  click('kw-results','detail',alternative.sectionId)
+  click('kw-section-detail-dialog','detail-add',alternative.sectionId)
+  assert.equal(sections().length,0)
+  data().registrations[springKey]=[spring.courseCode]
+  data().US.records[spring.courseCode]={status:2,grade:'A'}
+  catalog.syncPlannedButtons()
+  assert.match(el('kw-results').innerHTML,/data-kw-add="demo-1"/)
+  click('kw-results','add',spring.sectionId)
+  assert.deepEqual(sections().map(s=>s.sectionNumber),['W03'])
+  assert.equal(data().US.records[spring.courseCode].grade,'A')
+  assert.deepEqual(data().registrations[springKey],[spring.courseCode])
+})
+
+test('换班和保留两个班都不会让当前学期的 Timeline 计划变成在读',async()=>{
+  for(const choice of ['keep','replace']){
+    const {catalog,click,data}=fixture('zh',[spring,alternative])
+    data().currentTerm=springKey
+    planner.registerSection(data(),{...spring,pluginRegistered:false})
+    data().US.records[spring.courseCode]={status:0,syncTerm:springKey}
+    await catalog.render()
+    click('kw-results','add',alternative.sectionId)
+    click('kw-plan-confirm-dialog','choice',choice)
+    await tick()
+    const sections=planner.getActivePlan(data(),spring.termCode).sections
+    assert.equal(sections.length,choice==='keep'?2:1)
+    assert.ok(sections.every(s=>planner.canRemovePlannedSection(data(),s)))
+    click('kw-results','add',alternative.sectionId)
+    assert.equal(planner.getActivePlan(data(),spring.termCode).sections.length,sections.length-1)
+  }
+})
+
+test('同课有在读班时，保留同校区或另一校区的原班和登记',async()=>{
+  const third={...spring,sectionId:'demo-5',sectionNumber:'W05',sectionName:'DEMO*2830*W05'}
+  for(const campus of ['2027SPW','2027SP']){
+    const {catalog,click,el,data}=fixture('zh',[spring,alternative,third])
+    data().currentTerm=springKey
+    data().US.records[spring.courseCode]={status:0,syncTerm:springKey}
+    planner.registerSection(data(),{...spring,pluginRegistered:false})
+    planner.registerSection(data(),{...alternative,pluginRegistered:true,termCode:campus})
+    await catalog.render()
+    const before=structuredClone(data())
+    assert.doesNotMatch(el('kw-results').innerHTML,/data-kw-add=/)
+    for(const sec of [spring,alternative,third]) click('kw-results','add',sec.sectionId)
+    assert.ok(!el('kw-plan-confirm-dialog').open)
+    assert.deepEqual(data(),before)
+  }
+})
+
+test('写入时重新核对移除与换班权限，不提示移除成功',async()=>{
+  for(const action of ['remove','replace']){
+    const {catalog,click,window,data}=fixture('en',[spring,alternative])
+    data().currentTerm='0-秋季'
+    planner.registerSection(data(),spring)
+    await catalog.render()
+    const bridge=window.GPAwayPlannerBridge
+    const update=bridge.updateData
+    bridge.updateData=change=>update(next=>{
+      next.currentTerm=springKey
+      change(next)
+    })
+    if(action==='remove')click('kw-results','add',spring.sectionId)
+    else{
+      click('kw-results','add',alternative.sectionId)
+      click('kw-plan-confirm-dialog','choice','replace')
+      await tick()
+    }
+    assert.match(window.notice,/Registered Courses/)
+    assert.deepEqual(planner.getActivePlan(data(),spring.termCode).sections.map(s=>s.sectionId),[spring.sectionId])
+  }
 })
 
 test('同一学期 ID 与班号互相矛盾时不覆盖收藏或登记，重置账号时关闭旧详情', async () => {

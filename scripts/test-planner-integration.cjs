@@ -43,26 +43,9 @@ test('站内移除保护正式成绩、重修与另一校区的登记，注册�
   state.US.records['MATH 1010']={grade:'B',status:2}
   planner.removeScheduledSection(state,'2027SP','us1')
   assert.deepEqual(state.registrations['0-春季'],['MATH 1010'])
-  assert.deepEqual(planner.registrationIds(state,'0-春季'),[])
   assert.equal(state.US.records['MATH 1010'].grade,'B')
-  planner.registerSection(state,course)
-  assert.deepEqual(planner.registrationIds(state,'0-春季'),['MATH 1010'])
   assert.throws(()=>planner.registerSection(state,{...course,termCode:'2032SPW'}))
   assert.equal(state.registrations['0-秋季'],undefined)
-})
-
-test('a zero score in a legacy backup survives clearing and reloading without re-registering',()=>{
-  const state=blank(),key='0-春季',id='MATH 2400'
-  planner.registerSection(state,{...course,courseCode:id})
-  state.US.records[id]={status:1,grade:'',score:0,gradeMode:'score',credit:0,confirmed:true,
-    visits:0,minutes:0,requirement:'',notes:''}
-  const {data}=dashboard(state)
-  planner.removeScheduledSection(data,course.termCode,course.sectionId)
-  const restored=dashboard(data).data
-  assert.equal(restored.US.records[id].score,'0')
-  assert.equal(restored.registrations[key].includes(id),true)
-  assert.deepEqual(Array.from(planner.registrationIds(restored,key)),[])
-  assert.ok(planner.completedAttempt(restored.US.records[id],key))
 })
 
 test('旧收藏、课表和目录外课程经服务端及前端同一解码路径往返，不共享账号元数据',()=>{

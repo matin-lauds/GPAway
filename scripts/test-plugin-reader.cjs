@@ -38,7 +38,8 @@ function element(text='',one={},many={},extra={}){
     getAttribute:()=>null,closest:()=>null,...extra
   }
 }
-function scan({cards=[],tables=[],timeline=[],history=[],label='',summaries=[],body='',china=false}={}){
+function scan({cards=[],tables=[],timeline=[],history=[],label='',summaries=[],body='',china=false,
+  calibratedTerm={ord:20264,label:'2026 Fall'},now}={}){
   const doc=element('',{'#schedule-activeterm-text, [id*="activeterm" i], .schedule-term-title':element(label)},{
     'li.schedule-listitem':cards,
     'li.dp-termouter':timeline,
@@ -47,9 +48,10 @@ function scan({cards=[],tables=[],timeline=[],history=[],label='',summaries=[],b
     'tr[id^="trTERM_CLASSES$"], tr[id^="trCRSE_HIST$"]':history
   },{body:element(body),getElementById:()=>null})
   let handler,result
-  vm.runInNewContext(reader,{document:doc,location:{protocol:'https:',hostname:china?'ps.wku.edu.cn':'fixture.kean.edu'},
+  const Clock=now?class extends Date{constructor(...args){super(...(args.length?args:[now]))}}:Date
+  vm.runInNewContext(reader,{Date:Clock,document:doc,location:{protocol:'https:',hostname:china?'ps.wku.edu.cn':'fixture.kean.edu'},
     chrome:{runtime:{id:'fixture',onMessage:{addListener:fn=>{handler=fn}}}}})
-  handler({type:'KEANWISE_EXTRACT',calibratedTerm:{ord:20264,label:'2026 Fall'}},{id:'fixture'},res=>{result=structuredClone(res)})
+  handler({type:'KEANWISE_EXTRACT',calibratedTerm},{id:'fixture'},res=>{result=structuredClone(res)})
   assert.equal(result.ok,true,result.error)
   return result.data
 }
@@ -107,6 +109,30 @@ test('标题分行或只剩课程名时先读同卡片的完整班号，只有�
   const {courses}=scan({cards:['Registered','Registered','Waitlisted','Dropped','Completed'].map(s=>make(s)),label:'Fall 2026'})
   assert.deepEqual(courses,[{code:'',missingCode:true,title:'Calculus',term:'2026 Fall',termCode:'2026FA',grade:'',state:'IN_PROGRESS'}])
   assert.equal(scan({cards:[make('Registered')]}).courses.length,0)
+})
+
+test('a current-term Schedule class keeps its explicit not-started label or later campus start date',()=>{
+  const sample=(status,dates='',term='2027SPW')=>scan({
+    cards:[card('01',status,'T 12:00-13:00',{dates,term})],
+    calibratedTerm:{ord:20272,label:'2027 Spring'},now:'2027-03-10T16:15:00Z'
+  }).courses[0]
+  for(const label of ['Registered, but not started','Registered but not start','已注册未开课','已註冊未開課']){
+    const item=sample(label)
+    assert.equal(item.state,'REGISTERED_NOT_STARTED',label)
+    assert.equal(item.notStarted,true)
+  }
+  assert.equal(sample('Registered').state,'IN_PROGRESS')
+  assert.equal(sample('Registered','03/12/2027 - 05/05/2027').state,'REGISTERED_NOT_STARTED')
+  assert.equal(sample('Registered','03/11/2027 - 05/05/2027').state,'IN_PROGRESS')
+  assert.equal(sample('Registered','03/11/2027 - 05/05/2027','2027SP').state,'REGISTERED_NOT_STARTED')
+  assert.equal(sample('Planned','03/01/2027 - 05/05/2027').state,'PLANNED')
+  const pending=card('01','Registered but not start','',{dates:''})
+  const done=card('01','Completed','',{dates:''})
+  for(const cards of [[pending,done],[done,pending]]){
+    const [item]=scan({cards}).courses
+    assert.equal(item.state,'COMPLETED')
+    assert.equal(item.notStarted,undefined)
+  }
 })
 
 test('同一学期换班时使用在册班的时间和教师，不受退课卡片顺序影响',()=>{

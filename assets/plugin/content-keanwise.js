@@ -114,8 +114,15 @@
     return now < approxStart;
   }
 
-  // 分类已注册课程。
-  function classifyRegistered(range, termStr, now = new Date(), calibratedTerm = null) {
+  const dateText = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+
+  // 同一学期内，晚开课班级以校区当地的开课日为准。
+  function classifyRegistered(range, termStr, now = new Date(), calibratedTerm = null, termCode = '') {
+    if (range && termCode && (!calibratedTerm?.ord || termOrder(termStr) === calibratedTerm.ord)) {
+      const timeZone = /WZ?$/.test(termCode) ? 'Asia/Shanghai' : 'America/New_York';
+      const today = new Intl.DateTimeFormat('sv-SE',{timeZone}).format(now);
+      return dateText(range.start) > today ? 'REGISTERED_NOT_STARTED' : 'IN_PROGRESS';
+    }
     if (calibratedTerm && calibratedTerm.ord) {
       const ord = termOrder(termStr);
       if (ord) return ord > calibratedTerm.ord ? 'REGISTERED_NOT_STARTED' : 'IN_PROGRESS';
@@ -156,6 +163,7 @@
       if (extra.termCode && !target.termCode) target.termCode = extra.termCode;
       if (extra.startDate && !target.startDate) target.startDate = extra.startDate;
       if (extra.endDate && !target.endDate) target.endDate = extra.endDate;
+      if (extra.notStarted && target.state !== 'COMPLETED') target.notStarted = true;
       if (fromTimeline) target.source = 'timeline';
       if (extra.faculty?.length) target.faculty = mergeFaculty([...(target.faculty || []),...extra.faculty]);
       if (extra.meetings?.length) {
@@ -185,13 +193,16 @@
     if (!prev.grade && grade) {
       prev.grade = grade;
       prev.state = 'COMPLETED';
+      delete prev.notStarted;
       return;
     }
     if (fromTimeline) return;
     if (!prev.grade && normState) {
       const prevPri = STATE_PRIORITY[prev.state] || 0;
       const nextPri = STATE_PRIORITY[normState] || 0;
-      if (nextPri > prevPri) prev.state = normState;
+      if (prev.notStarted && nextPri < STATE_PRIORITY.COMPLETED) prev.state = 'REGISTERED_NOT_STARTED';
+      else if (nextPri > prevPri) prev.state = normState;
+      if (prev.state === 'COMPLETED') delete prev.notStarted;
     }
   }
 
@@ -315,9 +326,8 @@
     }
     const meetings = parseMeetings([...new Set(times)].join(' · '));
     const range = parseDateRange(cardText);
-    const date = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
     return { section, termCode, faculty:mergeFaculty(faculty), meetings, credits, creditsPending,
-      startDate: range ? date(range.start) : '', endDate: range ? date(range.end) : '' };
+      startDate: range ? dateText(range.start) : '', endDate: range ? dateText(range.end) : '' };
   }
 
   /* ========================================================================
@@ -333,19 +343,15 @@
   }
 
   // 识别卡片状态。
-  function cardStatus(card, termStr, now = new Date(), calibratedTerm = null) {
-    const label = readBannerLabel(card);
+  const notStartedLabel = /\bnot\s*start(?:ed)?\b|未[开開][课課]|尚未[开開]始/i;
+  function cardStatus(card, label, termStr, termCode, now, calibratedTerm) {
     if (/^(?:dropped|withdrawn|cancel|(?:已)?(?:退[课課選选]|撤[课課]|取消))/i.test(label)) return 'dropped';
     if (/^(?:waitlist|planned|not registered|候[补補]|[计計][划劃]|未[注註][册冊])/i.test(label)) return 'PLANNED';
-    if (/not\s*started|未[开開][课課]|尚未[开開]始/i.test(label)) {
-      return classifyRegistered(null, termStr, now, calibratedTerm) === 'IN_PROGRESS' && calibratedTerm?.ord
-        ? 'IN_PROGRESS'
-        : 'REGISTERED_NOT_STARTED';
-    }
+    if (notStartedLabel.test(label)) return 'REGISTERED_NOT_STARTED';
     if (/^(?:completed|已完成|已修[毕畢])/i.test(label)) return 'COMPLETED';
     if (/^(?:registered|enrolled|in progress|已[注註][册冊]|已[选選]|在[读讀修]|修[读讀]中)/i.test(label)) {
-      const range = parseDateRange(card.textContent);
-      return classifyRegistered(range, termStr, now, calibratedTerm);
+      const range = parseDateRange(card.innerText || card.textContent);
+      return classifyRegistered(range, termStr, now, calibratedTerm, termCode);
     }
 
     const classes = [];
@@ -358,8 +364,8 @@
     if (classes.some(c => /drop|withdraw|cancel/.test(c))) return 'dropped';
     if (classes.some(c => /waitlist|planned|notregistered/.test(c))) return 'PLANNED';
     if (classes.some(c => /^(registered|enrolled|taken|inprogress)$/.test(c))) {
-      const range = parseDateRange(card.textContent);
-      return classifyRegistered(range, termStr, now, calibratedTerm);
+      const range = parseDateRange(card.innerText || card.textContent);
+      return classifyRegistered(range, termStr, now, calibratedTerm, termCode);
     }
     return 'unknown';
   }
@@ -371,7 +377,9 @@
     let currentTerm = '';
     cards.forEach(card => {
       const {term,termCode} = scheduleContext(card);
-      const status = cardStatus(card, term, now, calibratedTerm);
+      const label = readBannerLabel(card);
+      const status = cardStatus(card, label, term, termCode, now, calibratedTerm);
+      const notStarted = status === 'REGISTERED_NOT_STARTED' && notStartedLabel.test(label);
       if (status !== 'dropped' && status !== 'IN_PROGRESS' && status !== 'REGISTERED_NOT_STARTED' && status !== 'PLANNED' && status !== 'COMPLETED') return;
       const title = card.querySelector('.schedule-listitem-header-title');
       const titleText = clean(title?.textContent);
@@ -384,11 +392,12 @@
         if (titleText && term && termCode && ['IN_PROGRESS','REGISTERED_NOT_STARTED'].includes(status)) {
           const name = titleText.slice(0,160);
           found.set(JSON.stringify([canonical(termCode),name]), {code:'', missingCode:true,
-            term,termCode:canonical(termCode),title:name,grade:'',state:status});
+            term,termCode:canonical(termCode),title:name,grade:'',state:status,...(notStarted ? {notStarted} : {})});
         }
         return;
       }
       const meta = extractScheduleMeta(card, code, termCode);
+      if (notStarted) meta.notStarted = true;
       meta.section ||= sectionFromTitle(title?.getAttribute('aria-label'),code);
       const cleanTitle = clean(titleText).replace(/^[^:：]+[:：]\s*/, '');
       if (status === 'dropped' && termCode && meta.section) {

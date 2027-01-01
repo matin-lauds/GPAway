@@ -23,7 +23,7 @@ If several sections match, choose **Select section** in Calendar and check the s
 
 For variable-credit courses, check the number of credits selected for this particular section. If two terms have the same label, check their codes. A grade can be recorded separately when the campus is missing and there is no unique section match.
 
-**Clear term** removes the selected timetable and updates Registered Courses, credit totals and the GPAway KeanWISE catalog together. Removing the last section of one course does the same for that course. Grades and retake history stay on your academic record. A new Timeline scan offers the courses for import again. If an older version left registrations on an empty timetable, choose **Clear term** again and review the listed courses. These actions affect only GPAway.
+**Clear planned classes** removes only **Planned** and **Registered but not started** sections in the selected term. Removing the last planned section of a course updates Registered Courses, credit totals and the GPAway KeanWISE catalog together. You can remove in-progress or completed courses only in **Registered Courses**. If a previous version cleared a timetable, scan KeanWISE Timeline again to restore the sections. These actions affect only GPAway.
 
 ### Prerequisites
 

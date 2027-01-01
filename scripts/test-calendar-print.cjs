@@ -52,6 +52,9 @@ function view(data,{lang='en',height=180,catalog='',terms=[],search,importSearch
   return {select:value=>listeners.change({target:{id:'cal-term-select',value}}),
     get data(){return data},
     wait:()=>window.GPAwayCalendarPlanner.waitForSync(window.__gpawayActiveAccount),
+    remove(calTerm,calRemove){
+      listeners.click({stopPropagation(){},target:{closest:selector=>selector==='[data-cal-remove]'?{dataset:{calTerm,calRemove}}:null}})
+    },
     clear(){
       window.confirm=()=>true
       listeners.click({target:{closest:selector=>selector==='#cal-clear-term'}})
@@ -75,7 +78,7 @@ function view(data,{lang='en',height=180,catalog='',terms=[],search,importSearch
     get alerts(){return elements['cal-alerts'].innerHTML},
     get options(){return elements['cal-toolbar'].innerHTML}}
 }
-test('Clear term keeps grades but never presents academic history as missing sections, including after reload',()=>{
+test('completed sections stay on the calendar and in print, even after a stale delete or clear',()=>{
   const data=fixture(),key='0-秋季',term='2026FAW'
   const grades=[{grade:'P'},{grade:'A'},{status:2},{letterGrade:'F'},{score:0}]
   grades.forEach((fields,i)=>{
@@ -87,20 +90,25 @@ test('Clear term keeps grades but never presents academic history as missing sec
   const ui=view(data)
   ui.select(term)
   assert.match(ui.grid,/A101/)
+  assert.doesNotMatch(ui.grid+ui.alerts+ui.options,/data-cal-remove|cal-clear-term/)
+  assert.equal(ui.cancelClear(),undefined)
+  ui.remove(term,'fixture1100')
   ui.clear()
-  for (const [id,record] of Object.entries(history)) {
-    assert.deepEqual({...ui.data.US.records[id]},{...record,detachedTerms:[key]})
-  }
-  assert.deepEqual(planner.registrationIds(ui.data,key),[])
-  assert.doesNotMatch(ui.options,/cal-clear-term/)
+  assert.deepEqual(ui.data.US.records,history)
   assert.deepEqual(ui.data.registrations[key],Object.keys(history))
-  assert.equal(planner.getActivePlan(ui.data,term).sections.length,0)
+  assert.equal(planner.getActivePlan(ui.data,term).sections.length,grades.length)
   assert.equal(planner.getActivePlan(ui.data,'2027SPW').sections.length,1)
-  assert.equal(ui.alerts,'')
-  assert.doesNotMatch(ui.grid,/A101|B202/)
-  assert.equal(ui.paper,'')
+  assert.match(ui.grid,/A101/)
+  assert.match(ui.paper,/A101/)
   // 已清空的旧备份没有额外的“已清空”标志。只有本次尚未出分的课需要关联。
   const copy=JSON.parse(JSON.stringify(ui.data))
+  planner.getActivePlan(copy,term).sections=[]
+  const empty=view(copy)
+  empty.select(term)
+  assert.equal(empty.alerts,'')
+  assert.doesNotMatch(empty.options,/cal-clear-term/)
+  empty.clear()
+  assert.deepEqual(empty.data.US.records,history)
   copy.registrations[key].push('DEMO 1234')
   const retry={grade:'D',status:2,retakes:[{term:key,grade:''}]}
   copy.US.records['DEMO 1234']=retry
@@ -113,25 +121,29 @@ test('Clear term keeps grades but never presents academic history as missing sec
   assert.equal(again.alerts,'')
 })
 
-test('a previously cleared plugin term can be cleared again without removing another campus or a manual grade',()=>{
-  const data=fixture(),term='2026FAW',key='0-秋季'
-  planner.ensureTermBucket(data,term,'Fall 2026 Wenzhou')
-  data.registrations[key]=['DEMO 1100','DEMO 2000']
-  data.US.records['DEMO 1100']={syncTerm:key,confirmed:true,status:2,grade:'P'}
-  data.US.records['DEMO 2000']={status:2,grade:'A'}
+test('in a mixed term only explicit Timeline plans have remove controls and release registrations',()=>{
+  const data=fixture(),key='0-秋季',term='2026FAW'
+  for (const [i,fields] of [{grade:'A',status:2},{status:1},{status:0},{status:0},{status:0}].entries()) {
+    add(data,term,2100+i,i%2?[]:[hour('2026-09-01','2026-12-10','A'+i)])
+    const sec=planner.getActivePlan(data,term).sections.at(-1)
+    sec.pluginRegistered=i<3
+    data.US.records[sec.courseCode]={syncTerm:key,confirmed:true,...fields}
+  }
   const ui=view(data)
-  assert.match(ui.options,/cal-clear-term/)
-  assert.equal(ui.alerts,'')
-  assert.ok(ui.cancelClear())
-  assert.equal(planner.registrationIds(data,key).length,2)
+  const retained=['DEMO 2100','DEMO 2101','DEMO 2102']
+  assert.match(ui.grid,/data-cal-remove="fixture2104"/)
+  assert.match(ui.alerts,/data-cal-remove="fixture2103"/)
+  assert.doesNotMatch(ui.grid+ui.alerts,/data-cal-remove="fixture210[012]"/)
+  assert.match(ui.cancelClear(),/2 planned sections/)
+  ui.remove(term,'fixture2101')
+  assert.equal(ui.data.registrations[key].length,5)
+  ui.remove(term,'fixture2103')
+  assert.deepEqual(ui.data.registrations[key],[...retained,'DEMO 2104'])
   ui.clear()
-  assert.deepEqual(planner.registrationIds(ui.data,key),['DEMO 2000'])
-  assert.doesNotMatch(ui.options,/cal-clear-term/)
-  const mixed=structuredClone(data)
-  add(mixed,'2026FA',1100,[hour('2026-09-01','2026-12-10','Room')])
-  const other=view(mixed)
-  other.select(term)
-  assert.doesNotMatch(other.options,/cal-clear-term/)
+  assert.deepEqual(ui.data.registrations[key],retained)
+  assert.deepEqual(planner.getActivePlan(ui.data,term).sections.map(s=>s.courseCode),retained)
+  assert.doesNotMatch(ui.options+ui.grid+ui.alerts,/cal-clear-term|data-cal-remove|Registered without/)
+  assert.match(ui.paper,/A0/)
 })
 
 test('clearing one term during a slow import ignores the cleared rows and still finishes other terms',async()=>{
@@ -153,14 +165,14 @@ test('clearing one term during a slow import ignores the cleared rows and still 
     data.US.records[row.code]={syncTerm:termKey,status:row.grade?2:0,grade:row.grade,confirmed:true}
   }
   ui.finishSync(rows)
-  ui.select('2026FAW')
+  ui.select('2027SPW')
   assert.match(ui.alerts,/kw-spinner/)
   ui.clear()
   const clearedAlerts=ui.alerts
   gate.resolve()
   await ui.wait()
-  assert.equal(planner.getActivePlan(ui.data,'2026FAW').sections.length,0)
-  assert.equal(planner.getActivePlan(ui.data,'2027SPW').sections[0].meetings[0]?.room,'Lab 123')
+  assert.equal(planner.getActivePlan(ui.data,'2027SPW').sections.length,0)
+  assert.equal(planner.getActivePlan(ui.data,'2026FAW').sections[0].meetings[0]?.room,'Lab 123')
   assert.equal(clearedAlerts,'')
   assert.equal(ui.alerts,'')
 })
@@ -233,7 +245,7 @@ test('同名学期按目录区分，缺少目录或暑期仍重名时，选择�
     ui.select(code)
     assert.ok(ui.options.includes(`value="${code}" selected>${name}</option>`))
     assert.ok(ui.paper.includes(`<span>${name}</span>`))
-    assert.ok(ui.cancelClear().includes(` ${name} 课表`))
+    assert.ok(ui.cancelClear().includes(`from ${name}?`))
   }
   const offline=view(data)
   offline.select('27/SPWZ')

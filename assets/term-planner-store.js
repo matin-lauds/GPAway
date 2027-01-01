@@ -445,6 +445,8 @@
       ...(sec.registrationId && typeof sec.registrationId === 'string' && !['constructor','__proto__','prototype'].includes(sec.registrationId)
         ? { registrationId: sec.registrationId.slice(0, 180) } : {}),
       ...(typeof sec.pluginRegistered === 'boolean' ? { pluginRegistered: sec.pluginRegistered } : {}),
+      ...(sec.pluginRegistered === true && sec.pluginNotStarted === true ? { pluginNotStarted:true } : {}),
+      ...(sec.pluginRegistered === true && sec.pluginTermInferred === true ? { pluginTermInferred:true } : {}),
       ...(['pending','verified'].includes(sec.pluginLookup) ? {pluginLookup:sec.pluginLookup} : {}),
       ...(typeof sec.pluginSourceTitle === 'string' && sec.pluginSourceTitle.trim()
         ? {pluginSourceTitle:sec.pluginSourceTitle.trim().slice(0,160)} : {}),
@@ -884,54 +886,6 @@
       .some(value => String(value ?? '').trim() !== '');
   }
 
-  // The original term index is also the transcript and retake ledger. An
-  // archived attempt no longer participates in enrollment or credit limits.
-  function registrationIds(data, key) {
-    const ids = data?.registrations?.[key];
-    return Array.isArray(ids) ? ids.filter(id => {
-      const detached = data.US?.records?.[id]?.detachedTerms;
-      return !Array.isArray(detached) || !detached.includes(key);
-    }) : [];
-  }
-
-  function restoreRegistration(data, key, id) {
-    const record = data.US?.records?.[id];
-    if (!record?.detachedTerms?.includes(key)) return;
-    record.detachedTerms = record.detachedTerms.filter(term => term !== key);
-    if (!record.detachedTerms.length) delete record.detachedTerms;
-  }
-
-  // Legacy Clear term left no per-course deletion marker. Offer explicit
-  // cleanup only for a single unambiguous, empty imported term. Never infer
-  // a withdrawal from a grade-only scan, or assign a different campus.
-  function clearedTermIds(data, code) {
-    const key = resolveTermKey(data, code);
-    const bucket = termBucket(data, code);
-    if (!key || !bucket || bucket.plans.some(plan => plan.sections.length) ||
-        Object.values(data.termPlans).some(other => other !== bucket && resolveTermKey(data, other.termCode) === key)) return [];
-    return registrationIds(data,key).filter(id => {
-      const record = data.US?.records?.[id];
-      return record?.syncTerm === key && completedAttempt(record,key) && !record.retakes?.length;
-    });
-  }
-
-  function detachRegistration(data,key,id) {
-    const rec = data.US?.records?.[id];
-    if (!data.registrations?.[key]?.includes(id) || rec?.detachedTerms?.includes(key)) return;
-    if (completedAttempt(rec,key) || rec?.retakes?.length) {
-      (rec.detachedTerms ||= []).push(key);
-      if (rec.syncTerm === key) delete rec.scheduleLookup;
-      return;
-    }
-    data.registrations[key] = data.registrations[key].filter(value => value !== id);
-    if (rec && !Object.values(data.registrations).some(ids => ids.includes(id))) {
-      rec.confirmed = false;
-      rec.status = 0;
-      delete rec.syncTerm;
-      delete rec.scheduleLookup;
-    }
-  }
-
   function sectionStatus(data, sec, suggestedId) {
     const plan = getActivePlan(data, sec.termCode);
     if (plan?.sections.some(s => sameSection(s, sec))) return 'planned';
@@ -939,8 +893,7 @@
     const key = resolveTermKey(data, sec.termCode);
     const id = registrationId(data, key, sec.courseCode, suggestedId);
     if (scheduledFor(data, key).some(p => p.sections.some(s => s.courseCode === sec.courseCode))) return 'available';
-    return key && registrationIds(data,key).includes(id)
-      ? 'registered' : 'available';
+    return key && data.registrations?.[key]?.includes(id) ? 'registered' : 'available';
   }
 
   function courseDetails(code, source) {
@@ -999,7 +952,6 @@
     data.termPlans[outcome.termCode].gpawayTermKey = termKey;
     const ids = (data.registrations ||= {})[termKey] ||= [];
     if (!ids.includes(id)) ids.push(id);
-    restoreRegistration(data,termKey,id);
     if (id === sec.courseCode && (!course || data.kwCourseMeta?.[id] || course.credits !== sec.credits)) {
       refreshCourseMeta(data, id, termKey, { added: sec, keepTerm: Boolean(course) });
     }
@@ -1026,6 +978,23 @@
     return Boolean(section?.pluginRegistered === false && key && record?.syncTerm === key &&
       record.status === 0 && !record.grade && !record.letterGrade && !record.retakes?.length &&
       !String(record.score ?? '').trim());
+  }
+
+  // A checkmark means enrolled, not necessarily in progress. Some sections start
+  // later in the term. Keep the two import states distinct for future scans.
+  function plannedInCurrentTerm(section, record, key, now = new Date()) {
+    if (pluginPlan(section, record, key)) return true;
+    if (!section?.pluginRegistered || record?.syncTerm !== key ||
+        record.retakes?.length || completedAttempt(record, key)) return false;
+    const starts = [section.startDate, ...(section.meetings || []).map(m => m.startDate)].filter(Boolean);
+    // A Timeline checkmark alone cannot prove that a class has begun. Only
+    // dated evidence from the same section can correct that estimate.
+    if (record.status !== 0 && !(record.status === 1 && section.pluginTermInferred && starts.length)) return false;
+    if (!starts.length && !section.endDate) return section.pluginNotStarted === true;
+    const timeZone = canonicalTerm(section.termCode).endsWith('W') ? 'Asia/Shanghai' : 'America/New_York';
+    const today = new Intl.DateTimeFormat('sv-SE', {timeZone}).format(now);
+    if (section.endDate && section.endDate <= today) return false;
+    return starts.length ? starts.every(d => d > today) : section.pluginNotStarted === true;
   }
 
   // 旧备份只有一份课程信息。优先匹配该学期实际保留的班级，若同课多班则沿用已选班级。
@@ -1139,14 +1108,60 @@
     return out;
   }
 
-  function removeScheduledSection(data, code, sectionId, suggestedId) {
+  // sectionStatus 的 planned 只表示已排进课表。日历和目录只能移除本次修读仍为计划的班级。
+  function canRemovePlannedSection(data, sec, suggestedId, now = new Date()) {
+    if (!sec) return false;
+    const key = resolveTermKey(data, sec.termCode);
+    const current = typeof data.currentTerm === 'number'
+      ? Math.floor(data.currentTerm / 2) + (data.currentTerm % 2 ? '-春季' : '-秋季')
+      : data.currentTerm;
+    if (!key || !TERM_KEY.test(current)) return false;
+    const ids = matchingRegistrations(data, key, sec.courseCode);
+    if (ids.length > 1) return false;
+    const id = ids[0] || suggestedId || sec.courseCode;
+    if (!data.registrations?.[key]?.includes(id)) return false;
+    const rec = data.US?.records?.[id];
+    const latest = rec?.retakes?.at(-1);
+    if (completedAttempt(rec, key) || (latest && latest.term !== key) ||
+        (!latest && rec?.syncTerm && rec.syncTerm !== key)) return false;
+    // Do not remove any part of a mixed course once one enrolled section starts.
+    if (key === current) return plannedInCurrentTerm(sec, rec, key, now) && scheduledFor(data, key)
+      .every(p => p.sections.every(s => s.courseCode !== sec.courseCode || plannedInCurrentTerm(s, rec, key, now)));
+    if ((latest || rec)?.status === 1) return false;
+    const order = term => Number(term[0]) * 4 + ['秋季','冬季','春季','夏季'].indexOf(term.slice(2));
+    return order(key) > order(current);
+  }
+
+  // Resolve from the saved plan again. A dialog or an old tab can outlive a status change.
+  function removePlannedSection(data, code, sectionId, suggestedId) {
+    const sec = getActivePlan(data, code)?.sections.find(s => s.sectionId === String(sectionId));
+    if (!canRemovePlannedSection(data, sec, suggestedId)) return null;
+    return removeScheduledSection(data, code, sectionId, suggestedId, { cancelPlannedRetake: true });
+  }
+
+  function removeScheduledSection(data, code, sectionId, suggestedId, { cancelPlannedRetake = false } = {}) {
     const removed = removeSectionFromPlan(data, code, sectionId);
     const key = resolveTermKey(data, code);
     if (!removed || !key) return removed;
     // 只使用本次从培养方案解析的 ID，备份里附带的 registrationId 不能授权删除别的登记。
     const id = registrationId(data, key, removed.courseCode, suggestedId);
     const remaining = scheduledFor(data, key).some(plan => plan.sections.some(s => s.courseCode === removed.courseCode));
-    if (!remaining) detachRegistration(data,key,id);
+    const rec = data.US?.records?.[id];
+    // Only cancel the ungraded future attempt, never its earlier academic history.
+    if (!remaining && cancelPlannedRetake && rec?.retakes?.at(-1)?.term === key && !completedAttempt(rec, key)) {
+      rec.retakes.pop();
+      if (!rec.retakes.length) delete rec.retakes;
+      data.registrations[key] = data.registrations[key].filter(value => value !== id);
+    }
+    if (!remaining && data.registrations?.[key]?.includes(id) && !completedAttempt(rec, key) && !rec?.retakes?.length) {
+      data.registrations[key] = data.registrations[key].filter(value => value !== id);
+      if (rec && !Object.values(data.registrations).some(ids => ids.includes(id))) {
+        rec.confirmed = false;
+        rec.status = 0;
+        delete rec.syncTerm;
+        delete rec.scheduleLookup;
+      }
+    }
     if (id === removed.courseCode) refreshCourseMeta(data, id, key, { removed });
     return removed;
   }
@@ -1242,10 +1257,9 @@
     sameSection,
     sectionStatus,
     completedAttempt,
-    registrationIds,
-    restoreRegistration,
-    clearedTermIds,
-    detachRegistration,
+    canRemovePlannedSection,
+    removePlannedSection,
+    plannedInCurrentTerm,
     matchingRegistrations,
     registerSection,
     removeScheduledSection,

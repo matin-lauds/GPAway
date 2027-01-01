@@ -881,9 +881,8 @@ function recordValid(record) {
 // 提取成绩字段。
 function gradeFields(record) {
   const fields = { grade: record.grade, credit: record.credit }
-  const score = Number.isFinite(record.score) ? String(record.score) : record.score
-  if (typeof score === 'string' && /^\d+(?:\.\d+)?$/.test(score) && Number(score) <= 100) {
-    fields.score = score
+  if (typeof record.score === 'string' && /^\d+(?:\.\d+)?$/.test(record.score) && Number(record.score) <= 100) {
+    fields.score = record.score
   }
   if (typeof record.letterGrade === 'string') fields.letterGrade = record.letterGrade.slice(0, 32)
   if (record.gradeMode === 'score') fields.gradeMode = 'score'
@@ -1059,11 +1058,6 @@ function decode(source, persistRepair) {
       Object.assign(clean, gradeFields(record))
       if (Retakes.terms.includes(record.syncTerm)) clean.syncTerm = record.syncTerm
       if (system === 'US') {
-        if (Array.isArray(record.detachedTerms)) {
-          const keys = Retakes.terms.filter(key => record.detachedTerms.includes(key) &&
-            restored.registrations?.[key]?.includes(id))
-          if (keys.length) clean.detachedTerms = keys
-        }
         if (clean.syncTerm && record.scheduleLookup && !clean.grade && clean.status !== 2) {
           const hint = planner?.pluginScheduleHint(record.scheduleLookup)
           if (hint && (!hint.termCode || planner.resolveTermKey(restored, hint.termCode) === clean.syncTerm)) {
@@ -1116,10 +1110,7 @@ function decode(source, persistRepair) {
         restored.US.records[id]?.courseCode || findCourse('US', id, majorId, extras)?.code || id), id]))
       for (const plan of bucket.plans) for (const sec of plan.sections) {
         const id = registered.get(sec.courseCode)
-        if (id) {
-          sec.registrationId = id
-          if (plan.id === bucket.activePlanId) planner.restoreRegistration(restored,bucket.gpawayTermKey,id)
-        }
+        if (id) sec.registrationId = id
         else delete sec.registrationId
       }
     }
@@ -1176,13 +1167,13 @@ module.exports = { statuses, creditOptions, getRecord, load, save, decode, forMa
       : data.US.records[id]?.status === 1 ? '0-秋季' : undefined
     if (!term) return 0
     if (term !== currentTermKey(data)) return 3
-    // The start of a term does not register a Timeline plan at the school.
+    // A Timeline plan and a registered class that has not started are both planned.
     const planner = typeof window !== 'undefined' && window.GPAwayTermPlanner
     const original = data.US?.records?.[id]
-    if (original?.syncTerm === term && planner?.pluginPlan) {
+    if (original?.syncTerm === term && planner?.plannedInCurrentTerm) {
       const sections = planner.scheduledFor(data,term).flatMap(p => p.sections)
         .filter(s => (s.registrationId || s.courseCode) === id)
-      if (sections.length && sections.every(s => planner.pluginPlan(s,original,term))) return 3
+      if (sections.length && sections.every(s => planner.plannedInCurrentTerm(s,original,term))) return 3
     }
     return 1
   }
@@ -3108,12 +3099,12 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     const letters = rules.filter(r => !r.range && r.upperExclusive === null && (r.point != null || ['P','W'].includes(r.key)))
     const planned = courseViews(data, system)
     const courses = withRegisteredGrades(system, planned)
-    const registered = new Set(Object.keys(registrations).flatMap(key=>GPAwayTermPlanner.registrationIds(data,key)))
+    const registered = new Set(Object.values(registrations).flat())
     const covered = new Set(courses.map(c => c.id))
     const rows = []
     function add(course, part, rowId, id, code, status) {
       const retry = Retakes.latest(data[system].records[id])
-      const pending = retry && !Retakes.graded(retry) && !data[system].records[id].detachedTerms?.includes(retry.term)
+      const pending = retry && !Retakes.graded(retry)
       const retryCourse = pending && system === 'US' && data.kwCourseMeta?.[id] ? registrationCourse(id,retry.term) : null
       if (pending) status = retry.term === Core.currentTermKey(data) ? 1 : 3
       if (status === 0) status = 3
@@ -3388,16 +3379,6 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       data.registrations = { '0-秋季': plan.US.filter(c => data.US.records[c.id]?.status === 1).map(c => c.id) }
     }
     return data.registrations
-  }
-
-  // Limit enrollment actions to active registrations. A removed historical
-  // attempt can be reattached only to its own semester, never moved to a new one.
-  function unavailableRegistrations() {
-    const taken = new Set(Object.values(registrationData()).flat())
-    for (const id of data.registrations[registrationTerm] || []) {
-      if (data.US.records[id]?.detachedTerms?.includes(registrationTerm)) taken.delete(id)
-    }
-    return taken
   }
 
   // 解析注册课程。
@@ -3678,7 +3659,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   }
   function requestRegistrationRemoval(id, fromMatins=false) {
     const course = registrationCourse(id, registrationTerm)
-    if (!course || !window.GPAwayTermPlanner.registrationIds(data,registrationTerm).includes(course.id)) return
+    if (!course || !registrationData()[registrationTerm]?.includes(course.id)) return
     if (course.retakes?.length && Retakes.latest(course).term !== registrationTerm) {
       announce('请先移除后续学期的重修记录')
       return
@@ -3726,7 +3707,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     }
     startCourses('US')
     if(card.target!=='removal'||!card.course)return
-    const matches=planner.registrationIds(data,registrationTerm).filter(id=>{
+    const matches=(registrationData()[registrationTerm]||[]).filter(id=>{
       const row=registrationCourse(id,registrationTerm)
       return row && planner.normalizeCourseCode(row.courseCode||row.code||id)===card.course
     })
@@ -3774,7 +3755,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     // 以加入后的登记副本预检，换班或给已有登记补班时与保存后的学分完全相同。
     const source = addition ? structuredClone(data) : data
     if (addition) window.GPAwayTermPlanner.registerSection(source, addition.section, addition)
-    const courses = rows || window.GPAwayTermPlanner.registrationIds(source,key).map(id => registrationCourse(id, key, source)).filter(Boolean)
+    const courses = rows || (source.registrations?.[key] || []).map(id => registrationCourse(id, key, source)).filter(Boolean)
     return courses.map(c => ({
       id:c.id, code:c.courseCode || c.code || c.id,
       credits:courseFlags(c).countsCredits ? c.credits : 0
@@ -3810,6 +3791,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     record.syncTerm = termKey
     Retakes.save(next,id,termKey,record)
     section.pluginRegistered = true
+    if (record.status === 0 && termKey === Core.currentTermKey(next)) section.pluginNotStarted = true
     section.pluginSourceTitle = rows[index].title
     rows.splice(index,1)
     if (!rows.length) delete next.kwPendingCourses
@@ -3818,7 +3800,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
 
   function renderRegistration() {
     const list = $('course-list')
-    const ids = window.GPAwayTermPlanner.registrationIds(data,registrationTerm)
+    const ids = registrationData()[registrationTerm] || []
     const rows = ids.map(id => registrationCourse(id, registrationTerm)).filter(Boolean)
     const { credits, cap, pending } = window.GPAwayTermPlanner.termWorkload(data, registrationTerm, registrationRows(registrationTerm, rows))
     const extraFee = Math.max(0, credits - cap) * 2030
@@ -3827,8 +3809,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     let totalGpaText = '—'
     if (allGraded) {
       const usRules = parseRules(data.US.rules)
-      const termViews = (registrationData()[registrationTerm] || []).map(id => registrationCourse(id,registrationTerm))
-        .filter(Boolean).map(c => ({ ...c, point: Core.courseResult(c, usRules, c).point }))
+      const termViews = rows.map(c => ({ ...c, point: Core.courseResult(c, usRules, c).point }))
       termGpaText = summarize(termViews).gpaText
       totalGpaText = summarize(withRegisteredGrades('US', courseViews(data, 'US'))).gpaText
     }
@@ -3981,7 +3962,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     const results = list.querySelector('[data-all-results]')
     const planned = new Map(plan.US.filter(c => c.code && !c.geGroup && !c.alternatives?.length)
       .map(c => [courseKey(c.code), c.id]))
-    const registered = new Set([...unavailableRegistrations()].flatMap(id => {
+    const registered = new Set(Object.values(registrationData()).flat().flatMap(id => {
       const c = registrationCourse(id)
       return [id, courseKey(c?.courseCode || c?.code || id)]
     }))
@@ -4026,9 +4007,8 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
 
   // 生成注册页模板。
   function registrationTemplate(source) {
-    const cacheKey = registrationTerm + '|' + source
-    if (registrationTemplates.has(cacheKey)) return registrationTemplates.get(cacheKey)
-    const registered = unavailableRegistrations()
+    if (registrationTemplates.has(source)) return registrationTemplates.get(source)
+    const registered = new Set(Object.values(registrationData()).flat())
     // 获取可用选项。
     const optionsFor = ids => [...new Set(ids)].map(id => registrationCourse(id))
       .filter(course => {
@@ -4082,7 +4062,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
         rows += group.querySelectorAll('input').length
       }
     }
-    registrationTemplates.set(cacheKey, template)
+    registrationTemplates.set(source, template)
     return template
   }
 
@@ -4230,6 +4210,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     }
     pendingRemoval = undefined
     if (!(await closeForCurrentAccount(dialog))) return
+    window.GPAwayPlannerBridge?.notifyDataChanged()
     renderCourses(true)
     window.__gpawaySafeFocus?.($('add-registration'))
     // 撤销移除操作。
@@ -4254,6 +4235,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
         announce(error.message, undoRemoval)
         return
       }
+      window.GPAwayPlannerBridge?.notifyDataChanged()
       render()
       announce('已撤销移除')
     }
@@ -4296,7 +4278,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     event.preventDefault()
     const dialog = $('registration-dialog')
     if (!dialog.open || dialog.dataset.closing || !selectedRegistrations.size) return
-    const registered = unavailableRegistrations()
+    const registered = new Set(Object.values(registrationData()).flat())
     const ids = [...selectedRegistrations].filter(id => !registered.has(id) && registrationCourse(id))
     if (ids.length !== selectedRegistrations.size) {
       for (const id of selectedRegistrations) {
@@ -4329,10 +4311,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
           }
         }
         const termIds = next.registrations[term] ||= []
-        for (const id of ids) {
-          if (!termIds.includes(id)) termIds.push(id)
-          window.GPAwayTermPlanner.restoreRegistration(next,term,id)
-        }
+        termIds.push(...ids)
       })
     } catch (error) {
       message('registration-error', error.message)
@@ -4354,7 +4333,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   // 建立课程检索索引。
   function courseSearchIndex() {
     if (searchIndex?.data === data && searchIndex.system === system) return searchIndex.entries
-    const registered = new Set(Object.keys(registrationData()).flatMap(key => window.GPAwayTermPlanner.registrationIds(data,key)))
+    const registered = new Set(Object.values(registrationData()).flat())
     const entries = new Map()
     for (const course of courseViews(data, system)) {
       const identity = courseIdentity(course, course)
@@ -5283,16 +5262,6 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     return (parseInt(y, 10) || 0) * 4 + (seasonRank[s] ?? 0)
   }
 
-  // A cleared elective can retain a course-specific credit value even when
-  // the curriculum slot has a different default and there is no section left.
-  function pluginCredits(data, key, code, id, record) {
-    const scheduled = window.GPAwayTermPlanner.scheduledCredits(data, code, key)
-    if (scheduled != null) return scheduled
-    const course = findCourse('US', id)
-    if (!course?.fixedCredits && Number.isFinite(record.courseCredits)) return record.courseCredits
-    return course?.credits ?? null
-  }
-
   // 读取已有修读摘要。
   window.__gpawayGetExistingSummary = () => {
     const us = {}
@@ -5300,8 +5269,8 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     const planner = window.GPAwayTermPlanner
     const byTerm = {}
     const pendingCourses = (data.kwPendingCourses || []).map(({termCode,title}) => ({termCode,title}))
-    for (const key of Object.keys(data.registrations || {})) {
-      const ids = planner.registrationIds(data,key)
+    for (const [key, ids] of Object.entries(data.registrations || {})) {
+      if (!Array.isArray(ids)) continue
       const term = planner.registeredTermCode(key, data.enrollmentYear)
       const meta = planner.parseTermMeta(term)
       const label = meta && meta.year + ' ' + ({FA:'Fall',WI:'Winter',SP:'Spring',SU:'Summer'}[meta.seasonCode])
@@ -5327,7 +5296,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
           times: s.meetings.filter(m => !m.isTbd).map(m => [m.days.join(','),m.startMin,m.endMin].join(':')).sort()
         }))
         const info = { status: rec.status || 0, grade: rec.grade || '', score: rec.gradeMode === 'score' ? rec.score : undefined,
-          credits: pluginCredits(data,key,code,id,rec),
+          credits: planner.scheduledCredits(data, code, key) ?? findCourse('US', id)?.credits ?? null,
           hasSchedule: schedules.length > 0, schedules }
         if (label && byTerm[label + '|' + code]) info.multipleRegistrations = true
         us[code] = info
@@ -5335,7 +5304,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       }
     }
     for (const [id, rec] of Object.entries(data.US?.records || {})) {
-      if (rec && !rec.detachedTerms?.length && (rec.status > 0 || rec.grade)) {
+      if (rec && (rec.status > 0 || rec.grade)) {
         const code = planner.normalizeCourseCode(rec.courseCode || findCourse('US', id)?.code || id)
         us[code] ||= { status: rec.status || 0, grade: rec.grade || '', score: rec.gradeMode === 'score' ? rec.score : undefined, hasSchedule: false }
       }
@@ -5443,6 +5412,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
         ? planner.scheduledFor(data, syncTerm).flatMap(plan => plan.sections).filter(s => s.courseCode === planner.normalizeCourseCode(item.code))
         : []
       const synced = previous.filter(s => planner.pluginRegistration(s, rec, syncTerm))
+      const wasInProgress = data.US?.records?.[hit.id]?.status === 1
       const setSchedule = () => {
         if (hit.system !== 'US') return
         if (!item.schedule) {
@@ -5467,6 +5437,17 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
           if (!data.kwPendingCourses.length) delete data.kwPendingCourses
         } else if (old?.pluginSourceTitle) section.pluginSourceTitle = old.pluginSourceTitle
         if (!old || synced.includes(old) || old.pluginRegistered != null) section.pluginRegistered = active && !rec.grade
+        // Only an explicit not-started result within the current term can
+        // override the term fallback when the school supplies no dates.
+        if (item.state === 'REGISTERED_NOT_STARTED' && syncTerm === Core.currentTermKey(data)) {
+          section.pluginNotStarted = true
+        } else delete section.pluginNotStarted
+        if (item.source === 'timeline' && item.state === 'IN_PROGRESS' && (!wasInProgress || old?.pluginTermInferred)) {
+          section.pluginTermInferred = true
+          if (syncTerm === Core.currentTermKey(data) && planner.plannedInCurrentTerm(section,rec,syncTerm)) {
+            item.state = 'REGISTERED_NOT_STARTED'
+          }
+        } else delete section.pluginTermInferred
         // 同校区同学期换班只替换唯一已同步的在册班，保留目录手选、不同校区和其他分段。
         const former = synced.filter(s => planner.canonicalTerm(s.termCode) === planner.canonicalTerm(incoming.termCode))
         planner.registerSection(data, section, {mode:'keep', course:known})
@@ -5486,7 +5467,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
         const sameGrade = cleanGrade.toUpperCase() === String(rec.grade).trim().toUpperCase() ||
           (rec.gradeMode === 'score' && /^\d+(?:\.\d+)?$/.test(cleanGrade) &&
             String(rec.score ?? '').trim() && Number(rec.score) === Number(cleanGrade))
-        const credits = pluginCredits(data,syncTerm,item.schedule.courseCode,hit.id,rec) ?? hit.credits
+        const credits = planner.scheduledCredits(data,item.schedule.courseCode,syncTerm) ?? hit.credits
         if (sameGrade && (!Number.isFinite(item.credits) || credits == null || item.credits === credits)) {
           if (planner.validCredits(credits)) {
             item.schedule.credits = credits
@@ -5506,7 +5487,6 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
           continue
         }
         Retakes.save(data,hit.id,syncTerm,{...marks,credit:0,syncTerm},hit.system)
-        planner?.restoreRegistration(data,syncTerm,hit.id)
         setSchedule()
         count++
         continue
@@ -5596,7 +5576,6 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
           data.registrations[targetKey] = list
         }
 
-        planner?.restoreRegistration(data,targetKey,hit.id)
         setSchedule()
         const ord = termKeyOrder(targetKey)
         // 尚未开课的注册和计划不能把当前学期推进到未来，否则下次扫描会把它们全部改成在读。
