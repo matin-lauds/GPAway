@@ -171,6 +171,31 @@ test('late section details can complete a matching manual grade without granting
   assert.deepEqual({...a.data.US.records[code]},original)
 })
 
+test('a completed-only import opens its own campus and keeps the academic term unchanged',async()=>{
+  const a=app()
+  await a.sync({...course,state:'COMPLETED',grade:'A',termCode:'2027SP',section:'01'})
+  assert.equal(a.selected,'2027SP')
+  assert.equal(a.data.currentTerm,'0-秋季')
+  assert.equal(a.sections('2027SP')[0].meetings[0].startMin,600)
+  assert.equal(a.sections('2027SPW').length,0)
+})
+
+test('a grade-only record can recover its section on a later Timeline scan, without losing its campus or mark',async()=>{
+  const a=app()
+  const row={...course,termCode:'2027SP',section:'',credits:3,state:'COMPLETED',grade:'P'}
+  assert.equal(await a.sync(row),1)
+  assert.equal(planner.calendarTermCode(a.data,term),'2027SP')
+  assert.equal(a.sections('2027SP').length,0)
+  const full={...row,section:'03',source:'timeline',meetings:[{...course.meetings[0],room:'A101'}]}
+  assert.equal(await a.sync(full),1)
+  assert.equal(a.data.US.records[code].grade,'P')
+  assert.equal(a.data.US.records[code].scheduleLookup,undefined)
+  assert.equal(a.sections('2027SP')[0].meetings[0].startMin,600)
+  assert.equal(planner.scheduledCredits(a.data,code,term),3)
+  assert.equal(a.changes([full]).length,0)
+  assert.deepEqual(Array.from(a.data.registrations[term]),[code])
+})
+
 test('a grade table with no section keeps verified credits without inventing a class',async()=>{
   const a=app()
   const row={...course,section:'',credits:2.75,state:'COMPLETED',grade:'A'}

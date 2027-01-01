@@ -99,6 +99,33 @@ function fixture(lang, sections = [spring, fall], respond) {
   return {catalog: window.GPAwayKeanwiseCatalog, el, label, click, window, data: () => data}
 }
 
+test('from Calendar, an unavailable term cannot show or search another semester until explicitly switched',async()=>{
+  const requests=[]
+  const {catalog,el,window}=fixture('en',[spring,fall],(q,payload)=>{
+    if(q.get('mode')==='search')requests.push(q.get('term'))
+    return payload
+  })
+  let term='2027SPW'
+  window.__gpawayPlanningTerm=()=>term
+  window.__gpawaySelectPlanningTerm=code=>{term=code}
+  await catalog.render()
+  assert.match(el('kw-results').innerHTML,/demo-1/)
+  term='2026FA'
+  await catalog.render()
+  assert.doesNotMatch(el('kw-results').innerHTML,/demo-1|demo-2/)
+  assert.equal(displayedOption(el('kw-term-select')).value,'2026FA')
+  assert.match(el('kw-status-bar').innerHTML,/公开目录中暂时没有该学期/)
+  await catalog.render()
+  assert.deepEqual(requests,['2027SPW'])
+  const select=el('kw-term-select')
+  select.value='2026FAW'
+  select.events.change()
+  await tick()
+  assert.equal(term,'2026FAW')
+  assert.deepEqual(requests,['2027SPW','2026FAW'])
+  assert.match(el('kw-results').innerHTML,/demo-2/)
+})
+
 const optionsOf = select => Array.from(select.innerHTML.matchAll(/<option\b([^>]*)>([^<]*)<\/option>/g),
   ([, attrs, text]) => ({attrs, text, value:attrs.match(/value="([^"]*)"/)[1]}))
 function displayedOption(select) {

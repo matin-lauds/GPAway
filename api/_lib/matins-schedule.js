@@ -163,8 +163,9 @@ function courseStatus(state,code,requested,options={}){
       const record=state.US?.records?.[id]
       const hint=record?.syncTerm===key&&planner.pluginScheduleHint(record.scheduleLookup)
       const linked=hint?.courseCode===code&&hint.termCode&&planner.resolveTermKey(state,hint.termCode)===key
-      const term=linked?hint.termCode:planner.registeredTermCode(key,state.enrollmentYear)
-      if(matches(key,term))result.push({term,key,status:linked?'choose':'unassigned'})
+      const term=linked?hint.termCode:planner.calendarTermCode(state,key)
+      const status=planner.completedAttempt(record,key)?'history':linked?'choose':'unassigned'
+      if(matches(key,term))result.push({term,key,status})
     }
   }
   return options.section&&result.some(r=>r.section===options.section)?result.filter(r=>r.section===options.section):result

@@ -71,6 +71,7 @@ async function calendarAnswer(query,auth,browsingTerm,lang,tools=require('./ai-t
     return {reply,card:{type:'site_navigation',target:'registered',...(targetTerm?{term:targetTerm}:{})}}
   }
   const labels={
+    history:say('已修课程有记录，但没有保存班级。可在 KeanWISE 的 Timeline 中用插件重新同步，按原班号补回课表。','This course is completed, but its section is missing. Sync from KeanWISE Timeline with the extension to recover the original section.'),
     unassigned:say('已注册，待关联班级。在「KeanWISE 课程」选择同一学期，核对班号后点对应行的「已注册」，或用插件同步该班级。','Registered with no linked section. In KeanWISE Courses, choose the same term and select Registered next to the correct section, or sync that section with the extension.'),
     choose:say('已注册，待关联班级。在日历里点「选择班级」，按 KeanWISE 里的班号选择。','Registered with no linked section. In Calendar, click “Select section” and match your KeanWISE section number.'),
     missingCode:say('这门课还缺课号。在日历里点「手动输入课号」，再选对应班级。','This class needs a course code. In Calendar, select Enter course code, then choose your section.'),
