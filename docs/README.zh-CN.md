@@ -9,7 +9,7 @@ GPAway 是由学生独立维护的学业规划工具。你可以在同一份计�
 ## 排好第一张课表
 
 1. 打开[学期设置](https://gpaway.cn/app/settings/term)，确认当前学年和学期。在[注册课程](https://gpaway.cn/app/courses/us/registered)里登记准备修读的课。
-2. 在[站内 KeanWISE 目录](https://gpaway.cn/app/keanwise)选同一学期，搜索课号或教师。选中具体教学班后，登记记录、目录状态和日历会一起更新。也可以从目录直接加入。
+2. 在[站内 KeanWISE 目录](https://gpaway.cn/app/keanwise)选同一学期，搜索课号或教师。选定科目后，可按课程编号或班级筛选。这两项未选时留空。选中具体教学班后，登记记录、目录状态和日历会一起更新。也可以从目录直接加入。
 3. 打开[日历](https://gpaway.cn/app/calendar)检查上课日、地点、时间冲突和总学分。已有 Advisor 批准时可以在提醒右侧标记。更改计划后请重新核对批准范围。
 4. 确定班次后，可以打印周课表，或使用只读订阅。需要保存可恢复的学业记录时，另在[数据备份](https://gpaway.cn/app/settings/backup)导出 JSON。
 

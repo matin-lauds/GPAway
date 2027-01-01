@@ -9,7 +9,7 @@ GPAway is an independent, student-maintained planner for Wenzhou-Kean students. 
 ## Plan your semester
 
 1. Check your [current academic year and semester](https://gpaway.cn/app/settings/term). Add courses in [Registered courses](https://gpaway.cn/app/courses/us/registered), or start from the [in-app KeanWISE catalog](https://gpaway.cn/app/keanwise).
-2. Check the semester and campus before comparing sections. Choose a section to associate meeting times with your record. A favorite is a bookmark.
+2. Check the semester and campus before comparing sections. Select a subject to filter by course number or section. Both fields stay blank until you choose a value. Choose a section to associate meeting times with your record. A favorite is a bookmark.
 3. Open the [calendar](https://gpaway.cn/app/calendar). Review overlapping classes, travel time, pending schedules and credits. If your advisor has approved an overload, mark it on the notice. Review the approval again when the plan changes.
 4. Print your weekly timetable or subscribe on your devices. To keep a restorable copy of your academic records, save a JSON file from [Data backup](https://gpaway.cn/app/settings/backup).
 

@@ -17,7 +17,7 @@ const spring = {
 const fall = { ...spring, termCode: '2026FAW', termLabel: 'Fall 2026', sectionId: 'demo-2', description: '' }
 
 // 只模拟目录使用的容器、事件与请求。目录渲染、收藏、课表与翻译都运行正式代码。
-function fixture(lang, sections = [spring, fall]) {
+function fixture(lang, sections = [spring, fall], respond) {
   const nodes = new Map()
   const el = id => {
     if (!nodes.has(id)) nodes.set(id, element(id))
@@ -60,7 +60,8 @@ function fixture(lang, sections = [spring, fall]) {
     const rows = sections.filter(s => s.termCode === q.get('term'))
     const payload = q.get('mode') === 'meta' ? {terms, defaultTerm: spring.termCode}
       : {sections: rows, totalItems: rows.length, totalPages: 2}
-    return {ok: true, json: async () => ({ok: true, ...payload})}
+    const result = respond ? respond(q, payload) : payload
+    return {ok: result.ok !== false, json: async () => ({ok: true, ...result})}
   }
   const context = vm.createContext({window, document, fetch, AbortSignal, AbortController, URLSearchParams, clearTimeout, setTimeout})
   vm.runInContext(read('site-i18n').replace('window.GPAwayI18n.translateText = translateText;',
@@ -97,6 +98,113 @@ function fixture(lang, sections = [spring, fall]) {
   }
   return {catalog: window.GPAwayKeanwiseCatalog, el, label, click, window, data: () => data}
 }
+
+const optionsOf = select => Array.from(select.innerHTML.matchAll(/<option\b([^>]*)>([^<]*)<\/option>/g),
+  ([, attrs, text]) => ({attrs, text, value:attrs.match(/value="([^"]*)"/)[1]}))
+function displayedOption(select) {
+  const options = optionsOf(select)
+  return options.find(o => /\bselected\b/.test(o.attrs)) || options[0]
+}
+
+test('课号和班级初始及禁用时留空，三语读屏保留字段名称', async()=>{
+  for(const [lang, course, section] of [['zh','课程编号','班级'],['zh-Hant','課程編號','班級'],['en','Course no.','Section']]){
+    const {catalog, el, label}=fixture(lang)
+    const ready=catalog.render()
+    assert.match(el('kw-term-select').innerHTML,/加载中/)
+    assert.match(el('kw-status-bar').innerHTML,/kw-spinner/)
+    for(const [key,name] of [['course',course],['section',section]]){
+      const id='kw-'+key+'-select'
+      const select=el(id)
+      assert.equal(select.disabled,true)
+      assert.equal(displayedOption(select).text,'')
+      const tag=el('keanwise-page').innerHTML.match(/<select\b[^>]*>/g).find(t=>t.includes('id="'+id+'"'))
+      const field=tag.match(/aria-label="([^"]+)"/)[1]
+      const attrs={'aria-label':field}
+      label('keanwise-page','',attrs)
+      assert.equal(attrs['aria-label'],name)
+    }
+    await ready
+    for (const key of ['course','section']) assert.equal(displayedOption(el('kw-'+key+'-select')).text,'')
+  }
+})
+
+test('课号与班级启用后能清除筛选，重置后禁用留空，加载失败和重试保留原选项',async()=>{
+  const requests=[]
+  let fail=true
+  const {catalog,el}=fixture('en',[spring],(q,payload)=>{
+    if(q.get('mode')==='meta')return {...payload,subjects:[{code:'DEMO',name:'Example'}]}
+    requests.push(Object.fromEntries(q))
+    if(q.get('courseNumber')==='2830' && q.get('sectionNumber')==='W03' && fail){
+      fail=false
+      return {ok:false,error:'Catalog temporarily unavailable'}
+    }
+    return {...payload,cascade:{courses:[{number:'2830'},{number:'2940'}],sections:['W03','W05'],
+      sectionsByCourse:{2830:['W03'],2940:['W05']}}}
+  })
+  const subject=el('kw-subject-select'), number=el('kw-course-select'), section=el('kw-section-select')
+  const select=(control,value)=>{control.value=value;control.events.change()}
+  const selected=()=>[number,section].map(s=>displayedOption(s).value)
+  const captions=()=>[number,section].map(s=>displayedOption(s).text)
+  await catalog.render()
+  select(subject,'DEMO')
+  assert.deepEqual(selected(),['',''])
+  await tick()
+  assert.deepEqual(selected(),['',''])
+  assert.deepEqual(captions(),['全部编号','全部班级'])
+  assert.deepEqual(optionsOf(number).map(o=>o.value),['','2830','2940'])
+  assert.deepEqual(optionsOf(section).map(o=>o.value),['','W03','W05'])
+  for(const control of [number,section]){
+    assert.equal(control.disabled,false)
+    const blank=optionsOf(control)[0]
+    assert.doesNotMatch(blank.attrs,/disabled|hidden/)
+  }
+  select(section,'W05')
+  await tick()
+  assert.deepEqual(selected(),['','W05'])
+  assert.equal(requests.at(-1).courseNumber,undefined)
+  select(number,'2830')
+  await tick()
+  assert.deepEqual(selected(),['2830',''])
+  assert.deepEqual(optionsOf(section).map(o=>o.value),['','W03'])
+  select(section,'W03')
+  assert.match(el('kw-status-bar').innerHTML,/kw-spinner/)
+  await tick()
+  assert.match(el('kw-status-bar').innerHTML,/role="alert".*Catalog temporarily unavailable/)
+  assert.match(el('kw-results').innerHTML,/重试/)
+  assert.deepEqual(captions(),['2830','W03'])
+  el('kw-filter-form').events.submit({preventDefault(){}})
+  await tick()
+  assert.deepEqual(requests.at(-1),requests.at(-2))
+  assert.deepEqual(captions(),['2830','W03'])
+  assert.doesNotMatch(el('kw-status-bar').innerHTML,/alert|kw-spinner/)
+  select(section,'')
+  await tick()
+  assert.deepEqual(selected(),['2830',''])
+  assert.equal(requests.at(-1).courseNumber,'2830')
+  assert.equal(requests.at(-1).sectionNumber,undefined)
+  select(number,'')
+  await tick()
+  assert.deepEqual(selected(),['',''])
+  assert.deepEqual(captions(),['全部编号','全部班级'])
+  assert.equal(requests.at(-1).subject,'DEMO')
+  assert.equal(requests.at(-1).courseNumber,undefined)
+  select(number,'2830')
+  await tick()
+  el('kw-reset-filters').events.click()
+  assert.deepEqual(captions(),['',''])
+  assert.ok(number.disabled && section.disabled)
+  await tick()
+  assert.deepEqual(captions(),['',''])
+  assert.equal(requests.at(-1).sectionNumber,undefined)
+  assert.equal(requests.at(-1).courseNumber,undefined)
+  select(subject,'DEMO')
+  await tick()
+  select(number,'2940')
+  await tick()
+  catalog.reset()
+  assert.deepEqual(captions(),['',''])
+  assert.ok(number.disabled && section.disabled)
+})
 
 test('目录只在支持 selectedcontent 时收起长文本，保留原生选项和外部名称', async () => {
   const {catalog, window, el} = fixture('en')
@@ -183,7 +291,7 @@ test('目录用词不覆盖其他页面，英文确认及缓存提示保留班�
   assert.equal(label('kw-plan-confirm-dialog', '（超过 19 学分上限），需要 Advisor 批准。'), ', above the 19-credit limit. Advisor approval is required.')
   assert.match(label('keanwise-page', 'KeanWISE 正在冷却退避中，请约 18 秒后再试，已回退显示上次缓存结果。'), /18 s.*cached/)
   assert.equal(window.GPAwayI18n.translateText('已取消收藏 DEMO*2830*W03'), 'Removed DEMO*2830*W03 from favorites')
-  for (const text of ['已加入（点击移出）', '已注册，关联此班级', '选择此班级', '加载中', '共 2 条', '已选 3',
+  for (const text of ['已加入（点击移出）', '已注册，关联此班级', '选择此班级', '加载中', '共 2 条',
     '缓存数据 · 更新于 03-02 18:30', '已满 / 候补', '仅看有空位', '关键词、标题、课程',
     '当前筛选条件下没有匹配的课程，可点击「重置」查看全部。']) {
     assert.doesNotMatch(label('keanwise-page', text), /[\u3400-\u9fff]/, text)
@@ -354,6 +462,32 @@ test('同名课程和同课不同班独立收藏，移除一个班级不误删�
 
 const alternative = {...spring, sectionId:'demo-4', sectionNumber:'W04', sectionName:'DEMO*2830*W04'}
 const springKey = '0-春季'
+
+test('课程分组标题不重复已选计数，折叠后仍保留班级高亮和操作', async () => {
+  const {catalog, click, el, data, label} = fixture('en', [spring, alternative])
+  data().currentTerm = '0-秋季'
+  const results = el('kw-results')
+  await catalog.render()
+  click('kw-results', 'add', spring.sectionId)
+  const html = results.innerHTML
+  assert.equal(html.match(/<details\b/g).length, 1)
+  const summary = html.match(/<summary\b[^>]*>([\s\S]+?)<\/summary>/)[1]
+  assert.match(summary, /DEMO 2830[\s\S]*课程简介/)
+  assert.doesNotMatch(summary, /kw-tag-planned|已选\s*\d+|\d+\s+selected/i)
+  assert.equal(html.match(/kw-row-clickable is-planned/g).length, 1)
+  assert.match(html, /is-planned" data-kw-detail="demo-1"/)
+  const added = html.match(/is-added kw-add-btn" data-kw-add="demo-1" data-kw-status="planned">\s*([^<]+)</)[1]
+  assert.equal(label('keanwise-page', added.trim()), 'Added')
+  assert.match(html, /data-kw-add="demo-4" data-kw-status="alternate"/)
+  const group = {parentElement: {dataset: {courseCode: spring.courseCode}, open: false}}
+  results.events.click({target: {closest: s => s === '.kw-course-group > summary' ? group : null}})
+  await new Promise(resolve => setTimeout(resolve, 0))
+  catalog.syncPlannedButtons()
+  assert.doesNotMatch(results.innerHTML.match(/<details\b[^>]*>/)[0], /\bopen\b/)
+  assert.match(results.innerHTML, /is-planned" data-kw-detail="demo-1"/)
+  assert.deepEqual(data().registrations[springKey], [spring.courseCode])
+})
+
 for (const [lang, label] of [['zh','注册课程'],['zh-Hant','註冊課程'],['en','Registered Courses']]) {
   test(lang + ' 在读、已修班级不能从目录、收藏或详情中移除或替换',async()=>{
     for (const record of [{status:1},{status:2,grade:'A'}]) {

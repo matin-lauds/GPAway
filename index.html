@@ -5,7 +5,7 @@
   <script defer src="/assets/i18n-zh-hant.js?v=cc711ebb06bc"></script>
   <script defer src="/assets/i18n-catalog-en.js?v=7ba4b6af0d8c"></script>
   <script defer src="/assets/i18n-legal-en.js?v=65a45dcb8243"></script>
-  <script defer src="/assets/i18n-dict-en.js?v=61c10394ac7e"></script>
+  <script defer src="/assets/i18n-dict-en.js?v=cac376754520"></script>
 
 
 
@@ -144,7 +144,7 @@ html.portal-callback #auth-boot-overlay .auth-boot-spinner{border-color:#454549!
   <meta name="twitter:card" content="summary">
   <link rel="preload" href="/assets/fonts/tinos-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/tinos-Bold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/styles.css?v=22e3f99aaa77">
+  <link rel="stylesheet" href="/assets/styles.css?v=1a8a02d28686">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261204-brand">
   <link rel="icon" type="image/png" href="/favicon.png?v=20261204-brand">
     <meta name="theme-color" content="#F5F6F8">
@@ -212,7 +212,7 @@ html body .tabbar>button[aria-current="page"]{
 <link rel="stylesheet" href="/assets/guide.css?v=4a260dd0d0b8"><link rel="stylesheet" href="/assets/ai-workspace.css?v=5fb87c799602">  <link rel="stylesheet" href="/assets/i18n-en.css?v=857cab00c3c2">
   <link rel="stylesheet" href="/assets/mobile-planner.css?v=9f0ca6a9afe0" media="(max-width: 760px)">
   <link rel="stylesheet" href="/assets/course-feedback.css?v=3614fa52f45f">
-  <link rel="stylesheet" href="/assets/keanwise-calendar.css?v=11cd0312ecd8">
+  <link rel="stylesheet" href="/assets/keanwise-calendar.css?v=509d9e32c966">
 
 
 </head>
@@ -1070,12 +1070,14 @@ html body .tabbar>button[aria-current="page"]{
             <div class="wku-term-fields">
               <div>
                 <h3><label for="current-study-year">当前年级</label></h3>
-                <select id="current-study-year">
-                  <option value="0">大一</option>
-                  <option value="1">大二</option>
-                  <option value="2">大三</option>
-                  <option value="3">大四</option>
-                </select>
+                <span class="select-field">
+                  <select id="current-study-year">
+                    <option value="0">大一</option>
+                    <option value="1">大二</option>
+                    <option value="2">大三</option>
+                    <option value="3">大四</option>
+                  </select>
+                </span>
               </div>
               <div>
                 <h3>美方当前学期</h3>
@@ -1258,7 +1260,7 @@ html body .tabbar>button[aria-current="page"]{
         <section class="retake-fields">
           <div><strong id="retake-course"></strong><span id="retake-meta" class="course-meta"></span></div>
           <label for="retake-term">重修学期</label>
-          <select id="retake-term" required></select>
+          <span class="select-field"><select id="retake-term" required></select></span>
           <p class="muted" id="retake-note"></p>
           <p id="retake-error" class="error" role="alert" hidden></p>
         </section>
@@ -1361,7 +1363,7 @@ html body .tabbar>button[aria-current="page"]{
             <label>专业<select id="onboarding-major" required></select></label>
           </div>
           <label>入学年份
-            <select id="onboarding-cohort" required>
+            <span class="select-field"><select id="onboarding-cohort" required>
               <option value="">请选择入学年份</option>
               <option value="2020">2020</option>
               <option value="2021">2021</option>
@@ -1374,7 +1376,7 @@ html body .tabbar>button[aria-current="page"]{
               <option value="2028">2028</option>
               <option value="2029">2029</option>
               <option value="2030">2030</option>
-            </select>
+            </select></span>
           </label>
         </section>
       </div>
@@ -1677,7 +1679,7 @@ html body .tabbar>button[aria-current="page"]{
   <script src="/assets/guide.js?v=dce6c89ac9e8" defer></script><script src="/assets/core-bundle.js?v=0bc429da6d91" defer></script>
   <script src="/assets/liquid-glass-auth.js?v=cd3a4f823251" defer></script>
   <script src="/assets/keanwise-prerequisites.js?v=0d461b3019d6" defer></script>
-  <script src="/assets/keanwise-catalog.js?v=e32eb4660c02" defer></script>
+  <script src="/assets/keanwise-catalog.js?v=ed801ddda432" defer></script>
   <script src="/assets/calendar-subscription.js?v=e909788da463" defer></script>
   <script src="/assets/calendar-planner.js?v=1e09f6c46aa1" defer></script>
   <script src="/assets/compliance-auth-patch.js?v=28eb87b17f73" defer></script>

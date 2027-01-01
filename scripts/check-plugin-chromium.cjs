@@ -302,6 +302,8 @@ async function exerciseOnboarding(site) {
   await until('first-time profile',()=>site.evaluate('document.querySelector("#onboarding-dialog").open'))
   assert.deepEqual(await site.evaluate('Array.from(document.querySelectorAll("#onboarding-form select"),s=>s.id)'),
     ['onboarding-college','onboarding-major','onboarding-cohort'])
+  assert.equal(await site.evaluate('document.querySelectorAll("#onboarding-major-fields .select-field").length'),0)
+  assert.equal(await site.evaluate('getComputedStyle(document.getElementById("onboarding-cohort").parentElement,"::after").content'),'none')
   await site.evaluate('('+function(){
     const fill=(id,value)=>{
       const el=document.getElementById(id)
@@ -312,6 +314,7 @@ async function exerciseOnboarding(site) {
     fill('onboarding-major','finance')
     fill('onboarding-cohort','2025')
   }+')()')
+  assert.equal(await site.evaluate('getComputedStyle(document.getElementById("onboarding-cohort").parentElement,"::after").content!=="none"'),true)
   await site.evaluate('document.querySelector("#onboarding-form").requestSubmit()')
   await until('onboarding saved',()=>site.evaluate('!document.querySelector("#onboarding-dialog").open'))
   assert.equal(await site.evaluate('__gpawayGetCurrentTerm()'),'1-秋季')
@@ -319,6 +322,24 @@ async function exerciseOnboarding(site) {
   assert.equal(await site.evaluate('__gpawayGetCurrentTerm()'),'1-冬季')
   await site.evaluate('__gpawayNavigatePage("settings");document.querySelector("[data-settings-open=term]").click();true')
   await until('semester settings',()=>site.evaluate('document.getElementById("current-study-year").offsetWidth>0'))
+  const appearance = await site.evaluate('('+function(){
+    const year = document.getElementById('current-study-year')
+    const term = document.getElementById('current-term')
+    const cue = getComputedStyle(year.parentElement, '::after')
+    const reference = term.querySelector('.picker-action')
+    return {
+      label:cue.content.split('"')[1], reference:reference.textContent.trim(),
+      sameSize:cue.fontSize===getComputedStyle(reference).fontSize && year.offsetHeight===term.offsetHeight,
+      sameColor:cue.color===getComputedStyle(reference).color,
+      interactive:cue.pointerEvents, image:getComputedStyle(year).backgroundImage,
+      name:year.labels.length
+    }
+  }+')()')
+  assert.ok(appearance.reference && appearance.label===appearance.reference)
+  assert.ok(appearance.sameSize && appearance.sameColor)
+  assert.equal(appearance.interactive,'none')
+  assert.equal(appearance.image,'none')
+  assert.equal(appearance.name,1)
   assert.equal(await site.evaluate('document.getElementById("wku-term-auto").checked'),true)
   await site.evaluate('const yearControl=document.getElementById("current-study-year");yearControl.value="2";yearControl.dispatchEvent(new Event("change",{bubbles:true}))')
   assert.deepEqual(await site.evaluate('[__gpawayGetCurrentTerm(),__gpawayGetEnrollmentYear(),__gpawayReadCoreData().followWkuCalendar]'),
@@ -422,6 +443,8 @@ async function exercise(browser, extension) {
   assert.equal(await site.evaluate('!!__gpawayReadCoreData().kwPendingCourses'),false)
   await site.evaluate('__gpawayNavigatePage("keanwise","2027SPW")')
   await until('matching catalog rows',()=>site.evaluate('document.querySelectorAll("[data-kw-status=planned]").length===4'))
+  assert.equal(await site.evaluate('document.querySelectorAll("#kw-filter-form .select-field").length'),0)
+  assert.equal(await site.evaluate('document.querySelectorAll("#kw-results .kw-group-summary .kw-tag-planned").length'),0)
   assert.equal(await site.evaluate('document.querySelector("[data-kw-add=fixture-03]").dataset.kwStatus'),'planned')
   await site.evaluate('document.querySelector("[data-kw-add=CPS-W01]").click()')
   await until('same course replacement',()=>site.evaluate('!!document.querySelector("[data-kw-choice=replace]")'))
@@ -429,6 +452,7 @@ async function exercise(browser, extension) {
   await until('replacement marked in catalog',()=>site.evaluate('document.querySelector("[data-kw-add=CPS-W01]").dataset.kwStatus==="planned"'))
   await site.evaluate('__gpawayNavigatePage("calendar","2027SPW")')
   await until('replacement on calendar',()=>site.evaluate('document.querySelectorAll("[data-cal-detail=CPS-W01]").length===2'))
+  assert.equal(await site.evaluate('document.querySelector("#cal-term-select").closest(".select-field")===null'),true)
   assert.equal(await site.evaluate('document.querySelectorAll("[data-cal-detail=CPS-W02]").length'),0)
   await site.evaluate('document.querySelector("[data-cal-remove=CPS-W01]").click()')
   assert.equal(await site.evaluate('document.querySelector("[data-kw-add=CPS-W01]").dataset.kwStatus'),'available')
