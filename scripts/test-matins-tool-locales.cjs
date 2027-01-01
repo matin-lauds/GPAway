@@ -114,7 +114,9 @@ test('学期草案的课号、学期键与预览警示原文不随展示语言�
   assert.doesNotMatch(en.html,/\p{Script=Han}/u)
   const changed=structuredClone(en.card)
   changed.terms[0].courses[0].conflict='CPS 1032 校方要求核对'
-  assert.match(en.render(changed),/校方要求核对/)
+  assert.match(en.render(changed),/Check enrollment requirements/)
+  assert.doesNotMatch(en.render(changed),/\p{Script=Han}|KeanWISE/u)
+  assert.equal(changed.terms[0].courses[0].conflict,'CPS 1032 校方要求核对')
   const saved=en.render({...en.card,confirmed:true,snapshotId:'test'})
   assert.match(saved,/data-undo-plan/)
   assert.doesNotMatch(saved,/data-apply-plan|data-remove-plan-course|Remove any courses/)

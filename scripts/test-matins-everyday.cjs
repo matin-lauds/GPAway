@@ -154,7 +154,7 @@ test('ESL uses the remaining three credits through study preview, save and undo'
   assert.deepEqual(undo.state,data)
 })
 
-// Exercise the actual browser renderer, including per-course warnings, term
+// Exercise the actual browser renderer, including grouped warnings, term
 // labels and removal indexes. Keep this test independent of a desktop browser.
 function render(card,lang){
   const src=fs.readFileSync(require.resolve('../assets/ai-workspace.js'),'utf8')
@@ -179,6 +179,10 @@ test('shared offering evidence appears once per semester with exceptions and rem
   assert.equal(en.match(/Previously offered/g)?.length,2)
   assert.equal(en.match(/Offering unconfirmed for this term/g)?.length,1)
   assert.equal(en.match(/ART 1100/g)?.length,1)
+  assert.doesNotMatch(en,/KeanWISE|\p{Script=Han}/u)
+  assert.equal(en.match(/gp-ai-plan-check/g)?.length,1)
+  assert.equal(render({type:'grad_admissions',prereqMappings:[{wkuCode:'ART 1200',wkuPrerequisite:'ART 1100'}]},'en'),'')
+  assert.doesNotMatch(render({...card,title:'课表',note:'计划草稿',termLabels:{'0-春季':'大一春季'}},'en'),/\p{Script=Han}/u)
   assert.equal(en.match(/data-remove-plan-course/g)?.length,5)
   assert.match(en,/data-remove-plan-course="0:0:1:1"/)
   assert.equal(render(card,'zh').match(/历史开课/g)?.length,2)

@@ -2545,3 +2545,40 @@ import|先列出成績單上的課號和等第讓我核對
 study|How does my coursework match the health analytics master's at Willow University?
 study|我的本科背景和这个应用数学硕士匹配吗
 study|用我已經修完的課比較這個教育學碩士的入學條件
+study|How is my undergraduate degree coming along academically?
+study|Where do I stand academically and what is still outstanding in my major?
+study|Am I making good academic progress so far including my course requirements?
+study|按我的专业和成绩看看目前的学业进度，还剩哪些必修
+study|我在讀本科，現有的課程還差哪些畢業要求
+grades|Would a B in my four credit lab leave my cumulative GPA above my goal?
+grades|Show me one attainable mix of marks for next spring to keep my GPA over 3.6
+grades|中间的冬季学期还没出分，春季要拿什么分数才能保住绩点
+study|Is another elective within my enrollment limit if two courses are pass fail?
+study|Can my current workload accommodate an extra class in the fall?
+study|已注册的英语课和计划选修合起来，秋季还有多少选课空间
+study|Do I qualify for BIO 3340 or should I finish another class beforehand?
+study|先把缺的先修告诉我，再看哪学期可以修这门课
+study|From what is missing in my degree, recommend classes for the winter and spring terms
+study|Pick my next two semesters of coursework with the core requirements first
+study|照我的培养方案排到大四，每个学期给我具体课号
+study|Is my academic background a good fit for the analytics programme after my bachelor's?
+study|For the postgraduate programme in applied statistics, match the university entry criteria to my academic background
+study|Read the official requirements and identify where my academic background falls short
+study|Which preferred qualifications on the university website are covered by my academic background?
+study|Can you distinguish the admission requirements I meet from preferred qualifications I still lack?
+study|Check the department website against my academic background before suggesting electives
+study|核对这个项目的官方申请条件和偏好，我修过的课程里哪些算优势
+study|Compare two minors by the new credits each would add to my bachelor's degree
+study|What parts of the two minors could overlap with my completed courses?
+study|Turn our earlier advice into a semester roadmap with internship and application milestones
+study|继续刚才的选课建议，把实习和申请准备放进每个学期
+other|What does the term preferred qualification mean on graduate applications?
+other|What is the typical length of a postgraduate programme in Canada?
+study|How am I doing academically in my second year at college?
+study|Am I doing okay academically this year or falling behind?
+study|Can you check how I am doing academically and suggest what to finish next?
+study|How am I doing with my degree so far, what should I focus on?
+study|How am I doing in college so far taking everything into account?
+study|Give me a picture of where I am academically, including what remains
+grades|What is my last recorded semester GPA?
+grades|How am I doing in MAT 3310 if I score a B on the final?

@@ -9,6 +9,8 @@ const comparison=/还是|還是|或者|哪[个個种種門]|比[较較]|[对對]
 const personal=/我|本人|个人|个性化|根据.{0,8}(?:成绩|档案|记录)|\b(?:i|my|mine|me|personali[sz]ed)\b/
 const excluded=/不用.{0,5}个人|(?:不要|别|无需|不用).{0,8}(?:成绩|档案|记录)|翻译|改写|同学的|朋友的|\b(?:translate|rewrite|in general|my (?:friend|classmate|roommate)['’]s|(?:do not|don['’]?t|without) (?:use|using|access|read|check) (?:my|personal))\b/
 const minor=/[辅輔]修|\bminors?\b/
+const direction=/方向.{0,6}(?:对吗|對嗎|合适|合適)|(?:准备|準備).{0,6}(?:够吗|夠嗎|如何)|\b(?:on (?:the )?(?:right |correct )?(?:track|path)|well (?:positioned|prepared)|heading in the right direction)\b/
+const qualifications=/偏好|优先条件|優先條件|入学(?:条件|要求)|申请(?:条件|要求)|\b(?:preferred qualifications?|(?:entry|admissions?|application) (?:criteria|requirements?|standards?))\b/
 const abbreviation=value=>/\b[A-Z]{2,8}\b/.test(String(value).replace(/\b(?:GPA|GRE|GMAT|IELTS|SAT|TOEFL|ID|WKU|US|ESL)\b|\b[A-Z]{2,8}[ *-]?\d{4}/g,''))
 const when=/^(?:(?:what if (?:we|i) |can we |please |instead )?(?:start(?:ing)?|begin(?:ning)?) (?:in |from )?|(?:改成|改为|改為|那)?从|(?:改成|改為|那)?從)(?:(?:spring|summer|fall|autumn|winter)\s*20\d\d|20\d\d年?[春夏秋冬暑](?:季|假)?)(?:开始|開始| instead)?[呢吗嗎?？。!. ]*$/i
 const again=/\b(?:those|these|the same|both|same) (?:two )?(?:minors?|options?|ones?)\b|\bwhich (?:one|of the two)\b|(?:这|那|原来|刚才|之前)[两兩][个個](?:辅修|方向)?/
@@ -53,9 +55,11 @@ function priorGoal(history){
   return ''
 }
 function checkAgain(question,history){
-  if(!/^(?:(?:please )?(?:look at|check|visit|review) (?:the |its |their )?official (?:website|site|page)|(?:请|請)?(?:再)?(?:查|看|去|核对|核對)(?:一下|看)?官[网網])[.?!？。！]*$/i.test(question.trim()))return false
+  if(!/^(?:(?:(?:can|could|would) you )?(?:please )?(?:look at|check|visit|review) (?:the |its |their )?official (?:website|site|page)|(?:请|請)?(?:再)?(?:查|看|去|核对|核對)(?:一下|看)?官[网網])[.?!？。！]*$/i.test(question.trim()))return false
   const last=history.findLast(m=>m?.role==='user')?.content
-  return typeof last==='string'&&personal.test(normalize(last))&&gaps.test(normalize(last))&&!!priorGoal(history)
+  if(typeof last!=='string'||!priorGoal(history))return false
+  const q=normalize(last)
+  return personal.test(q)&&(gaps.test(q)||fit.test(q)||direction.test(q)||qualifications.test(q)&&/\bmy\b|我的/.test(q))
 }
 function kind(question,history=[]){
   if(checkAgain(question,history))return 'admissions'
@@ -70,6 +74,9 @@ function kind(question,history=[]){
   }
   const goal=degree.test(q)||abbreviation(question)&&(gaps.test(q)||/学业|academic/.test(q))||Boolean(priorGoal(history))
   if(minor.test(q)&&(comparison.test(q)||roadmap.test(q))||goal&&roadmap.test(q))return 'roadmap'
+  if(direction.test(q)&&(/毕业后|畢業後|申研|读研|硕士|研究生|申请|\b(?:after (?:i graduate|graduation)|graduate (?:study|school)|postgraduate|masters?|msc|mba|phd|application|admissions?)\b/.test(q)||
+    priorGoal(history)&&!/课表|毕业要求|\b(?:to graduate|schedule|my degree|graduation requirements?)\b/.test(q)))return 'admissions'
+  if(goal&&qualifications.test(q)&&/我的?(?:学业|背景|成绩|课程|修过)|\bmy (?:academic |educational |undergraduate |current )?(?:background|record|profile|coursework|courses?|grades?|qualifications?)\b/.test(q))return 'admissions'
   if(!(gaps.test(q)||degree.test(q)&&fit.test(q))||/课表|课间|空档|班级|毕业要求|\b(?:between (?:my )?classes|schedule|remaining degree requirements|to graduate(?! school))\b/.test(q))return ''
   if(!degree.test(q)&&/\b(?:take|enroll|prerequisites?)\b|先修|选课/.test(q))return ''
   return goal||/学术背景|学业背景|\bacademic background\b/.test(q)?'admissions':''
@@ -94,11 +101,11 @@ const finish=s=>s&&/[.!?。！？]$/.test(s)?s:s+'.'
 const join=(xs,L)=>L(xs.join('、'),new Intl.ListFormat('en').format(xs))
 const areaName=(group,keys,L)=>group.matched.length&&group.missing.length?
   require('./matins-graduate-subjects').labels(keys,L):group.label
-function recordSummary(student,prep,L,includeGpa){
+function recordSummary(student,prep,L,includeGpa,compare){
   const summary=student.summary
-  const taken=prep.recorded.filter(c=>c.status==='passed').slice(0,2)
-  const described=c=>[c.code,c.title].filter(Boolean).join(' ')+(c.grade?' ('+c.grade+')':'')
-  const list=rows=>join(rows.map(c=>c.code),L)
+  const taken=prep.recorded.filter(c=>c.status==='passed').slice(0,compare?3:2)
+  const described=c=>[c.code,!compare&&c.title].filter(Boolean).join(' ')+(c.grade?' ('+c.grade+')':'')
+  const list=rows=>join(rows.map(c=>c.code).sort(),L)
   const active=prep.recorded.filter(c=>c.status==='active').slice(0,2)
   const scheduled=prep.recorded.filter(c=>c.status==='planned'&&c.scheduled).slice(0,2)
   const planned=prep.recorded.filter(c=>c.status==='planned'&&!c.scheduled).slice(0,2)
@@ -118,15 +125,20 @@ function recordSummary(student,prep,L,includeGpa){
     if(evidence.length)parts.push(L('成绩记录中，'+evidence.join('，')+'。','I found '+join(evidence,L)+' on your record.'))
     return parts.join(L('',' '))
   }
-  if(taken.length)parts.push(L('你已修完 '+join(taken.map(described),L)+'。','You’ve completed '+join(taken.map(described),L)+'.'))
+  if(taken.length){
+    const examples=join(taken.map(described),L)
+    parts.push(compare?L('申请时可用 '+examples+' 的成绩展示相关基础。','You can document your preparation with '+examples+'.'):
+      L('你已修完 '+examples+'。','You’ve completed '+examples+'.'))
+  }
   if(active.length)parts.push(L(list(active)+' 正在修读。',list(active)+(active.length===1?' is':' are')+' in progress.'))
-  if(scheduled.length)parts.push(L(list(scheduled)+' 已排进课表。',list(scheduled)+(scheduled.length===1?' is':' are')+' already on your schedule.'))
+  if(scheduled.length)parts.push(compare?L(list(scheduled)+' 已排课，尚未修完。','You still have '+list(scheduled)+' on your schedule.'):
+    L(list(scheduled)+' 已排进课表。',list(scheduled)+(scheduled.length===1?' is':' are')+' already on your schedule.'))
   if(planned.length)parts.push(L('你还计划修 '+list(planned)+'。','You also plan to take '+list(planned)+'.'))
   if(graded.length)parts.push(L(graded[0].code+' 的记录为 '+graded[0].grade+'。','Your grade for '+graded[0].code+' was '+graded[0].grade+'.'))
   return parts.join(L('',' '))
 }
 
-function criteriaText(facts,stamp,student,L){
+function criteriaText(facts,stamp,student,L,compare){
   const {material}=require('./matins-graduate-facts')
   const edit=items=>items.filter(s=>!material.test(s))
   const archived=facts.archived
@@ -141,19 +153,20 @@ function criteriaText(facts,stamp,student,L){
   const chunks=[]
   if(!facts.correctYear)return L('现有项目资料覆盖的是另一入学年份，不能据此判断你的入学条件。',
     'The published criteria cover a different intake, so they don’t establish your entry requirements.')
-  if(now.length){
+  const degreeOnly=now.length===1&&/^(?:(?:a )?(?:recogni[sz]ed )?bachelor.s degree(?: or equivalent)?|(?:认可的)?学士学位(?:或同等资格)?)[.。]?$/i.test(now[0])
+  // More specific, separately cited degree standards supersede a generic listing.
+  if(now.length&&!(degreeOnly&&facts.regulations?.qualification)){
     const academic=sentences(now)
-    const degreeOnly=now.length===1&&/^(?:(?:a )?(?:recogni[sz]ed )?bachelor.s degree(?: or equivalent)?|(?:认可的)?学士学位(?:或同等资格)?)[.。]?$/i.test(now[0])
     if(previous.length){
       const date=/^20\d\d-\d\d-\d\d$/.test(facts.asOf)?facts.asOf:''
       chunks.push(L((date?date+' ':'')+'官网列出'+academic,'The official page'+(date?' checked on '+date:'')+' lists '+lower(academic)))
-    }else if(degreeOnly&&student.courses.size&&major&&student.summary?.remaining>0){
+    }else if(degreeOnly&&!compare&&student.courses.size&&major&&student.summary?.remaining>0){
       chunks.push(L('项目的学历要求是'+academic+'你目前在读'+major+'本科。','The listed requirement is '+lower(academic)+' You’re already working toward a degree in '+major+'.'))
     }else chunks.push(L('项目列出的条件包括'+academic,'The program lists '+lower(academic)))
   }
+  if(facts.regulations)chunks.push(require('./matins-graduate-regulations').explain(facts.regulations,L))
   if(fit.length)chunks.push(sentences(fit))
-  if(prefs.length){
-    const pref=prefs[0]
+  for(const pref of prefs.slice(0,3)){
     chunks.push(/preferred|recommended|preference|优先|偏好/i.test(pref)?sentences([pref]):
       L('项目偏好'+pref+'方面的背景。','The program values '+finish(new Intl.ListFormat('en',{type:/projects|experience/i.test(pref)?'conjunction':'disjunction'}).format(pref.split(/, /)))))
   }
@@ -165,7 +178,42 @@ function criteriaText(facts,stamp,student,L){
   }
   return chunks.join(L('',' '))
 }
-function admissions({student,prep,programLabel,facts,stamp,L}){
+function preferenceReview(program,facts,prep,stamp,L){
+  const {supplementary,material}=require('./matins-graduate-facts')
+  const {topics,localized}=require('./matins-graduate-subjects')
+  const {helpful,language}=supplementary(program)
+  const details=[]
+  const matches=require('./matins-graduate-regulations').examples(prep.preferredMatches,L)
+  if(matches)details.push(matches)
+  const preferences=topics(facts.preferred.join(' '))
+  const missing=[...preferences].filter(k=>!prep.covered.has(k)&&localized(k)&&
+    !facts.regulations?.preferredFields?.includes(k)).slice(0,3)
+  if(missing.length){
+    const subjects=L(missing.map(localized).join('、'),join(missing,L))
+    details.push(L('课程记录里还没看到'+subjects+'方面的训练。可用一份带方法和结果的作业或项目展示这项能力。',
+      'I don’t see '+subjects+' in your course record. If you have experience outside class, show what you built and how you tested it.'))
+  }else if(preferences.size){
+    const evidence=prep.recorded.find(c=>c.status==='passed'&&[...c.areas].some(k=>preferences.has(k)))
+    if(evidence)details.push(L('可以用 '+evidence.code+' 的课程成果说明你符合这项偏好。',
+      'Use an assignment from '+evidence.code+' as evidence of this preparation.'))
+  }else if(!facts.preferred.length&&!facts.regulations?.preferredFields?.length){
+    details.push(L('现有资料不足以核实院系偏好的学科背景。','The available sources don’t establish which academic backgrounds the department prefers.'))
+  }
+  const exams=[...facts.required,...facts.preferred].join(' ')
+  const date=facts.verified&&stamp?stamp+' ':''
+  const listing=L(date+'站内资料','The '+date+'listing')
+  if(helpful.length&&!/\b(?:GRE|GMAT)\b/i.test(exams)){
+    details.push(L(listing+'将 '+helpful.join(' 或 ')+' 列为可选加分项。',
+      listing+' says a strong '+helpful.join(' or ')+' score can help, but it’s optional.'))
+  }
+  const materials=facts.required.filter(s=>material.test(s))
+  if(language&&!facts.verified&&!materials.some(s=>/授课|English/.test(s)))details.push(L(
+    '若本科授课或考试语言并非英语，核对是否需要提交英语能力证明。',
+    'If your classes or exams are conducted in a language other than English, check whether you need proof of English proficiency.'))
+  details.push(...materials.map(s=>L(s.replace(/。$/,'')+'。',finish(s))))
+  return details.join(L('',' '))
+}
+function admissions({student,prep,program,programLabel,facts,stamp,L,question}){
   const {project}=require('./matins-graduate-profile')
   const {matchingField,majorMatch}=require('./matins-graduate-facts')
   const required=facts.required.join(' ')
@@ -190,6 +238,10 @@ function admissions({student,prep,programLabel,facts,stamp,L}){
   const course=next?.score>=3&&'**'+next.wkuCode+' '+L(next.wkuCn,next.wkuEn)+'**'
   const gap=prep.gap&&L(prep.gap.zh,prep.gap.en)
   const lead=L('针对'+programLabel+'，','For '+programLabel+', ')
+  const q=normalize(question)
+  const checkPreferences=facts.correctYear&&qualifications.test(q)
+  const onTrack=direction.test(q)
+  const foundation=prep.recorded.some(c=>c.status==='passed')
   let opening,explanation=''
   if(!student.courses.size)opening=lead+L('还没有可对照的课程成绩。','I couldn’t find any coursework in your profile to compare.')
   else if(score)opening=lead+score.replace(/^You/,'you')
@@ -209,27 +261,41 @@ function admissions({student,prep,programLabel,facts,stamp,L}){
       'That condition applies to the '+field+' degree route. Your transcript alone can’t establish work experience.')
   }else if(work)opening=lead+L('工作经历会影响你能走哪条申请路径。','your work experience affects which entry route fits.')
   else if(subject)opening=lead+L('最需要对照的是本科课程深度和学位等级。','the key issue is the depth of your coursework and your degree classification.')
+  else if(onTrack&&foundation){
+    opening=L('从已修课程看，你的准备方向和'+programLabel+'相符。','Yes, your coursework is taking you in the right direction for '+programLabel+'.')
+    if(gap)opening+=L('下一步建议重点补强**'+gap+'**。',' I’d focus next on **'+gap+'**.')
+  }else if(checkPreferences&&major&&student.summary?.remaining>0&&/本科|学士|bachelor/i.test(required))
+    opening=lead+L('你还需完成'+major+'本科学位，按当前培养方案还差 '+student.summary.remaining+' 学分。',
+      'the degree requirement is still in progress. You have '+student.summary.remaining+' credits left in your '+major+' degree plan.')
   else if(gap)opening=lead+L('我建议优先补强**'+gap+'**，目前课程记录中还没看到这方面的训练。','I’d prioritize **'+gap+'**. I don’t see that training in your coursework yet.')
   else if(next||prep.recorded.length)opening=lead+L('我建议用一个项目展示你能怎样运用所学。','I’d show how you apply your coursework in a project.')
   else opening=lead+L('目前还看不出明确需要补修的课程。','I can’t identify a specific missing course from your record.')
 
-  if(!explanation||facts.archived?.required?.length)explanation=criteriaText(facts,stamp,student,L)
+  if(!explanation||facts.archived?.required?.length)explanation=criteriaText(facts,stamp,student,L,checkPreferences)
   else if(facts.preferred.length)explanation+=L('项目偏好'+facts.preferred[0]+'。',' The program values '+finish(facts.preferred[0]))
-  const record=recordSummary(student,prep,L,!score)
+  const record=recordSummary(student,prep,L,!score,checkPreferences)
+  const preferences=checkPreferences?preferenceReview(program,facts,prep,stamp,L):''
   let advice=''
   if(student.courses.size&&(next||prep.recorded.length)){
     const base=prep.recorded.find(c=>c.status==='passed')
     advice=!course?'':base&&[...base.areas].some(area=>next.areas.has(area))?L('可以从 '+base.code+' 学过的内容出发，用 '+course+' 深入练习。','To build on '+base.code+', consider '+course+'. '):
       L('可以考虑 '+course+'。','One course to consider is '+course+'. ')
-    advice+=project(prep,L)
+    const second=prep.next.find(c=>c!==next&&c.score>=3&&[...c.areas].some(k=>!next.areas.has(k)&&prep.related.has(k)))
+    if(checkPreferences&&gap&&course&&!facts.preferred.length&&!prep.groups.length)
+      advice=L('准备方面，课程记录里目前缺少**'+gap+'**方面的实践。','The practical gap I see in your coursework is **'+gap+'**. ')+advice
+    if(checkPreferences&&course&&second){
+      const title=second.wkuCode+' '+L(second.wkuCn,second.wkuEn)
+      advice+=L('还可以结合 '+title+' 的内容，把两门课的作业整理成一个可复现的项目。',
+        'Pair it with '+title+' and build a project that shows how you apply both skills.')
+    }else advice+=project(prep,L)
   }
-  return [opening,explanation,record,advice].filter(Boolean).join('\n\n')
+  return [opening,onTrack?record:explanation,onTrack?explanation:record,preferences,advice].filter(Boolean).join('\n\n')
 }
 
 async function answer({question,history=[],browsingTerm,lang,auth,emitStep,getRawAccountState,lookupCourseInfo,signal}){
   const mode=kind(question,history)
   if(!mode||!auth?.user?.id||!require('./advisor-intent').allowTool('get_student_academic_profile',question,history))return null
-  const {resolve,evidence,text,offline}=require('./matins-graduate-target')
+  const {resolve,evidence:checkEvidence,text,offline}=require('./matins-graduate-target')
   const {profile,preparation}=require('./matins-graduate-profile')
   const {roadmap:plan}=require('./matins-graduate-roadmap')
   const L=(zh,en)=>lang==='en'?en:zh
@@ -252,11 +318,11 @@ async function answer({question,history=[],browsingTerm,lang,auth,emitStep,getRa
       step('done',L('需要确认申请项目','Program clarification needed'))
       return {reply:display(clarify)}
     }
-    const facts=program?await evidence(target,question,signal,lang):{required:[],preferred:[],curriculum:[],sources:[]}
+    const facts=program?await checkEvidence(target,question,signal,lang):{required:[],preferred:[],curriculum:[],sources:[]}
     signal?.throwIfAborted()
-    let student
+    let student,state
     try{
-      const {state}=await getRawAccountState(auth)
+      state=(await getRawAccountState(auth)).state
       if(state)student=profile(state,lookupCourseInfo,lang)
     }catch{}
     if(!student){
@@ -266,14 +332,32 @@ async function answer({question,history=[],browsingTerm,lang,auth,emitStep,getRa
     const prep=preparation(program,facts,student)
     const stamp=program&&text(program.checked).match(/^20\d\d-\d\d-\d\d$/)?.[0]
     const programLabel=program?L(schoolLabel+'的 '+text(program.name),text(program.name).replace(/^Master /,'the Master ')+' at '+schoolLabel.replace(/^The /,'the ').replace(/^(University of |National University of )/,'the $1')):schoolLabel
-    const reply=mode==='roadmap'?await plan({question:request,termQuestion:old?[...old.turns,request].join(' '):request,student,programLabel,prep,lookup:lookupCourseInfo,lang,browsingTerm,L,signal,offline:offline.test(question)}):
-      admissions({student,prep,programLabel,facts,stamp,L})
+    const evidence=require('./matins-graduate-profile').academicEvidence(program,facts,student,prep,lang)
+    let reply
+    if(mode==='roadmap'){
+      const args={question:request,termQuestion:old?[...old.turns,request].join(' '):request,student,programLabel,prep,
+        state,history,evidence,lookup:lookupCourseInfo,lang,browsingTerm,L,signal,offline:offline.test(question)}
+      if(minor.test(request)&&!old&&!roadmap.test(normalize(request))&&/学分|學分|要求|必修|选修|選修|\b(?:credits?|workload|requirements?|core courses?)\b/i.test(request))
+        reply=require('./matins-graduate-comparison').compare(args)
+      if(!reply)reply=await plan(args)
+    }else reply=admissions({student,prep,program,programLabel,facts,stamp,L,question})
     const sources=facts.sources.map(s=>({type:'web',title:display(s.role==='admission'?L('入学要求','Admissions'):
       L('项目官网','Official program page')),url:s.url}))
     const links=sources.slice(0,2).map(s=>'['+s.title+']('+s.url.replace(/\)/g,'%29')+')').join(' · ')
-    const source=!facts.verified&&facts.check?L('官网暂时无法核实，本次采用'+(stamp?' '+stamp+' 保存的':'站内')+(links||'项目资料')+'。',
-      'I couldn’t verify the live requirements, so I used the '+(links||'program listing')+(stamp?' dated '+stamp:'')+'.'):links
-    const response={reply:display(reply)+(source?'\n\n'+display(source):''),sources}
+    const intake=facts.correctYear&&qualifications.test(normalize(question))&&text(program?.intake).match(/\b20\d{2}\b/)?.[0]
+    const source=!facts.verified&&facts.check&&facts.correctYear?L('官网暂时无法核实，本次采用'+(stamp?' '+stamp+' 保存的':'站内')+(intake?intake+' 年入学的':'')+(links||'项目资料')+'。',
+      'I couldn’t verify the live requirements, so I used the '+(links||'program listing')+(stamp?' dated '+stamp:'')+(intake?' for the '+intake+' intake':'')+'.'):links
+    const citations=[source]
+    if(facts.check&&facts.regulations){
+      const r=facts.regulations
+      const title=L('项目规章','Program regulations')+' · '+r.reference
+      const note=r.provisional?.includes(Number(intake))?L('，'+intake+' 年条款可能调整',', subject to revision for '+intake):''
+      citations.push('['+title+']('+r.url+')'+L('（核对日期 '+r.reviewed+note+'）',' (reviewed '+r.reviewed+note+')'))
+      sources.push({type:'web',title:display(title),url:r.url})
+    }
+    const footer=citations.filter(Boolean).join('\n')
+    const sourceNote=display(footer)
+    const response={reply:display(reply)+(sourceNote?'\n\n'+sourceNote:''),sources,sourceNote,verified:Boolean(facts.verified),evidence}
     signal?.throwIfAborted()
     step('done',L('申请准备分析完成','Application review complete'))
     return response

@@ -207,7 +207,7 @@ test('one fresh matching class takes precedence. Never reuse the general rule if
     return facts(query,[item('MATH*1010','either')],override)
   })
   const {reply}=await ask(question,account)
-  assert.match(reply,/W03/)
+  assert.doesNotMatch(reply,/W03|KeanWISE|2029SPW/)
   assert.match(reply,/MATH 1010.*same-term/)
   assert.doesNotMatch(reply,/ENG|exception/)
   for(override of [{sectionId:'445'},{sectionNumber:'W08'},{stale:true},null]){
@@ -268,7 +268,8 @@ test('the saved class is resolved only in its own campus and term, and numeric g
   t.mock.method(catalog,'searchCatalog',async()=>({totalPages:1,sections:[]}))
   const base='Do I qualify for ACCT 2210 in Spring 2029?'
   const saved=await ask(base,account)
-  assert.match(saved.reply,/W03/)
+  assert.match(saved.reply,/ACCT 2210.*Spring 2029/)
+  assert.doesNotMatch(saved.reply,/W03|KeanWISE|2029SPW/)
   assert.match(saved.reply,/ACCT 2200 \(88\)/)
   const other=await ask('Can I take ACCT 2210 at the US campus in Spring 2029?',account)
   assert.doesNotMatch(other.reply,/W03/)
@@ -380,12 +381,16 @@ test('one-course priority only uses verified prior-only requirements of later re
   const q='Which class should I prioritize this semester to stay on track for graduation?'
   const first=await ask(q,account)
   assert.equal(first.card,undefined)
-  assert.match(first.reply,/ACCT 2200.*B-.*prerequisite.*ACCT 2210 W03/)
+  assert.match(first.reply,/ACCT 2200.*B-.*prerequisite.*ACCT 2210/)
+  assert.doesNotMatch(first.reply,/W03|KeanWISE|2029SPW/)
   assert.equal(first.reply.split('\n').length,1)
   assert.deepEqual(requests,[{course:'ACCT 2210',term:'2029SPW',sectionNumber:'W03',sectionId:'213'}])
   const zh=await ask('我这学期最该盯住哪一门？担心影响毕业进度。',account,{lang:'zh'})
   const hant=await ask('我這學期最該優先保住哪門課才不會影響畢業？',account,{lang:'zh-Hant'})
-  for(const {reply} of [zh,hant])assert.match(reply,/ACCT 2200.*先通[过過].*ACCT 2210 W03/)
+  for(const {reply} of [zh,hant]){
+    assert.match(reply,/ACCT 2200.*先通[过過].*ACCT 2210/)
+    assert.doesNotMatch(reply,/W03|KeanWISE|2029SPW/)
+  }
   account.major='finance'
   for(rules of [[],[item('ACCT*2200','corequisite')],[item('ACCT*2200','either')],
     ['ACCT*2200 or ECON*1020'],['ACCT*2200 with a minimum grade of C or permission']]){

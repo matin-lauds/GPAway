@@ -32,6 +32,12 @@ node scripts/train-matins.cjs --reference
 3. 在训练集内部按相似前缀分组验证参数。留出集不得回流训练。比较原始分类、最终路由、是否访问非必要资料、动作是否可撤销，以及只读请求是否生成写入建议。
 4. 要更新权重时，用 `node scripts/train-matins.cjs --write`、`node scripts/train-matins.cjs --privacy --write` 或 `node scripts/train-matins.cjs --reference --write`。将数据、权重、评测和相关逻辑一起审查。回归测试会重建权重并比对结果。
 
+### 建议质量与证据核验
+
+用 `node scripts/train-matins-advice.cjs --write` 重建[建议质量权重](../api/_lib/matins-advice-weights.json)。[偏好对](data/matins-advice-train.txt)只用于比较措辞。用[独立留出集](data/matins-advice-eval.txt)复查排序，不把这些文本拼进学生对话。偏好分只参与过滤重复和空泛段落，不计算学分或修改带数字的段落。
+
+在已授权的在线问答中，先检索课程状态、项目和培养方案，再让所选模型根据本轮问题与结构化事实写完整回答。核对课号、学期、关键数字、审批条件和语言，失败时至多再生成一次。两次的实际用量合并结算。无可用生成结果时显示未核实状态，保留可确认的记录。离线测试可运行 `node --test scripts/test-matins-advice-writing.cjs`。该测试使用替身验证接口、纠错及结算，不能替代付费模型的实际输出评审。
+
 ## 实际使用验收
 
 ### 本科生问答复核

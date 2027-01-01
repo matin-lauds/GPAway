@@ -116,11 +116,14 @@ async function open(t,options={}){
     verifyRequests.push(input)
     return (options.verify||verify)(input)
   })
-  const provider=t.mock.method(require('../../api/_lib/ai-provider'),'invokeChatModel',async()=>assert.fail('Unexpected model request'))
+  const provider=t.mock.method(require('../../api/_lib/ai-provider'),'invokeChatModel',options.writer|| (async()=>assert.fail('Unexpected model request')))
+  // The orchestrator captures the provider on import. Each simulated account
+  // must see its own mock, including the no-provider assertion.
+  delete require.cache[require.resolve('../../api/_lib/ai-orchestrator')]
   const account=require('../../api/account-status')
   async function stream(question,lang,params={}){
     const r=await api.request(account,{query:{action:'analysis'},body:{...params,stream:true,question,lang,sessionId:matins.session}})
-    assert.equal(provider.mock.callCount(),0,question)
+    if(!options.writer)assert.equal(provider.mock.callCount(),0,question)
     assert.equal(r.code,200,question)
     return r.body.trim().split('\n\n')
   }

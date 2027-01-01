@@ -241,3 +241,7 @@ public|程式設計課和資料結構課的區別是什麼
 public|What is a credit hour in the US system?
 public|Where is the official department site for computing?
 public|公開課程目錄上的教師待定代表什麼
+personal|What are the weak points of my academic background for a taught programme in urban studies?
+personal|我之前修完的学分能抵多少数学辅修课
+public|What does a preferred qualification mean for applicants in general?
+public|在学校官网哪里看招生要求和课程目录

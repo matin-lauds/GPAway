@@ -30,7 +30,7 @@ const SYSTEM_PROMPT = `你是 GPAway 的学业助手 Matins。和你说话的通
 - 学生只问一个条件会不会挡住申请时，就解释这一项是必需还是偏好。别把尚未完成的学位算作已经取得，也别把单项判断扩大到整份申请。不要换句话再总结一遍结论。
 - 只有真正影响选择的不确定条件才值得说。给出会改变结果的那一步，省去例行的提醒、过度鼓励和免责段落。不要凭空补写分项成绩门槛、风险、政策或申请后果。没有要求时不加复习清单、校方手续或核对指南。
 - 复合问题逐项回应。用自然的短句和少量 Markdown，比较多个班或多学期计划时可用列表。卡片已有的明细不逐条复述。不朗读字段、工具、检索过程、内部资料和命中统计。默认不使用任何 emoji，不展示推理过程或 <think>。
-- 问超修时可以说“不用。换课后总学分没变，仍在上限内。”问这学期最该关注哪门课时，只用两句说清课程、需要的分数和下一门受影响的课。举例，“先把统计学学好。下学期的计量经济学要求统计学至少拿到 B。”课程和分数以本人的实际资料为准。不要引申到延毕、补救机会或退课。
+- 选课建议按学期分组，写课程号、选择依据和学分。只在影响顺序时交代先修。学生未询问具体班级时省略班号、校区代码和系统标签。四年规划先算毕业要求，再算辅修与额外课程。先尝试挪到有余量的学期，若仍需超修，标明每个相关学期的总学分、上限、超出量和导师审批要求。
 
 先用已授权的资料解决问题
 - 当前账号本人查询成绩、GPA、学分、毕业审核、注册课程、课表、学业计划或申研匹配时，直接用相应工具读取。自动结合站内培养方案、KeanWISE 和院校项目资料。已有数据无需学生再提供或证明身份。先回答确定的部分，确有影响结论的资料缺口才问一个具体问题。普通介绍和操作帮助不用个人档案。
@@ -279,12 +279,24 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
     const advising=useRecords&&!['draft','discard','ambiguous'].includes(plan?.mode)
     const missing=!local&&advising&&questionAboutCalendar(question)
     if(missing)local=await calendarAnswer(missing,auth,req.body?.browsingTerm,lang)
+    let adviceKind=''
     if(!local&&advising){
       const args={question,history:priorMessages,browsingTerm:req.body?.browsingTerm,lang,auth,emitStep,
         executeTool,getRawAccountState,lookupCourseInfo,signal:abortCtrl.signal}
       const topic=advisor.route(question,priorMessages)
-      if(topic==='study'||topic==='grades')local=await academic.answer(args)
-      if(!local&&topic==='study')local=await require('./matins-graduate-advice').answer(args)
+      if(topic==='study'){
+        local=await require('./matins-degree-priorities').answer(args)
+        if(local)adviceKind='priorities'
+      }
+      if(!local&&(topic==='study'||topic==='grades')){
+        local=await academic.answer(args)
+        if(local)adviceKind=academic.kind(question,priorMessages)
+      }
+      if(!local&&topic==='study'){
+        const graduate=require('./matins-graduate-advice')
+        local=await graduate.answer(args)
+        if(local)adviceKind=graduate.kind(question,priorMessages)
+      }
       if(!local&&topic==='schedule')local=await require('./matins-optimization').answer(args)
     }
     if(!local && !att.metadata.length) local=await require('./matins-requisites').answer(
@@ -340,7 +352,64 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
 
     if (local?.reply) {
       if(local.card)cards.push(local.card)
-      // Guidance and text parsing use no model. OCR consumes a bounded processing allowance.
+      const advisingReply=Boolean(adviceKind&&local.evidence&&steps.every(s=>s.status==='done'))
+      if(advisingReply&&(requestedModel||req.body?.advising===true)&&authorizedProviders.length&&
+        !require('./matins-graduate-target').offline.test(question)){
+        const writer=require('./matins-advice-writing')
+        const input=writer.request(adviceKind,local,question,lang)
+        const maxTokens=effort==='max'||local.evidence.academicPlan?4096:2600
+        const used=()=>Math.max(totalUsage.total_tokens,totalUsage.prompt_tokens+totalUsage.completion_tokens)
+        if(input){
+          const tokenCap=()=>allowedOutput(slot,used(),input.messages,null,maxTokens)
+          const label=(en,zh,tw)=>lang==='en'?en:lang==='zh-Hant'?tw:zh
+          emitStep({stage:'advice',status:'running',label:label('Comparing your options','正在比较可行方案','正在比較可行方案')})
+          const signal=AbortSignal.any([abortCtrl.signal,AbortSignal.timeout(65000)])
+          let result,answer,issue
+          // The model writes the entire response. If a check fails it gets one
+          // correction pass with a defect category, never a pre-written answer.
+          for(let attempt=0;attempt<2&&tokenCap()>=384&&!signal.aborted;attempt++){
+            try{
+              const generated=await invokeChatModel(auth.env,{
+                requestedSlug:requestedModel,authorizedProviders,tokenCap,effort,maxTokens,
+                onEmptyUsage:(usage,costInfo)=>accumulate({usage,costInfo}),
+                useCase:'chat',taskType:'student_chat',messages:input.messages,tools:null,
+                signal,userId:auth.user.id,requestId:attempt?randomUUID():requestId
+              })
+              result=generated
+              accumulate(result)
+              const review=writer.evaluate(input,result.content,lang)
+              if(review.text){answer=review.text;break}
+              issue=review.issue
+              input.messages.push({role:'user',content:'Revise the full answer using the evidence. Verification failed for '+issue+'. Check every figure, course and requested term. Use the original language and omit section or source labels.'})
+            }catch(e){
+              if(e?.isRisk)throw e
+              break
+            }
+          }
+          abortCtrl.signal.throwIfAborted()
+          emitStep({stage:'advice',status:answer?'done':'failed',label:answer?
+            label('Reviewed your options','已核对方案','已核對方案'):label('Analysis unavailable','未能核实分析','未能核實分析')})
+          if(!answer)console.warn('[matins] advising response unavailable',issue||'provider_unavailable')
+          local.reply=answer||writer.summary(input,lang)
+          if(used()||result?.content){
+            finalProvider=result?.provider
+            finalModel=result?.model||requestedModel
+            finalModelLabel=result?.modelLabel
+            finalModelVersion=result?.modelVersion
+            finalFallback=result?.fallbackInfo
+            if(finalFallback)sseWrite(res,'fallback',finalFallback)
+            finalAnswer=local.reply
+            sources.push(...(local.sources||[]))
+            sseWrite(res,'delta',{text:finalAnswer,advising:Boolean(answer)})
+            if(local.card)sseWrite(res,'card',{card:local.card})
+            return await finishModel(result?.modelSlug||requestedModel,Boolean(local.verified),answer?'ok':'filtered')
+          }
+        }else{
+          emitStep({stage:'advice',status:'failed',label:lang==='en'?'Analysis unavailable':lang==='zh-Hant'?'未能核實分析':'未能核实分析'})
+          local.reply=writer.summary({evidence:local.evidence,footer:local.sourceNote},lang)
+        }
+      }
+      // No model usage. OCR still consumes a bounded processing allowance.
       const saved=await supabaseRest(auth.env,'/rest/v1/gpaway_ai_messages',{
         method:'POST',headers:{Prefer:'return=representation'},
         body:{session_id:sessionId,user_id:auth.user.id,role:'assistant',content:local.reply,
@@ -350,7 +419,7 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
       const messageId=(await saved.json())[0]?.id
       settling=true
       const release=await (local.scanned ? quota('finish','flash',Math.max(1,Math.ceil((req.body.scan.width*req.body.scan.height)/1024))) : quota('cancel'))
-      sseWrite(res,'delta',{text:local.reply})
+      sseWrite(res,'delta',{text:local.reply,...(advisingReply&&steps.every(s=>s.status==='done')?{advising:true}:{})})
       if(local.card)sseWrite(res,'card',{card:local.card})
       sseWrite(res,'done',{requestId,sessionId,messageId,sessionTitle,
         cards,steps,sources:local.sources||[],meter:release?.meter||slot.meter})
@@ -536,123 +605,126 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
         finalAnswer+=text;sseWrite(res,'delta',{text})
       }
     }
-    // Settle student token quota once
-    const usedTokens = Math.max(1, totalUsage.total_tokens, (totalUsage.prompt_tokens + totalUsage.completion_tokens) || Math.ceil((question.length + finalAnswer.length) / 2))
-    totalUsage.total_tokens = usedTokens
-    settling=true
-    const doneQuota = await quota('finish', finalModel?.includes('pro') ? 'pro' : 'flash', usedTokens)
+    return await finishModel(activeSlug,research.searched)
 
-    if(doneQuota?.status!=='ok')throw Error('Settlement unavailable')
-    // Record quality & usage log
-    const feedbackId = randomUUID()
-    let assistantMsgId = null
-    if (sessionId) {
-      const mRes = await supabaseRest(auth.env, '/rest/v1/gpaway_ai_messages', {
-        method: 'POST',
-        headers: { Prefer: 'return=representation' },
-        body: {
-          session_id: sessionId,
-          user_id: auth.user.id,
-          role: 'assistant',
-          content: finalAnswer || '已完成分析，请查看上方结构化结果卡片。',
-          provider: finalProvider,
-          model: finalModel,
-          model_label: finalModelLabel,
-          model_version: finalModelVersion,
-          fallback_info: finalFallback,
-          steps,
-          cards,
-          sources,
-          feedback_id: feedbackId
+    async function finishModel(activeSlug,online,status='ok'){
+      // Settle student token quota once
+      const usedTokens = Math.max(1, totalUsage.total_tokens, (totalUsage.prompt_tokens + totalUsage.completion_tokens) || Math.ceil((question.length + finalAnswer.length) / 2))
+      totalUsage.total_tokens = usedTokens
+      settling=true
+      const doneQuota = await quota('finish', finalModel?.includes('pro') ? 'pro' : 'flash', usedTokens)
+
+      if(doneQuota?.status!=='ok')throw Error('Settlement unavailable')
+      // Record quality & usage log
+      const feedbackId = randomUUID()
+      let assistantMsgId = null
+      if (sessionId) {
+        const mRes = await supabaseRest(auth.env, '/rest/v1/gpaway_ai_messages', {
+          method: 'POST',
+          headers: { Prefer: 'return=representation' },
+          body: {
+            session_id: sessionId,
+            user_id: auth.user.id,
+            role: 'assistant',
+            content: finalAnswer || '已完成分析，请查看上方结构化结果卡片。',
+            provider: finalProvider,
+            model: finalModel,
+            model_label: finalModelLabel,
+            model_version: finalModelVersion,
+            fallback_info: finalFallback,
+            steps,
+            cards,
+            sources,
+            feedback_id: feedbackId
+          }
+        })
+        if (mRes.ok) {
+          const [saved] = await mRes.json()
+          assistantMsgId = saved?.id || null
         }
-      })
-      if (mRes.ok) {
-        const [saved] = await mRes.json()
-        assistantMsgId = saved?.id || null
+        await supabaseRest(auth.env, `/rest/v1/gpaway_ai_sessions?id=eq.${encodeURIComponent(sessionId)}&user_id=eq.${encodeURIComponent(auth.user.id)}`, {
+          method: 'PATCH',
+          body: {
+            last_model: finalModel,
+            last_provider: finalProvider,
+            updated_at: new Date().toISOString()
+          }
+        }).catch(() => {})
       }
-      await supabaseRest(auth.env, `/rest/v1/gpaway_ai_sessions?id=eq.${encodeURIComponent(sessionId)}&user_id=eq.${encodeURIComponent(auth.user.id)}`, {
-        method: 'PATCH',
+
+      await supabaseRest(auth.env, '/rest/v1/gpaway_analysis_logs', {
+        method: 'POST',
         body: {
-          last_model: finalModel,
-          last_provider: finalProvider,
-          updated_at: new Date().toISOString()
+          request_id: requestId,
+          user_id: auth.user.id,
+          session_id: sessionId,
+          provider: finalProvider || 'scnet',
+          task_type: 'student_chat',
+          model: finalModel || 'unknown',
+          model_version: finalModelVersion,
+          effort,
+          online,
+          has_scan: hasImages,
+          has_attachment: att.files.length > 0,
+          status: abortCtrl.signal.aborted ? 'timeout' : status,
+          fallback_from: finalFallback?.fromModel || null,
+          fallback_reason: finalFallback?.reason || null,
+          tool_calls: toolCallsAudit,
+          prompt_tokens: totalUsage.prompt_tokens,
+          completion_tokens: totalUsage.completion_tokens,
+          reasoning_tokens: totalUsage.reasoning_tokens,
+          cache_hit_tokens: totalUsage.prompt_cache_hit_tokens,
+          total_tokens: usedTokens,
+          cost_nano_cny: totalCostNanoCny,
+          cost_usd_micros: totalCostUsdMicros,
+          original_cost: Number(originalCost.toFixed(8)),
+          original_currency: originalCurrency,
+          fx_rate: fxRate,
+          pricing_source: pricingSource,
+          latency_ms: Math.max(0, Date.now() - startedAt)
         }
       }).catch(() => {})
+
+      await supabaseRest(auth.env, '/rest/v1/gpaway_ai_quality', {
+        method: 'POST',
+        body: {
+          id: feedbackId,
+          session_id: sessionId,
+          provider: finalProvider || 'scnet',
+          model: finalModel || 'unknown',
+          kind: toolCallsAudit.some(n=>['analyze_grad_admissions','plan_keanwise_schedule','generate_study_plan_draft'].includes(n)) ? 'planning' : toolCallsAudit.includes('calculate_gpa_scenarios') ? 'progress' : online ? 'web' : 'course',
+          // 切换模型后仍是模型回答，回退信息由独立字段记录。
+          rule: 'model',
+          fallback: Boolean(finalFallback),
+          fallback_from: finalFallback?.fromModel || null,
+          tools_used: toolCallsAudit,
+          failed: steps.some(s=>s.status==='failed'),
+          latency_ms: Math.max(0, Date.now() - startedAt),
+          tokens: usedTokens,
+          unlimited: Boolean(doneQuota?.unlimited)
+        }
+      }).catch(() => {})
+
+      sseWrite(res, 'done', {
+        requestId,
+        sessionId,
+        sessionTitle,
+        messageId: assistantMsgId,
+        feedbackId,
+        provider: finalProvider,
+        model: finalModel,
+        modelSlug:activeSlug,
+        modelLabel: finalModelLabel,
+        modelVersion: finalModelVersion,
+        fallbackInfo: finalFallback,
+        steps,
+        cards,
+        sources,
+        meter: doneQuota?.meter || null,
+        aborted: abortCtrl.signal.aborted
+      })
+      res.end()
     }
-
-    const online = research.searched
-    await supabaseRest(auth.env, '/rest/v1/gpaway_analysis_logs', {
-      method: 'POST',
-      body: {
-        request_id: requestId,
-        user_id: auth.user.id,
-        session_id: sessionId,
-        provider: finalProvider || 'scnet',
-        task_type: 'student_chat',
-        model: finalModel || 'unknown',
-        model_version: finalModelVersion,
-        effort,
-        online,
-        has_scan: hasImages,
-        has_attachment: att.files.length > 0,
-        status: abortCtrl.signal.aborted ? 'timeout' : 'ok',
-        fallback_from: finalFallback?.fromModel || null,
-        fallback_reason: finalFallback?.reason || null,
-        tool_calls: toolCallsAudit,
-        prompt_tokens: totalUsage.prompt_tokens,
-        completion_tokens: totalUsage.completion_tokens,
-        reasoning_tokens: totalUsage.reasoning_tokens,
-        cache_hit_tokens: totalUsage.prompt_cache_hit_tokens,
-        total_tokens: usedTokens,
-        cost_nano_cny: totalCostNanoCny,
-        cost_usd_micros: totalCostUsdMicros,
-        original_cost: Number(originalCost.toFixed(8)),
-        original_currency: originalCurrency,
-        fx_rate: fxRate,
-        pricing_source: pricingSource,
-        latency_ms: Math.max(0, Date.now() - startedAt)
-      }
-    }).catch(() => {})
-
-    await supabaseRest(auth.env, '/rest/v1/gpaway_ai_quality', {
-      method: 'POST',
-      body: {
-        id: feedbackId,
-        session_id: sessionId,
-        provider: finalProvider || 'scnet',
-        model: finalModel || 'unknown',
-        kind: toolCallsAudit.some(n=>['analyze_grad_admissions','plan_keanwise_schedule','generate_study_plan_draft'].includes(n)) ? 'planning' : toolCallsAudit.includes('calculate_gpa_scenarios') ? 'progress' : online ? 'web' : 'course',
-        // 切换模型后仍是模型回答，回退信息由独立字段记录。
-        rule: 'model',
-        fallback: Boolean(finalFallback),
-        fallback_from: finalFallback?.fromModel || null,
-        tools_used: toolCallsAudit,
-        failed: false,
-        latency_ms: Math.max(0, Date.now() - startedAt),
-        tokens: usedTokens,
-        unlimited: Boolean(doneQuota?.unlimited)
-      }
-    }).catch(() => {})
-
-    sseWrite(res, 'done', {
-      requestId,
-      sessionId,
-      sessionTitle,
-      messageId: assistantMsgId,
-      feedbackId,
-      provider: finalProvider,
-      model: finalModel,
-      modelSlug:activeSlug,
-      modelLabel: finalModelLabel,
-      modelVersion: finalModelVersion,
-      fallbackInfo: finalFallback,
-      steps,
-      cards,
-      sources,
-      meter: doneQuota?.meter || null,
-      aborted: abortCtrl.signal.aborted
-    })
-    res.end()
   } catch (err) {
     const consumed=Math.max(totalUsage.total_tokens,totalUsage.prompt_tokens+totalUsage.completion_tokens)
     if(!settling)await (consumed ? quota('finish',finalModel?.includes('pro')?'pro':'flash',consumed) : quota('cancel')).catch(()=>{})
