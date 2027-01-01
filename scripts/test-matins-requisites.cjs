@@ -102,7 +102,7 @@ test('Matins keeps KeanWISE asterisks in replies, saved threads, tables and emph
   const src=fs.readFileSync(require.resolve('../assets/ai-workspace.js'),'utf8')
   const section=(a,b)=>src.slice(src.indexOf('  function '+a+'('),src.indexOf('  function '+b+'('))
   const render=vm.runInNewContext([section('esc','isEn'),section('renderInline','renderRing'),'renderMarkdown'].join('\n'),{URL})
-  assert.equal(render('这个班 ACCT*2210*W13 需要先修 ACCT 2200。'),'<p>这个班 ACCT*2210*W13 需要先修 ACCT 2200。</p>')
+  assert.equal(render('这个班 ACCT*2210*W13 需要先修 ACCT 2200。'),'<p>这个班 ACCT*2210*W13 需要先修 ACCT&nbsp;2200。</p>')
   assert.equal(render('**FIN*3310*W02** · *CPS*1032*'),'<p><strong>FIN*3310*W02</strong> · <em>CPS*1032</em></p>')
   assert.equal(render('ENG*1030 or equivalent and MATH*1000'),'<p>ENG*1030 or equivalent and MATH*1000</p>')
   assert.equal(render('请看 `ACCT*2200*01` 与 math*2400*W05'),'<p>请看 <code>ACCT*2200*01</code> 与 math*2400*W05</p>')

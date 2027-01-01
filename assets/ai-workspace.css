@@ -1976,6 +1976,9 @@
 }
 /* Rich Markdown Content */
 .gp-ai-prose {
+  max-inline-size: 96ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 15.5px;
   line-height: 1.72;
   color: var(--ink, #2E3036);
@@ -1994,7 +1997,15 @@
   margin: 14px 0 6px;
   line-height: 1.35;
 }
-.gp-ai-prose p { margin: 0 0 10px; }
+.gp-ai-prose p { margin: 0 0 .85em; }
+.gp-ai-prose li + li { margin-top: .46em; }
+.gp-ai-prose > :last-child { margin-bottom: 0; }
+.gp-ai-plan-check {
+  display: block;
+  margin-top: 6px;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
 .gp-ai-prose hr {
   border: 0;
   border-top: 1px solid rgba(46, 48, 54, 0.11);

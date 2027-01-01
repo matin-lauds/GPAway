@@ -99,3 +99,8 @@ other|美方的分數已經公布了，外掛要從哪裡同步
 other|Where do I get the extension that syncs my final grades?
 import|Read the attached marks and let me inspect the entries before saving.
 study|I’m considering the MSc in Engineering at Oak University. Does my record fit the program?
+study|How am I progressing toward my economics degree so far?
+study|Compare my academic background with the entry requirements for the applied physics master's at Maple University
+study|Out of my remaining requirements, which should I do in Winter and Spring 2029?
+study|还想修一门四学分的实验课，加上我已选的会不会超学分上限
+grades|Which grades next fall would keep me at a cumulative GPA of 3.5?

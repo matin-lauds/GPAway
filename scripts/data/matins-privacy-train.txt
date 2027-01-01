@@ -936,3 +936,36 @@ public|一个方向选修和一门普通选修有什么区别
 public|学业背景是什么意思，申请时有哪些一般建议
 public|學校有公布本科生學分上限嗎？
 public|怎樣開啟成績單預覽功能？
+personal|Which of the preferred qualifications can I demonstrate with my academic background?
+personal|Compare my academic background to this programme's admission standards
+personal|How much more coursework would either minor add to my degree?
+personal|Do I have enough room on my plan to add a summer course?
+personal|Match the official website's entry criteria to my academic background
+personal|Which academic requirements do I have left based on my progress so far?
+personal|Use the requirements and preferred qualifications for the programme to assess my academic background
+personal|After reviewing the department website, show gaps in my academic preparation for the programme
+personal|My academic background is changing. Update the plan through graduation
+personal|核对官网，把我在读专业还缺的课按学期列出来
+personal|按我的課程背景看讀哪個輔修需要額外的學分最少
+personal|我和这个学校倾向录取的背景有多远
+public|Where is the university admissions website for the business programme?
+public|What are the admission requirements for the statistics programme in general?
+public|Explain why some programmes list preferred qualifications separately
+public|What academic background do most applicants to an economics programme have?
+public|官网一般在哪一栏展示申请偏好和最低标准
+personal|Would another two credit elective put me over my credit limit this winter?
+personal|How close will I get to my enrollment cap with one more lab?
+personal|Is my registered credit load still below the semester credit limit?
+personal|Can I fit one more workshop into my maximum course load?
+personal|Another four credits on top of my current load, would that need approval?
+personal|Adding BIO 3450 to my fall plan would bring me to which total?
+personal|再选一门体育课会超过我的注册学分限制吗
+personal|我下學期的課還有多少空間
+personal|Which optional parts of the programme's entry profile are reflected in my coursework?
+personal|Assess my undergraduate preparation against the university's preferred qualifications for admission
+personal|Does my background show the technical preparation this graduate programme wants?
+personal|Find the missing pieces in my academic preparation for the university application
+personal|How does my coursework compare with the entry standards on their published admissions page?
+personal|Check the school website and tell me which of the qualifications my coursework demonstrates
+personal|Use my academic background to assess how close I am to the published criteria on the university website
+personal|Can you map graduate admissions preferences to my undergraduate background?

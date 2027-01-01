@@ -8,6 +8,9 @@ const planner=require('../../assets/term-planner-store')
 const {canonicalCourse}=require('./keanwise-requisites')
 const {progress,creditComparison,termPriority}=require('./matins-academic-progress')
 
+const standing=q=>/学业(?:表现|情况|状况)|(?:学习|学业|功课).{0,5}(?:如何|怎样|怎么样)|\bmy (?:overall |current )?academic (?:performance|standing|record review)\b|\b(?:doing|performing|faring)\b.{0,20}\bacademically\b|\bacademically\b.{0,25}\b(?:doing|performing|faring)\b/.test(q)&&
+  !/同学|室友|申请|别人|朋友|\b(?:friend|classmate|roommate|her|his|their|another student|admission|applying|eligibility)\b/.test(q)
+
 // A request to protect one course this term is narrower than a degree audit.
 const asksPriority=q=>/学期|[春夏秋冬]季|\b(?:term|semester|spring|fall|summer|winter|autumn)\b/.test(q)&&
   /哪一?门|\b(?:which|what) (?:one |single )?(?:class|course)\b/.test(q)&&
@@ -30,13 +33,13 @@ function direct(text) {
     goal(text) && !/重修|及格|课程要求|毕业门槛|\b(?:retake|minimum for|admission|scholarship|requirements?|compare)\b/.test(q))return 'target'
   if(compareCredits(q)||asksPriority(q))return 'progress'
   if(/学分|超限|\bcredits?\b/.test(q) && /能|可以|会不会|是否|上限|行不行|行吗|可不可以|\b(?:(?:can|could|may|would|should) i|would (?:it|that|adding)|credit (?:limit|cap)|room for)\b/.test(q) &&
-    /加|多修|再[修选上]|多[选上]|\b(?:add|adding|extra|additional|another|more credits?)\b/.test(q) &&
+    /加|多修|再[修选上]|多[选上]|\b(?:add|adding|extra|additional|another|one more|more (?:#[- ]?)?credits?)\b/.test(q) &&
     !/毕业|绩点|换算|转入|转系|抵扣|\b(?:degree|graduate|transfer|gpa)\b/.test(q))return 'load'
   // "我上周查过…" and "帮我选…" describe a past event and a scheduling
   // request. Eligibility needs a prerequisite cue or an explicit question.
   if(q.includes('@') && /先修(?!顺序)|同修|前置课|(?:能否|能不能|可不可以|可以|可否|能|有资格)(?:直接|提前|再|在.{1,12})?(?:[选修上报]|注册)(?:修|读|上)?\s*@|@.{0,10}(?:能选|能修|能上|可以选|可以修|可以上)|\b(?:am i eligible|do i qualify|(?:can|could|may) i (?:take|enro[l]+|register|sign up)|(?:pre|co)[- ]?req(?:uisite)?s?)\b/.test(q) &&
     !/成绩单|课程表|冲突|学分上限|一起上|同时上|早八|避开|老师|几点|第.节|课程顺序|\b(?:clash|conflict|schedule|instead|at the same time|instructor|professor)\b/.test(q))return 'eligibility'
-  if(/学业进度|毕业进度|毕业审核|毕业要求|(?:还差|还缺|剩余).{0,10}毕业|毕业.{0,8}(?:还差|还缺|剩余)|\b(?:(?:academic|degree|graduation) progress|degree (?:audit|check)|how (?:far (?:along|through)|close) .{0,40}(?:degree|graduat\w*)|courses? i (?:still )?owe for (?:my|the) degree|(?:degree|graduation) requirements|(?:credits?|requirements?) (?:left|remaining|do i (?:still )?need) (?:for|to|before) (?:my degree|graduate|graduation))\b/.test(q) &&
+  if((standing(q)||/学业进度|毕业进度|毕业审核|毕业要求|(?:还差|还缺|剩余).{0,10}毕业|毕业.{0,8}(?:还差|还缺|剩余)|\b(?:(?:academic|degree|graduation) progress|degree (?:audit|check)|how (?:far (?:along|through)|close) .{0,40}(?:degree|graduat\w*)|courses? i (?:still )?owe for (?:my|the) degree|(?:degree|graduation) requirements|(?:credits?|requirements?) (?:left|remaining|do i (?:still )?need) (?:for|to|before) (?:my degree|graduate|graduation))\b/.test(q)) &&
     !/规划|制定|安排|学期计划|如果|假设|转系|转去|先修顺序|\b(?:what if|if i switch|changing departments|plan my|make a plan|roadmap|semester.by.semester|by term)\b/.test(q))return 'progress'
   return ''
 }
@@ -55,7 +58,8 @@ function request(question,history=[],depth=0) {
   const pair=/(?:同一?学期.{0,5}[选修上]|一起[选修上]|同修|同时[选修上])|\b(?:same (?:term|semester)|(?:take|enrol\w*) .{0,32}together|concurrently|at the same time)\b/.test(q)&&
     /(?:两|兩|这两|這兩)门|能否|可以|能不能|行吗|\b(?:can|could|may|both|them|these)\b/.test(q)&&
     !/冲突|课表|排课|重叠|帮我选|不要|不用|\b(?:clash|conflict|schedule|overlap|without|do not|don['’]t)\b/.test(q)
-  if(type&&!(type==='eligibility'&&pair))return standalone
+  if(type&&type!=='eligibility')return standalone
+  if(type==='eligibility'&&!pair&&(/\b(?:fall|spring|summer|winter|autumn|campus|wenzhou)\b|[春夏秋冬]季|校区|温州/.test(q)||extract(text).term))return standalone
   const fragment=text.replace(/^(?:那|如果是|改成|what about |how about |and )\s*/i,'')
     .replace(/[\s呢吗嗎?？。.！!]+$/,'').replace(/ (?:instead|this time)$/i,'')
   const index=history.findLastIndex(m=>m?.role==='user')
@@ -63,6 +67,12 @@ function request(question,history=[],depth=0) {
   const previous=request(history[index].content,history.slice(0,index),depth+1)
   if(!previous)return standalone
   const prior=previous.type
+  // A term can carry over from a credit-load or GPA check, but never copy a
+  // class, a grade or an assistant's proposed term into the official lookup.
+  if(type==='eligibility'&&!pair&&['target','load','eligibility'].includes(prior)){
+    const term=previous.term||extract(previous.text).term
+    if(term)return {...standalone,term}
+  }
   if(pair&&prior==='eligibility'){
     const target=previous.course||extract(previous.text).courses?.[0]
     const mentioned=extract(text)
@@ -111,7 +121,7 @@ function hours(text,type) {
   const matches=[...text.matchAll(/(?<![\d.一二两兩三四五六七八九十])(\d{1,2}(?:\.\d{1,2})?|[一二两兩三四五六七八九十]|\bone|two|three|four|five|six)\s*[-–—]?\s*(?:(?:more|extra|additional|graded|gpa-bearing)\s+)?(?:credits?\b|[个個]?[学學]分)/gi)]
   const requested=matches.filter(m=>{
     const left=text.slice(0,m.index).trimEnd()
-    if(type==='load')return /(?:加|再修|多修|再[选選]|多[选選]|\b(?:add|another|additional|extra|adding|room for)).{0,14}$/i.test(normalize(left))||/\bmore credits/i.test(m[0])
+    if(type==='load')return /(?:加|再修|多修|再[选選]|多[选選]|\b(?:add|another|additional|extra|adding|room for|one more)).{0,14}$/i.test(normalize(left))||/\bmore credits/i.test(m[0])
     return /(?:[选選修]|[按以共]|假[设設]|[学學]期|\b(?:with|assuming|assume|taking|take|plan for|expect|semester|term)).{0,8}$/i.test(left)&&
       !/(?:已|[过過]去|earned|completed|already|previous).{0,15}$/i.test(left)
   })
@@ -146,6 +156,7 @@ function resolveTerm(db,input,browsingTerm,text,L) {
 function termCourses(db,term,state,lookup) {
   const {creditHours}=require('./plan-rules')
   const rows=[]
+  const sections=planner.scheduledFor(db.data,term.key).flatMap(p=>p.sections)
   for(const id of new Set(db.data.registrations?.[term.key]||[])){
     const course=db.registrationCourse(id,term.key)
     const code=canonicalCourse(course?.courseCode||course?.code||id)
@@ -154,11 +165,13 @@ function termCourses(db,term,state,lookup) {
     // course outside the catalog. Only persisted hours or a known course
     // can establish the credit load and the weight of a new grade.
     const credits=creditHours(state,id,lookup,term.key)
-    rows.push({id,code,course,credits,graded:flags?.countsGpa!==false})
+    const matches=sections.filter(s=>s.courseCode===code)
+    const planOnly=matches.length>0&&matches.every(s=>planner.pluginPlan(s,db.data.US.records[s.registrationId||s.courseCode],term.key))
+    rows.push({id,code,course,credits,planOnly,term:term.key,graded:flags?.countsGpa!==false&&flags?.countsCredits!==false})
   }
   return rows
 }
-function load(db,term,registrations,extra,L,strict,codes) {
+function load(db,term,registrations,extra,L,strict,codes,evidence) {
   const sections=planner.scheduledFor(db.data,term.key).flatMap(plan=>plan.sections)
   const workload=planner.termWorkload(db.data,term.key,registrations,sections)
   const {cap,credits,approvalKey,pending,creditBreakdown}=workload
@@ -171,6 +184,18 @@ function load(db,term,registrations,extra,L,strict,codes) {
   const current=creditBreakdown?.registeredCredits??credits
   const planned=creditBreakdown?.plannedCredits||0
   const remaining=Math.max(0,Number((cap-current).toFixed(2)))
+  if(registrations.length||sections.length){
+    Object.assign(evidence,{term:term.label,cap,registeredCredits:current,plannedCredits:planned,
+      eslCredits:creditBreakdown?.eslCredits||0,room:remaining,strictlyBelowCap:strict,
+      registered:registrations.filter(r=>!r.planOnly).map(r=>r.code),
+      plannedOnly:registrations.filter(r=>r.planOnly).map(r=>r.code),
+      recordedAdvisorApproval:Number.isFinite(approved)?approved:undefined})
+    if(extra>0){
+      const afterAdding=Number((current+extra).toFixed(2))
+      Object.assign(evidence,{extra,afterAdding,overBy:Math.max(0,Number((afterAdding-cap).toFixed(2))),
+        withinRegularCap:strict?afterAdding<cap:afterAdding<=cap})
+    }
+  }
   const note=require('./matins-facts').eslLoadNote(creditBreakdown,L)
   if(!(extra>0))return L(`${term.label}已登记 ${current} 学分，常规上限 ${cap} 学分，剩余 ${remaining} 学分。`,
     `You have ${current} credits in GPAway for ${term.label}. The regular limit is ${cap}. That leaves room for ${remaining} more credit${remaining===1?'':'s'}.`)+
@@ -182,11 +207,18 @@ function load(db,term,registrations,extra,L,strict,codes) {
   const inPlan=sections.some(s=>codes?.includes(s.courseCode)&&
     planner.pluginPlan(s,db.data.US.records[s.registrationId||s.courseCode],term.key))
   const combined=Number((credits+(inPlan?0:extra)).toFixed(2))
-  const planNote=inPlan?L(`这门课已在计划中，全部计划选上共 ${combined} 学分。`,
-    ` This class is already planned. Taking the full plan would total ${combined} credits.`):
-    L(`计划中的 ${planned} 学分尚未注册。若这门课是计划外加选，连同计划共 ${combined} 学分。`,
-      ` The ${planned} planned credits aren’t registered. If this class is in addition to those, the full load would be ${combined} credits.`)
-  return answer+planNote+note
+  evidence.additionAlreadyPlanned=inPlan
+  evidence.totalWithAllPlans=combined
+  const plans=registrations.filter(c=>c.planOnly&&c.code).map(c=>c.code)
+  if(inPlan){
+    const message=planned===extra?L('这门课已在计划中，只计算一次。',' This class is already planned, so I counted it once.'):
+      L(`这门课已在计划中，全部计划选上共 ${combined} 学分。`,
+        ` This class is already planned. Taking the full plan would total ${combined} credits.`)
+    return answer+message+note
+  }
+  const which=plans.length?' ('+plans.join(', ')+')':''
+  return answer+note+'\n\n'+L(`计划中的 ${planned} 学分${which}尚未注册。若这门课是计划外加选，连同计划共 ${combined} 学分。`,
+    `The ${planned} planned credit${planned===1?'':'s'}${which} ${planned===1?'isn’t':'aren’t'} registered. If this class is in addition to those, the full load would be ${combined} credits.`)
 }
 function addition(label,credits,extra,cap,approved,L,strict) {
   const remaining=Math.max(0,Number((cap-credits).toFixed(2)))
@@ -211,8 +243,8 @@ function addition(label,credits,extra,cap,approved,L,strict) {
     `To stay within the limit, choose a course worth at most ${remaining} credit${remaining===1?'':'s'}.`):
     L(`想控制在上限内，需要把至少 ${over} 学分移到其他学期。`,
       `To stay within the limit, move at least ${over} credit${over===1?'':'s'} to a different term.`)
-  return L(`${result}，比常规上限 ${cap} 学分多 ${over} 学分。加课前需要 Advisor 批准 ${total} 学分的安排。${advice}`,
-    `${result}. That’s ${over} credit${over===1?'':'s'} over the regular limit of ${cap}. Get advisor approval for ${total} credits first. ${advice}`)
+  return L(`不能直接加。${result}，比常规上限 ${cap} 学分多 ${over} 学分。加课前需要 Advisor 批准 ${total} 学分的安排。${advice}`,
+    `No. ${result}, ${over} credit${over===1?'':'s'} over the regular limit of ${cap}. You’d need advisor approval for ${total} credits. ${advice}`)
 }
 
 async function answer(options) {
@@ -235,7 +267,9 @@ async function answer(options) {
     }
     const term=audit&&requested&&resolveTerm(audit,requested,browsingTerm,query.text,L)
     const rows=term?termCourses(audit,term,audit.data,options.lookupCourseInfo):[]
-    return {card,sources,reply:progress(card,L,audit,term,rows)}
+    const evidence={}
+    const reply=progress(card,L,audit,term,rows,evidence)
+    return {card,sources,reply,evidence}
   }
   const stage=query.type==='target'?'gpa_calc':'academic_profile'
   emitStep?.({stage,status:'running',label:L('正在核对课程记录','Checking your course records')})
@@ -244,7 +278,7 @@ async function answer(options) {
     state=(await getRawAccountState(auth)).state
     if(state)db=require('./dashboard.cjs')(state)
   }catch{}
-  emitStep?.({stage,status:'done',label:db?L('已读取课程记录','Read your course records'):L('暂未读到课程记录','Course records unavailable')})
+  emitStep?.({stage,status:db?'done':'failed',label:db?L('已读取课程记录','Read your course records'):L('暂未读到课程记录','Course records unavailable')})
   if(!db)return unavailable
   const sources=[{type:'internal',title:L('GPAway 课程记录','GPAway course records')}]
   if(detail)return {reply:creditComparison(db,query.text,L),sources}
@@ -259,13 +293,19 @@ async function answer(options) {
     const rows=termCourses(db,term,state,options.lookupCourseInfo)
     if(query.type==='load'){
       const below=/(?:低于|低於|不到).{0,6}上限|\b(?:stay|remain|keep .{0,12}) (?:strictly )?below\b/i.test(query.text)
-      return {reply:load(db,term,rows,credits,L,below,parsed.courses),sources}
+      const evidence={}
+      const reply=load(db,term,rows,credits,L,below,parsed.courses,evidence)
+      return {reply,sources,evidence:evidence.cap?evidence:undefined}
     }
     const {value,strict}=goal(query.text)
+    const {calendar}=require('./plan-rules')
+    const earlier=calendar.slice(0,calendar.indexOf(term.key)).flatMap(key=>
+      db.data.registrations?.[key]?.length?termCourses(db,{key},state,options.lookupCourseInfo):[])
     return {sources,...require('./matins-academic-target')({
-      db,term,rows,L,text:query.text,target:query.target??value,strict,credits})}
+      db,term,rows,earlier,L,text:query.text,target:query.target??value,strict,credits})}
   }
-  return require('./matins-academic-eligibility')({db,term,parsed,query,L,emitStep,sources,lookup:options.lookupCourseInfo})
+  term.unspecified=!query.term&&!parsed.term&&!browsingTerm&&!/\b(?:spring|summer|fall|autumn|winter)\b|[春夏秋冬]季/i.test(query.text)
+  return require('./matins-academic-eligibility')({db,term,parsed,query,L,emitStep,sources,lookup:options.lookupCourseInfo,signal:options.signal})
 }
 
 module.exports={kind,answer}

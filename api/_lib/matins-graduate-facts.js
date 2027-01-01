@@ -172,6 +172,17 @@ function extraDetail(row,confirmed){
   return subjects.some(([pattern])=>pattern.test(row)&&!pattern.test(current))
 }
 const material=/^(?:准备|Prepare |Check |非英语授课)|referees?|references?|language of instruction/i
+// Use only explicit, positive evidence from the dated listing. Never quote
+// general notes, URLs, score conversions or a program-specific cutoff by inference.
+function supplementary(program){
+  const helpful=['GRE','GMAT'].filter(name=>{
+    const note=text(program[name.toLowerCase()])
+    return optional.test(note)&&preferred.test(note)&&!unknown.test(note)&&
+      !/不建议|不考虑|不接受|not (?:recommended|accepted|considered)/i.test(note)
+  })
+  const language=/非英语.{0,8}(?:证明|成绩)|非英文.{0,8}(?:证明|成绩)|non[- ]english.{0,50}(?:proof|test)/i.test(text(program.notes))
+  return {helpful,language}
+}
 function summarize(program,live,lang){
   const saved=collect(program,null,lang)
   if(!live)return saved
@@ -203,4 +214,4 @@ function majorMatch(student,criteria){
   if(!fields.length)return null
   return fields.some(([rule])=>rule.test(student.majorEn+' '+student.majorZh))
 }
-module.exports={summarize,text,matchingField,material,majorMatch}
+module.exports={summarize,text,matchingField,material,majorMatch,supplementary}

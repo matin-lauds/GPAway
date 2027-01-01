@@ -1,0 +1,26 @@
+[
+  {
+    "school": "The University of Hong Kong",
+    "program": "Master of Finance in Financial Technology",
+    "degree": "MFFinTech",
+    "catalogUrl": "https://portal.hku.hk/tpg-admissions/programme-details?programme=master-of-finance-in-financial-technology-hkubs&mode=0",
+    "url": "https://sweb.hku.hk/tola/servlet/ApplicantDownloadForm/getForm?pDOCUMENT_TYPE=REGULATIONSYLLABUS&pREF_CODE=R355&pVIEW=Y",
+    "reference": "MFFinTech 1(c–e), p. 2",
+    "reviewed": "2027-01-01",
+    "from": 2026,
+    "through": 2027,
+    "provisional": [
+      2027
+    ],
+    "qualification": "honours-or-accepted-equivalent",
+    "conditionalExam": true,
+    "preferredFields": [
+      "computer science",
+      "engineering",
+      "mathematics",
+      "physics",
+      "statistics",
+      "science and technology"
+    ]
+  }
+]

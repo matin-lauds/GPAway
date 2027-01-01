@@ -113,8 +113,8 @@ test('Undergraduate advising through the streaming analysis endpoint',async t=>{
     assert.match(text,/FIN 3310.*Spring 2027.*pass.*FIN 3311/i)
     assert.match(text,/same term/)
     assert.match(text,/ACCT 2200.*A-/)
-    assert.match(text,/W03/)
-    assert.ok(sources.some(s=>s.type==='catalog'&&/KeanWISE.*FIN 3311/.test(s.title)))
+    assert.doesNotMatch(text,/W03|KeanWISE|2027SPW/)
+    assert.ok(sources.some(s=>s.type==='catalog'&&/FIN 3311/.test(s.title)))
     assert.deepEqual(publicQueries.filter(q=>q.course==='FIN 3311'),
       [{course:'FIN 3311',term:'2027SPW',sectionNumber:'W03',sectionId:'107'}])
   })
@@ -140,7 +140,8 @@ test('Undergraduate advising through the streaming analysis endpoint',async t=>{
     assert.match(text,/MATH 2415/)
     assert.match(text,/Summer 2027[\s\S]*Fall 2027[\s\S]*Spring 2028/)
     assert.match(text,/CPS 1231[\s\S]*CPS 2231/)
-    assert.match(text,/KeanWISE/)
+    assert.match(text,/flexible until offerings are confirmed/i)
+    assert.doesNotMatch(text,/KeanWISE|\*W\d+/)
   })
 
   await t.test('A three-credit addition fits exactly at the regular limit',async()=>{
@@ -203,8 +204,8 @@ test('Undergraduate advising through the streaming analysis endpoint',async t=>{
   await t.test('Follow-ups use only the relevant course, semester, credit load or target',async()=>{
     await ask('Could I take FIN*3311*W03 in Spring 2027?')
     const other=await ask('How about FIN 3310?')
-    assert.match(other.text,/FIN 3310 W01.*Spring 2027/)
-    assert.doesNotMatch(other.text,/W03|FIN 3311/)
+    assert.match(other.text,/FIN 3310.*Spring 2027/)
+    assert.doesNotMatch(other.text,/W01|W03|FIN 3311|KeanWISE|2027SPW/)
     await ask('Which grades would I need to keep a GPA of 3.7 during Spring 2027?')
     const lighter=await ask('What if I only take 12 credits?')
     assert.equal(lighter.cards[0].plannedCredits,12)

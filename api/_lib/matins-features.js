@@ -2,6 +2,8 @@
 
 // Features are computed in memory. No utterances, identifiers or scores are indexed.
 const vocabulary = {
+  progressReview:/学业进度|学业情况|学业表现|毕业进度|\b(?:academically|academic progress|progress (?:toward|through) (?:my|the) degree)\b/,
+  backgroundMatch:/我的.{0,8}(?:学业背景|申请背景|课程背景)|\bmy (?:academic |undergraduate )?(?:background|preparation|qualifications?|coursework)\b/,
   unchanged:/只(?:想|要|是|需)?(?:查|看|核对|确认|查询|知道|了解)|(?:别|勿|不用|不要|无需|不必).{0,5}(?:动|换|改|调整|重排|建议|推荐)|不动|原封|\b(?:without (?:changing|editing)|leave (?:it|them|everything) alone|just (?:tell|show|check)|do not (?:move|change)|don['’]?t (?:touch|change|move|edit))\b/,
   actual:/上哪|哪(?:堂|天|几节|几堂|栋|间|座|楼|位)|(?:几点|几时|何时).{0,6}(?:散|开|完|放|结束)|下一[节堂]|几楼|有排|空堂|撞不撞|冲不冲|能赶上|\b(?:where|when|who|next class|current (?:timetable|section)|clash|supposed to be|between classes|room|which building)\b/,
   proposal:/给我(?:排|挑|配|找)|帮[我忙].{0,8}(?:排|挑|换|挪)|换个|调到|另[一找给]|别的班|调过去|方案|草稿|腾出|加进|凑齐|避雷|避开|\b(?:new|different|alternate|another|alternative) (?:@ |my )?(?:slot|time|section|class|schedule)|\b(?:reschedul\w*|swapp?ing|rewor[kd]|rearrange|draft|propose|sign me up|fit me in|move (?:me|my)|add @|avoid|keep .{0,16} free)\b/,

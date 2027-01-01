@@ -695,6 +695,7 @@
     // 让外层的普通强调、加粗和链接仍然适用于完整课号。
     let s = esc(text).replace(/\b[A-Z]{2,10}\*\d{3,4}[A-Z]?(?:\*[A-Z0-9][A-Z0-9-]{0,15})?\b/gi,
       code => code.replaceAll('*', '&#42;'))
+    s = s.replace(/\b([A-Z]{2,8}) (\d{4}[A-Z]?)\b/g, '$1&nbsp;$2')
     s = s.replace(/`([^`]+)`/g, '<code>$1</code>')
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>').replaceAll('&#42;', '*')
@@ -847,6 +848,24 @@
       body: options.body ? (typeof options.body === 'string' ? options.body : JSON.stringify(options.body)) : undefined,
       signal: options.signal
     })
+  }
+
+  // Give the student time to see the actual review steps on fast advisory
+  // replies. Network and inference time count toward the same two seconds.
+  async function waitForAdvice(start,signal) {
+    signal.throwIfAborted()
+    const remaining = 2000 - (performance.now() - start)
+    if (remaining <= 0) return
+    await new Promise(resolve => {
+      const timer = setTimeout(finish,remaining)
+      function finish() {
+        clearTimeout(timer)
+        signal.removeEventListener('abort',finish)
+        resolve()
+      }
+      signal.addEventListener('abort',finish,{once:true})
+    })
+    signal.throwIfAborted()
   }
 
   // 校验头像地址。
@@ -2388,7 +2407,7 @@
       }
       if (card.type === 'graduation_audit') {
         return `<div class="gp-ai-card">
-          <div class="gp-ai-card-head"><strong>${esc(local(card.title))}</strong></div>
+          <div class="gp-ai-card-head"><strong>${esc(lang==='en'&&/\p{Script=Han}/u.test(card.title)?'Degree progress':local(card.title))}</strong></div>
           <div class="gp-ai-card-grid">
             <div class="gp-ai-kv"><small>${esc(local(t.metCourses))}</small><b>${card.metCount ?? 0}</b></div>
             <div class="gp-ai-kv"><small>${esc(local(t.inProgCourses))}</small><b>${card.inProgressCount ?? 0}</b></div>
@@ -2397,37 +2416,9 @@
           <div style="font-size:11.5px;color:var(--ink-secondary);">${esc(local(t.graduationNote))}</div>
         </div>`
       }
-      if (card.type === 'grad_admissions') {
-        const meaningful=s=>typeof s==='string'&&s.trim()&&!/^(?:[-—]|尚未核实|待核实|未收录|暂无法确认|未知|无法确认|unknown|unverified|n\/a)/i.test(s.trim())
-        const usedReq=new Set()
-        const reqs=(card.hardRequirements||[]).filter(r=>(!card.program||!r.program||r.program===card.program)&&meaningful(r.gpaRaw)&&!usedReq.has(r.gpaRaw)&&usedReq.add(r.gpaRaw)).slice(0,3).map(r=>{
-          const actionable=r.gpa4Scale!=null&&['met','unmet'].includes(r.status)
-          return `<div class="gp-ai-plan-course"><span>${esc(local(r.gpaRaw))}${r.gpa4Scale!=null?` · GPA ≥ ${esc(Number(r.gpa4Scale).toFixed(2))}`:''}</span>
-            ${actionable?`<span class="gp-ai-card-tag ${r.status==='met'?'is-ok':'is-miss'}">${esc(local(r.status==='met'?t.metTag:t.unmetTag))}</span>`:''}</div>`
-        }).join('')
-        const seen=new Set()
-        const prereqs=(card.prereqMappings||[]).filter(p=>p.wkuCode&&!seen.has(p.wkuCode)&&seen.add(p.wkuCode)).slice(0,5).map(p=>{
-          const name=lang==='en'?(p.wkuEn||p.wkuCn):(p.wkuCn||p.wkuEn)
-          const status=p.standing==='passed'||p.taken===true?t.takenTag:p.standing==='active'?t.workingTag:p.standing==='planned'?t.plannedTag:''
-          const reason=p.reason?.[lang]||p.reason?.zh||''
-          return `<div class="gp-ai-plan-course"><span><strong>${esc(p.wkuCode)}</strong> ${esc(local(name))}
-            ${p.credits!=null?` · ${esc(p.credits)} ${esc(local(t.creditsShort))}`:''}
-            ${reason?`<br><small style="color:var(--ink-secondary);">${esc(local(reason))}</small>`:''}
-            ${p.requisiteSource==='KeanWISE' ? [p.wkuPrerequisite,p.wkuCorequisite].filter(meaningful).map(text=>
-              `<br><small style="color:var(--ink-secondary);">KeanWISE · ${esc(local(text))}</small>`).join(''):''}
-            </span>${status?`<span class="gp-ai-card-tag ${p.taken===true?'is-ok':''}">${esc(local(status))}</span>`:''}</div>`
-        }).join('')
-        if(!reqs&&!prereqs)return ''
-        const institution=lang==='en'?(card.institutionEn||card.institution):card.institution
-        const title=[institution,card.program].filter(Boolean).join(' · ')||String(card.title||'').replace(/^研究生申请匹配\s*·\s*/,'')
-        const gpa=card.studentGpa!=null&&Number.isFinite(Number(card.studentGpa))?
-          `<span class="gp-ai-card-tag">${esc(card.gpaHypothetical?(lang==='en'?'Example GPA ':lang==='zh-Hant'?'假設 GPA ':'假设 GPA ')+Number(card.studentGpa).toFixed(2):local(t.gradTitleTag(Number(card.studentGpa).toFixed(2))))}</span>`:''
-        return `<div class="gp-ai-card">
-          <div class="gp-ai-card-head"><strong>${esc(local(title))}</strong>${gpa}</div>
-          ${reqs}
-          ${prereqs?`<div style="font-size:12.5px;font-weight:700;color:var(--ink-strong);">${esc(local(t.prereqHead))}</div>${prereqs}`:''}
-        </div>`
-      }
+      // The answer already explains the relevant preparation. The mapping
+      // stays available for research without a second list of course rules.
+      if (card.type === 'grad_admissions') return ''
       if (card.type === 'transcript_draft') return transcriptCard(card,msgIdx,cardIdx)
       if (card.type === 'schedule_draft') return scheduleCard(card,msgIdx,cardIdx,t)
       if (card.type === 'plan_draft') {
@@ -2435,10 +2426,11 @@
         const canAct=msg?.id&&!msg.streaming&&!state.readOnly
         const hasCourses=card.terms?.some(tm=>tm.courses?.length)
         const status=card.confirmed?t.draftSaved:hasCourses?t.draftPending:t.draftEmpty
-        const note=card.confirmed?t.draftSavedNote:hasCourses?card.note:t.draftEmptyNote
-        const termName=tm=>card.termLabels?.[tm.term] || (/^[0-3]-[春夏秋冬]季$/.test(tm.term)?transcriptTerm(tm.term):tm.term)
-        // Collapse only identical offering labels within one semester. Mixed
-        // evidence keeps its course codes, and prerequisites stay on each row.
+        const display=(s,fallback='')=>lang==='en'&&/\p{Script=Han}/u.test(s)?fallback:local(s)
+        const note=card.confirmed?t.draftSavedNote:hasCourses?display(card.note):t.draftEmptyNote
+        const termName=tm=>display(card.termLabels?.[tm.term]) ||
+          (/^[0-3]-[春夏秋冬]季$/.test(tm.term)?transcriptTerm(tm.term):display(tm.term))
+        // Group repeated notices and retain only the affected course codes.
         const offerings=courses=>{
           const groups=new Map()
           for(const c of courses){
@@ -2453,10 +2445,19 @@
             return '<small style="display:block;color:var(--ink-secondary);margin-bottom:4px;">'+esc(label+scope)+'</small>'
           }).join('')
         }
-        const details=c=>{
-          const check=planLabel(c.conflict,card)||''
-          const rule=check.startsWith(c.code+' ')?check.slice(c.code.length+1).replace(/^· /,''):check
-          return rule?' · <small style="color:var(--ink-secondary);">'+esc(rule)+'</small>':''
+        const details=courses=>{
+          const warnings=new Set()
+          for(const c of courses){
+            const check=(planLabel(c.conflict,card)||'').replace(/\bKeanWISE\s*[·:]?\s*/gi,'')
+              .replace(/\b([A-Z]{2,8})[ *](\d{4})[ *-]W[A-Z]{0,4}\d+\b/g,'$1 $2').trim()
+            if(!check)continue
+            const rule=check.startsWith(c.code+' ')?check.slice(c.code.length+1).replace(/^· /,''):check
+            const message=display(rule,'Check enrollment requirements')
+            if(message)warnings.add(c.code+' · '+message)
+          }
+          if(!warnings.size)return ''
+          const label=lang==='en'?'Check before registering':local('注册前核对')
+          return '<small class="gp-ai-plan-check">'+esc(label+' — '+[...warnings].join(' / '))+'</small>'
         }
         const termsHtml = (card.terms || []).map((tm, ti) => !tm.courses?.length?'':`
           <div>
@@ -2465,13 +2466,14 @@
             <div style="display:grid;gap:4px;">
               ${(tm.courses || []).map((c, ci) => `
                 <div class="gp-ai-plan-course">
-                  <span><strong>${esc(c.code)}</strong> ${esc(lang==='en'?c.en||c.cn:local(c.cn||c.en))} · ${esc(c.credits)} ${esc(local(t.creditsShort))}${details(c)}</span>
+                  <span><strong>${esc(c.code)}</strong> ${esc(display(lang==='en'?c.en:c.cn||c.en))} · ${esc(c.credits)} ${esc(local(t.creditsShort))}</span>
                   ${!canAct||card.confirmed ? '' : `<button type="button" data-remove-plan-course="${msgIdx}:${cardIdx}:${ti}:${ci}" title="${esc(local(t.remove))}" aria-label="${esc(local(t.remove)+' '+c.code)}">${ICONS.close}</button>`}
                 </div>`).join('')}
             </div>
+            ${details(tm.courses)}
           </div>`).join('')
         return `<div class="gp-ai-card" data-study="${msgIdx}:${cardIdx}">
-          <div class="gp-ai-card-head"><strong>${esc(card.title)}</strong><span class="gp-ai-card-tag ${card.confirmed ? 'is-ok' : 'is-warn'}">${esc(local(status))}</span></div>
+          <div class="gp-ai-card-head"><strong>${esc(display(card.title,'Study plan'))}</strong><span class="gp-ai-card-tag ${card.confirmed ? 'is-ok' : 'is-warn'}">${esc(local(status))}</span></div>
           ${termsHtml}
           <div class="gp-ai-plan-actions">
             <span style="font-size:11.5px;color:var(--ink-secondary);margin-right:auto;">${esc(local(note))}</span>
@@ -2575,6 +2577,10 @@
       if (step.stage === 'web_search') return running
         ? archiveText('正在补查公开的院校信息', '正在補查公開的院校資訊', 'Checking public university information')
         : archiveText('信息整理完成', '資訊整理完成', 'Finished checking public university information')
+      if (step.stage === 'advice') return running
+        ? archiveText('正在比较可行方案', '正在比較可行方案', 'Comparing your options')
+        : archiveText('已核对方案', '已核對方案', 'Reviewed your options')
+      if (isEn() && /\p{Script=Han}/u.test(step.label)) return running ? 'Reviewing your records' : 'Reviewed your records'
       return step.label
     }
 
@@ -4101,6 +4107,8 @@
       state.busy = true
       closeAllPopovers()
       state.abortCtrl = new AbortController()
+      const started = performance.now()
+      const signal = state.abortCtrl.signal
 
       const userMsg = { role: 'user', content: text, attachments: sentAtts }
       const assistantMsg = { role: 'assistant', content: '', steps: [], cards: [], streaming: true }
@@ -4205,6 +4213,7 @@
           query: { stream: '1' },
           body: {
             stream: true,
+            advising: true,
             question: text,
             ...(browsingTerm?{browsingTerm}:{}),
             sessionId: state.currentSessionId,
@@ -4256,7 +4265,12 @@
               state.currentSessionId = data.sessionId
               root.dataset.sessionKey = data.sessionId
             } else if (evtName === 'progress') { assistantMsg.steps = data.steps || []; dirty.meta = true; scheduleImmediate() }
-            else if (evtName === 'delta') { assistantMsg.content += data.text || ''; dirty.prose = true; scheduleDelta() }
+            else if (evtName === 'delta') {
+              if (data.advising && !assistantMsg.content) await waitForAdvice(started,signal)
+              assistantMsg.content += data.text || ''
+              dirty.prose = true
+              scheduleDelta()
+            }
             else if (evtName === 'card' && data.card) { assistantMsg.cards.push(data.card); dirty.cards = true; scheduleImmediate() }
             else if (evtName === 'fallback') { assistantMsg.fallbackInfo = data; dirty.fallback = true; scheduleImmediate() }
             else if (evtName === 'done') {

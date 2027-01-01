@@ -131,7 +131,7 @@ test('Audit prose removed; useful prose/real database course and later headings 
  out.finish()
  assert.equal(streamed.trim(),clean.trim())
 })
-test('Real card renderer in zh/en/zh-Hant hides generic and unknown status, keeps official name, useful reasons and course codes',async()=>{
+test('graduate mappings remain available to the adviser without a duplicate prerequisite panel in any language',async()=>{
  const out=await tools.executeTool('analyze_grad_admissions',{institution:'香港大学',program:programs.FTDA.name},{auth,question:HKU})
  const src=readFileSync(resolve(root,'assets/ai-workspace.js'),'utf8')
  const tr=src.slice(src.indexOf('  function tr(en)'),src.indexOf('  // 渲染行内标记。'))
@@ -140,10 +140,9 @@ test('Real card renderer in zh/en/zh-Hant hides generic and unknown status, keep
  for(const lang of ['zh','zh-Hant','en']){
   const ctx={window:{GPAwayI18n:{getLang:()=>lang,toTraditional:s=>s.replaceAll('课程','課程').replaceAll('建议','建議').replaceAll('准备','準備')}},document:{documentElement:{lang}},esc,isEn:()=>lang==='en'}
   const html=vm.runInNewContext(tr+'\n'+render+'\n(renderCard)',ctx)(out.card,0,0,vm.runInNewContext(tr+'\ntr('+String(lang==='en')+')',ctx))
-  assert.match(html,/Master of Science in Financial Technology and Data Analytics/)
-  assert.match(html,/CPS 3320/);assert.match(html,/MATH 2995/)
-  assert.doesNotMatch(html,/无法确认|原始要求|候选参考|Unverified|Candidate WKU|学术要求须|September 2027|知识库/)
-  assert.match(html,lang==='en'?/Suggested preparation courses/:lang==='zh-Hant'?/建議準備課程/:/建议准备课程/)
-  if(lang==='en')assert.match(html,/Python Programming/)
+  assert.equal(html,'')
+  assert.match(out.card.program,/Master of Science in Financial Technology and Data Analytics/)
+  assert.ok(out.card.prereqMappings.some(p=>p.wkuCode==='CPS 3320'&&p.wkuEn==='Python Programming'))
+  assert.ok(out.card.prereqMappings.some(p=>p.wkuCode==='MATH 2995'))
  }
 })

@@ -11,6 +11,16 @@ const user=content=>({role:'user',content})
 const assistant=content=>({role:'assistant',content})
 const ask=(text,lang='zh',history=[])=>resolveQuestion(text,profile,history,lang)
 
+test('the requirements of two degree options do not belong to another student',()=>{
+  const first='Would a History or Economics minor better prepare me for graduate school? '
+  const compared=ask(first+'Compare their requirements and additional credits.','en')
+  assert.match(compared.text,/requirements and additional credits/)
+  for(const follow of ['Compare their grades and credits.', 'Show my roommate’s credits.',
+    'Compare their requirements and her GPA.', 'Compare their requirements and the credits my friend earned.']){
+    localOnly(ask(first+follow,'en'),follow)
+  }
+})
+
 function localOnly(value,question,kind){
   assert.deepEqual(Object.keys(value),['reply'],question)
   if(kind==='clarify')assert.match(value.reply,/[?？]$/,question)

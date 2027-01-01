@@ -167,7 +167,8 @@ test('A follow-up preserves the program but does not interpret the requested pla
   assert.match(reply,/MATH 2415/)
   assert.match(reply,/CPS 1231/)
   assert.match(reply,/Summer 2027[\s\S]*Fall 2027[\s\S]*Spring 2028/)
-  assert.match(reply,/KeanWISE/)
+  assert.match(reply,/flexible until offerings are confirmed/i)
+  assert.doesNotMatch(reply,/KeanWISE|\*W\d+/)
   assert.doesNotMatch(reply,/Engineering degree|guaranteed|September 2027|https:\/\//i)
 })
 test('Another institution and different choices override earlier context. Below-minimum grades are not earned overlap',async t=>{
@@ -295,8 +296,9 @@ test('A TBA instructor is normal. Check precise KeanWISE term, section and prere
   assert.deepEqual(details,[{course:'CPS 1231',term:'2027FAW',sectionId:'1510',sectionNumber:'W03'},
     {course:'CPS 2231',term:'2028SPW',sectionId:'1510',sectionNumber:'W03'}])
   assert.doesNotMatch(JSON.stringify({details,catalog}),/grade|user|auth|private|MATH|GPA|schedule|profile|minor/i)
-  assert.match(reply,/Fall 2027.*opening in CPS\*1231\*W03/)
-  assert.match(reply,/Spring 2028.*CPS\*2231\*W03.*pass CPS 1231 first/i)
+  assert.match(reply,/Fall 2027.*prioritize CPS 1231/)
+  assert.match(reply,/Spring 2028.*CPS 2231.*pass CPS 1231 first/i)
+  assert.doesNotMatch(reply,/W03|KeanWISE/)
   assert.match(reply,/save about 8 credits/)
   assert.match(reply,/programming and data structures/i)
   assert.doesNotMatch(reply,/W01|W02|check .*KeanWISE|please verify/i)
@@ -310,7 +312,7 @@ test('Stale listings and a different section’s conditions cannot justify a rec
   })
   const {reply}=await ask(choice,history(gaps))
   assert.equal(details.length,1)
-  assert.match(reply,/KeanWISE.*flexible/i)
+  assert.match(reply,/flexible until offerings are confirmed/i)
   assert.doesNotMatch(reply,/opening|W03|W35|eligib|check .*KeanWISE/i)
 })
 test('A non-Wenzhou plan uses the non-W campus suffix and an offline request does not probe the catalog',async t=>{

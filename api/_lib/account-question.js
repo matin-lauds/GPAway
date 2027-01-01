@@ -203,6 +203,7 @@ const chineseOwner=new RegExp(labelStart+
 // date, system name or introductory verb alone should never count as a name.
 const datedResult=/^([\p{Script=Han}·]{2,4}?)(?:最近|上次|[这這上下本][个個]?[学學]期)(?=.{0,17}(?:作[业業]|成[绩績]|[挂掛]科|出勤|[绩績][点點]|[轨軌][迹跡]|被[当當]|quiz|exam|grade|midterm|final))/iu
 const contextWords=[
+  /^(?:[继繼][续續]|接[着著]|沿用|根据|根據)(?:[刚剛]才|前面|之前|上面|上一[轮輪])$/,
   /^(?:[班系][上里裡]|保研|[听聽][说說]|[缓緩][考測测]和|高[数數]|[补補]考通[过過][后後]|[周週][一二三四五六日]小[考測测]|(?:校[内內])?[选選][课課]偏好|(?:若要清除)?偏好)$/,
   /^(?:[实實][际際]|真[实實]|真正|原[始本先]|原[来來]|[试試]算[前后後]?|[预預][测測][前后後]?|[计計][算][前后後]|[更修]改[前后後]?|最[好差新]|未[评評]定|有效|已[出录錄]|官方|[综綜]合|[当當]前|[计計]入|[过過]往|[详詳][细細])(?:的|值)?$/,
   /^(?:actual|current|original|previous|real|projected|hypothetical|cumulative|overall|cum|academic|total|final|semester|previous|thisterm|all|latest|official|unofficial|weighted|unweighted)$/i,
@@ -558,6 +559,12 @@ function resolveQuestion(input,user={},history=[],lang='zh'){
     if((answering||follow||sameName.test(text))&&deniesOwner.test(text)&&(!relevant||!self))return {reply:otherMessage}
   }
   let query=stated?.rest||text
+  // A possessive before program requirements can point back to two study
+  // options. Keep every other person or record reference for the usual checks.
+  if(/\b(?:minors?|majors?|programmes?|programs?|degrees?|concentrations?|certificates?)\b/i.test(query)&&
+     /\b(?:compare|between|both|versus|vs|or)\b/i.test(query)){
+    query=query.replace(/\btheir (?=(?:(?:admission|course|degree|credit|entry|program|minor) )?requirements?\b|curricul(?:a|ums?)\b|prerequisites?\b)/gi,'the ')
+  }
   // "My roommate is also called X" makes a repeated X ambiguous, even
   // after an introduction. Do not turn that phrase into "also called me".
   let sharedLabel=false

@@ -1,0 +1,11 @@
+# Independent synthetic cases. Never fit these examples.
+An urban planning student needs GIS experience and a work sample.|Use a GIS map of transit access as the work sample. Mark missing stops and explain how they affect the route comparison.|Try to do well in your courses and gain useful experience.
+The spring schedule is at the credit cap. A summer elective is flexible.|Move the elective to summer if you need room in spring. Keep the required course on the spring plan.|In general, I recommend developing a personalized academic plan.
+ENG 2400 is planned, with a writing sample due in fall.|Revise the ENG 2400 essay into a writing sample before the fall deadline.|ENG 2400 is planned, with a writing sample due in fall.
+A student wants to use a marketing internship to build evidence of analytics skills.|During the internship, compare campaign results across months and write down where the data could bias the comparison.|As a language model, I am unable to guarantee success.
+Calculus has more credit weight than the seminar.|Spend your first practice session on calculus each week since it carries more weight than the seminar.|Check with your advisor for further details and keep up the good work.
+The design minor has room for studio work and the major already covers drawing.|Use the open studio elective to turn a drawing into a finished portfolio piece.|The design minor has room for studio work and the major already covers drawing.
+化学实验还没有修，秋季课表已经很满。|先看暑期有没有符合要求的化学实验课，能修完就把秋季的时间留给毕业项目。|你可以根据自己的需求做出最好的选择。
+還沒確定專題，想參加新聞實習。|把實習中的採訪問題先寫成專題提綱，開學時就能和老師討論可行性。|持續精進自己，各方面都很重要。
+财务报表分析已经修完，目标是量化研究。|把财务报表里的现金流按季度整理成时间序列，再解释异常波动的原因。|建议更加努力，注重专业技能的提升。
+The portfolio needs evidence of independent writing.|Edit a paper without relying on the group draft and keep your revisions to show independent writing.|In summary, your portfolio needs evidence of independent writing.

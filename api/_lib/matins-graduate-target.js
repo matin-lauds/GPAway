@@ -68,7 +68,13 @@ async function resolve(env,question,prior){
     !data.programs.length&&explicit?await fallback(env,school,q,year):null)
   return {program,school,year,choices:data.programs.map(p=>text(p.name)).slice(0,3)}
 }
-async function evidence({program,school,year},question,signal,lang){
+async function evidence(target,question,signal,lang){
+  const facts=await checkListing(target,question,signal,lang)
+  if(!facts.correctYear||signal?.aborted)return facts
+  const regulations=require('./matins-graduate-regulations').match(target)
+  return regulations?{...facts,regulations}:facts
+}
+async function checkListing({program,school,year},question,signal,lang){
   const check=official.test(question)&&!offline.test(question)
   const correctYear=!year||String(program.intake||'').includes(year)
   const stored=correctYear?summarize(program,null,lang):{required:[],preferred:[],other:[],curriculum:[]}
