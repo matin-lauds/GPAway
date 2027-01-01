@@ -138,7 +138,7 @@ function recordSummary(student,prep,L,includeGpa,compare){
   return parts.join(L('',' '))
 }
 
-function criteriaText(facts,stamp,student,L,compare){
+function criteriaText(facts,student,L,compare){
   const {material}=require('./matins-graduate-facts')
   const edit=items=>items.filter(s=>!material.test(s))
   const archived=facts.archived
@@ -158,8 +158,7 @@ function criteriaText(facts,stamp,student,L,compare){
   if(now.length&&!(degreeOnly&&facts.regulations?.qualification)){
     const academic=sentences(now)
     if(previous.length){
-      const date=/^20\d\d-\d\d-\d\d$/.test(facts.asOf)?facts.asOf:''
-      chunks.push(L((date?date+' ':'')+'官网列出'+academic,'The official page'+(date?' checked on '+date:'')+' lists '+lower(academic)))
+      chunks.push(L('官网列出'+academic,'The official page lists '+lower(academic)))
     }else if(degreeOnly&&!compare&&student.courses.size&&major&&student.summary?.remaining>0){
       chunks.push(L('项目的学历要求是'+academic+'你目前在读'+major+'本科。','The listed requirement is '+lower(academic)+' You’re already working toward a degree in '+major+'.'))
     }else chunks.push(L('项目列出的条件包括'+academic,'The program lists '+lower(academic)))
@@ -167,18 +166,23 @@ function criteriaText(facts,stamp,student,L,compare){
   if(facts.regulations)chunks.push(require('./matins-graduate-regulations').explain(facts.regulations,L))
   if(fit.length)chunks.push(sentences(fit))
   for(const pref of prefs.slice(0,3)){
+    const fields=facts.regulations?.preferredFields
+    if(fields?.length){
+      const disciplines=pref.toLowerCase().split(/,\s*|\s+or\s+/).map(x=>x.replace(/^or /,''))
+      if(disciplines.every(d=>fields.includes(d)||(d==='computing'&&fields.includes('computer science'))))continue
+    }
     chunks.push(/preferred|recommended|preference|优先|偏好/i.test(pref)?sentences([pref]):
       L('项目偏好'+pref+'方面的背景。','The program values '+finish(new Intl.ListFormat('en',{type:/projects|experience/i.test(pref)?'conjunction':'disjunction'}).format(pref.split(/, /)))))
   }
   if(previous.length){
     const detail=[...edit(archived.required),...archived.fit]
     if(archived.preferred.length)detail.push(L('偏好'+archived.preferred.join('、'),'Preferred preparation includes '+archived.preferred.join(', ')))
-    chunks.push(L((stamp?stamp+' ':'')+'站内记录还列出以下官网暂未核实的细节。'+sentences(detail),
-      'The '+(stamp?stamp+' ':'')+'listing also mentions '+lower(sentences(detail))+' I couldn’t verify that detail on the live page.'))
+    chunks.push(L('以下条件仍需向院系核实。'+sentences(detail),
+      'Earlier guidance also mentions '+lower(sentences(detail))+' I couldn’t verify that detail on the live page.'))
   }
   return chunks.join(L('',' '))
 }
-function preferenceReview(program,facts,prep,stamp,L){
+function preferenceReview(program,facts,prep,L){
   const {supplementary,material}=require('./matins-graduate-facts')
   const {topics,localized}=require('./matins-graduate-subjects')
   const {helpful,language}=supplementary(program)
@@ -200,11 +204,9 @@ function preferenceReview(program,facts,prep,stamp,L){
     details.push(L('现有资料不足以核实院系偏好的学科背景。','The available sources don’t establish which academic backgrounds the department prefers.'))
   }
   const exams=[...facts.required,...facts.preferred].join(' ')
-  const date=facts.verified&&stamp?stamp+' ':''
-  const listing=L(date+'站内资料','The '+date+'listing')
   if(helpful.length&&!/\b(?:GRE|GMAT)\b/i.test(exams)){
-    details.push(L(listing+'将 '+helpful.join(' 或 ')+' 列为可选加分项。',
-      listing+' says a strong '+helpful.join(' or ')+' score can help, but it’s optional.'))
+    details.push(L(helpful.join(' 或 ')+' 成绩较好可能有帮助，是否需要提交请以当年要求为准。',
+      'A strong '+helpful.join(' or ')+' score can help, but it’s optional.'))
   }
   const materials=facts.required.filter(s=>material.test(s))
   if(language&&!facts.verified&&!materials.some(s=>/授课|English/.test(s)))details.push(L(
@@ -213,7 +215,7 @@ function preferenceReview(program,facts,prep,stamp,L){
   details.push(...materials.map(s=>L(s.replace(/。$/,'')+'。',finish(s))))
   return details.join(L('',' '))
 }
-function admissions({student,prep,program,programLabel,facts,stamp,L,question}){
+function admissions({student,prep,program,programLabel,facts,L,question}){
   const {project}=require('./matins-graduate-profile')
   const {matchingField,majorMatch}=require('./matins-graduate-facts')
   const required=facts.required.join(' ')
@@ -271,10 +273,10 @@ function admissions({student,prep,program,programLabel,facts,stamp,L,question}){
   else if(next||prep.recorded.length)opening=lead+L('我建议用一个项目展示你能怎样运用所学。','I’d show how you apply your coursework in a project.')
   else opening=lead+L('目前还看不出明确需要补修的课程。','I can’t identify a specific missing course from your record.')
 
-  if(!explanation||facts.archived?.required?.length)explanation=criteriaText(facts,stamp,student,L,checkPreferences)
+  if(!explanation||facts.archived?.required?.length)explanation=criteriaText(facts,student,L,checkPreferences)
   else if(facts.preferred.length)explanation+=L('项目偏好'+facts.preferred[0]+'。',' The program values '+finish(facts.preferred[0]))
   const record=recordSummary(student,prep,L,!score,checkPreferences)
-  const preferences=checkPreferences?preferenceReview(program,facts,prep,stamp,L):''
+  const preferences=checkPreferences?preferenceReview(program,facts,prep,L):''
   let advice=''
   if(student.courses.size&&(next||prep.recorded.length)){
     const base=prep.recorded.find(c=>c.status==='passed')
@@ -330,7 +332,6 @@ async function answer({question,history=[],browsingTerm,lang,auth,emitStep,getRa
       return {reply:display(L('暂时无法读取当前账号的学业记录，请检查档案后重试。','I couldn’t read your current GPAway profile. Check your academic record and try again.'))}
     }
     const prep=preparation(program,facts,student)
-    const stamp=program&&text(program.checked).match(/^20\d\d-\d\d-\d\d$/)?.[0]
     const programLabel=program?L(schoolLabel+'的 '+text(program.name),text(program.name).replace(/^Master /,'the Master ')+' at '+schoolLabel.replace(/^The /,'the ').replace(/^(University of |National University of )/,'the $1')):schoolLabel
     const evidence=require('./matins-graduate-profile').academicEvidence(program,facts,student,prep,lang)
     let reply
@@ -340,19 +341,19 @@ async function answer({question,history=[],browsingTerm,lang,auth,emitStep,getRa
       if(minor.test(request)&&!old&&!roadmap.test(normalize(request))&&/学分|學分|要求|必修|选修|選修|\b(?:credits?|workload|requirements?|core courses?)\b/i.test(request))
         reply=require('./matins-graduate-comparison').compare(args)
       if(!reply)reply=await plan(args)
-    }else reply=admissions({student,prep,program,programLabel,facts,stamp,L,question})
+    }else reply=admissions({student,prep,program,programLabel,facts,L,question})
     const sources=facts.sources.map(s=>({type:'web',title:display(s.role==='admission'?L('入学要求','Admissions'):
       L('项目官网','Official program page')),url:s.url}))
     const links=sources.slice(0,2).map(s=>'['+s.title+']('+s.url.replace(/\)/g,'%29')+')').join(' · ')
     const intake=facts.correctYear&&qualifications.test(normalize(question))&&text(program?.intake).match(/\b20\d{2}\b/)?.[0]
-    const source=!facts.verified&&facts.check&&facts.correctYear?L('官网暂时无法核实，本次采用'+(stamp?' '+stamp+' 保存的':'站内')+(intake?intake+' 年入学的':'')+(links||'项目资料')+'。',
-      'I couldn’t verify the live requirements, so I used the '+(links||'program listing')+(stamp?' dated '+stamp:'')+(intake?' for the '+intake+' intake':'')+'.'):links
+    const source=!facts.verified&&facts.check&&facts.correctYear?L('官网暂时无法核实，本次采用'+(intake?intake+' 年入学的':'')+(links||'项目资料')+'。',
+      'I couldn’t verify the live requirements, so I used the '+(links||'program listing')+(intake?' for the '+intake+' intake':'')+'.'):links
     const citations=[source]
     if(facts.check&&facts.regulations){
       const r=facts.regulations
       const title=L('项目规章','Program regulations')+' · '+r.reference
-      const note=r.provisional?.includes(Number(intake))?L('，'+intake+' 年条款可能调整',', subject to revision for '+intake):''
-      citations.push('['+title+']('+r.url+')'+L('（核对日期 '+r.reviewed+note+'）',' (reviewed '+r.reviewed+note+')'))
+      const note=r.provisional?.includes(Number(intake))?L('（'+intake+' 年条款可能调整）',' (subject to revision for '+intake+')'):''
+      citations.push('['+title+']('+r.url+')'+note)
       sources.push({type:'web',title:display(title),url:r.url})
     }
     const footer=citations.filter(Boolean).join('\n')

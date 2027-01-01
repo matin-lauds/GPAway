@@ -56,7 +56,7 @@ test('reviewed fields remain alternatives, do not claim fresh verification and n
   assert.doesNotMatch(result.sourceNote,/[\u3400-\u9fff]/)
   assert.match(result.reply,/MATH 2415 in mathematics/)
   assert.match(result.reply,/preferred.*mathematics or engineering/i)
-  assert.match(result.reply,/2027-01-01/)
+  assert.doesNotMatch(JSON.stringify(result),/2027-01-01|listingDate|"reviewed"|核对日期/)
   assert.match(result.reply,/2028/)
   assert.match(result.reply,/honours/i)
   assert.match(result.reply,/exam/i)

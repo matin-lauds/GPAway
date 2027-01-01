@@ -15,12 +15,14 @@ test('answer ranking is reproducible and favors grounded actions on independent 
 })
 
 test('messages contain evidence, not suggested prose, private fields or model-provided links',()=>{
-  const evidence={degree:{gpa:3.62},program:{liveVerified:false},preparation:[{code:'ECO 2010',id:123,notes:'confidential',term:'2028FAW'}]}
+  const evidence={degree:{gpa:3.62},program:{liveVerified:false,listingDate:'2026-11-12',regulations:{reviewed:'2027-02-01'},deadline:'2028-04-05'},preparation:[{code:'ECO 2010',id:123,notes:'confidential',term:'2028FAW'}]}
   const sourceNote='[Published program](https://studies.example)'
   const input=request('admissions',{reply:'fixture-draft',sourceNote,evidence},'What would help my application?','en')
   const payload=JSON.stringify(input.messages)
   assert.doesNotMatch(payload,/fixture-draft|confidential|studies\.example|2028FAW/)
   assert.match(payload,/Fall 2028/)
+  assert.doesNotMatch(payload,/2026-11-12|2027-02-01|listingDate/)
+  assert.match(payload,/2028-04-05/)
   const detail='Use ECO 2010 to test a forecast against published data and explain why the results differ.'
   const text=review(input,detail.replace('ECO 2010','ECO*2010*W01')+'\n\n'+detail,'en')
   assert.equal(text.text,detail+'\n\n'+sourceNote)

@@ -43,7 +43,7 @@ test('a terminal failure is localized, releases the reservation and has no succe
   }
 })
 
-test('a missing verifier still gives the student an explicitly dated catalog comparison',async t=>{
+test('a missing verifier still gives the student a catalog comparison without internal timestamps',async t=>{
   const {ask,verifyRequests}=await open(t)
   const loader=require('node:module')
   const load=loader._load
@@ -55,7 +55,8 @@ test('a missing verifier still gives the student an explicitly dated catalog com
   assert.equal(verifyRequests.length,0)
   assert.match(text,/University of Vale/)
   assert.match(text,/MATH 2415/)
-  assert.match(text,/couldn’t verify.*2026-11-01/)
+  assert.match(text,/couldn’t verify/)
+  assert.doesNotMatch(text,/2026-11-01/)
   assert.doesNotMatch(text,/verifier unavailable|3\.2|ERR_REQUIRE_ESM/)
   assert.deepEqual(sources,[])
 })
