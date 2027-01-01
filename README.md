@@ -144,7 +144,7 @@ GPAway is available in English, Simplified Chinese and Traditional Chinese. The 
 
 </details>
 
-**Course Sync** imports selected schedules and grades from an open university page into GPAway.
+**Course Sync** groups KeanWISE classes by term and campus. Select the schedules and grades to import into GPAway.
 
 <details>
 <summary>8 screenshots</summary>

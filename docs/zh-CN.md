@@ -144,7 +144,7 @@ GPAway 支持英语、简体中文和繁体中文。以下截图使用示例数�
 
 </details>
 
-**Course Sync 插件**从已打开的学校页面读取选中的课表和成绩，导入 GPAway。
+**Course Sync 插件**按学期和校区分组显示 KeanWISE 课程。勾选要导入的课表和成绩后即可同步到 GPAway。
 
 <details>
 <summary>8 张截图</summary>
