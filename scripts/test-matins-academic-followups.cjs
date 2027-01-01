@@ -1,0 +1,45 @@
+'use strict'
+
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {open}=require('./support/matins-advising.cjs')
+
+test('Personal academic follow-ups use complete registrations and fresh catalog context',async t=>{
+  const {ask,publicQueries}=await open(t)
+  const audit=await ask('Review my degree progress and show my earned credits separately from next semester’s schedule.')
+  assert.equal(audit.cards[0].usSummary.completed,45)
+  assert.equal(audit.cards[0].gradedCredits.US,39)
+  assert.match(audit.text,/Spring 2027.*16 credits/)
+  for(const code of ['ACCT 2210','FIN 3310','MATH 2416','ECON 3020','MGS 3040'])assert.ok(audit.text.includes(code))
+
+  const diff=await ask('Why do my earned credits and GPA credits differ?')
+  assert.match(diff.text,/45 US credits.*39 graded credits/)
+  assert.match(diff.text,/ENG 1300.*6 credits/)
+  assert.doesNotMatch(diff.text,/MATH 2416/)
+
+  const full=await ask('想保持累计 GPA 至少 3.92，我 2027 年春季的成绩需要多高？','zh')
+  assert.equal(full.cards[0].requiredAvg,3.838)
+  const lighter=await ask('假设那学期我只修 12 个学分呢？','zh')
+  assert.equal(lighter.cards[0].plannedCredits,12)
+  assert.equal(lighter.cards[0].requiredAvg,3.81)
+  assert.match(lighter.text,/如果.*2027 年春季.*12/)
+  const later=await ask('改成 2027 年秋季呢？','zh')
+  assert.equal(later.cards[0].targetGpa,3.92)
+  assert.equal(later.cards[0].plannedCredits,12)
+  assert.match(later.text,/2027 年秋季.*3\.81/)
+  assert.match(later.text,/更早学期/)
+
+  const preview=await ask('我 2027 年春季能選 FIN 3311 嗎？查一下先修條件。','zh-Hant')
+  assert.match(preview.text,/FIN 3310.*FIN 3311 W03/)
+  const same=await ask('我有選 FIN 3310，兩門能不能同一學期修？','zh-Hant')
+  assert.match(same.text,/不能同修.*FIN 3310.*FIN 3311 W03/)
+  assert.notEqual(same.text,preview.text)
+  assert.equal(publicQueries.at(-1).sectionId,'107')
+
+  await ask('Am I eligible for FIN*3311*W03 in Spring 2027?')
+  const changed=await ask('How about Fall 2027 instead?')
+  assert.match(changed.text,/^KeanWISE.*no Fall 2027 section for FIN 3311/)
+  assert.doesNotMatch(changed.text,/W03|Spring 2027/)
+  assert.equal(publicQueries.at(-2).term,'2027FAW')
+  assert.deepEqual(publicQueries.at(-1),{course:'FIN 3311'})
+})

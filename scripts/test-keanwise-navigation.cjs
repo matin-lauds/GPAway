@@ -231,6 +231,24 @@ test('加课失败按真实档案提示范围，只有空档案建议用本学�
   }
 })
 
+test('The Matins grade import shortcut opens Course Sync for the same active account only',()=>{
+  const src=read('core-app')
+  const body=src.slice(src.indexOf('function openMatinsDestination('),src.indexOf('function registrationTermLabel('))
+  const window={__gpawayActiveAccount:{keyId:'demo'}},log=[]
+  const open=vm.runInNewContext(body+'\nopenMatinsDestination',{
+    window,page:'analysis',openPage:p=>log.push(p),
+    document:{querySelector:s=>({click:()=>log.push(s)})}
+  })
+  const card={type:'site_navigation',target:'settings',section:'sync'}
+  open(card,'stale')
+  assert.deepEqual(log,[])
+  open(card,'demo')
+  assert.deepEqual(log,['settings','[data-settings-open="sync"]'])
+  log.length=0
+  open({...card,section:'another'},'demo')
+  assert.deepEqual(log,['settings'])
+})
+
 test('Matins links only direct users to Semester Settings when a relative request needs a current semester', () => {
   const src = read('core-app')
   const body = src.slice(src.indexOf('function openMatinsDestination('), src.indexOf('function registrationTermLabel('))

@@ -31,10 +31,20 @@ function gradeReply(profile,kind,lang) {
 // A request for the current plan's credit load is a read-only calculation.
 // Graduation, transfers and GPA weight use different credit rules.
 function creditQuestion(question){
-  const t=question.normalize('NFKC').toLowerCase().trim()
+  let t=question.normalize('NFKC').toLowerCase().trim()
+  if(t.length>110||!/学分|學分|\bcredits?\b/.test(t))return false
+  if(/[计計][划劃畫]|\b(?:study|academic|degree|course) plan\b/.test(t))return false
+  // Normalize only the intent. The planner uses the original question and
+  // resolves the actual semester, including a campus or KeanWISE term code.
+  const named=t.match(/\b(?:fall|autumn|winter|spring|summer)\s*20\d\d\b|20\d\d\s*(?:年\s*)?(?:[春夏秋冬](?:季)?(?:[学學]期)?|fall|autumn|winter|spring|summer)|[春夏秋冬](?:季)?(?:[学學]期)?\s*20\d\d|20\d\d(?:sp|su|fa|wi)w?\b/g)
+  if(named){
+    if(named.length!==1||!require('./matins-constraints').extract(t).term)return false
+    const rest=t.replace(named[0],'')
+    if(/(?:本|[这這上下]一?[个個]?)[学學]期|\b(?:last|previous|this|current|next) (?:semester|term)\b/.test(rest))return false
+    t=t.replace(named[0],/[学學]分/.test(t)?'本学期':'this term')
+  }
   if(/\b(?!term |semester |year |fall |spring |summer |winter )[a-z]{2,8}[ *-]*\d{3,4}|这门|這門|每门|每門|每堂|一[门門]|[个個]人[总總]学分|年[级級]|[计計]算|多少钱|[几幾]分[钱錢]/i.test(t))return false
   if(/哪[门門]|[多幾几两兩][门門]|課程|课程|[每那这這]堂|[门門][课課]|[课課][号號]|[开開][课課]|[选選]修[课課]|[总總]共[还還]差|[绩績][点點]|尚欠|转[换換]|[抵减減]免|[计計][费費]|多少钱|[价價]格|[换換][算课課]|\b(?:courses?|class(?:es)?|how much|on this|payment|elective|paid|fee|gap|missing|needed|left to|remaining to|would|should|minimum|required|recommend)\b/.test(t))return false
-  if(t.length>110||!/学分|學分|\bcredits?\b/.test(t))return false
   if(/毕业|畢業|[还還]差|[奖獎][学學]金|[转轉][入學学]|重修|[计計]入|[绩績]点|成[绩績]|[规規][划劃]|四年|申[请請]|[学學]位|收[费費]|[学學][费費]|[专專][业業]|辅修|輔修|排[课課]|加[课課]|校[方规規]|教[务務]|正式|上[学學]期|去年|[春夏秋冬]季|\b(?:gpa|grade|graduat\w*|transfer|tuition|degree|cost|plan my|add|switch|school|official|retake|scholarship|last|previous|spring|summer|fall|winter)\b/.test(t))return false
   return /(?:[学學]期|[课課]表|站[内內]|[选選][了的]|登[记記]|[学學]分上限|超[出過过]?上限|gpaway).{0,18}(?:几|幾|多少|最多|上限|[还還]能|超|[满滿]|批准|[余餘]量)|(?:最多|至多|[还還]能).{0,6}(?:修|[选選加])?.{0,4}[学學]分|[学學]分(?:超[了過过]?|上限|[满滿]了)|\b(?:credit (?:cap|limit|load)|(?:how many|maximum|max|total) credits?.{0,45}(?:this term|next term|semester|can i (?:take|still take)|registered|signed up|enrolled|on my (?:schedule|plan)))\b/.test(t)
 }
@@ -42,6 +52,12 @@ function creditReply(result,lang){
   const en=lang==='en',tw=lang==='zh-Hant'
   if(!result?.workload)return en?'I couldn’t check the credit load. Verify your term in Settings and try again.':
     tw?'暫時無法核對學分，請先在設定中確認學期，再試一次。':'暂时无法核对学分，请先在设置中确认学期，再试一次。'
+  if(result.calendarScope){
+    const {calendarScope:{label,sectionCount},...full}=result
+    const context=en?label+' shows '+sectionCount+(sectionCount===1?' section':' sections')+'. Credits include all campuses and sessions for the term.':
+      tw?label+' 日曆顯示 '+sectionCount+' 個班，學分按全學期各校區合計。':label+' 日历显示 '+sectionCount+' 个班，学分按全学期各校区合计。'
+    return creditReply(full,lang)+'\n\n'+context
+  }
   const {credits,cap,needsApproval,markedApproved,pending}=result.workload
   if(pending?.length){
     const codes=pending.join(en?', ':'、')

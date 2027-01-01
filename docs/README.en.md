@@ -57,6 +57,16 @@ After you enable Matins, try a specific request in the [workspace](https://gpawa
 - “Please remember that I prefer afternoon classes.” Check the suggestion before saving it to [Memory](https://gpaway.cn/app/ai/memory).
 - “Show me what you can import from this transcript. Keep the grades I already entered.”
 - “Which prerequisites do I still need? Spread them over two semesters.”
+- “How many credits have I earned and which degree requirements are left?”
+- “What grades would bring my cumulative GPA to 3.8 next term?”
+- “Find later sections for my registered courses with shorter breaks and the same total credits.”
+- “Given my undergraduate courses, how well do I match this master’s program? Check the official program page.”
+
+The schedule preview shows the proposed section changes, total credits and weekly gaps. When you ask to avoid early mornings, Matins uses 9 a.m. as the earliest start unless you specify a time. Sections with an instructor listed as TBA remain eligible. Confirming a switch updates both your GPAway registrations and your calendar.
+
+Name the university and graduate program, then follow up with your choice of minors or preferred starting term. Matins distinguishes admission requirements, preferences and suggested preparation. If the live page is unavailable, the answer identifies the program information it used.
+
+To sync posted grades without uploading a transcript, ask Matins “How do I sync my grades?” and select [Course Sync](https://gpaway.cn/app/settings/sync). In the same desktop browser, open **KeanWISE → Grades** or **My Class Schedule** in the Chinese system. Click the GPAway extension, check the term and uncheck any grades you want to leave unchanged before choosing **Import selected**.
 
 Review proposed changes before confirming. Check each term, course code and grade against the original. Anyone can paste course codes and grades, one per line. With image permission, Plus and Pro users can attach screenshots. Pro supports document uploads. Matins may look up public sources where relevant. It uses the signed-in account for personal records. A name in a prompt cannot select another student’s account.
 

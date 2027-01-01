@@ -615,3 +615,16 @@ other|import|Random thought, the coffee line was insane today. Anyway, not touch
 other|import|别管GPA预览了，我这边页面加载到一半卡住，刷新有用吗？
 other|grades|行，那就结束吧，谢谢，再问下图书馆存包柜怎么申请？
 other|grades|Hey, thanks for your help with the grade stuff. Where can I find campus dining hours?
+# Intent changes within a synthetic student's planning session.
+study|study|如果换成统计辅修，我还得修几学分
+study|study|Can we compare that with a computer science minor instead?
+study|study|我刚才问的那门课换成会计呢
+study|study|Would a four-credit elective exceed my limit instead?
+study|grades|这几门都通过的话我的毕业进度还有多少
+study|view|加一门选修的话，会过学期学分上限吗
+grades|study|How many A grades to keep my current GPA next term?
+grades|grades|Redo that with just nine GPA credits.
+schedule|view|Use different sections to give me shorter breaks between those classes.
+schedule|view|那幫我換個下午的班，課程都保留
+view|schedule|Show my original times again before I decide.
+import|grades|Here’s the record itself, turn it into an import draft.

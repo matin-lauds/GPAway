@@ -220,3 +220,24 @@ public|Can you give me the course description for that public course?
 public|Honor College有GPA要求吗？
 public|Do transfer credits count toward the 120 credit graduation requirement?
 personal|我课表怎么有两个 same time 的课
+# Separate synthetic records and public guidance.
+personal|Am I still eligible for a three-unit seminar under my current load?
+personal|My transcript is attached. Can you sort the rows by course?
+personal|拿我已修課核一下這個人工智能碩士的申請條件
+personal|这个学期如果我多加一节实验课会超修吗
+personal|Which grades would leave me with a cumulative 3.81 based on my transcript?
+personal|I want to finish my bachelor's in six terms. Which core courses am I behind on?
+personal|我这次重修之后学分和绩点各变了多少
+personal|看看我秋季的計畫，還容得下另一門選修嗎
+personal|How many hours would I spend between my registered lectures on Wednesdays?
+personal|照我的档案分析一下这个辅修会让我晚毕业吗
+public|Are summer credit maximums different from fall at this university?
+public|Do graduate programs usually require a minor?
+public|How does GPAway recognize a transcript file?
+public|What do MSc programs mean by quantitative preparation?
+public|Explain how prerequisites differ from co-requisites.
+public|香港的硕士一般多久毕业？
+public|程式設計課和資料結構課的區別是什麼
+public|What is a credit hour in the US system?
+public|Where is the official department site for computing?
+public|公開課程目錄上的教師待定代表什麼

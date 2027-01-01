@@ -85,7 +85,7 @@ test('the existing planning rules validate all selected terms, registered credit
   assert.deepEqual((await make()).terms,[])
 })
 
-test('audit → two-semester draft → discard works with no provider for the last two turns and no enrollment changes',async t=>{
+test('audit → two-semester draft → discard uses the current record without model calls or enrollment changes',async t=>{
   const state=profile()
   t.mock.method(catalog,'requisitesFor',courseResolver())
   const f=await fixture(state,['matins_schedule'])
@@ -93,14 +93,7 @@ test('audit → two-semester draft → discard works with no provider for the la
   const matins=await prepare(f)
   const api=connect(f,matins.rest)
   t.after(api.restore)
-  let calls=0
-  t.mock.method(require('../api/_lib/ai-provider'),'invokeChatModel',async(env,{tools,messages})=>{
-    assert.ok(++calls<=2,'Only the audit needs the synthetic provider')
-    assert.ok(tools.some(t=>t.function.name==='run_graduation_audit'))
-    assert.ok(!tools.some(t=>t.function.name===tool))
-    return messages.at(-1).role==='tool'?{content:'当前学分未满。'}:
-      {toolCalls:[{id:'audit',type:'function',function:{name:'run_graduation_audit',arguments:'{}'}}]}
-  })
+  const model=t.mock.method(require('../api/_lib/ai-provider'),'invokeChatModel',async()=>assert.fail('No model needed'))
   const account=require('../api/account-status')
   async function turn(question,lang='zh'){
     const r=await api.request(account,{query:{action:'analysis'},body:{stream:true,question,lang,sessionId:matins.session}})
@@ -120,12 +113,12 @@ test('audit → two-semester draft → discard works with no provider for the la
   assert.deepEqual(abandon.cards,[])
   assert.match(abandon.text,/不保存即可/)
   assert.doesNotMatch(abandon.text,/注册课程|移除|删除/)
-  assert.deepEqual(matins.charges.map(c=>c.p_action),['reserve','finish','reserve','cancel','reserve','cancel'])
+  assert.deepEqual(matins.charges.map(c=>c.p_action),['reserve','cancel','reserve','cancel','reserve','cancel'])
   assert.match((await turn('Draft a two-semester study plan','en')).text,/Spring 2027/)
   assert.match((await turn('Cancel this plan','en')).text,/Undo save/)
   assert.match((await turn('給我一份兩學期的學習計畫','zh-Hant')).text,/學習計[劃畫]/)
   assert.match((await turn('取消這個方案','zh-Hant')).text,/撤銷儲存/)
-  assert.equal(calls,2)
+  assert.equal(model.mock.callCount(),0)
   const current=(await f.db.query('select state,revision from gpaway_account_state where user_id=$1',[f.uid])).rows[0]
   assert.deepEqual(current,{state,revision:1})
 })

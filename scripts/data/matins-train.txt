@@ -2470,3 +2470,78 @@ other|录入成绩时怎么设平时和期末比例？
 other|第一次用點樣入分？
 other|百分制85分在常见的4.0绩点制里大概对应多少？
 other|what does the manual scheduling screen look like for a beginner?
+# Reviewed synthetic advising turns, including SCNet paraphrases.
+study|请帮我查一下经济学本科的毕业进度，还差什么，接下来怎么安排？
+study|我读经济学本科，能结合我的GPA和学分看看毕业审核吗？下一步该做什么？
+schedule|Can you move my HIS 2080 section from the 8:00 Mo/We slot to the 10:30 W02 option so my first class starts later and I have shorter breaks, while keeping my 12 credits and other courses the same?
+schedule|I'm in Autumn 2029 with 12 credits and currently have HIS 2080 W05 at 08:00 on Mo/We. Could you preview a switch to W02 at 10:30, instructor TBA, if it's open and valid, with everything else unchanged?
+study|我下學期想修 ECO 3180，可以用我的成績單幫我核對先修條件嗎？
+study|請幫我確認 2028 春季 ECO 3180 的先修要求；我 ECO 2100 拿 B、MATH 1210 還在修且成績未定，沒有 MATH 1200，這樣能註冊嗎？
+study|Can you compare my current record with the official entry requirements for the MSc Analytics at Redwood Institute?
+study|I’m planning to apply to Redwood’s MSc Analytics after my undergraduate degree—how does my background line up with the stated requirements?
+study|I'm enrolled in 17 credits for Autumn 2029 and want to add a 3-credit course. Can I do that under the regular 19-credit limit?
+study|For Autumn 2029, would I be allowed to pick up one more 3-credit class while I'm at 17 credits?
+grades|What grades do I need in my next four 3-credit courses to keep my cumulative GPA at 3.80?
+grades|I’m at a 3.8 cumulative with 30 credits; can you calculate the term grades required to stay at 3.80 over the next 12 graded credits?
+import|可以將我的 Autumn 2028 成績單整理成待審核的匯入草稿嗎？
+study|Walk me through the requirements I have left in my bachelor's and my grade average.
+study|What is left in my business degree and how many credits have I earned so far?
+study|Can you compare my completed courses with my undergraduate plan?
+study|Use my audit to identify major credits still to finish and my GPA.
+study|我想同时看学位进度、总绩点和缺的必修课
+study|我大二了，已得學分和畢業進度在什麼水平
+study|这个学期能不能修 BIO 3520，看下我的前置课还剩哪门
+study|我的大一统计课算满足心理学研究方法的先修了吗
+study|Am I eligible to enroll in ACCT 3250 next fall after I finish my other class?
+study|Based on my grades, can I start the second part of the chem sequence yet?
+study|Spring term is at 15 credits. Can I fit an additional lab under my credit limit?
+study|Would another elective push me past the fall credit cap?
+study|Can I pick up a four-unit course without needing approval?
+study|按我已经选的春季课程，再加一个三学分会超吗
+study|下學期我有多少額度可以再修課
+study|I'm an undergrad applying to a public health MSc. What should I work on before applying?
+study|How should I prepare for the applied math master's based on my academic record?
+study|Which minor fits my current coursework and my graduate school plans?
+study|我想畢業後讀運籌學，輔修經濟還是資訊科技比較適合我
+study|结合我本科已经上的课，规划一下研究生申请前需要补的技能
+study|對照學校網站，看看我還有哪些申請弱項
+study|我準備將來讀碩士，先按我本科的檔案看差哪些
+schedule|Can you make my existing timetable tighter while preserving all my credits?
+schedule|Move my eight o'clock lecture later without dropping a course.
+schedule|Try alternate sections to spend less time waiting. My workload should stay the same.
+schedule|I'd like to avoid early labs and switch to a later section with the same credit value.
+schedule|不换课只换班，能减少我在学校等着的时间吗
+schedule|保留學分數，給我改一改上課班別
+schedule|找两个周一不撞时间的班级给我安排一下
+schedule|把这周的课排在一起，尽量别留那么久的空挡
+view|How much downtime is there between the classes I'm currently enrolled in?
+view|Which of my morning courses currently list a TBA instructor?
+view|我已经选的两门课中间空一节吗
+view|只看現在的上課時間，不要調班
+grades|Can I stay above a 3.70 if my next two courses are both A minus?
+grades|How high does my semester average need to be to bring up my cumulative GPA?
+grades|我这学期的目标是把绩点提到3.6，得考到什么水平
+grades|要保住我累計 3.78 的成績，今年秋天要拿幾個 A？
+grades|Do any of my in-progress classes have grades posted yet?
+import|Preview my grade sheet as editable rows before I add it.
+import|Get the course codes and marks out of the attached transcript for import.
+import|把这学期的成绩单整理成待导入列表
+import|你能辨識附件的成績並給我一份匯入草稿嗎
+other|How do bachelor's and master's degrees differ?
+other|What is the difference between a major and a minor?
+other|硕士通常读几年，跟本科的学制有什么不同
+other|What does TBA mean in the faculty column?
+other|能不能调整日历配色和课程字体大小
+other|課表的外觀設定在哪
+other|我在成绩页面了，怎么让浏览器插件把成绩带到站内
+other|不用自己抄分数的话该在哪里下载同步插件
+other|哪裡能取得從學校同步已公布成績的擴充功能
+other|Can the browser extension bring my posted marks into the app?
+other|Is there a way to sync grades directly from the student portal on a laptop?
+other|中方成绩用那个课程同步插件在哪个页面操作
+import|成绩单传好了，先给我看核对草稿
+import|Here is my grade report. Put the courses in an editable preview.
+import|先列出成績單上的課號和等第讓我核對
+study|How does my coursework match the health analytics master's at Willow University?
+study|我的本科背景和这个应用数学硕士匹配吗
+study|用我已經修完的課比較這個教育學碩士的入學條件

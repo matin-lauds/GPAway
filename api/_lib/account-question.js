@@ -145,6 +145,11 @@ function party(part,hasOwn,follow){
   for(const match of part.matchAll(englishPerson)){
     const before=part.slice(0,match.index).trimEnd()
     const after=part.slice(match.index+match[0].length).trimStart()
+    // A course prefix can be spelled like an English possessive. Keep real
+    // possessives ("his 2027 grades", "his HIS 2080 grade") in scope.
+    if(match[0]==='HIS'&&/^(?:[*-]\s*)?\d{4}[A-Z]?\b/i.test(after)&&
+       (/^[*-]/.test(after)||/\bmy$/i.test(before)||
+        /我|本人|\b(?:my|mine|I)\b/i.test(part)&&!/^20\d{2}\s+(?:grades?|GPA|scores?|schedule)\b/i.test(after)))continue
     if(/\b(?:share|export|send)\b.{0,18}\b(?:schedule|calendar|timetable)\s+(?:with|to|for)$/i.test(before)&&!after)continue
     if(/^(?:how|where) (?:do|can|could|should|would)(?: (?:one|my|a|the))?$/i.test(before)){
       if(!/\b(?:my|his|her|their) (?:actual|private|last|grades?|gpa|results?|schedule)\b/i.test(after))continue

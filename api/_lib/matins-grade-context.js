@@ -68,7 +68,12 @@ function courseRequest(q,termText,raw){
     q=(tail.startsWith('@')?before:before.replace(/(?:for|in|during|from)(?:the)?$/,''))+tail
   }
   q=q.replace(/^(?:(?:can|could|would)you)?(?:please)?/,'')
-  if(/^(?:what(?:grade)?didi(?:get|earn|score|receive)|(?:what(?:was|is|s|about)|show(?:me)?|check|tellme)my(?:grade|score))(?:in|for|on)(?:my)?@(?:please)?$/.test(q)||
+  // A question about posting status needs the same single-course lookup.
+  // Keep the grammar anchored so a statement, a peer or an additional task
+  // cannot silently become a lookup of the signed-in student's grade.
+  const posted=/^(?:has|is)(?:my|the)?(?:@(?:grade|mark|score)|(?:grade|mark|score)(?:for|in|on)@)(?:been)?(?:posted|released|published|out|in)(?:yet|already)?$/.test(q)||
+    /^(?:[请請]|[帮幫替]我|[查看]一?下|查看|看看|我的?|[这這那][门門][课課]?){0,6}@的?(?:已[经經]?)?(?:出(?:分|成[绩績])|(?:成[绩績]|分[数數])(?:出[来來]?|公布))(?:了?[吗嗎]|了?[没沒]有?)$/.test(q)
+  if(posted||/^(?:what(?:grade)?didi(?:get|earn|score|receive)|(?:what(?:was|is|s|about)|show(?:me)?|check|tellme)my(?:grade|score))(?:in|for|on)(?:my)?@(?:please)?$/.test(q)||
     /^(?:what(?:was|is|s)|show(?:me)?|check|tellme)my@(?:grade|score)(?:please)?$/.test(q)||
     termText&&/^my(?:grade|score)(?:in|for|on)@$/.test(q)||
     /^(?:只|那|[请請]|[帮幫替]我|[给給]我|[查看]一?下|查看|查[询詢]?|看看?|我想?|我?自己|本人|的){0,6}@的?(?:成[绩績]|分[数數]|考了(?:多少|[几幾])分)(?:是?(?:多少|[几幾])分?|呢|[吗嗎])?$/.test(q))
@@ -154,10 +159,14 @@ function answer(profile,kind,lang,plain){
   const posted=rows.filter(c=>c.status==='已修'&&c.grade!=null&&c.grade!=='')
   if(course){
     if(posted.length)return plain({...profile,courses:posted},'grades',lang)
-    if(!term)return say('这个账号还没有 '+course+' 的成绩。','這個帳號還沒有 '+course+' 的成績。','No grade is recorded for '+course+' in this account.')
-    return prefix+course+' · '+(rows.some(c=>c.status==='在修')?say('在修，尚未出分。','在修，尚未出分。','In progress, awaiting a grade.'):
-      rows.some(c=>c.status==='计划')?say('计划课程，尚无成绩。','計畫課程，尚無成績。','Planned course, no grade yet.'):
-      say('该学期没有这门课的成绩。','該學期沒有這門課的成績。','No grade recorded for this semester.'))
+    const pending=rows.find(c=>c.status==='在修')||rows.find(c=>c.status==='计划')
+    if(pending){
+      const status=pending.status==='在修'?say('在修，尚未出分。','在修，尚未出分。','In progress, awaiting a grade.'):
+        say('计划课程，尚无成绩。','計畫課程，尚無成績。','Planned course, no grade yet.')
+      return [title||safe(pending.term),course,status].filter(Boolean).join(' · ')
+    }
+    if(!term)return say('还没有 '+course+' 的成绩。','還沒有 '+course+' 的成績。','No grade is recorded for '+course+'.')
+    return prefix+course+' · '+say('该学期没有这门课的成绩。','該學期沒有這門課的成績。','No grade recorded for this semester.')
   }
   if(mode==='grades')return prefix+(posted.length?plain({...profile,courses:posted},'grades',lang):
     say('暂无已录入的成绩。','暫無已錄入的成績。','No grades recorded.'))
