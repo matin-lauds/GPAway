@@ -6,7 +6,7 @@ const {fixture}=require('./support/test-db.cjs')
 const {connect}=require('./support/test-routes.cjs')
 const {prepare}=require('./support/test-matins.cjs')
 const {item,facts}=require('./support/test-kw-requisites.cjs')
-const {plan,review,instructorMatches}=require('../api/_lib/matins-schedule')
+const {plan,review,courseStatus,instructorMatches}=require('../api/_lib/matins-schedule')
 const {lookupCourseInfo:lookup,executeTool}=require('../api/_lib/ai-tools')
 const planner=require('../assets/term-planner-store')
 const catalog=require('../api/_lib/keanwise-catalog')
@@ -69,6 +69,59 @@ test('Matins checks GPAway first, resolves academic terms, and keeps source data
   await assert.rejects(draft({term:'2024FAW'}),/四年/)
   await assert.rejects(draft({term:'2026FAW'},{...s,currentTerm:'0-春季'}),/已过/)
   await assert.rejects(draft({term:'2027SP'}),/未找到/)
+})
+
+test('detached grades stay in history without occupying the live roster or appearing as missing classes',async()=>{
+  const s=state(),key='0-春季',code='MATH 1010'
+  const {card:oldCard}=await draft({courses:[code]},s)
+  s.US.records[code]={status:2,grade:'A'}
+  planner.registerSection(s,rows()[0])
+  planner.removeScheduledSection(s,'2027SPW','1')
+  assert.deepEqual(s.US.records[code].detachedTerms,[key])
+  const before=structuredClone(s)
+  const {result}=await draft({mode:'view'},s)
+  assert.deepEqual(result.unassigned,[])
+  assert.equal(result.workload.credits,0)
+  assert.deepEqual(courseStatus(s,code,'2027SPW'),[])
+  await assert.rejects(draft({courses:[]},s),/没有待排班/)
+  await assert.rejects(draft({optimize:true},s),/没有已登记课程/)
+  await assert.rejects(draft({courses:[code]},s),/已有成绩/)
+  await assert.rejects(review(s,oldCard,[oldCard.choices[0].sectionId],lookup,search()),/已有成绩/)
+  const resolve=async q=>facts(q,[])
+  const {card}=await draft({courses:['CPS 1032']},s,rows(),resolve)
+  assert.equal(card.totalCredits,3)
+  assert.deepEqual(card.warnings,[])
+  const {change,totalCredits}=await review(s,card,['5'],lookup,search(),resolve)
+  assert.deepEqual(change.registrations,[code,'CPS 1032'])
+  assert.equal(totalCredits,3)
+  assert.deepEqual(s,before)
+})
+
+test('detaching one attempt preserves the other term and its prerequisite history',async()=>{
+  const s=state(),code='MATH 1010',fall='0-秋季',spring='0-春季'
+  s.registrations[fall]=[code]
+  s.US.records[code]={status:2,grade:'C',detachedTerms:[fall],retakes:[{term:spring,grade:'',credit:0}]}
+  assert.deepEqual(courseStatus(s,code),[{key:spring,term:'2027SPW',status:'unassigned'}])
+  const {result}=await draft({mode:'view'},s)
+  assert.deepEqual(result.unassigned,[code])
+  await assert.rejects(draft({courses:[code]},s),/重修记录/)
+  s.US.records[code].detachedTerms.push(spring)
+  assert.deepEqual(courseStatus(s,code),[])
+  const {card}=await draft({courses:['CPS 1032']},s,rows(),async q=>facts(q,['MATH*1010']))
+  assert.deepEqual(card.warnings,[])
+  assert.equal(card.totalCredits,3)
+})
+
+test('removed ungraded repeats cannot count as provisional prerequisites',()=>{
+  const {priorCourses}=require('../api/_lib/plan-rules')
+  const s=state(),code='MATH 1010',fall='0-秋季',winter='0-冬季',spring='0-春季'
+  s.registrations={[fall]:[code],[winter]:[code]}
+  const rec=s.US.records[code]={status:2,grade:'F',retakes:[{term:winter,grade:''}]}
+  assert.ok(priorCourses(s,spring).earlier.has(code))
+  rec.detachedTerms=[winter]
+  assert.ok(!priorCourses(s,spring).earlier.has(code))
+  rec.retakes[0].grade='B'
+  assert.ok(priorCourses(s,spring).passed.has(code))
 })
 
 test('day-specific time filters are checked on selection and again when confirming',async()=>{

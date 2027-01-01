@@ -56,7 +56,11 @@ test('日历移除最后一个班级保留零分、P/F/W 和插件已同步成�
     state.US.records[code]={...mark(grade,fall),...(grade==='0'?{gradeMode:'score',score:'0',letterGrade:'F'}:{})}
     const original=structuredClone(state)
     planner.removeScheduledSection(state,first.termCode,first.sectionId)
-    assert.deepEqual(state.US,original.US)
+    const {detachedTerms,...preserved}=state.US.records[code]
+    assert.deepEqual(detachedTerms,[fall])
+    assert.deepEqual(preserved,original.US.records[code])
+    assert.deepEqual(planner.registrationIds(state,fall),[])
+    assert.deepEqual(Array.from(planner.registrationIds(dashboard(state).data,fall)),[])
     assert.deepEqual(state.registrations,original.registrations)
     assert.deepEqual(state.kwCourseMeta,original.kwCourseMeta)
     assert.equal(dashboard(state).registrationCourse(code,fall).credits,1)

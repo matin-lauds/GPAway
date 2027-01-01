@@ -117,7 +117,7 @@ test('a credit-only change is synced once and an incomplete scan keeps the same 
   assert.equal(a.sections('2027SPW')[0].credits,2.5)
 })
 
-test('a cleared graded section is an opt-in calendar addition, not a grade change',async()=>{
+test('a cleared graded section leaves registration, catalog and the extension together',async()=>{
   const done={...course,state:'COMPLETED',source:'timeline',grade:'A',credits:3,
     meetings:[{...course.meetings[0],room:'A101'}]}
   const a=app()
@@ -127,19 +127,33 @@ test('a cleared graded section is an opt-in calendar addition, not a grade chang
   planner.removeScheduledSection(a.data,course.termCode,section.sectionId)
   assert.equal(planner.sectionStatus(a.data,section),'available')
   const [choice]=a.changes([done])
-  assert.equal(choice.calendarOnly,true)
-  assert.equal(a.changes([{...done,section:''}]).length,0)
-  assert.ok(!a.changes([{...done,grade:'B'}])[0].calendarOnly)
-  assert.equal(a.changes([{...done,state:'PLANNED',grade:''}]).length,0)
+  assert.equal(choice.isUpdate,false)
+  assert.equal(planner.registrationIds(a.data,term).length,0)
+  assert.equal(a.changes([{...done,section:''}])[0].isUpdate,false)
   const record=a.data.US.records[code]
   record.score='96'
   record.gradeMode='score'
-  const saved=JSON.stringify(record)
+  const {detachedTerms,...saved}=record
+  assert.deepEqual(Array.from(detachedTerms),[term])
   assert.equal(await a.sync(done),1)
-  assert.equal(JSON.stringify(a.data.US.records[code]),saved)
+  assert.deepEqual({...a.data.US.records[code]},saved)
+  assert.deepEqual(Array.from(planner.registrationIds(a.data,term)),[code])
   assert.equal(a.sections(course.termCode).length,1)
   assert.equal(a.changes([done]).length,0)
   assert.deepEqual(Array.from(a.data.registrations[term]),[code])
+})
+
+test('a cleared elective uses the saved course credits instead of its default slot credits',async()=>{
+  const slot='Free Electives'
+  const a=app(null,{findCourse:(_system,id)=>({code:id,credits:3})})
+  const row={...course,state:'COMPLETED',grade:'P',credits:2.5}
+  a.data.registrations[term]=[slot]
+  a.data.US.records[slot]={courseCode:code,courseCredits:2.5,status:2,grade:'P',syncTerm:term}
+  assert.equal(a.changes([{...row,section:''}]).length,0)
+  assert.equal(await a.sync({...row,credits:undefined}),1)
+  assert.equal(a.sections(course.termCode)[0].credits,2.5)
+  assert.deepEqual(Array.from(a.data.registrations[term]),[slot])
+  assert.equal(a.changes([row]).length,0)
 })
 
 test('late section details can complete a matching manual grade without granting grade sync rights',async()=>{

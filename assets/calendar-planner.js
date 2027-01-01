@@ -99,12 +99,15 @@
       const key = termCode && planner.resolveTermKey(data,termCode);
       if (key && ![...byCode.keys()].some(k => planner.canonicalTerm(k) === termCode)) {
         byCode.set(termCode,{termCode,termLabel:planner.catalogTermLabel(termCode),gpawayTermKey:key,
-          activeCourseCount:0,registeredCount:regs[key]?.length || 0});
+          activeCourseCount:0,registeredCount:planner.registrationIds(data,key).length});
       }
     };
     for (const row of data.kwPendingCourses || []) addPendingTerm(row.termCode);
-    for (const [termKey, registrations] of Object.entries(regs)) {
-      if (!Array.isArray(registrations)) continue;
+    for (const saved of Object.values(data.termPlans || {})) {
+      if (planner.clearedTermIds(data,saved.termCode).length) addPendingTerm(saved.termCode);
+    }
+    for (const termKey of Object.keys(regs)) {
+      const registrations = planner.registrationIds(data,termKey);
       const ids = registrations.filter(id => !planner.completedAttempt(data.US?.records?.[id], termKey));
       if (!ids.length) continue;
       for (const id of ids) addPendingTerm(data.US?.records?.[id]?.scheduleLookup?.termCode);
@@ -143,7 +146,7 @@
       const saved = planner.termBucket(data, code);
       if (saved || term || mapped.termCode === code) {
         byCode.set(code, {termCode:code,termLabel:term?.label || saved?.termLabel || mapped.termLabel,
-          gpawayTermKey:key,activeCourseCount:0,registeredCount:regs[key]?.length || 0});
+          gpawayTermKey:key,activeCourseCount:0,registeredCount:planner.registrationIds(data,key).length});
       }
     }
     const labels = termDisplayLabels([...byCode].map(([code, term]) => [code, term.termLabel]));
@@ -254,12 +257,18 @@
     const data = bridge.getData();
     const terms = listNonEmptyPlannedTerms(data);
     const termCode = resolveSelectedTerm(data, terms);
-    const bucket = data.termPlans?.[termCode];
+    const prior = planner.clearedTermIds(data,termCode);
     const active = planner.getActivePlan(data, termCode);
-    if (!bucket || !active || !active.sections.length) return;
+    if (!active || (!active.sections.length && !prior.length)) return;
     const label = terms.find(t => t.termCode === termCode)?.termLabel || termCode;
-    if (!window.confirm(`确定清空 ${label} 课表中的全部课程吗？`)) return;
+    const message = prior.length
+      ? text(`从 ${label} 的 GPAway 注册课程中移除以下课程？成绩会保留。`,
+        `Remove these courses from GPAway registrations for ${label}? Grades will be kept.`) +
+        '\n' + prior.map(id => data.US.records[id].courseCode || id).join(', ')
+      : `确定清空 ${label} 课表中的全部课程吗？`;
+    if (!window.confirm(message)) return;
     if (bridge.updateData(next => {
+      for (const id of prior) planner.detachRegistration(next,planner.resolveTermKey(next,termCode),id);
       for (const sec of active.sections) {
         const hit = window.__gpawayCatalogLookup?.(sec.courseCode);
         planner.removeScheduledSection(next, termCode, sec.sectionId, hit?.id);
@@ -740,7 +749,7 @@
           <select id="cal-term-select" aria-label="切换日历学期">${termOptions}</select>
         </div>
         <div class="cal-head-actions">
-          ${sections.length ? '<button type="button" class="button secondary kw-btn-sm" id="cal-clear-term">清空本学期</button>' : ''}
+          ${sections.length || planner.clearedTermIds(data,termCode).length ? '<button type="button" class="button secondary kw-btn-sm" id="cal-clear-term">清空本学期</button>' : ''}
           <button type="button" class="button secondary kw-btn-sm" id="cal-print-btn">打印课表</button>
           <button type="button" class="button primary kw-btn-sm" id="cal-subscribe-btn" aria-haspopup="dialog">订阅日历</button>
         </div>
@@ -752,7 +761,7 @@
     const alerts = [];
     const currentTermMeta = plannedTerms.find(t => t.termCode === termCode);
     const key = currentTermMeta?.gpawayTermKey || planner.resolveTermKey(data, termCode);
-    const registered = data.registrations?.[key] || [];
+    const registered = planner.registrationIds(data,key);
     const known = new Set();
     for (const t of plannedTerms) {
       if (planner.resolveTermKey(data, t.termCode) !== key) continue;
@@ -1174,7 +1183,7 @@
       const term = planner.canonicalTerm(bucket.termCode);
       const key = term && planner.resolveTermKey(data,term);
       const meta = planner.parseTermMeta(term);
-      const ids = data.registrations?.[key];
+      const ids = planner.registrationIds(data,key);
       if (!meta || !Array.isArray(ids) || !ids.length || key === currentKey ||
           (currentMeta && meta.rank <= currentMeta.rank)) continue;
       const zone = term.endsWith('W') ? 'Asia/Shanghai' : 'America/New_York';
@@ -1355,7 +1364,8 @@
   function pendingSchedules(data) {
     const planner = window.GPAwayTermPlanner;
     const tasks = [];
-    for (const [key, ids] of Object.entries(data.registrations || {})) {
+    for (const key of Object.keys(data.registrations || {})) {
+      const ids = planner.registrationIds(data,key);
       const meta = planner.parseTermMeta(planner.registeredTermCode(key, data.enrollmentYear));
       if (!meta || !Array.isArray(ids)) continue;
       const sections = planner.scheduledFor(data, key).flatMap(p => p.sections);

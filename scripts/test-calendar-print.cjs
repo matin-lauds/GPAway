@@ -88,7 +88,11 @@ test('Clear term keeps grades but never presents academic history as missing sec
   ui.select(term)
   assert.match(ui.grid,/A101/)
   ui.clear()
-  assert.deepEqual(ui.data.US.records,history)
+  for (const [id,record] of Object.entries(history)) {
+    assert.deepEqual({...ui.data.US.records[id]},{...record,detachedTerms:[key]})
+  }
+  assert.deepEqual(planner.registrationIds(ui.data,key),[])
+  assert.doesNotMatch(ui.options,/cal-clear-term/)
   assert.deepEqual(ui.data.registrations[key],Object.keys(history))
   assert.equal(planner.getActivePlan(ui.data,term).sections.length,0)
   assert.equal(planner.getActivePlan(ui.data,'2027SPW').sections.length,1)
@@ -107,6 +111,27 @@ test('Clear term keeps grades but never presents academic history as missing sec
   copy.US.records['DEMO 1234'].retakes[0].grade='B'
   again.select(term)
   assert.equal(again.alerts,'')
+})
+
+test('a previously cleared plugin term can be cleared again without removing another campus or a manual grade',()=>{
+  const data=fixture(),term='2026FAW',key='0-秋季'
+  planner.ensureTermBucket(data,term,'Fall 2026 Wenzhou')
+  data.registrations[key]=['DEMO 1100','DEMO 2000']
+  data.US.records['DEMO 1100']={syncTerm:key,confirmed:true,status:2,grade:'P'}
+  data.US.records['DEMO 2000']={status:2,grade:'A'}
+  const ui=view(data)
+  assert.match(ui.options,/cal-clear-term/)
+  assert.equal(ui.alerts,'')
+  assert.ok(ui.cancelClear())
+  assert.equal(planner.registrationIds(data,key).length,2)
+  ui.clear()
+  assert.deepEqual(planner.registrationIds(ui.data,key),['DEMO 2000'])
+  assert.doesNotMatch(ui.options,/cal-clear-term/)
+  const mixed=structuredClone(data)
+  add(mixed,'2026FA',1100,[hour('2026-09-01','2026-12-10','Room')])
+  const other=view(mixed)
+  other.select(term)
+  assert.doesNotMatch(other.options,/cal-clear-term/)
 })
 
 test('clearing one term during a slow import ignores the cleared rows and still finishes other terms',async()=>{

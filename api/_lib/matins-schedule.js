@@ -108,7 +108,7 @@ function preferences(args,global=true) {
 function registered(state,key,lookup) {
   const rows = state.registrations?.[key] || []
   check(Array.isArray(rows) && rows.every(id=>typeof id==='string'),'请先核对注册课程。')
-  return rows.map(id => ({id, code:courseCode(state,id), credits:creditHours(state,id,lookup,key)}))
+  return planner.registrationIds(state,key).map(id => ({id, code:courseCode(state,id), credits:creditHours(state,id,lookup,key)}))
 }
 
 function existing(state,term) {
@@ -156,9 +156,8 @@ function courseStatus(state,code,requested,options={}){
       const status=options.section&&section!==options.section?'different':meetingStatus(s)
       result.push({term,key,section,status})
     }
-    const ids=state.registrations?.[key]
-    if(sections.length||!Array.isArray(ids))continue
-    for(const id of ids){
+    if(sections.length)continue
+    for(const id of planner.registrationIds(state,key)){
       if(typeof id!=='string'||courseCode(state,id)!==code)continue
       const record=state.US?.records?.[id]
       const hint=record?.syncTerm===key&&planner.pluginScheduleHint(record.scheduleLookup)
@@ -383,11 +382,11 @@ function planChecks(state,term,rows,sections,chosen,lookup,checks) {
   for (const [id,r] of Object.entries(state.US?.records||{})) {
     const code = courseCode(state,id)
     if (chosen.some(s=>s.courseCode===code) && (r?.grade || r?.letterGrade || r?.score ||
-        r?.retakes?.length || r?.status===2 || r?.unlinkedGrade)) errors.push(code+' 已有成绩或重修记录，请在注册课程中核对。')
+        r?.retakes?.length || r?.status===2 || r?.unlinkedGrade || r?.detachedTerms?.length)) errors.push(code+' 已有成绩或重修记录，请在注册课程中核对。')
   }
-  for (const [key,ids] of Object.entries(state.registrations||{})) {
+  for (const key of Object.keys(state.registrations||{})) {
     if (key===term.key) continue
-    for (const id of ids) {
+    for (const id of planner.registrationIds(state,key)) {
       const code=courseCode(state,id)
       if (chosen.some(s=>s.courseCode===code)) errors.push(code+' 已在其他学期登记，请在注册课程中核对。')
     }
@@ -589,8 +588,8 @@ async function solve(state,term,rows,active,courses,prefs,lookup,search,resolve,
 function recordedSession(state,session,campus){
   const codes=new Set()
   for(const key of calendar.filter(k=>k.endsWith('夏季'))){
-    const ids=state.registrations?.[key]
-    if(!Array.isArray(ids))continue
+    const ids=planner.registrationIds(state,key)
+    if(!ids.length)continue
     const active=existing(state,{key})
     for(const id of ids){
       const code=enrolledTerm(state,{key},active,{id,code:courseCode(state,id)})
@@ -707,6 +706,7 @@ async function review(state,card,ids,lookup,search=catalog.searchCatalog,resolve
     bucket=next.termPlans[saved.termCode]
     if (next.kwCourseMeta?.[s.courseCode]) metadata[s.courseCode]=next.kwCourseMeta[s.courseCode]
   }
+  // Persist the full term index. Detached attempts still own their grades and retake history.
   const change={key:term.key,registrations:next.registrations[term.key],bucket,metadata,
     card:{...card,choices,totalCredits,warnings}}
   return {change,warnings,totalCredits}

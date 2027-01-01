@@ -103,13 +103,18 @@ test('graded attempts keep their own hours across terms, reload and clearing the
   state.US.records[phys]=record('F',{syncTerm:fall,retakes:[{term:spring,grade:'B',credit:0,syncTerm:spring}]})
   state.registrations[spring]=[phys]
   add(state,retry)
+  const active=new Set([spring,fall])
   for(const removed of [null,retry,first]){
-    if(removed)planner.removeScheduledSection(state,removed.termCode,removed.sectionId)
+    if(removed){
+      planner.removeScheduledSection(state,removed.termCode,removed.sectionId)
+      active.delete(removed===first?fall:spring)
+    }
     const details=dashboard(structuredClone(state))
     for(const [term,hours] of [[fall,1.5],[spring,2.75]]){
       assert.equal(details.registrationCourse(phys,term).credits,hours)
       assert.equal(creditHours(details.data,phys,lookup,term),hours)
-      assert.equal((await view(details.data,term)).workload.credits,hours)
+      assert.equal((await view(details.data,term)).workload.credits,active.has(term)?hours:0)
+      assert.equal(planner.registrationIds(details.data,term).includes(phys),active.has(term))
     }
     assert.equal(details.registrationCourse(phys).credits,2.75)
   }

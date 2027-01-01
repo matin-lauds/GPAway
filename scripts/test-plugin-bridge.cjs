@@ -58,30 +58,41 @@ const stale = {ok:false,loggedIn:false,error:'stale_data',targetAccount:'student
 const fresh = {ok:true,loggedIn:true,targetAccount:'student-one'}
 const appTab = (id,lastAccessed) => ({id,lastAccessed,url:appOrigin+'/app'})
 
-test('Clear term reopens five graded sections from the most recently used GPAway tab',async()=>{
+test('Clear term offers the five graded sections as new imports from the most recently used tab',async()=>{
   const b=bridge()
   const courses=['A','A-','B+','P','A'].map((grade,i)=>({
     ...row,grade,code:'TEST '+(2020+i),termCode:'2026FAW',section:'W01',source:'timeline'
   }))
-  const summary=cleared=>({byTerm:Object.fromEntries(courses.map(c=>[c.term+'|'+c.code,{
-    status:2,grade:c.grade,hasSchedule:!cleared,schedules:cleared?[]:[{section:c.section,termCode:c.termCode,hasTime:true}]
-  }]))})
+  // Clearing a term removes the registrations from the bridge summary. The
+  // original academic record remains on the site and is not sent as a match.
+  const history=Object.fromEntries(courses.map(c=>[c.code,{status:2,grade:c.grade}]))
+  const summary=registered=>{
+    const us={},byTerm={}
+    for(const c of registered){
+      const info={...history[c.code],hasSchedule:true,schedules:[{section:c.section,termCode:c.termCode,hasTime:true}]}
+      us[c.code]=byTerm[c.term+'|'+c.code]=info
+    }
+    return {us,byTerm}
+  }
   b.apps.push(appTab(4,100),{id:5,lastAccessed:200,url:appOrigin+'/apple'})
-  b.auth=id=>({...fresh,existingCourses:summary(id===4)})
+  b.auth=id=>({...fresh,existingCourses:summary(id===4?[]:courses)})
   b.scan=()=>({ok:true,data:{mode:'US',courses}})
   const auth=await b.call('CHECK_AUTH')
   assert.deepEqual(b.checks,[4])
   const ui=readFileSync('assets/plugin-ui/popup.js','utf8')
   const diff=vm.runInNewContext(ui.slice(ui.indexOf('function resolveChinaId('),ui.indexOf('function termOrder('))+'\ncomputeSyncDiff')
   const scanned=await b.call('SCAN_ACTIVE_TAB')
+  assert.equal(diff(scanned.data.courses,'US',summary(courses)).length,0)
   const selected=diff(scanned.data.courses,'US',auth.existingCourses)
   assert.equal(selected.length,5)
+  assert.ok(selected.every(c=>c.isUpdate===false && c.grade===history[c.code].grade))
   // The scan stays bound to this tab even if a different tab later becomes active.
   b.target.lastAccessed=300
   await b.call('CHECK_AUTH')
   assert.deepEqual(b.checks,[4,4])
   assert.equal((await b.call('SYNC_TO_GPAWAY',{mode:'US',courses:selected})).imported,5)
   assert.equal(b.writes[0].id,4)
+  assert.ok(b.writes[0].courses.every(c=>c.isUpdate===false && c.grade===history[c.code].grade))
 })
 
 test('a stale tab can be replaced only by a fresh tab for the same account',async()=>{

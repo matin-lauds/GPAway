@@ -884,6 +884,54 @@
       .some(value => String(value ?? '').trim() !== '');
   }
 
+  // The original term index is also the transcript and retake ledger. An
+  // archived attempt no longer participates in enrollment or credit limits.
+  function registrationIds(data, key) {
+    const ids = data?.registrations?.[key];
+    return Array.isArray(ids) ? ids.filter(id => {
+      const detached = data.US?.records?.[id]?.detachedTerms;
+      return !Array.isArray(detached) || !detached.includes(key);
+    }) : [];
+  }
+
+  function restoreRegistration(data, key, id) {
+    const record = data.US?.records?.[id];
+    if (!record?.detachedTerms?.includes(key)) return;
+    record.detachedTerms = record.detachedTerms.filter(term => term !== key);
+    if (!record.detachedTerms.length) delete record.detachedTerms;
+  }
+
+  // Legacy Clear term left no per-course deletion marker. Offer explicit
+  // cleanup only for a single unambiguous, empty imported term. Never infer
+  // a withdrawal from a grade-only scan, or assign a different campus.
+  function clearedTermIds(data, code) {
+    const key = resolveTermKey(data, code);
+    const bucket = termBucket(data, code);
+    if (!key || !bucket || bucket.plans.some(plan => plan.sections.length) ||
+        Object.values(data.termPlans).some(other => other !== bucket && resolveTermKey(data, other.termCode) === key)) return [];
+    return registrationIds(data,key).filter(id => {
+      const record = data.US?.records?.[id];
+      return record?.syncTerm === key && completedAttempt(record,key) && !record.retakes?.length;
+    });
+  }
+
+  function detachRegistration(data,key,id) {
+    const rec = data.US?.records?.[id];
+    if (!data.registrations?.[key]?.includes(id) || rec?.detachedTerms?.includes(key)) return;
+    if (completedAttempt(rec,key) || rec?.retakes?.length) {
+      (rec.detachedTerms ||= []).push(key);
+      if (rec.syncTerm === key) delete rec.scheduleLookup;
+      return;
+    }
+    data.registrations[key] = data.registrations[key].filter(value => value !== id);
+    if (rec && !Object.values(data.registrations).some(ids => ids.includes(id))) {
+      rec.confirmed = false;
+      rec.status = 0;
+      delete rec.syncTerm;
+      delete rec.scheduleLookup;
+    }
+  }
+
   function sectionStatus(data, sec, suggestedId) {
     const plan = getActivePlan(data, sec.termCode);
     if (plan?.sections.some(s => sameSection(s, sec))) return 'planned';
@@ -891,7 +939,7 @@
     const key = resolveTermKey(data, sec.termCode);
     const id = registrationId(data, key, sec.courseCode, suggestedId);
     if (scheduledFor(data, key).some(p => p.sections.some(s => s.courseCode === sec.courseCode))) return 'available';
-    return key && data.registrations?.[key]?.includes(id) && !completedAttempt(data.US?.records?.[id], key)
+    return key && registrationIds(data,key).includes(id)
       ? 'registered' : 'available';
   }
 
@@ -951,6 +999,7 @@
     data.termPlans[outcome.termCode].gpawayTermKey = termKey;
     const ids = (data.registrations ||= {})[termKey] ||= [];
     if (!ids.includes(id)) ids.push(id);
+    restoreRegistration(data,termKey,id);
     if (id === sec.courseCode && (!course || data.kwCourseMeta?.[id] || course.credits !== sec.credits)) {
       refreshCourseMeta(data, id, termKey, { added: sec, keepTerm: Boolean(course) });
     }
@@ -1097,17 +1146,7 @@
     // 只使用本次从培养方案解析的 ID，备份里附带的 registrationId 不能授权删除别的登记。
     const id = registrationId(data, key, removed.courseCode, suggestedId);
     const remaining = scheduledFor(data, key).some(plan => plan.sections.some(s => s.courseCode === removed.courseCode));
-    const rec = data.US?.records?.[id];
-    // 成绩和重修只能由注册课程页的二次确认流程修改。
-    if (!remaining && data.registrations?.[key]?.includes(id) && !completedAttempt(rec, key) && !rec?.retakes?.length) {
-      data.registrations[key] = data.registrations[key].filter(value => value !== id);
-      if (rec && !Object.values(data.registrations).some(ids => ids.includes(id))) {
-        rec.confirmed = false;
-        rec.status = 0;
-        delete rec.syncTerm;
-        delete rec.scheduleLookup;
-      }
-    }
+    if (!remaining) detachRegistration(data,key,id);
     if (id === removed.courseCode) refreshCourseMeta(data, id, key, { removed });
     return removed;
   }
@@ -1203,6 +1242,10 @@
     sameSection,
     sectionStatus,
     completedAttempt,
+    registrationIds,
+    restoreRegistration,
+    clearedTermIds,
+    detachRegistration,
     matchingRegistrations,
     registerSection,
     removeScheduledSection,

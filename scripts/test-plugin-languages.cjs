@@ -57,11 +57,35 @@ test('course headings follow the site language without changing the sync term or
     assert.equal(labels.termLabel('2026 Special'), '2026 Special')
     assert.equal(course.term, '2026 Fall')
     assert.equal(labels.tr(course.code), course.code)
-    assert.equal(labels.tr('加入日历'),lang==='en'?'Add to calendar':lang==='zh-Hant'?'加入日曆':'加入日历')
     const issue=labels.tr('同学期有多条同课号登记，请先在 GPAway 注册课程中核对。')
     assert.match(issue,lang==='en'?/Multiple registrations/:lang==='zh-Hant'?/多條同課號登記/:/多条同课号登记/)
   }
   assert.equal(labels.tr('导入完成 · 已实时同步 1 门课程至云端'), 'Synced 1 course to the cloud.')
   assert.equal(labels.tr('导入完成 · 已实时同步 2 门课程至云端'), 'Synced 2 courses to the cloud.')
   assert.match(labels.tr('当前页面的 1 门课程均已是最新状态，暂无新增或变更。'), /course .* up to date/)
+})
+
+test('graded Timeline rows show grades and start checked while planned rows stay unchecked',()=>{
+  const course={term:'2026 Fall',termCode:'2026FAW',section:'W01',state:'COMPLETED',source:'timeline'}
+  const courses=[{...course,code:'TEST 2020',grade:'A'},{...course,code:'TEST 2021',grade:'B-'},
+    {...course,code:'TEST 2022',grade:'',state:'PLANNED'}]
+  // The first registration was cleared. The second was imported from Grades without a section.
+  const previous={byTerm:{'2026 Fall|TEST 2021':{grade:'B-',status:2,hasSchedule:false,schedules:[]}}}
+  const render=popup.slice(0,popup.indexOf('async function scanCurrentPage('))+
+    'existingSummary=previous;renderChecklist({mode:"US",courses})})()'
+  for(const [language,lang] of locales){
+    const boxes=[],pills=[]
+    const element=()=>({dataset:{},classList:{toggle(){}},addEventListener(){},querySelectorAll:()=>boxes,
+      appendChild(child){
+        if(child.type==='checkbox')boxes.push(child)
+        if(child.className?.startsWith('state-pill '))pills.push(child.textContent)
+      }})
+    vm.runInNewContext(render,{
+      courses,previous,navigator:{language},window:{GPAwayI18n},location:{hash:'#chrome-extension://fixture'},
+      document:{documentElement:{},getElementById:element,createElement:element},requestAnimationFrame(){}
+    })
+    assert.deepEqual(boxes.map(box=>box.checked),[true,true,false],language)
+    assert.deepEqual(pills,lang==='en'?['Grade A','Update · Grade B-','Planned']:
+      lang==='zh-Hant'?['成績 A','更新 · 成績 B-','計劃中']:['成绩 A','更新 · 成绩 B-','计划中'])
+  }
 })
