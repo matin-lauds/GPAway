@@ -79,7 +79,7 @@
         <div class="cost-kv-row"><span>有效期</span><span>${esc(expiryText)}</span></div>
         <div class="cost-kv-row"><span>本月 AI 消耗 / 预算</span><span>${esc(budgetText)}</span></div>
         <div class="cost-kv-row"><span>升级等候名单</span><span>${esc(waitlistText)}</span></div>
-        <div class="cost-kv-row"><span>管理员备注</span><span>${esc(m.note || '无')}</span></div>
+        <div class="cost-kv-row"><span>管理员备注</span><span ${m.note ? 'data-i18n-skip' : ''}>${esc(m.note || '无')}</span></div>
       </div>`;
     detailDialog.showModal();
   }

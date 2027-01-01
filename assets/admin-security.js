@@ -175,6 +175,11 @@
     if (passkeyView) passkeyView.hidden = false;
   }
 
+  // 切换步骤或异步校验结束时，不从正在操作的语言菜单抢走焦点。
+  function focusCode(input) {
+    if (!document.activeElement?.closest('[data-admin-language]')) input.focus();
+  }
+
   // 显示密钥验证第二步。
   function showPasskeyStep2() {
     hideAllAuthViews();
@@ -185,7 +190,7 @@
     if (passkeyTotpInput) {
       passkeyTotpInput.value = '';
       passkeyTotpInput.disabled = false;
-      setTimeout(() => passkeyTotpInput.focus(), 40);
+      setTimeout(() => focusCode(passkeyTotpInput), 40);
     }
   }
 
@@ -203,7 +208,7 @@
     if (recoveryCodesStep) recoveryCodesStep.hidden = step !== 'codes';
     if (step === 'code' && recoveryCodeInput) {
       recoveryCodeInput.value = '';
-      setTimeout(() => recoveryCodeInput.focus(), 40);
+      setTimeout(() => focusCode(recoveryCodeInput), 40);
     }
   }
 
@@ -291,7 +296,7 @@
         }
         passkeyTotpInput.value = '';
         passkeyTotpInput.disabled = false;
-        passkeyTotpInput.focus();
+        focusCode(passkeyTotpInput);
         showErr(data.error || '验证码不正确');
         return;
       }
@@ -303,7 +308,7 @@
     } catch {
       passkeyTotpInput.value = '';
       passkeyTotpInput.disabled = false;
-      passkeyTotpInput.focus();
+      focusCode(passkeyTotpInput);
       showErr('网络异常，请重试');
     } finally {
       submittingTotp = false;
