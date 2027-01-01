@@ -66,7 +66,7 @@ function verify({program}){
 }
 
 async function open(t,options={}){
-  const {state,sections}=student()
+  const {state,sections}=options.student||student()
   const f=await fixture(state,['matins_schedule'])
   t.after(f.close)
   await f.tier('pro')

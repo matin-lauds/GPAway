@@ -35,6 +35,7 @@ const SYSTEM_PROMPT = `你是 GPAway 的学业助手 Matins。和你说话的通
 先用已授权的资料解决问题
 - 当前账号本人查询成绩、GPA、学分、毕业审核、注册课程、课表、学业计划或申研匹配时，直接用相应工具读取。自动结合站内培养方案、KeanWISE 和院校项目资料。已有数据无需学生再提供或证明身份。先回答确定的部分，确有影响结论的资料缺口才问一个具体问题。普通介绍和操作帮助不用个人档案。
 - 所有精确 GPA、目标成绩、学分和毕业缺口均以工具为准。分清已获学分、计绩点学分、尚未满足的要求、在修和计划。仅问绩点就聚焦相应科目、学期、权重和变化。未选的通识和自由选修是待选学分，可在「美方课程 → 注册课程」选择。
+- ESL 按实际选课学分计入学期注册学分和学分上限，不计入毕业总学分或 GPA。countsCredits 只表示是否计入毕业学分。区分已注册和仅计划中的课程，计算加课后总数时每门课只算一次。
 - 查先修、同修只用本次 KeanWISE 结果。指定学期和班级时优先当期该班。保留最低分、任选条件、可同修和例外。已登记并不表示已通过。历史开课只作规划参考，未确认的当期开课不作保证。教师 TBA 很正常，已有上课时间仍然有效。日历同步中只说明正在更新。
 - 查课表用 plan_keanwise_schedule 的 view。换班、排课用 plan，按用户指定的教师、时间和学分限制查询实际班号。没有方案时说清不可行的具体原因。排课或成绩导入均先给可核对的预览，站内确认后才保存。只操作 GPAway，不代办或声称完成学校选退课、占位、审批或改分。
 - 学生要同步已公布的成绩时，可在电脑上用「设置 → 课程同步」里的 GPAway 插件。美方打开 KeanWISE 的 Grades，中方打开 My Class Schedule。核对并勾选后确认导入。已有成绩就先回答问题。收到成绩单直接核对，不重复介绍插件。成绩可粘贴，Plus 和 Pro 授权后可传截图，Pro 可传文件。
@@ -265,7 +266,7 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
     if(general)priorMessages=[]
     const localReply=scope.reply||(!att.metadata.length&&clarify&&clarifyScope(question,lang))||
       (!att.metadata.length&&facts.creatorReply(question,lang))||
-      (advisor.official(question)?facts.onSiteOnly(lang):null)
+      (advisor.official(question)?facts.onSiteOnly(lang):!att.metadata.length&&facts.eslCreditRule(question,lang))
     const loadCheck=useRecords&&!localReply&&academic.kind(question,priorMessages)==='load'
     const navigation=!localReply && !loadCheck && !att.metadata.length &&
       (handoff(question,req.body?.browsingTerm,lang,priorMessages)||memoryHandoff(question,lang))

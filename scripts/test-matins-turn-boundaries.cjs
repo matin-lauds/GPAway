@@ -64,13 +64,17 @@ test('a new first-person question after a refusal needs no further identity prom
 test('a one-term study draft after admissions uses registration data without carrying over the program',async t=>{
   const {ask,publicQueries}=await open(t)
   t.mock.method(require('../api/_lib/keanwise-catalog'),'requisitesFor',courseResolver())
-  for(const [question,lang] of [['Draft my study plan for next semester.','en'],[pause,'zh-Hant']]){
+  // The fixture has 16 credits registered. A three-credit ESL course
+  // needs a ceiling of 19 rather than the default draft limit of 18.
+  for(const [question,lang] of [['Draft my study plan for next semester with at most 19 credits.','en'],
+    [pause.replace('。','，最多 19 學分。'),'zh-Hant']]){
     const previous=await ask(graduate)
     assert.match(previous.text,/University of Vale/)
     const count=publicQueries.length
     const {text,cards}=await ask(question,lang)
     assert.deepEqual(cards.map(c=>c.type),['plan_draft'],question)
     assert.deepEqual(cards[0].terms.map(t=>[t.term,t.existingCredits]),[['1-春季',16]])
+    assert.equal(cards[0].terms[0].totalCredits,3)
     assert.equal(cards[0].confirmed,false)
     assert.match(text,lang==='en'?/Spring 2027/:/2027 年春季/)
     assert.doesNotMatch(text,/University of Vale|Financial Technology|谷地大學|Fall 2026/)

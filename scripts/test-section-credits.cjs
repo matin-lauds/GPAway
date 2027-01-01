@@ -42,15 +42,34 @@ test('a fixed class has one value in registration, the calendar and Matins even 
   }
 })
 
-test('a first-year schedule excludes ESL but keeps ENG 1300 and the selected variable credit value',async()=>{
+test('the term limit includes ESL, ENG 1300 and the selected variable credit value',async()=>{
   const data=blank({[spring]:[...initial,'ESL 0303','ESL 0305']})
   add(data,section(phys,2))
-  assert.equal(creditHours(data,'ESL 0303',lookup,spring),0)
+  assert.equal(creditHours(data,'ESL 0303',lookup,spring),3)
   assert.equal(creditHours(data,'ENG 1300',lookup,spring),lookup('ENG 1300').credit)
-  assert.deepEqual((await view(data)).workload,{credits:19,cap:19,needsApproval:false,markedApproved:false})
+  assert.deepEqual((await view(data)).workload,{credits:25,cap:19,needsApproval:true,markedApproved:false})
   const pending=blank({[spring]:[...initial]})
-  const {card}=await plan(pending,{mode:'plan',term:'2027SP',courses:['ESL 0303']},lookup,search([section('ESL 0303',3)]))
-  assert.equal(card.totalCredits,17)
+  const propose=()=>plan(pending,{mode:'plan',term:'2027SP',courses:['ESL 0303']},lookup,search([section('ESL 0303',3)]))
+  await assert.rejects(propose,/20 学分.*19 学分.*Advisor/)
+  pending.advisorApprovals={'2027SPW':20}
+  const {card}=await propose()
+  assert.equal(card.totalCredits,20)
+})
+
+test('an enrolled ESL section counts once and an optional Timeline plan is separate from enrollment',async()=>{
+  const data=blank({[spring]:['CPS 1032','ECON 1021','ENG 1430','ESL 0403','ESL 0405']})
+  add(data,section('ESL 0403',3,{pluginRegistered:true}))
+  data.US.records['ESL 0403']=record('',{syncTerm:spring})
+  const enrolled=await view(data)
+  assert.equal(enrolled.workload.credits,18)
+  assert.match(creditReply(enrolled,'en'),/18 credits.*1 more credit.*6 ESL credits/)
+  add(data,section('HIST 1062',3,{sectionId:'history',pluginRegistered:false}))
+  data.US.records['HIST 1062']=record('',{syncTerm:spring})
+  const combined=await view(data)
+  assert.equal(combined.workload.credits,21)
+  assert.equal(combined.workload.needsApproval,true)
+  assert.match(creditReply(combined,'zh'),/已登记 18 学分.*计划中.*3 学分.*21 学分.*19 学分/)
+  assert.match(creditReply(combined,'en'),/18 registered credits.*3 planned credits.*21 credits.*19/)
 })
 
 test('the selected number is required, credit bounds survive favorite storage and a pending value is never counted',async()=>{

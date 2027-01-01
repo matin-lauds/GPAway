@@ -359,10 +359,16 @@ async function exerciseForecast(site) {
     const keyId='cloud-forecast'
     const rules='A | 4 | 是\nB | 3 | 是\nF | 0 | 否'
     localStorage.setItem('gpaway.v1:'+keyId,JSON.stringify({version:1,enrollmentYear:2026,major:'finance',
-      currentTerm:'0-秋季',registrations:{'0-春季':['CPS 1032']},US:{records:{},rules},China:{records:{},rules}}))
+      currentTerm:'0-秋季',registrations:{'0-春季':['CPS 1032','ECON 1021','ENG 1430','ESL 0403','ESL 0405']},
+      US:{records:{},rules},China:{records:{},rules}}))
     __gpawayEnterCloud({keyId,cloud:true,username:'Demo'})
   }+')()')
   await until('forecast account',()=>site.evaluate('__gpawayReadCoreData().registrations["0-春季"]?.includes("CPS 1032")'))
+  await site.evaluate('__gpawayNavigatePage("calendar","2027SPW")')
+  await site.evaluate('__gpawayNavigateCourses("US","registered")')
+  await until('ESL in registered load',()=>site.evaluate('document.querySelectorAll(".registration-stats strong")[1]?.textContent==="18"'))
+  assert.deepEqual(await site.evaluate('Array.from(document.querySelectorAll(".registration-stats strong"),n=>n.textContent)'),['19','18'])
+  assert.deepEqual(await site.evaluate('__gpawayRegistrationRows("0-春季").filter(c=>c.code.startsWith("ESL ")).map(c=>c.credits)'),[3,3])
   for (const width of [1440,390]) {
     await site.call('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width<761})
     await until('course layout',()=>site.evaluate('innerWidth==='+width))

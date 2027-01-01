@@ -88,6 +88,8 @@ GPAway 是由学生独立维护的学业规划工具。你可以在同一份计�
 
 ## 学分与绩点
 
+ESL 课程按实际选课学分计入本学期注册学分，占用学分上限额度，不计入毕业总学分或 GPA。
+
 美方和中方课程分别使用各自的[换算规则](https://gpaway.cn/app/settings/rules)。已获学分与计入绩点的学分可能不同。查看[绩点试算](screenshots/grading/china-forecast.webp)时，请一并核对[重修记录](screenshots/grading/china-retake-history.webp)。
 
 进入「预设成绩」后，在修读状态左侧选择试算成绩。手机上点小箭头或已选的字母即可改分。搜索只筛选列表，其他课程的预设成绩仍参与试算。正式成绩和修读状态保持不变。

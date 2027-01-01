@@ -111,7 +111,7 @@ function hours(text,type) {
   const matches=[...text.matchAll(/(?<![\d.一二两兩三四五六七八九十])(\d{1,2}(?:\.\d{1,2})?|[一二两兩三四五六七八九十]|\bone|two|three|four|five|six)\s*[-–—]?\s*(?:(?:more|extra|additional|graded|gpa-bearing)\s+)?(?:credits?\b|[个個]?[学學]分)/gi)]
   const requested=matches.filter(m=>{
     const left=text.slice(0,m.index).trimEnd()
-    if(type==='load')return /(?:加|再修|多修|再[选選]|多[选選]|\b(?:add|another|additional|extra|adding|room for)).{0,14}$/i.test(left)||/\bmore credits/i.test(m[0])
+    if(type==='load')return /(?:加|再修|多修|再[选選]|多[选選]|\b(?:add|another|additional|extra|adding|room for)).{0,14}$/i.test(normalize(left))||/\bmore credits/i.test(m[0])
     return /(?:[选選修]|[按以共]|假[设設]|[学學]期|\b(?:with|assuming|assume|taking|take|plan for|expect|semester|term)).{0,8}$/i.test(left)&&
       !/(?:已|[过過]去|earned|completed|already|previous).{0,15}$/i.test(left)
   })
@@ -153,29 +153,46 @@ function termCourses(db,term,state,lookup) {
     // Decoding legacy records may assign a default display value to a
     // course outside the catalog. Only persisted hours or a known course
     // can establish the credit load and the weight of a new grade.
-    const credits=flags?.countsCredits===false?0:creditHours(state,id,lookup,term.key)
+    const credits=creditHours(state,id,lookup,term.key)
     rows.push({id,code,course,credits,graded:flags?.countsGpa!==false})
   }
   return rows
 }
-function load(db,term,registrations,extra,L,strict) {
+function load(db,term,registrations,extra,L,strict,codes) {
   const sections=planner.scheduledFor(db.data,term.key).flatMap(plan=>plan.sections)
-  const {cap,credits,approvalKey,pending}=planner.termWorkload(db.data,term.key,registrations,sections)
+  const workload=planner.termWorkload(db.data,term.key,registrations,sections)
+  const {cap,credits,approvalKey,pending,creditBreakdown}=workload
   const approved=db.data.advisorApprovals?.[approvalKey]
-  const remaining=Math.max(0,Number((cap-credits).toFixed(2)))
-  const summary=L(`${term.label}已登记 ${credits} 学分，常规上限 ${cap} 学分。`,
-    `You have ${credits} credits in GPAway for ${term.label}. The regular limit is ${cap}.`)
   if(pending?.length||registrations.some(r=>!r.code||!Number.isFinite(r.credits))){
     const names=(pending||[]).map(canonicalCourse).filter(Boolean).join(', ')
     return L(`${term.label}已确认 ${credits} 学分，上限 ${cap} 学分。先确认${names||'待定课程'}的学分，才能判断能否再加课。`,
       `You have ${credits} confirmed credits for ${term.label} against a limit of ${cap}. Confirm the credits for ${names||'the remaining courses'} before adding another class.`)
   }
-  if(!(extra>0))return summary+L(`常规额度还剩 ${remaining} 学分。`,` That leaves room for ${remaining} more credits.`)
+  const current=creditBreakdown?.registeredCredits??credits
+  const planned=creditBreakdown?.plannedCredits||0
+  const remaining=Math.max(0,Number((cap-current).toFixed(2)))
+  const note=require('./matins-facts').eslLoadNote(creditBreakdown,L)
+  if(!(extra>0))return L(`${term.label}已登记 ${current} 学分，常规上限 ${cap} 学分，剩余 ${remaining} 学分。`,
+    `You have ${current} credits in GPAway for ${term.label}. The regular limit is ${cap}. That leaves room for ${remaining} more credit${remaining===1?'':'s'}.`)+
+    (planned?L(`另有 ${planned} 学分在计划中，全部选上共 ${credits} 学分。`,` Including the ${planned} planned credits would bring you to ${credits} credits.`):'')+note
   if(!registrations.length&&!sections.length&&extra<=cap)return L(`${term.label}在 GPAway 还没登记课程。常规上限是 ${cap} 学分，现有课程不超过 ${cap-extra} 学分就能再加 ${extra} 学分。请先同步该学期的课表。`,
     `I don’t see a ${term.label} schedule in GPAway yet. With a limit of ${cap} credits, you can add ${extra} if your current load is ${cap-extra} or less. Sync that term to check your total.`)
+  const answer=addition(term.label,current,extra,cap,approved,L,strict)
+  if(!planned)return answer+note
+  const inPlan=sections.some(s=>codes?.includes(s.courseCode)&&
+    planner.pluginPlan(s,db.data.US.records[s.registrationId||s.courseCode],term.key))
+  const combined=Number((credits+(inPlan?0:extra)).toFixed(2))
+  const planNote=inPlan?L(`这门课已在计划中，全部计划选上共 ${combined} 学分。`,
+    ` This class is already planned. Taking the full plan would total ${combined} credits.`):
+    L(`计划中的 ${planned} 学分尚未注册。若这门课是计划外加选，连同计划共 ${combined} 学分。`,
+      ` The ${planned} planned credits aren’t registered. If this class is in addition to those, the full load would be ${combined} credits.`)
+  return answer+planNote+note
+}
+function addition(label,credits,extra,cap,approved,L,strict) {
+  const remaining=Math.max(0,Number((cap-credits).toFixed(2)))
   const total=Number((credits+extra).toFixed(2))
-  const result=L(`加上这 ${extra} 学分，${term.label}就从 ${credits} 学分增至 **${total} 学分**`,
-    `Adding ${extra} credit${extra===1?'':'s'} would bring your ${term.label} load from ${credits} to **${total} credits**`)
+  const result=L(`加上这 ${extra} 学分，${label}就从 ${credits} 学分增至 **${total} 学分**`,
+    `Adding ${extra} credit${extra===1?'':'s'} would bring your ${label} load from ${credits} to **${total} credits**`)
   if(total===cap)return strict?L(`${result}，刚好达到常规上限。想留出余量，需要选少于 ${remaining} 学分的课。`,
     `${result}, exactly the regular limit. To stay below it, choose a course worth less than ${remaining} credits.`):
     L(`可以。${result}，刚好达到常规上限。`,`Yes. ${result}, exactly the regular limit.`)
@@ -242,7 +259,7 @@ async function answer(options) {
     const rows=termCourses(db,term,state,options.lookupCourseInfo)
     if(query.type==='load'){
       const below=/(?:低于|低於|不到).{0,6}上限|\b(?:stay|remain|keep .{0,12}) (?:strictly )?below\b/i.test(query.text)
-      return {reply:load(db,term,rows,credits,L,below),sources}
+      return {reply:load(db,term,rows,credits,L,below,parsed.courses),sources}
     }
     const {value,strict}=goal(query.text)
     return {sources,...require('./matins-academic-target')({

@@ -48,6 +48,25 @@ function creditQuestion(question){
   if(/毕业|畢業|[还還]差|[奖獎][学學]金|[转轉][入學学]|重修|[计計]入|[绩績]点|成[绩績]|[规規][划劃]|四年|申[请請]|[学學]位|收[费費]|[学學][费費]|[专專][业業]|辅修|輔修|排[课課]|加[课課]|校[方规規]|教[务務]|正式|上[学學]期|去年|[春夏秋冬]季|\b(?:gpa|grade|graduat\w*|transfer|tuition|degree|cost|plan my|add|switch|school|official|retake|scholarship|last|previous|spring|summer|fall|winter)\b/.test(t))return false
   return /(?:[学學]期|[课課]表|站[内內]|[选選][了的]|登[记記]|[学學]分上限|超[出過过]?上限|gpaway).{0,18}(?:几|幾|多少|最多|上限|[还還]能|超|[满滿]|批准|[余餘]量)|(?:最多|至多|[还還]能).{0,6}(?:修|[选選加])?.{0,4}[学學]分|[学學]分(?:超[了過过]?|上限|[满滿]了)|\b(?:credit (?:cap|limit|load)|(?:how many|maximum|max|total) credits?.{0,45}(?:this term|next term|semester|can i (?:take|still take)|registered|signed up|enrolled|on my (?:schedule|plan)))\b/.test(t)
 }
+// A policy question can be answered without reading grades. Leave personal
+// totals, scenario calculations and other course requests to their tools.
+function eslCreditRule(question,lang){
+  const q=question.normalize('NFKC').trim().toLowerCase().replace(/\besl[ *-]*\d{4}\b/g,'esl')
+  if(q.length>120||!/\besl\b/.test(q)||!/[学學]分|[绩績][点點]|上限|\b(?:credits?|limit|cap|gpa)\b/.test(q))return
+  if(!/算|[计計]入|占|佔|包括|包含|影[响響]|\b(?:count\w*|includ\w*|affect\w*|apply|towards?)\b/.test(q))return
+  if(/\d|多少|[几幾]|剩|[还還]能|再[修選选加]|[加换換排][课課]|重修|[学學][费費]|翻[译譯]|申[请請]|要求|先修|[奖獎][学學]金/.test(q)||
+     /\b(?:how (?:many|much)|left|remaining|add|another|take|retake|admission|scholarship|requirements?|tuition|translate|plan|schedule|transcript|transfer|calculate)\b/.test(q))return
+  return lang==='en'?'ESL courses count toward your registration credit limit. They don’t contribute to degree credits or GPA.':
+    lang==='zh-Hant'?'ESL 計入學期註冊學分，也算在學分上限內，但不計入畢業總學分或 GPA。':
+    'ESL 计入学期注册学分，也算在学分上限内，但不计入毕业总学分或 GPA。'
+}
+
+function eslLoadNote(breakdown,L){
+  const n=breakdown?.eslCredits
+  return n?L(`其中 ESL 的 ${n} 学分占用注册额度，不计入毕业学分或 GPA。`,
+    ` The ${n} ESL credit${n===1?' counts':'s count'} toward the limit but not toward degree credits or GPA.`):''
+}
+
 function creditReply(result,lang){
   const en=lang==='en',tw=lang==='zh-Hant'
   if(!result?.workload)return en?'I couldn’t check the credit load. Verify your term in Settings and try again.':
@@ -59,6 +78,7 @@ function creditReply(result,lang){
     return creditReply(full,lang)+'\n\n'+context
   }
   const {credits,cap,needsApproval,markedApproved,pending}=result.workload
+  const L=(zh,english)=>en?english:tw?require('../../assets/i18n-zh-hant').toTraditional(zh):zh
   if(pending?.length){
     const codes=pending.join(en?', ':'、')
     if(en)return result.term+' · '+credits+' confirmed credits in GPAway. The regular limit is '+cap+'. Check the credits for '+codes+' before calculating the remaining allowance.'+
@@ -67,15 +87,25 @@ function creditReply(result,lang){
       (tw?' 學分。請先核對 ':' 学分。请先核对 ')+codes+(tw?' 的學分，再計算可選餘量。':' 的学分，再计算可选余量。')+(needsApproval?'超出上限需要 Advisor 批准。':'')
   }
   const remaining=Number((cap-credits).toFixed(2))
+  const note=eslLoadNote(result.creditBreakdown,L)
+  if(result.creditBreakdown?.plannedCredits){
+    const {registeredCredits:current,plannedCredits:planned}=result.creditBreakdown
+    const summary=L(`${result.term}已登记 ${current} 学分，另有计划中的 ${planned} 学分。全部选上共 ${credits} 学分，常规上限 ${cap} 学分。`,
+      `${result.term} · ${current} registered credits plus ${planned} planned credits would total ${credits} credits. The regular limit is ${cap}.`)
+    const room=Number((cap-current).toFixed(2))
+    const allowance=room>0?L(`按已登记课程计算还剩 ${room} 学分。`,` You have room for ${room} more credit${room===1?'':'s'} before adding planned courses.`):''
+    return summary+allowance+(needsApproval?L('全部选上需要 Advisor 批准。',' Taking all of them requires advisor approval.'):
+      markedApproved?L('你已在 GPAway 标记已获批准。',' You marked this load as approved in GPAway.'):'')+note
+  }
   if(en){
     const base=result.term+' · '+credits+' credits in GPAway. The regular limit is '+cap+'. '
     return base+(needsApproval?'An overload requires Advisor approval.':markedApproved?'You marked this load as approved in GPAway.':
-      remaining===0?'You’ve reached that limit.':'You have room for '+remaining+' more '+(remaining===1?'credit.':'credits.'))
+      remaining===0?'You’ve reached that limit.':'You have room for '+remaining+' more '+(remaining===1?'credit.':'credits.'))+note
   }
   const base=result.term+'，GPAway '+(tw?'已登記 ':'已登记 ')+credits+(tw?' 學分，常規上限為 ':' 学分，常规上限为 ')+cap+(tw?' 學分。':' 学分。')
-  if(needsApproval)return base+'超出上限需要 Advisor 批准。'
-  if(markedApproved)return base+(tw?'你已在 GPAway 標記已獲批准。':'你已在 GPAway 标记已获批准。')
-  return base+(remaining===0?(tw?'已達上限。':'已达上限。'):(tw?'還可選 ':'还可选 ')+remaining+(tw?' 學分。':' 学分。'))
+  if(needsApproval)return base+'超出上限需要 Advisor 批准。'+note
+  if(markedApproved)return base+(tw?'你已在 GPAway 標記已獲批准。':'你已在 GPAway 标记已获批准。')+note
+  return base+(remaining===0?(tw?'已達上限。':'已达上限。'):(tw?'還可選 ':'还可选 ')+remaining+(tw?' 學分。':' 学分。'))+note
 }
 
 function missingScenario(question,args){
@@ -227,4 +257,4 @@ function onSiteOnly(lang) {
   if(lang==='zh-Hant')return '我可以先在 GPAway 裡幫你排好課表。學校的正式加退課需要你自己辦理。想在這裡安排哪些課程和時間？'
   return '我可以先在 GPAway 里帮你排好课表。学校的正式加退课需要你自己办理。想在这里安排哪些课程和时间？'
 }
-module.exports={creatorReply,missingScenario,sameCard,scheduleProblem,singleProjection,incompleteGpa,projectionReply,onSiteOnly,creditQuestion,creditReply,lookupKind,gradeReply,scheduleReply}
+module.exports={creatorReply,missingScenario,sameCard,scheduleProblem,singleProjection,incompleteGpa,projectionReply,onSiteOnly,creditQuestion,creditReply,eslCreditRule,eslLoadNote,lookupKind,gradeReply,scheduleReply}

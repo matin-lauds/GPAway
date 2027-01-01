@@ -80,8 +80,8 @@ function courseCode(state,id){
 // record.credit is the grade-credit mode. It never represents credit hours.
 function creditHours(state,id,lookup,term,proposed){
   const code=courseCode(state,id)
-  // 与站内 courseFlags 保持一致。ESL 班级有标称学时，但不计入注册学分上限。
-  if(/^ESL \d/.test(code))return 0
+  // Registration uses the selected load, including ESL. Degree and GPA
+  // eligibility are evaluated separately when applying the grade rules.
   const record=state.US?.records?.[id]
   const key=term || record?.retakeTerm || calendar.find(t=>state.registrations?.[t]?.includes(id))
   let value=record?.courseCredits ?? proposed ?? scheduledCredits(state,code,key)

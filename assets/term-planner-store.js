@@ -1106,21 +1106,35 @@
     const cap = TERM_CAPS[season] || CREDIT_LIMIT;
     const counted = new Map();
     const pending = new Set();
+    const planOnly = new Map();
     for (const entry of registrations) {
       const id = normalizeCourseCode(entry.code || entry.id);
       if (id && Number.isFinite(entry.credits)) counted.set(id, entry.credits);
       else if (id) pending.add(id);
     }
     for (const sec of sections) {
+      // Registered but not started and Planned both have status 0. Only an
+      // explicit Timeline plan can be subtracted from the registered load.
+      const record = data?.US?.records?.[sec.registrationId || sec.courseCode];
+      if (planOnly.get(sec.courseCode) !== false) planOnly.set(sec.courseCode, pluginPlan(sec, record, key));
       if (pending.has(sec.courseCode) || sec.creditsPending || creditRange(sec)) pending.add(sec.courseCode);
       else if (!counted.has(sec.courseCode)) counted.set(sec.courseCode, Number(sec.credits) || 0);
     }
     for (const id of counted.keys()) pending.delete(id);
-    const credits = Math.round([...counted.values()].reduce((a, b) => a + b, 0) * 100) / 100;
+    const round = n => Math.round(n * 100) / 100;
+    let total = 0, esl = 0, planned = 0;
+    for (const [id, hours] of counted) {
+      total += hours;
+      if (/^ESL \d/.test(id)) esl += hours;
+      if (planOnly.get(id)) planned += hours;
+    }
+    const credits = round(total);
+    const creditBreakdown = { registeredCredits: round(total - planned), plannedCredits: round(planned), eslCredits: round(esl) };
     const approvalKey = registeredTermCode(key, data?.enrollmentYear) || key;
     const approved = approvalKey && data?.advisorApprovals?.[approvalKey];
     const needsApproval = credits > cap && !(Number.isFinite(approved) && approved >= credits);
-    return { key, credits, cap, needsApproval, approvalKey, ...(pending.size ? { pending: [...pending] } : {}) };
+    return { key, credits, cap, needsApproval, approvalKey, ...(planned || esl ? { creditBreakdown } : {}),
+      ...(pending.size ? { pending: [...pending] } : {}) };
   }
 
   function sanitizeApprovals(raw) {

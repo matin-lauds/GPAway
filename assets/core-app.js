@@ -2732,7 +2732,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   // 生成学分说明。
   function courseCreditNote(course) {
     course=courseFlags(course)
-    if (course.countsCredits === false) return '不计入学分和绩点'
+    if (course.countsCredits === false) return '不计入毕业学分和绩点'
     return course.countsGpa === false ? '不计入绩点' : ''
   }
 
@@ -3765,17 +3765,24 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     const courses = rows || (source.registrations?.[key] || []).map(id => registrationCourse(id, key, source)).filter(Boolean)
     return courses.map(c => ({
       id:c.id, code:c.courseCode || c.code || c.id,
-      credits:courseFlags(c).countsCredits ? c.credits : 0
+      // 注册上限按实际选课学分计算，含不计入毕业学分的 ESL。
+      credits:c.credits
     }))
   }
 
-  function advisorNotice(key) {
+  function registrationLoad(key, rows) {
+    const planner = window.GPAwayTermPlanner
+    const sections = planner.scheduledFor(data, key).flatMap(plan => plan.sections)
+    return planner.termWorkload(data, key, registrationRows(key, rows), sections)
+  }
+
+  function advisorNotice(key, load) {
     if (!key) return ''
-    const { cap, credits, needsApproval, pending } = window.GPAwayTermPlanner.termWorkload(data, key, registrationRows(key))
+    const { cap, credits, needsApproval, pending, creditBreakdown } = load || registrationLoad(key)
     const note = pending?.length ? `<div class="kw-banner kw-banner-warn" role="status"><span>学分待核对</span> · <span data-i18n-skip>${escape(pending.join(', '))}</span></div>` : ''
     if (!needsApproval) return note
     return note + `<div class="kw-banner kw-banner-warn cal-advisor-row" role="status">
-      <span>本学期共 <strong>${credits} 学分</strong>，超出 ${cap} 学分上限，需要 Advisor 批准。</span>
+      <span>${creditBreakdown?.plannedCredits ? '若全部注册，本学期共' : '本学期共'} <strong>${credits} 学分</strong>，超出 ${cap} 学分上限，需要 Advisor 批准。</span>
       <button class="button secondary kw-btn-sm" type="button" data-advisor-approved="${escape(key)}" title="仅在 GPAway 记录本学期的批准学分">已获批准</button>
     </div>`
   }
@@ -3809,8 +3816,10 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     const list = $('course-list')
     const ids = registrationData()[registrationTerm] || []
     const rows = ids.map(id => registrationCourse(id, registrationTerm)).filter(Boolean)
-    const { credits, cap, pending } = window.GPAwayTermPlanner.termWorkload(data, registrationTerm, registrationRows(registrationTerm, rows))
-    const extraFee = Math.max(0, credits - cap) * 2030
+    const load = registrationLoad(registrationTerm, rows)
+    const { credits, cap, pending, creditBreakdown } = load
+    const registeredCredits = creditBreakdown?.registeredCredits ?? credits
+    const extraFee = Math.max(0, registeredCredits - cap) * 2030
     const allGraded = rows.length > 0 && rows.every(c => Boolean(c.grade || c.score || c.letterGrade || c.status === 2))
     let termGpaText = '—'
     let totalGpaText = '—'
@@ -3829,11 +3838,12 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
           </div>
           <div class="registration-stats">
             <span>学分上限 <strong>${cap}</strong></span>
-            <span>本学期已注册学分 <strong>${credits}${pending?.length ? ' + ?' : ''}</strong></span>
+            <span>本学期已注册学分 <strong>${registeredCredits}${pending?.length ? ' + ?' : ''}</strong></span>
+            ${creditBreakdown?.plannedCredits ? `<span>计划中学分 <strong>${creditBreakdown.plannedCredits}</strong></span>` : ''}
             ${allGraded ? `<span>学期绩点 <strong>${termGpaText}</strong></span><span>总绩点 <strong>${totalGpaText}</strong></span>` : ''}
             ${extraFee ? `<span>需要额外缴纳的费用 <strong>${extraFee.toLocaleString('zh-CN')} 元</strong></span>` : ''}
           </div>
-          ${advisorNotice(registrationTerm)}
+          ${advisorNotice(registrationTerm, load)}
         </header>
         <div class="registration-list">${rows.map(course => courseRow(course)).join('') || '<p class="registration-empty">本学期暂无注册课程。</p>'}</div>
       </section>`
@@ -3843,7 +3853,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     if ('advisorApproved' in b.dataset) {
       const key = b.dataset.advisorApproved
       if (!Retakes.terms.includes(key)) return
-      const { needsApproval, credits, approvalKey } = window.GPAwayTermPlanner.termWorkload(data, key, registrationRows(key))
+      const { needsApproval, credits, approvalKey } = registrationLoad(key)
       if (needsApproval) window.GPAwayPlannerBridge?.updateData(next => {
         (next.advisorApprovals ||= {})[approvalKey] = credits
       })
@@ -4580,7 +4590,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     $('edit-system').textContent = minor ? '辅修课程' : systems[key] + '课程'
     $('edit-title').textContent = name + (record.retakeTerm ? ' · 重修' : '')
     $('edit-meta').textContent = [
-      code, activeCourse.countsCredits === false ? '非学分课程' : Number.isFinite(credits) ? credits + ' 学分' : registered ? '学分待核对' : ''
+      code, Number.isFinite(credits) ? credits + ' 学分' : registered ? '学分待核对' : ''
     ].filter(Boolean).join(' · ')
     const grades = parseRules(data[key].rules).filter(rule => !rule.range && rule.upperExclusive === null).map(rule => rule.key)
     $('edit-grade').replaceChildren(new Option('暂未录入', ''), ...grades.map(grade => new Option(grade, grade)), new Option('其他成绩', '__custom__'))

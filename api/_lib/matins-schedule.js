@@ -501,11 +501,8 @@ function optimizationTargets(state,term,rows,active){
     check(Number.isFinite(row.credits),row.code+' 的登记学分待核对。')
     roster.push([row.code,row.credits,campus,previous?.sectionId||''])
     if(campus&&campus!==term.code)continue
-    // ESL hours do not count toward the load. Preserve their nominal hours
-    // separately from the effective zero maintained by plan-rules.
-    const hours=/^ESL \d/.test(row.code)?previous?.credits:row.credits
     const selected=state.US?.records?.[row.id]?.courseCredits??planner.scheduledCredits(state,row.code,term.key)
-    pending.push({...parseCourse(row.code),previous,hours,selected})
+    pending.push({...parseCourse(row.code),previous,hours:row.credits,selected})
   }
   check(pending.length,'这个学期和校区没有已登记课程。')
   check(pending.length<=MAX_COURSES,'每次最多排 8 门，请指定需要换班的课程。')
@@ -631,8 +628,8 @@ async function plan(state,args,lookup,search=catalog.searchCatalog,resolve) {
         workload:'All campuses and sessions in this academic term'}
     }
     const conflicts=planner.analyzePlan(visible).conflicts
-    const {credits,cap,needsApproval,pending}=planner.termWorkload(state,term.key,rows,active)
-    return {result:{...info,conflictCount:conflicts.length,scope:'GPAway',
+    const {credits,cap,needsApproval,pending,creditBreakdown}=planner.termWorkload(state,term.key,rows,active)
+    return {result:{...info,conflictCount:conflicts.length,scope:'GPAway',...(creditBreakdown?{creditBreakdown}:{}),
       workload:{credits,cap,needsApproval,markedApproved:credits>cap&&!needsApproval,...(pending ? {pending} : {})}},card:null}
   }
   check(args.mode==='plan','请指定查看课表或生成排课建议。')
