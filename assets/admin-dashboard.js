@@ -130,7 +130,7 @@
     const byTask = Array.isArray(ai?.by_task_type) ? ai.by_task_type : [];
 
     // SCNet cumulative budget progress (stage cap, NOT monthly reset)
-    const scLimit = Number(scnet.budgetLimit || 100);
+    const scLimit = Number(scnet.budgetLimit ?? 200);
     const scSpent = Number(scnet.spentUsd || 0);
     const scReserved = Number(scnet.reservedUsd || 0);
     const scTotalUsed = scSpent + scReserved;

@@ -7,10 +7,10 @@ const FX_CACHE_TTL_MS = 6 * 3600_000
 let fxCache = { at: 0, rate: DEFAULT_FX_CNY_PER_USD, source: 'conservative_fallback' }
 
 // 读取算力预算配置。
-function getScnetBudgetEnv() {
-  const rawLimit = Number(process.env.SCNET_BUDGET_LIMIT)
-  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 100
-  const currency = String(process.env.SCNET_BUDGET_CURRENCY || 'USD').trim().toUpperCase() || 'USD'
+function getScnetBudgetEnv(config = process.env) {
+  const rawLimit = Number(config.SCNET_BUDGET_LIMIT)
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 200
+  const currency = String(config.SCNET_BUDGET_CURRENCY || 'USD').trim().toUpperCase() || 'USD'
   return { limit, currency }
 }
 
