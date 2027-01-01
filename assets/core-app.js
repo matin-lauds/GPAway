@@ -954,6 +954,11 @@ function decode(source, persistRepair) {
     }
     const approvals = planner.sanitizeApprovals(data.advisorApprovals)
     if (Object.keys(approvals).length) restored.advisorApprovals = approvals
+    if (Array.isArray(data.kwPendingCourses)) {
+      const pending = data.kwPendingCourses.slice(0,250).map(planner.pendingCourse)
+        .filter(row => row && planner.resolveTermKey(restored,row.termCode))
+      if (pending.length) restored.kwPendingCourses = pending
+    }
     if (data.termPlans) {
       restored.termPlans = planner.sanitizeTermPlans(data.termPlans)
       for (const bucket of Object.values(restored.termPlans)) {
@@ -1046,6 +1051,12 @@ function decode(source, persistRepair) {
       Object.assign(clean, gradeFields(record))
       if (Retakes.terms.includes(record.syncTerm)) clean.syncTerm = record.syncTerm
       if (system === 'US') {
+        if (clean.syncTerm && record.scheduleLookup && !clean.grade && clean.status !== 2) {
+          const hint = planner?.pluginScheduleHint(record.scheduleLookup)
+          if (hint && (!hint.termCode || planner.resolveTermKey(restored, hint.termCode) === clean.syncTerm)) {
+            clean.scheduleLookup = hint
+          }
+        }
         const saved = record.unlinkedGrade
         if (saved && typeof saved.grade === 'string' && saved.grade.length <= 32 && [0, 1, 2].includes(saved.credit)) {
           clean.unlinkedGrade = gradeFields(saved)
@@ -3738,6 +3749,27 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   }
 
   window.__gpawayRegistrationRows = registrationRows
+  // 仅在选班通过目录的学分与冲突检查后，与正式登记同一次保存。
+  window.__gpawayResolvePendingCourse = (next, outcome, pending) => {
+    const {section,termKey} = outcome
+    const code = window.GPAwayTermPlanner.canonicalTerm(section.termCode)
+    const rows = next.kwPendingCourses || []
+    const index = rows.findIndex(row => row.termCode === code && row.title === pending.title)
+    if (index < 0 || code !== pending.termCode) throw new Error('账号或课表已变更，请重新选择。')
+    const id = section.registrationId
+    const record = Core.getRecord(next,'US',id,'original')
+    if (record.grade || record.status === 2 || record.retakes?.length || (record.syncTerm && record.syncTerm !== termKey)) {
+      throw new Error('该课程已有其他学期的记录，请先在注册课程中核对或安排重修。')
+    }
+    record.confirmed = true
+    record.status = rows[index].state === 'IN_PROGRESS' ? 1 : 0
+    record.syncTerm = termKey
+    Retakes.save(next,id,termKey,record)
+    section.pluginRegistered = true
+    section.pluginSourceTitle = rows[index].title
+    rows.splice(index,1)
+    if (!rows.length) delete next.kwPendingCourses
+  }
   window.__gpawayAdvisorNotice = advisorNotice
 
   function renderRegistration() {
@@ -4133,6 +4165,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
           Core.clearCourseGrade(record)
           record.confirmed = false
           delete record.syncTerm
+            delete record.scheduleLookup
           record.status = 0
           const course = findCourse('US', id)
           if (course?.geGroup || course?.alternatives?.length) {
@@ -5137,12 +5170,18 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     const china = {}
     const planner = window.GPAwayTermPlanner
     const byTerm = {}
+    const pendingCourses = (data.kwPendingCourses || []).map(({termCode,title}) => ({termCode,title}))
     for (const [key, ids] of Object.entries(data.registrations || {})) {
       if (!Array.isArray(ids)) continue
       const term = planner.registeredTermCode(key, data.enrollmentYear)
       const meta = planner.parseTermMeta(term)
       const label = meta && meta.year + ' ' + ({FA:'Fall',WI:'Winter',SP:'Spring',SU:'Summer'}[meta.seasonCode])
       const sections = planner.scheduledFor(data, key).flatMap(plan => plan.sections)
+      for (const section of sections) {
+        if (section.pluginSourceTitle) pendingCourses.push({
+          termCode:planner.canonicalTerm(section.termCode),title:section.pluginSourceTitle
+        })
+      }
       for (const id of ids) {
         const rec = Retakes.view(data.US?.records?.[id] || {}, key)
         const code = planner.normalizeCourseCode(rec.courseCode || findCourse('US', id)?.code || id)
@@ -5175,7 +5214,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
         china[id] = { status: rec.status || 0, grade: rec.grade || '', score: rec.gradeMode === 'score' ? rec.score : undefined, courseCode: rec.courseCode || '', courseName: rec.courseName || '', notes: rec.notes || '' }
       }
     }
-    return { us, china, byTerm }
+    return { us, china, byTerm, pendingCourses }
   }
   // 获取入学年份。
   window.__gpawayGetEnrollmentYear = () => (typeof data.enrollmentYear === 'number' && Number.isFinite(data.enrollmentYear)) ? data.enrollmentYear : null
@@ -5222,6 +5261,12 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     }
 
     let count = 0
+    const importedTerms = new Map()
+    const planner = window.GPAwayTermPlanner
+    function noteTerm(key, code) {
+      if (!importedTerms.has(key)) importedTerms.set(key,new Set())
+      if (code && planner?.resolveTermKey(data,code) === key) importedTerms.get(key).add(planner.canonicalTerm(code))
+    }
     let latestTermKey = null
     let latestTermOrd = -1
     let latestInProgressKey = null
@@ -5229,19 +5274,31 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i]
-      let hit = item.system === 'China' && item.id
-        ? { system: 'China', id: item.id, code: item.code, name: item.name }
-        : window.__gpawayCatalogLookup(item.code) || (item.schedule && window.GPAwayTermPlanner.courseMetadata(item.code, item.schedule))
-      if (!hit) { deferred.push(item); continue }
-
       const parsed = parsedTerms[i]
       const syncTerm = parsed && Number.isFinite(data.enrollmentYear) ? (parsed.acadYear-data.enrollmentYear)+'-'+parsed.season : ''
       if (syncTerm && !Retakes.terms.includes(syncTerm)) { deferred.push(item); continue }
+      if (item.missingCode && item.system === 'US') {
+        const row = planner?.pendingCourse(item)
+        if (!row || !syncTerm || planner.resolveTermKey(data,row.termCode) !== syncTerm) { deferred.push(item); continue }
+        const rows = data.kwPendingCourses ||= []
+        const found = rows.find(r => r.termCode === row.termCode && r.title === row.title)
+        if (found) found.state = row.state
+        else if (rows.length < 250) rows.push(row)
+        else { deferred.push(item); continue }
+        noteTerm(syncTerm,row.termCode)
+        count++
+        continue
+      }
+      let hit = item.system === 'China' && item.id
+        ? { system: 'China', id: item.id, code: item.code, name: item.name }
+        : window.__gpawayCatalogLookup(item.code) || ((item.schedule || item.scheduleLookup) &&
+            window.GPAwayTermPlanner.courseMetadata(item.code, item.schedule || item))
+      if (!hit) { deferred.push(item); continue }
+
       if (item.schedule && (!syncTerm || window.GPAwayTermPlanner.resolveTermKey(data, item.schedule.termCode) !== syncTerm)) {
         deferred.push(item)
         continue
       }
-      const planner = window.GPAwayTermPlanner
       // 选修课可能按培养方案中的位置登记。先按本学期的实际课号定位，避免另建一行覆盖手填信息。
       if (hit.system === 'US' && syncTerm && planner) {
         const matches = planner.matchingRegistrations(data, syncTerm, planner.normalizeCourseCode(item.code))
@@ -5271,6 +5328,12 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
         const old = previous.find(s => planner.sameSection(s, incoming))
         const active = ['REGISTERED_NOT_STARTED','IN_PROGRESS'].includes(item.state)
         const section = { ...incoming }
+        const index = active && item.title && data.kwPendingCourses?.findIndex(row =>
+          row.termCode === planner.canonicalTerm(incoming.termCode) && row.title === item.title)
+        if (Number.isInteger(index) && index >= 0) {
+          section.pluginSourceTitle = data.kwPendingCourses.splice(index,1)[0].title
+          if (!data.kwPendingCourses.length) delete data.kwPendingCourses
+        } else if (old?.pluginSourceTitle) section.pluginSourceTitle = old.pluginSourceTitle
         if (!old || synced.includes(old) || old.pluginRegistered != null) section.pluginRegistered = active
         // 同校区同学期换班只替换唯一已同步的在册班，保留目录手选、不同校区和其他分段。
         const former = synced.filter(s => planner.canonicalTerm(s.termCode) === planner.canonicalTerm(incoming.termCode))
@@ -5309,6 +5372,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
         }
         Core.clearCourseGrade(rec)
         delete rec.syncTerm
+        delete rec.scheduleLookup
         rec.confirmed=false
         rec.status=0
         data[hit.system].records[hit.id]=rec
@@ -5338,6 +5402,19 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       }
 
       if (hit.system === 'US') {
+        delete rec.scheduleLookup
+        if (!hasFinal && ['REGISTERED_NOT_STARTED','IN_PROGRESS'].includes(item.state)) {
+          const code = item.schedule?.termCode || item.termCode
+          noteTerm(targetKey,code)
+          if (item.scheduleLookup && !item.schedule && !planner.scheduledFor(data,targetKey).some(plan =>
+            plan.sections.some(s => s.courseCode === item.code))) {
+            rec.scheduleLookup = item.scheduleLookup
+            // 目录外课号在班级查到前也要能随账号和备份恢复。
+            if (!window.__gpawayCatalogLookup(item.code)) {
+              (data.kwCourseMeta ||= {})[hit.id] = planner.courseMetadata(item.code,{...item,creditsPending:!planner.validCredits(item.credits)})
+            }
+          }
+        }
         if (registered === syncTerm || !rec.retakes?.length || (pt && typeof data.enrollmentYear === "number" && data.registrations[targetKey]?.includes(hit.id) && hasFinal)) {
           Retakes.save(data, hit.id, targetKey, rec)
         }
@@ -5369,8 +5446,13 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       const cpt = parseKeanwiseTerm(detectedCurrentTerm)
       if (cpt) explicitCurrentKey = Math.max(0, Math.min(3, cpt.acadYear - data.enrollmentYear)) + '-' + cpt.season
     }
-    const term = explicitCurrentKey || latestInProgressKey || latestTermKey
+    let term = explicitCurrentKey || latestInProgressKey || latestTermKey
     if (!Core.currentTermKey(data) && term) data.currentTerm = term
+    // 单学期导入后打开实际校区的课表，独立保留用于校准在读状态的当前学期。
+    if (importedTerms.size === 1) {
+      const [[key, codes]] = importedTerms
+      term = codes.size === 1 ? [...codes][0] : key
+    }
     return { count, term }
   }
 

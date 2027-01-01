@@ -102,7 +102,7 @@ GPAway is available in English, Simplified Chinese and Traditional Chinese. The 
 
 </details>
 
-**The weekly calendar** flags conflicts and pending times, with a landscape layout for printing.
+**The weekly calendar** matches imported sections by term and campus, flags conflicts and prints in landscape.
 
 <details>
 <summary>4 screenshots</summary>
@@ -111,9 +111,9 @@ GPAway is available in English, Simplified Chinese and Traditional Chinese. The 
 | --- | --- |
 | [![Class details](docs/previews/calendar/calendar-section.webp)](docs/screenshots/calendar/calendar-section.webp) | [![Overlapping meetings](docs/previews/calendar/calendar-conflict.webp)](docs/screenshots/calendar/calendar-conflict.webp) |
 
-| Unlinked courses and pending times | A4 landscape print layout |
+| Section selection and pending times | A4 landscape print layout |
 | --- | --- |
-| [![Unlinked courses and pending times](docs/previews/calendar/calendar-pending.webp)](docs/screenshots/calendar/calendar-pending.webp) | [![A4 landscape print layout](docs/previews/calendar/calendar-print.webp)](docs/screenshots/calendar/calendar-print.webp) |
+| [![Section selection and pending times](docs/previews/calendar/calendar-pending.webp)](docs/screenshots/calendar/calendar-pending.webp) | [![A4 landscape print layout](docs/previews/calendar/calendar-print.webp)](docs/screenshots/calendar/calendar-print.webp) |
 
 </details>
 

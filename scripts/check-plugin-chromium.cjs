@@ -21,7 +21,27 @@ const fixture = '<ol id="plan-list-2027SPW">' + ['ENG*1300*W02','MATH*1010*W01']
   '<li class="schedule-listitem"><span id="status-banner-' + i + '">Registered</span>' +
   '<div class="schedule-listitem-header-title">' + code + ': Fixture</div>' +
   '<p>3 Credits</p><p>Mon 10:00 AM - 11:15 AM</p><p>02/15/2027 - 06/02/2027</p></li>'
-).join('') + '</ol>'
+).join('') + '</ol><div id="schedule-activeterm-text">Spring 2027 Wenzhou</div><ol>' +
+  ['MATH*2400*W03: Calculus','CPS*2231: Computer Programming','Survey of History'].map((title,i)=>
+    '<li class="schedule-listitem"><span id="status-banner-extra-'+i+'">Registered</span>' +
+    '<div class="schedule-listitem-header-title">'+title+'</div><p>3 Credits</p></li>'
+  ).join('')+'</ol>'
+
+const catalogCalls = []
+const schoolCalls = []
+const held = Promise.withResolvers()
+const math = {termCode:term,termLabel:'Spring 2027 Wenzhou',subject:'MATH',number:'2400',faculty:[],title:'Calculus',
+  sectionId:'fixture-03',courseCode:'MATH 2400',sectionNumber:'W03',
+  sectionName:'MATH*2400*W03',credits:3,startDate:'2027-02-15',endDate:'2027-06-02',
+  meetings:[{days:[2,4],startMin:780,endMin:855,room:'Fixture 3'}]}
+const fixtureSections = [math,...['CPS 2231','HIST 1000','MATH 2400'].flatMap((courseCode,i)=>
+  ['W01','W02'].map((sectionNumber,j)=>{
+    const [subject,number]=courseCode.split(' ')
+    const startMin=540+i*120+j*15
+    return {...math,subject,number,courseCode,sectionNumber,title:['Computer Programming','Survey of History','Calculus'][i],
+      sectionId:subject+'-'+sectionNumber,sectionName:[subject,number,sectionNumber].join('*'),
+      faculty:['Faculty '+(j+1)],meetings:[{days:[3,5],startMin,endMin:startMin+75,room:'Fixture '+(j+1)}]}
+  }))]
 
 function unpack(dir) {
   assert.ok(fs.existsSync(zip), 'Missing extension ZIP. Run npm run build first.')
@@ -42,12 +62,23 @@ function unpack(dir) {
 }
 
 // No HTTP server, external DNS, user profile or debugging port. Fulfil only local assets and the two synthetic pages.
-function response(request) {
+async function response(request) {
   const url = new URL(request.url)
   const reply = (type, body) => ({responseCode:200, responseHeaders:[{name:'Content-Type',value:type}],
     body:Buffer.from(body).toString('base64')})
+  if (url.origin === new URL(school).origin) schoolCalls.push([request.method,request.url])
   if (request.url === school) return reply('text/html; charset=utf-8',fixture)
   if (url.origin === new URL(app).origin) {
+    if (url.pathname === '/api/keanwise-catalog') {
+      const query=Object.fromEntries(url.searchParams)
+      catalogCalls.push(query)
+      if (query.mode==='meta') return reply('application/json',JSON.stringify({ok:true,
+        terms:[term,'2027SP','2026FAW'].map(code=>({code,label:code})),subjects:[],defaultTerm:term}))
+      await held.promise
+      const sections=query.term===term ? fixtureSections.filter(s=>(!query.subject || s.subject===query.subject) &&
+        (!query.courseNumber || s.number===query.courseNumber) && (!query.sectionNumber || s.sectionNumber===query.sectionNumber)) : []
+      return reply('application/json',JSON.stringify({ok:true,term:query.term,sections,page:1,totalPages:sections.length?1:0}))
+    }
     if (url.pathname.startsWith('/api/')) return reply('application/json','{"ok":false,"loggedIn":false}')
     if (request.url === app) return reply('text/html; charset=utf-8',fs.readFileSync(path.join(root,'index.html')))
     const match = url.pathname.match(/^\/assets\/(?:fonts\/)?[\w.-]+\.(js|css|json|woff2|svg|png)$/)
@@ -108,7 +139,7 @@ function launch(binary, dir) {
         if (msg.error) task.reject(Error(task.method + ': ' + msg.error.message))
         else task.resolve(msg.result)
       } else if (msg.method === 'Fetch.requestPaused') {
-        send('Fetch.fulfillRequest',{requestId:msg.params.requestId,...response(msg.params.request)},msg.sessionId)
+        response(msg.params.request).then(result=>send('Fetch.fulfillRequest',{requestId:msg.params.requestId,...result},msg.sessionId))
           .catch(() => {}) // A page may close with a request outstanding.
       }
     }
@@ -151,7 +182,7 @@ async function popup(browser, id) {
   const panel = await browser.attach(target.targetId)
   const frame = 'document.getElementById("gp-live-ui")'
   const inside = expression => panel.evaluate('((doc)=>doc && (' + expression + '))(' + frame + '?.contentDocument)')
-  await until('two courses in packaged popup',()=>inside('doc.querySelectorAll(".course-check-row input").length===2'))
+  await until('five courses in packaged popup',()=>inside('doc.querySelectorAll(".course-check-row input").length===5'))
   async function click(selector) {
     // The popup resizes its iframe after font loading and the entrance
     // animation. Only dispatch trusted input once the visible control owns
@@ -200,22 +231,42 @@ async function exercise(browser, extension) {
       localStorage.setItem('gpaway.v1:'+keyId, JSON.stringify(data))
       window.__gpawayEnterCloud({id,keyId,cloud:true,username:'Fixture',email:id+'@example.invalid'})
     }
-    openFixture('first','0-春季')
+    openFixture('first','0-秋季')
   } + ')()')
   await until('first account',()=>site.evaluate(
-    '!document.getElementById("app-shell").hidden && __gpawayReadCoreData().currentTerm==="0-春季"'))
+    '!document.getElementById("app-shell").hidden && __gpawayReadCoreData().currentTerm==="0-秋季"'))
+  await site.evaluate('__gpawayNavigatePage("calendar")')
   await browser.page(school)
   const ui = await popup(browser,id)
-  assert.match(await ui.inside('doc.querySelector(".course-check-row").innerText'),/ENG\*1300/)
-  await ui.click('.course-check-row input')
-  await until('single selection',()=>ui.inside('doc.querySelectorAll(".course-check-row input:checked").length===1'))
+  assert.match(await ui.inside('doc.querySelectorAll(".course-check-row")[2].innerText'),/ENG\*1300/)
+  await ui.click('.course-check-row input[data-idx="2"]')
+  assert.match(await ui.inside('doc.querySelector("#course-checklist").innerText'),/MATH\*2400\*W03/)
+  await until('four selected',()=>ui.inside('doc.querySelectorAll(".course-check-row input:checked").length===4'))
   await ui.click('#btn-confirm')
   const first = await until('first receipt',()=>site.evaluate('fixtureReplies[0]'))
-  assert.equal(first.imported,1,'The popup should import only the selected course')
+  assert.equal(first.imported,4,'The popup should import only the selected courses')
+  assert.equal(first.calendarSyncing,true)
+  assert.equal(first.pendingTimes+first.pendingDates+first.pendingSections,0)
+  const progress=await site.evaluate('document.getElementById("cal-alerts").textContent')
+  assert.match(progress,/正在同步|Syncing/)
+  assert.doesNotMatch(progress,/待定|待关联|手动输入|无法同步|TBA|unavailable|without a section/i)
+  await until('progress in the extension',()=>ui.inside('/后台同步|背景同步|後台同步|background/i.test(doc.querySelector("#status").textContent)'))
+  held.resolve()
+  await until('the slow section reaches the grid',()=>site.evaluate(
+    'Array.from(document.querySelectorAll("#cal-grid-card .cal-event-code")).filter(el=>el.textContent==="MATH*2400*W03").length===2'))
+  assert.deepEqual(catalogCalls.filter(q=>q.mode==='search').map(q=>[q.term,q.subject,q.courseNumber,q.sectionNumber]).sort(),
+    [['2027SPW','CPS','2231',undefined],['2027SPW','MATH','2400','W03']])
+  assert.equal(await site.evaluate('document.querySelectorAll("[data-cal-input]").length'),1)
+  assert.match(await site.evaluate('document.querySelector("[data-cal-input]").parentElement.textContent'),/Survey of History/)
+  assert.match(await site.evaluate('document.querySelector("[data-cal-choose]").parentElement.textContent'),/CPS 2231/)
+  assert.equal(await site.evaluate('document.getElementById("cal-term-select").value'),term)
   const data = await site.evaluate('__gpawayReadCoreData()')
-  assert.deepEqual(data.registrations['0-春季'],['MATH 1010'])
+  assert.equal(data.currentTerm,'0-秋季')
+  assert.deepEqual(data.registrations['0-春季'],['CPS 2231','MATH 1010','MATH 2400'])
   const sections = data.termPlans[term].plans[0].sections
-  assert.equal(sections.length,1)
+  assert.equal(sections.length,2)
+  assert.deepEqual(sections[1].meetings[0].days,[2,4])
+  assert.equal(sections[1].meetings[0].startMin,780)
   const [section] = sections
   assert.equal(section.courseCode,'MATH 1010')
   assert.equal(section.sectionNumber,'W01')
@@ -226,11 +277,42 @@ async function exercise(browser, extension) {
     'document.querySelector("#cal-grid-card .cal-event-code")?.dataset.calDetail'))
   assert.equal(rendered,section.sectionId)
 
-  // Keep the second row in the original popup while the app changes accounts.
+  await site.evaluate('document.getElementById("sync-complete-dialog").close()')
+  await site.evaluate('document.querySelector("[data-cal-choose]").click()')
+  assert.equal(await site.evaluate('document.querySelector(".cal-section-picker input")'),null)
+  const labels=await site.evaluate('Array.from(document.querySelectorAll(".cal-section-choice"), b => b.textContent)')
+  assert.deepEqual(labels,['CPS*2231*W01Faculty 1','CPS*2231*W02Faculty 2'])
+  await site.evaluate('document.querySelectorAll(".cal-section-choice")[1].click()')
+  await until('chosen class on calendar',()=>site.evaluate('document.querySelectorAll("[data-cal-detail=CPS-W02]").length===2'))
+  assert.equal(await site.evaluate('__gpawayGetExistingSummary().byTerm["2027 Spring|CPS 2231"].schedules[0].synced'),true)
+  assert.equal(catalogCalls.filter(q=>q.subject==='CPS').length,1,'Retain the previously loaded section list')
+  await site.evaluate('document.querySelector("[data-cal-input]").click()')
+  await site.evaluate('document.querySelector(".cal-section-picker input").value="HIST*1000"; document.querySelector(".cal-code-form").requestSubmit()')
+  await until('sections for typed course',()=>site.evaluate('document.querySelectorAll(".cal-section-choice").length===2'))
+  await site.evaluate('document.querySelector(".cal-section-choice").click()')
+  await until('registration and calendar link',()=>site.evaluate('document.querySelectorAll("[data-cal-detail=HIST-W01]").length===2'))
+  assert.equal(await site.evaluate('document.querySelectorAll("[data-cal-link]").length'),0)
+  assert.deepEqual(await site.evaluate('__gpawayRegistrationRows("0-春季").map(r=>r.code)'),
+    ['CPS 2231','MATH 1010','MATH 2400','HIST 1000'])
+  assert.equal(await site.evaluate('!!__gpawayReadCoreData().kwPendingCourses'),false)
+  await site.evaluate('__gpawayNavigatePage("keanwise","2027SPW")')
+  await until('matching catalog rows',()=>site.evaluate('document.querySelectorAll("[data-kw-status=planned]").length===3'))
+  assert.equal(await site.evaluate('document.querySelector("[data-kw-add=fixture-03]").dataset.kwStatus'),'planned')
+  await site.evaluate('document.querySelector("[data-kw-add=CPS-W01]").click()')
+  await until('same course replacement',()=>site.evaluate('!!document.querySelector("[data-kw-choice=replace]")'))
+  await site.evaluate('document.querySelector("[data-kw-choice=replace]").click()')
+  await until('replacement marked in catalog',()=>site.evaluate('document.querySelector("[data-kw-add=CPS-W01]").dataset.kwStatus==="planned"'))
+  await site.evaluate('__gpawayNavigatePage("calendar","2027SPW")')
+  await until('replacement on calendar',()=>site.evaluate('document.querySelectorAll("[data-cal-detail=CPS-W01]").length===2'))
+  assert.equal(await site.evaluate('document.querySelectorAll("[data-cal-detail=CPS-W02]").length'),0)
+  await site.evaluate('document.querySelector("[data-cal-remove=CPS-W01]").click()')
+  assert.equal(await site.evaluate('document.querySelector("[data-kw-add=CPS-W01]").dataset.kwStatus'),'available')
+  assert.equal(await site.evaluate('__gpawayRegistrationRows("0-春季").length'),3)
+  // Keep an unselected row in the original popup while the app changes accounts.
   await until('pending second course',()=>ui.inside(
     'doc.querySelectorAll(".course-check-row").length===1 && doc.querySelector(".course-check-row input:not(:checked)") !== null'))
-  await site.evaluate('openFixture("second","0-秋季")')
-  await until('second account',()=>site.evaluate('__gpawayReadCoreData().currentTerm==="0-秋季"'))
+  await site.evaluate('openFixture("second","0-冬季")')
+  await until('second account',()=>site.evaluate('__gpawayReadCoreData().currentTerm==="0-冬季"'))
   await ui.click('.course-check-row input')
   await ui.click('#btn-confirm')
   const rejected = await until('account change receipt',()=>site.evaluate('fixtureReplies[1]'))
@@ -238,10 +320,11 @@ async function exercise(browser, extension) {
   await until('account change notice',()=>ui.inside('doc.querySelector("#unauth-msg")?.offsetWidth'))
   const records = await site.evaluate(
     '["first","second"].map(id=>JSON.parse(localStorage.getItem("gpaway.v1:cloud-"+id)).registrations)')
-  assert.deepEqual(Object.values(records[0]).flat(),['MATH 1010'])
+  assert.deepEqual(Object.values(records[0]).flat(),['MATH 1010','MATH 2400','HIST 1000'])
   assert.deepEqual(Object.values(records[1]).flat(),[])
   assert.deepEqual(await site.evaluate('Object.values(__gpawayReadCoreData().registrations).flat()'),[])
-  console.log(product + ': calendar import and stale account rejection passed')
+  assert.deepEqual(schoolCalls.filter(([method])=>method!=='GET'),[])
+  console.log(product + ': packaged import, campus label, deferred lookup, section selection, replacement, removal and stale account rejection passed')
 }
 
 async function main() {

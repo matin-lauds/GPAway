@@ -47,6 +47,43 @@ function historyRow(code,term,mark,alt=''){
     {td:[code,'Fixture',term,mark].map(v=>element(v))})
 }
 
+test('MATH*2400*W03 从课表、成绩单和时间线保留完整班号和标题中的校区',()=>{
+  const example=card('W03','Registered','',{term:'',dates:''})
+  example.querySelector('.schedule-listitem-header-title').textContent='MATH*2400*W03: Fixture'
+  example.innerText=example.textContent='Registered MATH*2400*W03: Fixture 3 Credits'
+  const bubble=element('MATH*2400*W03',{
+    '.dp-planneditemlink, a[id^="timeline-schedule-listitem-header-"]':element('MATH*2400*W03'),
+    '.dp-gradedisplay, span[id^="display-grade-"]':element('✓')
+  })
+  for(const [label,expected] of [['Fall 2026 Wenzhou','2026FAW'],['Fall 2026','2026FA'],
+      ['Spring 2027 Wenzhou','2027SPW'],['Spring 2027','2027SP']]){
+    const timeline=[element('',{'.dp-termheader':element(label)},{'div.dp-coursebubble':[bubble]})]
+    const table=grades(label,'Final Grade',[['MATH*2400*W03','']])
+    for(const data of [scan({cards:[example],label}),scan({tables:[table]}),scan({timeline})]){
+      const [row]=data.courses
+      assert.equal(row.code,'MATH 2400')
+      assert.equal(row.section,'W03')
+      assert.equal(row.term,expected.startsWith('2027')?'2027 Spring':'2026 Fall')
+      assert.equal(row.termCode,expected,label)
+    }
+  }
+})
+
+test('标题分行或只剩课程名时先读同卡片的完整班号，只有在册且确实缺号的行才进入补录',()=>{
+  const make=(status,name='Calculus',details='')=>element([status,name,details,'3 Credits'].join(' '),{
+    'span[id^="status-banner-"]':element(status),'.schedule-listitem-header-title':element(name)
+  })
+  for (const details of ['MATH*2400*W03','ＭＡＴＨ＊２４００＊Ｗ０３','MATH * 2400 * W03']) {
+    const {courses:[row]}=scan({cards:[make('Registered','Calculus',details)],label:'Fall 2026 Wenzhou'})
+    assert.equal(row.code,'MATH 2400')
+    assert.equal(row.section,'W03')
+    assert.ok(!row.missingCode)
+  }
+  const {courses}=scan({cards:['Registered','Registered','Waitlisted','Dropped','Completed'].map(s=>make(s)),label:'Fall 2026'})
+  assert.deepEqual(courses,[{code:'',missingCode:true,title:'Calculus',term:'2026 Fall',termCode:'2026FA',grade:'',state:'IN_PROGRESS'}])
+  assert.equal(scan({cards:[make('Registered')]}).courses.length,0)
+})
+
 test('同一学期换班时使用在册班的时间和教师，不受退课卡片顺序影响',()=>{
   const old=card('W01','Dropped','T/Th 1:00 PM - 2:15 PM',{teacher:'Faculty: Old'})
   const waiting=card('W03','Waitlisted','F 10:00 AM - 11:00 AM')

@@ -102,7 +102,7 @@ GPAway 支持英语、简体中文和繁体中文。以下截图使用示例数�
 
 </details>
 
-**周课表**标出时间冲突和上课时间待定的课程，打印时采用横向排版。
+**周课表**按学期和校区匹配导入的班级，标出时间冲突，打印时采用横向排版。
 
 <details>
 <summary>4 张截图</summary>
@@ -111,9 +111,9 @@ GPAway 支持英语、简体中文和繁体中文。以下截图使用示例数�
 | --- | --- |
 | [![课程详情](previews/calendar/calendar-section.webp)](screenshots/calendar/calendar-section.webp) | [![时间冲突](previews/calendar/calendar-conflict.webp)](screenshots/calendar/calendar-conflict.webp) |
 
-| 未关联课程与时间待定的课程 | A4 横向打印 |
+| 选择班级与时间待定的课程 | A4 横向打印 |
 | --- | --- |
-| [![未关联课程与时间待定的课程](previews/calendar/calendar-pending.webp)](screenshots/calendar/calendar-pending.webp) | [![A4 横向打印](previews/calendar/calendar-print.webp)](screenshots/calendar/calendar-print.webp) |
+| [![选择班级与时间待定的课程](previews/calendar/calendar-pending.webp)](screenshots/calendar/calendar-pending.webp) | [![A4 横向打印](previews/calendar/calendar-print.webp)](screenshots/calendar/calendar-print.webp) |
 
 </details>
 

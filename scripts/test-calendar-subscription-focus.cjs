@@ -70,8 +70,31 @@ async function fixture() {
   }
   window.GPAwayCalendarSubscription.open('2027SPW')
   await tick()
-  return {document,window,clipboard,requests,response,content,close,find,press}
+  return {document,window,clipboard,requests,response,content,close,find,press,message}
 }
+
+test('subscription waits for outstanding section lookups before flushing and does not follow an account switch',async()=>{
+  for(const action of ['finish','switch','close']){
+    const {window,requests,content,message}=await fixture()
+    let flushes=0
+    const done=Promise.withResolvers(),owner=window.__gpawayActiveAccount
+    window.GPAwayCalendarPlanner={waitForSync(account){assert.equal(account,owner);return done.promise}}
+    window.__gpawayCloud.flushNow=async()=>{flushes++;return {synced:true,revision:2}}
+    window.GPAwayCalendarSubscription.open('2027SPW')
+    await tick()
+    assert.equal(flushes,0)
+    assert.equal(requests.length,1)
+    assert.match(message.textContent,/Syncing your schedule/)
+    assert.equal(content['aria-busy'],'true')
+    if(action==='switch')window.__gpawayActiveAccount={keyId:'cloud-next'}
+    if(action==='close')window.GPAwayCalendarSubscription.reset()
+    done.resolve()
+    await tick()
+    assert.equal(flushes,action==='finish'?1:0)
+    assert.equal(requests.length,1+flushes)
+    if(action==='finish')assert.equal(message.textContent,'')
+  }
+})
 
 test('matching term names keep the right campus on subscription buttons, confirmation and requests', async () => {
   const {window, response, find, press, requests} = await fixture()

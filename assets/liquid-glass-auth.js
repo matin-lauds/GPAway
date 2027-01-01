@@ -3052,7 +3052,7 @@
       if (!dlg || !listEl || !Array.isArray(syncedItems) || !syncedItems.length) return;
       if (titleEl) titleEl.textContent = serverSynced
         ? '已同步 ' + syncedItems.length + ' 门' + (mode === 'CHINA' ? '中方' : '美方') + '课程'
-        : '已保存在本机，云端尚未同步';
+          : '已保存在本机，云端待确认';
       listEl.innerHTML = '';
       const states = {
         REGISTERED_NOT_STARTED: ['is-not-started', '已注册未开课'],
@@ -3066,12 +3066,15 @@
         left.className = 'sync-done-left';
         const primary = document.createElement('span');
         primary.className = 'sync-done-code';
-        primary.textContent = mode === 'CHINA' ? (item.name || item.code) : (item.code || item.id);
+        const section = item.schedule?.sectionNumber || item.section;
+        primary.textContent = mode === 'CHINA' ? (item.name || item.code) : item.missingCode ? item.title :
+          section ? item.code.replace(' ', '*') + '*' + section : (item.code || item.id);
         left.appendChild(primary);
         if (item.term) {
           const termEl = document.createElement('span');
           termEl.className = 'sync-done-term';
-          termEl.textContent = item.term;
+          const code = item.schedule?.termCode || item.termCode;
+          termEl.textContent = code && window.GPAwayTermPlanner?.catalogTermLabel?.(code) || item.term;
           left.appendChild(termEl);
         }
         row.appendChild(left);
@@ -3084,7 +3087,7 @@
           right.appendChild(gradePill);
         } else {
           const stPill = document.createElement('span');
-          const [stCls, stTxt] = states[item.state] || ['is-progress', '在读'];
+          const [stCls, stTxt] = item.missingCode ? ['is-planned','待补课号'] : states[item.state] || ['is-progress', '在读'];
           stPill.className = 'sync-done-pill ' + stCls;
           stPill.textContent = stTxt;
           right.appendChild(stPill);
@@ -3169,8 +3172,15 @@
         term !== (window.__gpawayGetCurrentTerm?.() || null);
       if (termChanged() || (year && payload.cohort && Number(payload.cohort) !== year)) return fail('source_changed');
       const { mode, courses: rawCourses } = payload;
+      const planner = window.GPAwayTermPlanner;
+      const validPending = item => {
+        if (mode !== 'US' || item.missingCode !== true || !planner?.pendingCourse?.(item)) return false;
+        const meta = planner.parseTermMeta(item.termCode);
+        const label = planner.parseTermMeta('',item.term);
+        return label && meta.year === label.year && meta.seasonCn === label.seasonCn;
+      };
       if ((mode !== 'US' && mode !== 'CHINA') || !Array.isArray(rawCourses) || !rawCourses.length || rawCourses.length > 250 ||
-          rawCourses.some(item => !item || typeof item.code !== 'string' || !item.code.trim() ||
+          rawCourses.some(item => !item || typeof item.code !== 'string' || (!item.code.trim() && !validPending(item)) ||
             !syncStates.has(item.state) || item.code.length > 64 || (item.term != null && (typeof item.term !== 'string' || item.term.length > 80)) ||
             (item.section && (typeof item.section !== 'string' || !/^[A-Z0-9-]{1,16}$/i.test(item.section))) ||
             (item.termCode && (!window.GPAwayTermPlanner?.canonicalTerm(item.termCode) || typeof item.termCode !== 'string')) ||
@@ -3184,10 +3194,13 @@
       if (typeof window.__gpawaySyncKeanwise !== 'function') return fail('app_not_ready');
       importInFlight = true;
       lastImportId = reqId;
+      let syncFinished = false;
       try {
         const cohort = year || Number(payload.cohort) || null;
         const currentTerm = typeof payload.currentTerm === 'string' ? payload.currentTerm : null;
         const existing = window.__gpawayGetExistingSummary?.() || { us: {}, china: {} };
+        const activeClass = row => ['REGISTERED_NOT_STARTED','IN_PROGRESS'].includes(row.state) &&
+          (!row.grade || row.grade === '-');
         const matched = [];
         const skipped = [];
         const seen = new Set();
@@ -3196,13 +3209,18 @@
         for (const slot of ['pe1', 'pe2', 'pe3', 'pe4', 'art1', 'art2']) {
           if (existing.china && existing.china[slot]) occupiedSlots.add(slot);
         }
-        for (const item of rawCourses) {
+        for (let item of rawCourses) {
           // 旧版插件可能发来没有学期的记录，不能按正在浏览的学期入账。
           if (!item.term?.trim()) {
             skipped.push(item);
             continue;
           }
-          if (mode === 'CHINA') {
+          if (item.code === '' && item.missingCode) {
+            const pending = planner.pendingCourse(item);
+            const key = JSON.stringify([pending.termCode,pending.title]);
+            if (!seen.has(key)) matched.push({...pending,system:'US',code:'',term:item.term,missingCode:true});
+            seen.add(key);
+          } else if (mode === 'CHINA') {
             const normCode = String(item.code || '').toUpperCase().replace(/\s+/g, ' ').trim();
             const identity=normCode.replace(/\s/g,'');
             if (seen.has(identity)) continue;
@@ -3232,14 +3250,22 @@
               skipped.push(item);
             }
           } else {
-            const code = String(item.code).toUpperCase().replace(/\s+/g, ' ').trim();
+            const ref = planner?.courseReference?.(item.code);
+            const code = ref?.courseCode || String(item.code).toUpperCase().replace(/\s+/g, ' ').trim();
+            const labeled = planner?.termCodeFromLabel?.(item.term);
+            if (labeled && !item.termCode) item = {...item,termCode:labeled};
+            if (ref?.sectionNumber) {
+              if (item.section && item.section.toUpperCase() !== ref.sectionNumber) { skipped.push(item); continue; }
+              item = {...item,code,section:ref.sectionNumber};
+            }
             const previous = existing.byTerm?.[item.term + '|' + code] || existing.us?.[code];
             if (conflictsWithRegistration(item, previous)) {
               skipped.push(item);
               continue;
             }
             const hit = window.__gpawayCatalogLookup?.(code) ||
-              (item.section && item.state !== 'dropped' && window.GPAwayTermPlanner?.courseMetadata(code, item));
+              ((item.section || activeClass(item)) && item.state !== 'dropped' &&
+                window.GPAwayTermPlanner?.courseMetadata?.(code, item));
             const withdrawal = item.state === 'dropped' && item.termCode && item.section
               ? '|drop|' + window.GPAwayTermPlanner.canonicalTerm(item.termCode) + '|' + item.section.toUpperCase() : '';
             const uniq = (item.term || '') + '|' + (hit ? (hit.system + ':' + hit.id) : code) + withdrawal;
@@ -3269,9 +3295,10 @@
           }
         }
         const deferred = [];
-        // 在同一账号和同一版课表内完成补全，随后只保存一次，回执覆盖登记与日历两部分。
-        if (matched.some(row => row.section && row.state !== 'dropped')) {
-          const calendar = window.GPAwayCalendarPlanner;
+        // 只有课号的在册班也要查目录。慢请求可在插件收到登记回执后继续核对。
+        const calendar = window.GPAwayCalendarPlanner;
+        if (matched.some(row => row.system === 'US' && !row.missingCode && row.state !== 'dropped' &&
+            (row.section || (activeClass(row) && calendar?.preparePluginItems)))) {
           if (!calendar?.preparePluginItems) return fail('app_not_ready');
           const before = window.__gpawayReadCoreData?.();
           await calendar.preparePluginItems(matched, account);
@@ -3280,6 +3307,8 @@
           if (before !== window.__gpawayReadCoreData?.()) return fail('app_not_ready');
         }
         const imported = window.__gpawaySyncKeanwise(matched, cohort, currentTerm, deferred);
+        const snapshot = window.__gpawayReadCoreData?.();
+        const accepted = matched.filter(row => !deferred.includes(row));
         const pending = skipped.concat(deferred);
         if (pending.length) {
           // 保留手动粘贴时的原生提示，插件则直接在选课窗口显示未导入数量。
@@ -3288,22 +3317,27 @@
         const saved = imported && account.cloud ? await flushPluginImport() : null;
         if (transitioning || window.__gpawayActiveAccount !== account || account.keyId !== payload.targetAccount || shell.hidden) return fail('account_changed');
         const serverSynced = saved?.synced === true;
+        const calendarSyncing = Boolean(calendar?.finishSync?.(account, accepted, snapshot));
+        syncFinished = true;
         // A transcript may identify a section without recording its historical meeting times.
-        const gaps = matched.filter(row => !deferred.includes(row) && row.schedule &&
-          row.state !== 'COMPLETED' && (!row.grade || row.grade === '-'))
+        const checked = calendarSyncing ? [] : accepted.filter(row => row.system === 'US' && activeClass(row));
+        const gaps = checked.filter(row => row.schedule && !row.lookupFailed)
           .map(row => window.GPAwayTermPlanner.scheduleGaps(row.schedule));
         const pendingTimes = gaps.filter(g => g.time).length, pendingDates = gaps.filter(g => g.dates).length;
-        reply({ ok: true, imported, pendingTimes, pendingDates, serverSynced, revision: saved?.revision ?? null, matchedCount: matched.length,
+        const pendingSections = checked.filter(row => row.scheduleLookup && !row.schedule && !row.lookupFailed).length;
+        const pendingCodes = checked.filter(row => row.missingCode).length;
+        const lookupFailed = checked.some(row => row.lookupFailed);
+        reply({ ok: true, imported, calendarSyncing, lookupFailed, pendingCodes, pendingSections, pendingTimes, pendingDates, serverSynced, revision: saved?.revision ?? null, matchedCount: matched.length,
           skippedCount: pending.length, account: activeLabel, existingCourses: window.__gpawayGetExistingSummary?.() });
         if (imported) {
-          window.__gpawayAnnounce?.(!serverSynced ? '已保存在本机，云端尚未同步' : '已实时同步 ' + imported + ' 门' + (mode === 'CHINA' ? '中方' : '美方') + '课程至云端');
-          showSyncCompleteDialog(matched.filter(item => !deferred.includes(item)), mode, serverSynced);
+          window.__gpawayAnnounce?.(!serverSynced ? '已保存在本机，云端待确认' : '已实时同步 ' + imported + ' 门' + (mode === 'CHINA' ? '中方' : '美方') + '课程至云端');
+          showSyncCompleteDialog(accepted, mode, serverSynced);
         }
       } catch (err) {
         fail(err?.name === 'MajorChangedError' ? 'app_not_ready' : 'sync_failed');
       } finally {
         importInFlight = false;
-        window.GPAwayCalendarPlanner?.finishSync?.(account);
+        if (!syncFinished) window.GPAwayCalendarPlanner?.finishSync?.(account);
       }
     });
 

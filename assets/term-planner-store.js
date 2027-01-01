@@ -61,6 +61,31 @@
     return raw.replace(/^(\d{2})\//, '20$1').replace(/WZ$/, 'W').replace('WB','WI');
   }
 
+  // 旧扩展的 "2026 Fall" 已丢失校区，不能与学校原文 "Fall 2026" 等同。
+  function termCodeFromLabel(value) {
+    const label = String(value || '').normalize('NFKC').trim();
+    const match = label.match(/^(Fall|Winter|Spring|Summer)\s+(20\d{2})(?:\s*[-–—,·]?\s*(Wenzhou))?$/i);
+    if (!match) return '';
+    const season = {fall:'FA', winter:'WI', spring:'SP', summer:'SU'}[match[1].toLowerCase()];
+    return match[2] + season + (match[3] ? 'W' : '');
+  }
+
+  function catalogTermLabel(value) {
+    const code = canonicalTerm(value);
+    if (!code) return '';
+    const season = {FA:'Fall',WI:'Winter',SP:'Spring',SU:'Summer',S1:'Summer I',S2:'Summer II'}[code.slice(4,6)];
+    return season + ' ' + code.slice(0,4) + (code.endsWith('W') ? ' Wenzhou' : '');
+  }
+
+  // 只有在册、未出分、学期明确的无号卡片可暂存。标题从不用于检索目录或计入学分。
+  function pendingCourse(row) {
+    const termCode = canonicalTerm(row?.termCode);
+    const title = typeof row?.title === 'string' ? row.title.trim().slice(0,160) : '';
+    if (!termCode || !title || row.code || row.grade ||
+        !['REGISTERED_NOT_STARTED','IN_PROGRESS'].includes(row.state)) return null;
+    return {termCode,title,state:row.state};
+  }
+
   function registeredTermCode(key, enrollmentYear) {
     if (!TERM_KEY.test(key) || !Number.isInteger(enrollmentYear)) return '';
     const [index, season] = key.split('-');
@@ -207,6 +232,15 @@
     return String(code || '').toUpperCase().replace(/[\s*-]+/g, ' ').trim();
   }
 
+  // 接受完整班号 MATH*2400*W03 和独立课号，始终将课程和班级分开存储。
+  function courseReference(value) {
+    const text = normalizeCourseCode(String(value || '').normalize('NFKC'));
+    const parts = text.match(/^([A-Z][A-Z0-9]{0,9}) (\d{3,4}[A-Z0-9]{0,4})(?: ([A-Z0-9]{1,16}))?$/) ||
+      text.match(/^([A-Z]{1,10})(\d{3,4}[A-Z]?)(?: ([A-Z0-9]{1,16}))?$/);
+    if (!parts || (parts[3] && !/\d/.test(parts[3]))) return null;
+    return {courseCode:parts[1] + ' ' + parts[2],sectionNumber:parts[3] || ''};
+  }
+
   /**
    * 解析 KeanWISE 学期编码（支持新版 2027SPW/2026FAW 与旧版 27/SPWZ）为年份与季节。
    * @param {string} termCode 学期编码
@@ -285,6 +319,23 @@
     };
   }
 
+  // 没有班号或校区的在册课程只保存查课所需的线索，不能先建一个虚构的班级。
+  function pluginScheduleHint(source) {
+    const courseCode = normalizeCourseCode(source?.courseCode);
+    const termCode = canonicalTerm(source?.termCode);
+    const sectionNumber = String(source?.sectionNumber || '').trim().toUpperCase();
+    if (!COURSE_CODE.test(courseCode) || (source.termCode && !termCode) ||
+        (sectionNumber && !/^[A-Z0-9-]{1,16}$/.test(sectionNumber))) return null;
+    return {
+      courseCode, termCode, sectionNumber,
+      ...(validCredits(source.credits) ? {credits:source.credits} : {}),
+      ...(source.creditsPending === true ? {creditsPending:true} : {}),
+      startDate:validDate(source.startDate), endDate:validDate(source.endDate),
+      faculty:Array.isArray(source.faculty) ? source.faculty.slice(0,8).map(f => String(f).trim().slice(0,80)).filter(Boolean) : [],
+      meetings:Array.isArray(source.meetings) ? source.meetings.slice(0,8).map(sanitizeMeeting) : []
+    };
+  }
+
   /**
    * 将 section 数据清洗为安全紧凑的账号存储对象。
    * @param {object} sec 原始 section 对象
@@ -328,6 +379,8 @@
       ...(sec.registrationId && typeof sec.registrationId === 'string' && !['constructor','__proto__','prototype'].includes(sec.registrationId)
         ? { registrationId: sec.registrationId.slice(0, 180) } : {}),
       ...(typeof sec.pluginRegistered === 'boolean' ? { pluginRegistered: sec.pluginRegistered } : {}),
+      ...(typeof sec.pluginSourceTitle === 'string' && sec.pluginSourceTitle.trim()
+        ? {pluginSourceTitle:sec.pluginSourceTitle.trim().slice(0,160)} : {}),
       isHonors: Boolean(sec.isHonors) || /^WHS/i.test(sectionNumber),
       meetings,
       addedAt: String(sec.addedAt || new Date().toISOString()).slice(0, 32)
@@ -816,6 +869,10 @@
       }
     }
     const outcome = addSectionToPlan(data, { ...sec, registrationId: id }, { mode });
+    if (record?.syncTerm === termKey && record.scheduleLookup?.courseCode === sec.courseCode &&
+        (!record.scheduleLookup.termCode || canonicalTerm(record.scheduleLookup.termCode) === canonicalTerm(sec.termCode))) {
+      delete record.scheduleLookup;
+    }
     data.termPlans[outcome.termCode].gpawayTermKey = termKey;
     const ids = (data.registrations ||= {})[termKey] ||= [];
     if (!ids.includes(id)) ids.push(id);
@@ -965,6 +1022,7 @@
         rec.confirmed = false;
         rec.status = 0;
         delete rec.syncTerm;
+        delete rec.scheduleLookup;
       }
     }
     if (id === removed.courseCode) refreshCourseMeta(data, id, key, { removed });
@@ -1041,6 +1099,9 @@
     termWorkload,
     sanitizeApprovals,
     canonicalTerm,
+    termCodeFromLabel,
+    catalogTermLabel,
+    pendingCourse,
     registeredTermCode,
     resolveTermKey,
     termResolutionMessage,
@@ -1061,6 +1122,7 @@
     removeScheduledSection,
     scheduledFor,
     pluginRegistration,
+    pluginScheduleHint,
     detachCourse,
     restoreSections,
     getSubjectColor,
@@ -1068,6 +1130,7 @@
     toReadableSentence,
     formatDisplayTitle,
     normalizeCourseCode,
+    courseReference,
     sectionLabel,
     parseTermMeta,
     mapToGpawayTermKey,

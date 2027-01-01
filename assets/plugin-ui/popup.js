@@ -5,6 +5,11 @@
   const english = {
     '同学期有多条同课号登记，请先在 GPAway 注册课程中核对。':'Multiple registrations share a course code in this semester. Check Registered Courses in GPAway first.',
     '正在同步注册课程与日历…':'Syncing registered courses and calendar…',
+    '已启动后台同步，可在 GPAway 日历中查看进度。':'Background sync started. Check Calendar in GPAway for progress.',
+    '课程已登记，暂未查到课表。可在 GPAway 日历中重试。':'Courses saved. Schedule lookup is unavailable. Retry in GPAway Calendar.',
+    '部分课程待选班，可在 GPAway 日历中选择班级。':'Choose a section for the remaining courses in GPAway Calendar.',
+    '请在 GPAway 日历中补充缺失的课号，再选择班级。':'Enter the missing course code in GPAway Calendar, then select a section.',
+    '待补课号':'Course code needed',
     '部分班级的上课时间待定，可稍后重新同步。':'Some meeting times are still pending. Sync again later.',
     '部分班级的上课日期待定，可稍后打开日历补齐。':'Some meeting dates are still pending. Open Calendar later to check again.',
     '部分班级的时间或日期待定，可稍后打开日历补齐。':'Some meeting times or dates are still pending. Open Calendar later to check again.',
@@ -146,7 +151,13 @@
     const result = [];
 
     for (const item of courses) {
-      if (!item || !item.code) continue;
+      if (!item?.code) {
+        if (mode === 'US' && item?.missingCode && item.title && item.termCode &&
+            !existing?.pendingCourses?.some(p => p.title === item.title && p.termCode === item.termCode)) {
+          result.push({...item,isUpdate:false});
+        }
+        continue;
+      }
       const normCode = String(item.code).toUpperCase().replace(/\s+/g, ' ').trim();
       const targetGrade = String(item.grade || '').toUpperCase().trim();
       const targetStatus = targetStatusForItem(item);
@@ -167,7 +178,9 @@
       }
       const section = String(item.section || '').toUpperCase();
       const termCode = String(item.termCode || '').toUpperCase().replace(/^(\d{2})\//, '20$1').replace(/WZ$/, 'W').replace('WB', 'WI');
-      const matches = prev?.schedules?.filter(s => s.section === section && (!termCode || s.termCode === termCode)) || [];
+      const active = mode === 'US' && targetStatus !== 2 && ['IN_PROGRESS','REGISTERED_NOT_STARTED'].includes(item.state);
+      const matches = prev?.schedules?.filter(s => (section ? s.section === section : active && s.synced) &&
+        (!termCode || s.termCode === termCode)) || [];
       const saved = matches.length === 1 ? matches[0] : null;
       if (item.state === 'dropped') {
         const transfer = courses.some(other => other?.code === item.code && other.term === item.term && other.state !== 'dropped');
@@ -200,7 +213,7 @@
       // Final grades without a meeting pattern cannot fill an old timetable.
       // Keep actual schedule changes and retries for active classes visible.
       const retryTime = targetStatus !== 2 && (!saved?.hasTime || saved?.missingDates);
-      const needsScheduleSync = mode !== 'CHINA' && Boolean(section && (termCode || saved)) && (prev.schedules
+      const needsScheduleSync = mode !== 'CHINA' && (active || Boolean(section && (termCode || saved))) && (prev.schedules
         ? !saved || retryTime || detailsChanged || (times.length && JSON.stringify(times) !== JSON.stringify(saved.times))
         : prev.hasSchedule === false);
 
@@ -268,6 +281,7 @@
   // 获取课程显示标签（美方课程识别到班级号时严格按 SUBJECT*NUMBER*SECTION 显示）。
   function displayLabelForCourse(item, mode) {
     if (mode !== 'CHINA') {
+      if (item.missingCode) return item.title + ' · ' + tr('待补课号');
       const norm = String(item.code || '').toUpperCase().replace(/\s+/g, ' ').trim();
       const parts = norm.split(' ');
       if (item.section && parts.length >= 2) {
@@ -494,7 +508,7 @@
     renderChecklist(data);
   }
 
-  const rowKey = row => JSON.stringify([row.term, row.termCode, row.code, row.section]);
+  const rowKey = row => JSON.stringify([row.term, row.termCode, row.code, row.section, row.missingCode ? row.title : '']);
 
   // 3.1.1–3.1.4 使用站点托管的弹窗。网址不变时，旧版外层扩展
   // 无法判断源页面是否已切换学期。对照校准前的原始行，只核对已勾选项。
@@ -517,7 +531,8 @@
     if (!selected.length) return;
 
     importing = true;
-    setStatus(selected.some(item => item.section) ? '正在同步注册课程与日历…' : '');
+    setStatus(extractedData.mode === 'US' && selected.some(item => item.section ||
+      ['IN_PROGRESS','REGISTERED_NOT_STARTED'].includes(item.state)) ? '正在同步注册课程与日历…' : '');
     showResult('');
     updateSelectionUI();
 
@@ -546,7 +561,8 @@
         if (error === 'invalid_grade') {
           return showResult(String(syncRes.code || '') + tr(' 的成绩格式不支持，可取消勾选后导入其他课程。'), true);
         }
-        if (error === 'timeout' || error === 'sync_in_progress') {
+        if (error === 'sync_in_progress') return setStatus('正在同步注册课程与日历…');
+        if (error === 'timeout') {
           return showUnauth('导入结果尚未确认，请先在 GPAway 核对课程，再重新打开插件。');
         }
         return showUnauth('未能确认导入结果，请核对 GPAway 课程并重新扫描。');
@@ -578,7 +594,11 @@
           else if (syncRes.serverSynced && !extractedData.partial) setStatus(`当前页面的 ${scannedCount} 门课程均已是最新状态，暂无新增或变更。`, 'ok');
         }
       }
-      if (syncRes.pendingDates > 0) setStatus(syncRes.pendingTimes > 0
+      if (syncRes.calendarSyncing) setStatus('已启动后台同步，可在 GPAway 日历中查看进度。');
+      else if (syncRes.lookupFailed) setStatus('课程已登记，暂未查到课表。可在 GPAway 日历中重试。', 'warn');
+      else if (syncRes.pendingCodes > 0) setStatus('请在 GPAway 日历中补充缺失的课号，再选择班级。', 'warn');
+      else if (syncRes.pendingSections > 0) setStatus('部分课程待选班，可在 GPAway 日历中选择班级。', 'warn');
+      else if (syncRes.pendingDates > 0) setStatus(syncRes.pendingTimes > 0
         ? '部分班级的时间或日期待定，可稍后打开日历补齐。' : '部分班级的上课日期待定，可稍后打开日历补齐。', 'warn');
       else if (syncRes.pendingTimes > 0) setStatus('部分班级的上课时间待定，可稍后重新同步。', 'warn');
       const messages = [];
@@ -590,7 +610,7 @@
       if (skipped) messages.push(tr(skipped + ' 门未导入，请核对课程和学期'));
       const duplicates = skipped && extractedData?.mode === 'US' ? duplicateRegistrations(selected, latest) : [];
       if (duplicates.length) messages.push(duplicates.join(', ') + ' · ' + tr('同学期有多条同课号登记，请先在 GPAway 注册课程中核对。'));
-      showResult(messages.join(' · ') || tr('没有可导入的课程，请核对课程和学期。'), !syncRes.serverSynced || skipped > 0 || !syncRes.imported);
+      showResult(messages.join(' · ') || tr('没有可导入的课程，请核对课程和学期。'), (!syncRes.serverSynced && !syncRes.calendarSyncing) || skipped > 0 || !syncRes.imported);
     } catch {
       showUnauth('未能确认导入结果，请核对 GPAway 课程并重新扫描。');
     } finally {
