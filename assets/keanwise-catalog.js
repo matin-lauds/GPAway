@@ -86,7 +86,7 @@
 
   // 账号数据以新快照提交。每份快照对同一课号只查一次登记，避免按班级重复遍历培养方案。
   const registrationCache = new WeakMap();
-  function courseStatus(data, sec) {
+  function registeredId(data, sec) {
     const planner = window.GPAwayTermPlanner;
     const key = planner.resolveTermKey(data, sec.termCode);
     let byTerm = registrationCache.get(data);
@@ -95,7 +95,26 @@
       const rows = key && window.__gpawayRegistrationRows?.(key) || [];
       byTerm.set(key, new Map(rows.map(r => [planner.normalizeCourseCode(r.code), r.id])));
     }
-    return planner.sectionStatus(data, sec, byTerm.get(key).get(sec.courseCode));
+    return byTerm.get(key).get(sec.courseCode);
+  }
+
+  function courseStatus(data, sec) {
+    return window.GPAwayTermPlanner.sectionStatus(data, sec, registeredId(data, sec));
+  }
+
+  // 目录的“已加入”只表示课表里有这个班。移出和换班要按档案中的实际修读状态判断。
+  function sectionSelection(data, sec) {
+    const planner = window.GPAwayTermPlanner;
+    const sections = planner.getActivePlan(data, sec.termCode)?.sections || [];
+    const selected = sections.find(s => planner.sameSection(s, sec));
+    const protectedSection = s => !planner.canRemovePlannedSection(data, s, registeredId(data, sec));
+    const locked = selected ? protectedSection(selected) :
+      sections.some(s => s.courseCode === sec.courseCode && protectedSection(s));
+    return { sections, selected, locked };
+  }
+
+  function registrationNotice() {
+    return reqText('请在「注册课程」中管理这门课。', 'Manage this course in Registered Courses.');
   }
 
   // 上游 ID 可能在另一学期复用。目录、收藏和详情按钮均携带原行的身份，
@@ -275,7 +294,9 @@
     const status = courseStatus(currentData, sec);
     const planned = status === 'planned';
     const range = planner.creditRange(sec);
-    const saved = planned && planner.getActivePlan(currentData, sec.termCode)?.sections.find(s => planner.sameSection(s, sec));
+    const {selected:saved, locked} = sectionSelection(currentData, sec);
+    const action = locked ? `disabled title="${esc(registrationNotice())}" aria-label="${esc(registrationNotice())}"` :
+      `data-kw-add="${esc(sec.sectionId)}"${status === 'registered' ? ' title="这门课已注册，点击关联此班级"' : ''}`;
     const credits = saved && !saved.creditsPending && !planner.creditRange(saved) ? saved.credits :
       range ? range.min + '–' + range.max : sec.credits;
     const starred = getStarredSections(currentData).some(s => planner.sameSection(s, sec) && !conflictingId(s, sec));
@@ -311,7 +332,7 @@
           <div class="kw-cell-sub">学分</div>
         </td>
         <td data-label="课表" class="kw-col-action">
-          <button type="button" class="button ${planned ? 'secondary is-added' : 'secondary kw-join-btn'} kw-add-btn" data-kw-add="${esc(sec.sectionId)}" data-kw-status="${status}"${status === 'registered' ? ' title="这门课已注册，点击关联此班级"' : ''}>
+          <button type="button" class="button ${planned ? 'secondary is-added' : 'secondary kw-join-btn'} kw-add-btn" ${action} data-kw-status="${status}">
             ${planned ? '已加入' : status === 'registered' ? '已注册' : status === 'alternate' ? '换班' : '加入'}
           </button>
         </td>
@@ -434,18 +455,29 @@
     const currentData = bridge.getData();
     const owner = window.__gpawayActiveAccount;
     const known = window.__gpawayCatalogLookup?.(sec.courseCode);
-    const sections = planner.getActivePlan(currentData, sec.termCode)?.sections || [];
+    const registrationId = registeredId(currentData, sec) || known?.id;
+    const {sections, selected, locked} = sectionSelection(currentData, sec);
     if (sections.some(s => conflictingId(s, sec))) {
       bridge.showToast('请核对课程与班级信息');
       return;
     }
-    const selected = sections.find(s => planner.sameSection(s, sec));
+    if (selected && addOnly) {
+      bridge.showToast(reqText('该班级已在课表中','This section is already on your schedule.'));
+      return;
+    }
+    if (locked) {
+      bridge.showToast(registrationNotice());
+      return;
+    }
     if (selected) {
-      if (addOnly) {
-        bridge.showToast(reqText('该班级已在课表中','This section is already on your schedule.'));
+      let removed;
+      if (!bridge.updateData(next => {
+        removed = planner.removePlannedSection(next, sec.termCode, selected.sectionId, registrationId);
+      })) return;
+      if (!removed) {
+        bridge.showToast(registrationNotice());
         return;
       }
-      if (!bridge.updateData(next => planner.removeScheduledSection(next, sec.termCode, selected.sectionId, known?.id))) return;
       bridge.showToast(`已从 ${sec.termLabel || sec.termCode} 课表移除 ${sec.sectionName}`);
       return;
     }
@@ -483,6 +515,11 @@
       if (choice === 'cancel') return;
       mode = choice;
       if (mode === 'replace') excludeIds = initialCheck.sameCourseSections.map(s => s.sectionId);
+      // 在目录调整一个明确的 Timeline 计划不等于已在学校注册。
+      const record = currentData.US?.records?.[registrationId || sec.courseCode];
+      if (!sec.pluginRegistered && initialCheck.sameCourseSections.every(s => planner.pluginPlan(s, record, targetTermKey))) {
+        sec = {...sec, pluginRegistered:false};
+      }
     }
 
     const range = planner.creditRange(sec);
@@ -508,10 +545,18 @@
       if (!Number.isFinite(credits)) return;
       sec = { ...sec, credits, maxCredits: null };
     }
-    if (owner !== window.__gpawayActiveAccount || currentData !== bridge.getData()) {
-      bridge.showToast('账号或课表已变更，请重新选择。');
-      return;
+    function canContinue() {
+      if (owner !== window.__gpawayActiveAccount || currentData !== bridge.getData()) {
+        bridge.showToast('账号或课表已变更，请重新选择。');
+        return false;
+      }
+      if (sectionSelection(currentData, sec).locked) {
+        bridge.showToast(registrationNotice());
+        return false;
+      }
+      return true;
     }
+    if (!canContinue()) return;
     const registrations = window.__gpawayRegistrationRows?.(targetTermKey) || [];
     let projectedRegistrations;
     try {
@@ -543,15 +588,19 @@
       if (proceed !== 'confirm') return;
     }
 
-    if (owner !== window.__gpawayActiveAccount || currentData !== bridge.getData()) {
-      bridge.showToast('账号或课表已变更，请重新选择。');
-      return;
-    }
+    if (!canContinue()) return;
     let outcome;
     if (!bridge.updateData(next => {
+      // 替换会移出同课的所有旧班，保存前逐一核对，不能只检查弹窗里的第一个班。
+      if (mode === 'replace' && planner.getActivePlan(next, sec.termCode)?.sections.some(s =>
+        s.courseCode === sec.courseCode && !planner.canRemovePlannedSection(next, s, registrationId))) return;
       outcome = planner.registerSection(next, sec, { mode, course: known });
       if (pending) window.__gpawayResolvePendingCourse(next,outcome,pending);
     }, { targetTermKey:sec.termCode })) return;
+    if (!outcome) {
+      bridge.showToast(registrationNotice());
+      return;
+    }
     window.__gpawaySelectPlanningTerm?.(outcome.termCode);
     window.GPAwayCalendarPlanner?.selectTerm?.(outcome.termCode);
     if (outcome?.createdTerm) {
@@ -842,6 +891,13 @@
         if (dialog.open) dialog.close();
         return;
       }
+      const manage = e.target.closest('[data-kw-manage-term]');
+      if (manage) {
+        if (dialog.open) dialog.close();
+        window.__gpawaySelectPlanningTerm?.(manage.dataset.kwManageTerm);
+        window.__gpawayNavigateCourses?.('US', 'registered');
+        return;
+      }
       const addBtn = e.target.closest('[data-kw-detail-add]');
       if (addBtn) {
         const sec = resolveSection(addBtn.dataset);
@@ -953,7 +1009,9 @@
     const dialog = ensureDetailDialog();
     const bridge = window.GPAwayPlannerBridge;
     const planner = window.GPAwayTermPlanner;
-    const status = courseStatus(bridge.getData(), sec);
+    const data = bridge.getData();
+    const status = courseStatus(data, sec);
+    const {locked} = sectionSelection(data, sec);
     const planned = status === 'planned';
     const displayCode = sec.sectionName || (sec.sectionNumber ? `${sec.subject}*${sec.number}*${sec.sectionNumber}` : sec.courseCode);
     const displayTitle = planner?.formatDisplayTitle ? planner.formatDisplayTitle(sec.courseCode, sec.title) : (sec.title || displayCode);
@@ -971,7 +1029,9 @@
     `;
     dialog.querySelector('#kw-detail-actions').innerHTML = `
       <button type="button" class="button secondary" data-kw-detail-close>关闭</button>
-      <button type="button" class="button ${planned ? 'secondary is-added' : 'primary'}" ${sectionAttributes(sec)} data-kw-detail-add="${esc(sec.sectionId)}">${planned ? '已加入（点击移出）' : status === 'registered' ? '已注册，关联此班级' : status === 'alternate' ? '选择此班级' : '加入课表'}</button>
+      ${locked
+        ? `<button type="button" class="button primary" data-kw-manage-term="${esc(sec.termCode)}" data-i18n-skip>${esc(reqText('前往注册课程', 'Go to Registered Courses'))}</button>`
+        : `<button type="button" class="button ${planned ? 'secondary is-added' : 'primary'}" ${sectionAttributes(sec)} data-kw-detail-add="${esc(sec.sectionId)}">${planned ? '已加入（点击移出）' : status === 'registered' ? '已注册，关联此班级' : status === 'alternate' ? '选择此班级' : '加入课表'}</button>`}
     `;
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');

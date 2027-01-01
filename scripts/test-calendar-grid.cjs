@@ -81,6 +81,10 @@ test('weekday tracks follow the largest simultaneous group and retain section id
   assert.match(view.html, /aria-label="DEMO\*1001\*W01.*Hall 1/)
   assert.match(view.html, /DEMO<wbr>\*1001<wbr>\*W01/)
   assert.equal(view.html.match(/data-cal-detail=/g).length, 10)
+  assert.doesNotMatch(view.html, /data-cal-remove=/)
+  view.data.currentTerm='0-秋季'
+  view.api.render(false)
+  assert.deepEqual(view.counts, [2,3,4,1,1,1,1])
   assert.equal(view.html.match(/data-cal-remove=/g).length, 10)
 })
 

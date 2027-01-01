@@ -749,6 +749,11 @@ module.exports = { referenceRules, initialState, importProgress }
     loadedSnapshot:null,
     readFailed: false,
     repairSaveFailed: false,
+    isCurrent(key) {
+      try {
+        return !this.readFailed && this.loadedSnapshot === localStorage.getItem(scopedStorageKey(key))
+      } catch { return false }
+    },
     // 同步读取本地存储。
     getStorageSync(key) {
       const targetKey = scopedStorageKey(key)
@@ -1138,7 +1143,8 @@ function forMajor(source, major, majorChange) {
   return decode(JSON.stringify(next))
 }
 
-module.exports = { statuses, creditOptions, getRecord, load, save, decode, forMajor, clearCourseGrade, canEditCourseIdentity, isPlannedElective, convertScore, applyGradeRules }
+module.exports = { statuses, creditOptions, getRecord, load, save, decode, forMajor, clearCourseGrade, canEditCourseIdentity, isPlannedElective, convertScore, applyGradeRules,
+  courseDataCurrent: () => wx.isCurrent(KEY) }
     return module.exports
   })((name => name === '../data/plan' ? plan : rules), storage)
   const readRecord = store.getRecord
@@ -1161,13 +1167,13 @@ module.exports = { statuses, creditOptions, getRecord, load, save, decode, forMa
       : data.US.records[id]?.status === 1 ? '0-秋季' : undefined
     if (!term) return 0
     if (term !== currentTermKey(data)) return 3
-    // The start of a term does not register a Timeline plan at the school.
+    // A Timeline plan and a registered class that has not started are both planned.
     const planner = typeof window !== 'undefined' && window.GPAwayTermPlanner
     const original = data.US?.records?.[id]
-    if (original?.syncTerm === term && planner?.pluginPlan) {
+    if (original?.syncTerm === term && planner?.plannedInCurrentTerm) {
       const sections = planner.scheduledFor(data,term).flatMap(p => p.sections)
         .filter(s => (s.registrationId || s.courseCode) === id)
-      if (sections.length && sections.every(s => planner.pluginPlan(s,original,term))) return 3
+      if (sections.length && sections.every(s => planner.plannedInCurrentTerm(s,original,term))) return 3
     }
     return 1
   }
@@ -3785,6 +3791,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     record.syncTerm = termKey
     Retakes.save(next,id,termKey,record)
     section.pluginRegistered = true
+    if (record.status === 0 && termKey === Core.currentTermKey(next)) section.pluginNotStarted = true
     section.pluginSourceTitle = rows[index].title
     rows.splice(index,1)
     if (!rows.length) delete next.kwPendingCourses
@@ -4203,6 +4210,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     }
     pendingRemoval = undefined
     if (!(await closeForCurrentAccount(dialog))) return
+    window.GPAwayPlannerBridge?.notifyDataChanged()
     renderCourses(true)
     window.__gpawaySafeFocus?.($('add-registration'))
     // 撤销移除操作。
@@ -4227,6 +4235,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
         announce(error.message, undoRemoval)
         return
       }
+      window.GPAwayPlannerBridge?.notifyDataChanged()
       render()
       announce('已撤销移除')
     }
@@ -5130,6 +5139,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   }
   // 读取内存快照不会刷新 storage.loadedSnapshot，跨标签页的并发写入仍会被拦截。
   window.__gpawayReadCoreData = () => data
+  window.__gpawayCourseDataCurrent = Core.courseDataCurrent
   window.__gpawayOfficialTitle = code => officialCourseTitle(code) || ''
   window.__gpawayWriteCoreData = (mutator, targetTermKey) => {
     if (!window.__gpawayActiveAccount?.keyId) throw new Error('请先登录 GPAway')
@@ -5402,6 +5412,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
         ? planner.scheduledFor(data, syncTerm).flatMap(plan => plan.sections).filter(s => s.courseCode === planner.normalizeCourseCode(item.code))
         : []
       const synced = previous.filter(s => planner.pluginRegistration(s, rec, syncTerm))
+      const wasInProgress = data.US?.records?.[hit.id]?.status === 1
       const setSchedule = () => {
         if (hit.system !== 'US') return
         if (!item.schedule) {
@@ -5426,6 +5437,17 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
           if (!data.kwPendingCourses.length) delete data.kwPendingCourses
         } else if (old?.pluginSourceTitle) section.pluginSourceTitle = old.pluginSourceTitle
         if (!old || synced.includes(old) || old.pluginRegistered != null) section.pluginRegistered = active && !rec.grade
+        // Only an explicit not-started result within the current term can
+        // override the term fallback when the school supplies no dates.
+        if (item.state === 'REGISTERED_NOT_STARTED' && syncTerm === Core.currentTermKey(data)) {
+          section.pluginNotStarted = true
+        } else delete section.pluginNotStarted
+        if (item.source === 'timeline' && item.state === 'IN_PROGRESS' && (!wasInProgress || old?.pluginTermInferred)) {
+          section.pluginTermInferred = true
+          if (syncTerm === Core.currentTermKey(data) && planner.plannedInCurrentTerm(section,rec,syncTerm)) {
+            item.state = 'REGISTERED_NOT_STARTED'
+          }
+        } else delete section.pluginTermInferred
         // 同校区同学期换班只替换唯一已同步的在册班，保留目录手选、不同校区和其他分段。
         const former = synced.filter(s => planner.canonicalTerm(s.termCode) === planner.canonicalTerm(incoming.termCode))
         planner.registerSection(data, section, {mode:'keep', course:known})
@@ -5435,6 +5457,28 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       }
       const cleanGrade = String(item.grade || '').trim()
       const hasFinal = Boolean(cleanGrade && cleanGrade !== '-')
+      // A matching grade and a missing calendar entry are independent. Reattach
+      // the exact class without rewriting the saved attempt or taking ownership
+      // of a manual grade. Never infer a campus from the grade alone.
+      if (hit.system === 'US' && hasFinal && item.state === 'COMPLETED' && item.schedule?.sectionNumber &&
+          syncTerm && registered === syncTerm && !previous.length && !rec.retakes?.length &&
+          (!rec.syncTerm || rec.syncTerm === syncTerm) && rec.grade &&
+          planner.canonicalTerm(item.termCode) === planner.canonicalTerm(item.schedule.termCode)) {
+        const sameGrade = cleanGrade.toUpperCase() === String(rec.grade).trim().toUpperCase() ||
+          (rec.gradeMode === 'score' && /^\d+(?:\.\d+)?$/.test(cleanGrade) &&
+            String(rec.score ?? '').trim() && Number(rec.score) === Number(cleanGrade))
+        const credits = planner.scheduledCredits(data,item.schedule.courseCode,syncTerm) ?? hit.credits
+        if (sameGrade && (!Number.isFinite(item.credits) || credits == null || item.credits === credits)) {
+          if (planner.validCredits(credits)) {
+            item.schedule.credits = credits
+            delete item.schedule.creditsPending
+          }
+          setSchedule()
+          noteTerm(syncTerm,item.schedule.termCode)
+          count++
+          continue
+        }
+      }
       const marks = hasFinal && syncedGrade(cleanGrade,score=>scoreConversion(score,hit.system))
       if (rec.retakes?.length && syncTerm !== registered) {
         const attempt=rec.retakes.find(r=>r.term===syncTerm)

@@ -445,6 +445,8 @@
       ...(sec.registrationId && typeof sec.registrationId === 'string' && !['constructor','__proto__','prototype'].includes(sec.registrationId)
         ? { registrationId: sec.registrationId.slice(0, 180) } : {}),
       ...(typeof sec.pluginRegistered === 'boolean' ? { pluginRegistered: sec.pluginRegistered } : {}),
+      ...(sec.pluginRegistered === true && sec.pluginNotStarted === true ? { pluginNotStarted:true } : {}),
+      ...(sec.pluginRegistered === true && sec.pluginTermInferred === true ? { pluginTermInferred:true } : {}),
       ...(['pending','verified'].includes(sec.pluginLookup) ? {pluginLookup:sec.pluginLookup} : {}),
       ...(typeof sec.pluginSourceTitle === 'string' && sec.pluginSourceTitle.trim()
         ? {pluginSourceTitle:sec.pluginSourceTitle.trim().slice(0,160)} : {}),
@@ -877,6 +879,13 @@
     return matchingRegistrations(data, termKey, code)[0] || suggestedId || code;
   }
 
+  // 成绩需要保留学期归属。该次修读已结束时，移除班级不会产生待关联的在册课程。
+  function completedAttempt(record, key) {
+    const attempt = record?.retakes?.find(row => row.term === key) || record;
+    return attempt?.status === 2 || [attempt?.grade, attempt?.letterGrade, attempt?.score]
+      .some(value => String(value ?? '').trim() !== '');
+  }
+
   function sectionStatus(data, sec, suggestedId) {
     const plan = getActivePlan(data, sec.termCode);
     if (plan?.sections.some(s => sameSection(s, sec))) return 'planned';
@@ -969,6 +978,23 @@
     return Boolean(section?.pluginRegistered === false && key && record?.syncTerm === key &&
       record.status === 0 && !record.grade && !record.letterGrade && !record.retakes?.length &&
       !String(record.score ?? '').trim());
+  }
+
+  // A checkmark means enrolled, not necessarily in progress. Some sections start
+  // later in the term. Keep the two import states distinct for future scans.
+  function plannedInCurrentTerm(section, record, key, now = new Date()) {
+    if (pluginPlan(section, record, key)) return true;
+    if (!section?.pluginRegistered || record?.syncTerm !== key ||
+        record.retakes?.length || completedAttempt(record, key)) return false;
+    const starts = [section.startDate, ...(section.meetings || []).map(m => m.startDate)].filter(Boolean);
+    // A Timeline checkmark alone cannot prove that a class has begun. Only
+    // dated evidence from the same section can correct that estimate.
+    if (record.status !== 0 && !(record.status === 1 && section.pluginTermInferred && starts.length)) return false;
+    if (!starts.length && !section.endDate) return section.pluginNotStarted === true;
+    const timeZone = canonicalTerm(section.termCode).endsWith('W') ? 'Asia/Shanghai' : 'America/New_York';
+    const today = new Intl.DateTimeFormat('sv-SE', {timeZone}).format(now);
+    if (section.endDate && section.endDate <= today) return false;
+    return starts.length ? starts.every(d => d > today) : section.pluginNotStarted === true;
   }
 
   // 旧备份只有一份课程信息。优先匹配该学期实际保留的班级，若同课多班则沿用已选班级。
@@ -1082,7 +1108,38 @@
     return out;
   }
 
-  function removeScheduledSection(data, code, sectionId, suggestedId) {
+  // sectionStatus 的 planned 只表示已排进课表。日历和目录只能移除本次修读仍为计划的班级。
+  function canRemovePlannedSection(data, sec, suggestedId, now = new Date()) {
+    if (!sec) return false;
+    const key = resolveTermKey(data, sec.termCode);
+    const current = typeof data.currentTerm === 'number'
+      ? Math.floor(data.currentTerm / 2) + (data.currentTerm % 2 ? '-春季' : '-秋季')
+      : data.currentTerm;
+    if (!key || !TERM_KEY.test(current)) return false;
+    const ids = matchingRegistrations(data, key, sec.courseCode);
+    if (ids.length > 1) return false;
+    const id = ids[0] || suggestedId || sec.courseCode;
+    if (!data.registrations?.[key]?.includes(id)) return false;
+    const rec = data.US?.records?.[id];
+    const latest = rec?.retakes?.at(-1);
+    if (completedAttempt(rec, key) || (latest && latest.term !== key) ||
+        (!latest && rec?.syncTerm && rec.syncTerm !== key)) return false;
+    // Do not remove any part of a mixed course once one enrolled section starts.
+    if (key === current) return plannedInCurrentTerm(sec, rec, key, now) && scheduledFor(data, key)
+      .every(p => p.sections.every(s => s.courseCode !== sec.courseCode || plannedInCurrentTerm(s, rec, key, now)));
+    if ((latest || rec)?.status === 1) return false;
+    const order = term => Number(term[0]) * 4 + ['秋季','冬季','春季','夏季'].indexOf(term.slice(2));
+    return order(key) > order(current);
+  }
+
+  // Resolve from the saved plan again. A dialog or an old tab can outlive a status change.
+  function removePlannedSection(data, code, sectionId, suggestedId) {
+    const sec = getActivePlan(data, code)?.sections.find(s => s.sectionId === String(sectionId));
+    if (!canRemovePlannedSection(data, sec, suggestedId)) return null;
+    return removeScheduledSection(data, code, sectionId, suggestedId, { cancelPlannedRetake: true });
+  }
+
+  function removeScheduledSection(data, code, sectionId, suggestedId, { cancelPlannedRetake = false } = {}) {
     const removed = removeSectionFromPlan(data, code, sectionId);
     const key = resolveTermKey(data, code);
     if (!removed || !key) return removed;
@@ -1090,8 +1147,13 @@
     const id = registrationId(data, key, removed.courseCode, suggestedId);
     const remaining = scheduledFor(data, key).some(plan => plan.sections.some(s => s.courseCode === removed.courseCode));
     const rec = data.US?.records?.[id];
-    // 成绩和重修只能由注册课程页的二次确认流程修改。
-    if (!remaining && data.registrations?.[key]?.includes(id) && !rec?.grade && !rec?.letterGrade && !rec?.score && rec?.status !== 2 && !rec?.retakes?.length) {
+    // Only cancel the ungraded future attempt, never its earlier academic history.
+    if (!remaining && cancelPlannedRetake && rec?.retakes?.at(-1)?.term === key && !completedAttempt(rec, key)) {
+      rec.retakes.pop();
+      if (!rec.retakes.length) delete rec.retakes;
+      data.registrations[key] = data.registrations[key].filter(value => value !== id);
+    }
+    if (!remaining && data.registrations?.[key]?.includes(id) && !completedAttempt(rec, key) && !rec?.retakes?.length) {
       data.registrations[key] = data.registrations[key].filter(value => value !== id);
       if (rec && !Object.values(data.registrations).some(ids => ids.includes(id))) {
         rec.confirmed = false;
@@ -1194,6 +1256,10 @@
     sanitizeFavorites,
     sameSection,
     sectionStatus,
+    completedAttempt,
+    canRemovePlannedSection,
+    removePlannedSection,
+    plannedInCurrentTerm,
     matchingRegistrations,
     registerSection,
     removeScheduledSection,

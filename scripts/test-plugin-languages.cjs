@@ -47,13 +47,18 @@ test('course headings follow the site language without changing the sync term or
   // 只加载真实弹窗的语言函数，避免测试发起跨窗口的账号与课程请求。
   const end = popup.indexOf('let extensionOrigin')
   assert.ok(end > 0)
-  const labels = vm.runInNewContext(popup.slice(0, end) + 'return { tr, termLabel, applyLanguage } })()', {
+  const labels = vm.runInNewContext(popup.slice(0, end) + 'return { tr, termLabel, keanwiseTermLabel, applyLanguage } })()', {
     document: { documentElement: {} }, window: { GPAwayI18n }, navigator: { language: 'en' }
   })
   const course = Object.freeze({ code:'CPS 1032', term:'2026 Fall' })
   for (const [,lang,,heading] of locales) {
     labels.applyLanguage(lang)
     assert.equal(labels.termLabel(course.term), heading)
+    assert.equal(labels.keanwiseTermLabel({...course,termCode:'2026FAW'}),'Fall 2026 Wenzhou')
+    assert.equal(labels.keanwiseTermLabel({...course,termLabel:'Fall 2026 – Wenzhou'}),'Fall 2026 Wenzhou')
+    assert.equal(labels.keanwiseTermLabel({...course,termLabel:'Spring 2027 Wenzhou'}),'Fall 2026')
+    assert.equal(labels.keanwiseTermLabel({...course,termCode:'2026FA',section:'W01'}),'Fall 2026')
+    assert.equal(labels.keanwiseTermLabel({...course,termCode:'UNKNOWNW',title:'Wenzhou'}),'Fall 2026')
     assert.equal(labels.termLabel('2026 Special'), '2026 Special')
     assert.equal(course.term, '2026 Fall')
     assert.equal(labels.tr(course.code), course.code)
@@ -63,4 +68,60 @@ test('course headings follow the site language without changing the sync term or
   assert.equal(labels.tr('导入完成 · 已实时同步 1 门课程至云端'), 'Synced 1 course to the cloud.')
   assert.equal(labels.tr('导入完成 · 已实时同步 2 门课程至云端'), 'Synced 2 courses to the cloud.')
   assert.match(labels.tr('当前页面的 1 门课程均已是最新状态，暂无新增或变更。'), /course .* up to date/)
+})
+
+test('KeanWISE headings and cross-campus rows keep the school term spelling in all three languages',()=>{
+  const base={code:'MATH 2400',term:'2026 Fall',state:'REGISTERED_NOT_STARTED'}
+  const courses=[
+    {...base,termCode:'26/FAWZ',section:'W03'},
+    {...base,termCode:'2026FA',section:'01'},
+    {...base,code:'TEST 1100',term:'Fall 2026 Wenzhou'},
+    {...base,code:'TEST 1101',term:'2026 Fall',section:'W01'},
+    {...base,code:'TEST 1102',term:'2027 Summer',termCode:'2027S2W'}
+  ].map(Object.freeze)
+  const render=popup.slice(0,popup.indexOf('async function scanCurrentPage('))+
+    'renderChecklist({mode:"US",courses});return extractedCourses})()'
+  for(const [language] of locales){
+    const headings=[],labels=[]
+    const element=tag=>({tag,dataset:{},classList:{toggle(){}},addEventListener(){},querySelectorAll:()=>[],
+      appendChild(child){
+        if(child.className==='term-group-head')headings.push(child.textContent)
+        if(child.tag==='strong')labels.push(child.textContent)
+      }})
+    const results=vm.runInNewContext(render,{
+      courses,navigator:{language},window:{GPAwayI18n},location:{hash:'#chrome-extension://fixture'},
+      document:{documentElement:{},getElementById:element,createElement:element},requestAnimationFrame(){}
+    })
+    assert.deepEqual(headings,['Fall 2026 Wenzhou','Fall 2026','Summer II 2027 Wenzhou'],language)
+    assert.ok(labels.includes('MATH*2400*W03 · Fall 2026 Wenzhou'))
+    assert.ok(labels.includes('MATH*2400*01 · Fall 2026'))
+    assert.deepEqual(Array.from(results.filter(c=>c.code===base.code),c=>[c.term,c.termCode]),[
+      ['2026 Fall','26/FAWZ'],['2026 Fall','2026FA']
+    ])
+  }
+})
+
+test('graded Timeline rows show grades and start checked while planned rows stay unchecked',()=>{
+  const course={term:'2026 Fall',termCode:'2026FAW',section:'W01',state:'COMPLETED',source:'timeline'}
+  const courses=[{...course,code:'TEST 2020',grade:'A'},{...course,code:'TEST 2021',grade:'B-'},
+    {...course,code:'TEST 2022',grade:'',state:'PLANNED'}]
+  // The first registration was cleared. The second was imported from Grades without a section.
+  const previous={byTerm:{'2026 Fall|TEST 2021':{grade:'B-',status:2,hasSchedule:false,schedules:[]}}}
+  const render=popup.slice(0,popup.indexOf('async function scanCurrentPage('))+
+    'existingSummary=previous;renderChecklist({mode:"US",courses})})()'
+  for(const [language,lang] of locales){
+    const boxes=[],pills=[]
+    const element=()=>({dataset:{},classList:{toggle(){}},addEventListener(){},querySelectorAll:()=>boxes,
+      appendChild(child){
+        if(child.type==='checkbox')boxes.push(child)
+        if(child.className?.startsWith('state-pill '))pills.push(child.textContent)
+      }})
+    vm.runInNewContext(render,{
+      courses,previous,navigator:{language},window:{GPAwayI18n},location:{hash:'#chrome-extension://fixture'},
+      document:{documentElement:{},getElementById:element,createElement:element},requestAnimationFrame(){}
+    })
+    assert.deepEqual(boxes.map(box=>box.checked),[true,true,false],language)
+    assert.deepEqual(pills,lang==='en'?['Grade A','Update · Grade B-','Planned']:
+      lang==='zh-Hant'?['成績 A','更新 · 成績 B-','計劃中']:['成绩 A','更新 · 成绩 B-','计划中'])
+  }
 })

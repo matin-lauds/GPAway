@@ -70,6 +70,27 @@
     return tr(match[1] + ' ' + season + '学期')
   }
 
+  // 沿用 KeanWISE 的学期名称。班号和课程名不能证明校区，显示也不改动同步键。
+  const keanwiseSeasons = {FA:'Fall',WI:'Winter',WB:'Winter',SP:'Spring',SU:'Summer',S1:'Summer I',S2:'Summer II'}
+  function keanwiseTermLabel(item) {
+    const raw = String(item.termCode || item.term || '').trim().toUpperCase().replace(/^(\d{2})\//,'20$1')
+    const code = raw.match(/^(20\d{2})(FA|WI|WB|SP|SU|S1|S2)(WZ?)?$/)
+    if (code) return keanwiseSeasons[code[2]] + ' ' + code[1] + (code[3] ? ' Wenzhou' : '')
+    const parse = value => {
+      const text = String(value || '').normalize('NFKC').trim().replace(/\s+/g,' ')
+        .replace(/^(20\d{2}) (Fall|Winter|Spring|Summer(?: II?)?)\b/i,'$2 $1')
+      const m = text.match(/^(Fall|Winter|Spring|Summer(?: II?)?) (20\d{2})(?:\s*[-–—,·]?\s*(Wenzhou|温州|溫州))?$/i)
+      if (!m) return null
+      const season = Object.values(keanwiseSeasons).find(name => name.toLowerCase() === m[1].toLowerCase())
+      return {name:season + ' ' + m[2],wenzhou:!!m[3]}
+    }
+    const original = parse(item.termLabel)
+    const term = parse(item.term) || original
+    if (!term) return tr(item.term || '其他学期')
+    const wenzhou = term.wenzhou || (original?.name === term.name && original.wenzhou)
+    return term.name + (wenzhou ? ' Wenzhou' : '')
+  }
+
   let extensionOrigin = ''
   try { extensionOrigin = decodeURIComponent(location.hash.slice(1)) } catch {}
   if (!/^(?:chrome|moz)-extension:\/\/[a-z0-9-]+$/i.test(extensionOrigin)) {
@@ -282,12 +303,22 @@
   }
 
   // 应用学期校准。
-  function applyCalibration(courses, cal) {
+  function applyCalibration(courses, cal, now = new Date()) {
     if (!cal || !cal.ord || !Array.isArray(courses)) return courses;
+    const dates = new Map();
     return courses.map((item) => {
       if (!item || item.state === 'dropped' || item.grade || item.state === 'COMPLETED' || item.state === 'PLANNED') return item;
       const ord = termOrder(item.term);
       if (!ord) return item;
+      if (item.state === 'REGISTERED_NOT_STARTED' && item.notStarted === true) return item;
+      // Older readers may have calibrated this class against the whole term.
+      const start = item.startDate;
+      if (ord === cal.ord && item.termCode && /^20\d\d-\d\d-\d\d$/.test(start) && Number.isFinite(Date.parse(start)) &&
+          new Date(start).toISOString().slice(0,10) === start) {
+        const timeZone = /WZ?$/i.test(item.termCode) ? 'Asia/Shanghai' : 'America/New_York';
+        if (!dates.has(timeZone)) dates.set(timeZone, new Intl.DateTimeFormat('sv-SE',{timeZone}).format(now));
+        if (start > dates.get(timeZone)) return {...item,state:'REGISTERED_NOT_STARTED'};
+      }
       const nextState = ord > cal.ord ? 'REGISTERED_NOT_STARTED' : 'IN_PROGRESS';
       return { ...item, state: nextState };
     });
@@ -438,8 +469,7 @@
 
     const groups = new Map();
     extractedCourses.forEach((item, idx) => {
-      const t = (item.term || (data.mode === 'CHINA' ? '中方课程' : '其他学期')) +
-        (data.mode === 'US' && /WZ?$/i.test(item.termCode || '') ? '|Wenzhou' : '');
+      const t = data.mode === 'CHINA' ? termLabel(item.term || '中方课程') : keanwiseTermLabel(item);
       if (!groups.has(t)) groups.set(t, []);
       groups.get(t).push({ item, idx });
     });
@@ -447,8 +477,7 @@
     for (const [termName, entries] of groups.entries()) {
       const head = document.createElement('div');
       head.className = 'term-group-head';
-      const [season,campus] = termName.split('|');
-      head.textContent = termLabel(season) + (campus ? (lang==='en' ? ' Wenzhou' : lang==='zh-Hant' ? ' 溫州' : ' 温州') : '');
+      head.textContent = termName;
       checklistEl.appendChild(head);
 
       for (const { item, idx } of entries) {
@@ -467,9 +496,9 @@
         info.className = 'course-check-info';
         const codeEl = document.createElement('strong');
         const label = tr(displayLabelForCourse(item, data.mode));
-        const multipleTerms = item.termCode && rawCourses.some(other => other.code === item.code &&
-          other.term === item.term && other.termCode && other.termCode !== item.termCode);
-        codeEl.textContent = multipleTerms || (item.state === 'dropped' && item.termCode) ? label + ' · ' + item.termCode : label;
+        const multipleTerms = data.mode === 'US' && rawCourses.some(other => other.code === item.code &&
+          other.term === item.term && keanwiseTermLabel(other) !== termName);
+        codeEl.textContent = multipleTerms || (item.state === 'dropped' && item.termCode) ? label + ' · ' + termName : label;
         const meta = stateMeta(item);
         const pill = document.createElement('span');
         pill.className = 'state-pill ' + meta.cls;
@@ -658,6 +687,10 @@
     showUnauth('正在验证平台端登录状态…');
     const auth = await rpc('CHECK_AUTH');
     applyLanguage(auth?.language)
+    if (auth?.error === 'stale_data') {
+      showUnauth('请刷新已打开的 GPAway 页面，再回到教务页面重新打开插件。');
+      return;
+    }
     if (!auth || !auth.loggedIn) {
       showUnauth('请先完成平台端登录');
       return;

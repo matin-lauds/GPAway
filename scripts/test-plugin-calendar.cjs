@@ -117,6 +117,60 @@ test('a credit-only change is synced once and an incomplete scan keeps the same 
   assert.equal(a.sections('2027SPW')[0].credits,2.5)
 })
 
+test('a scan can repair a calendar cleared by an old release without overwriting its grade',async()=>{
+  const done={...course,state:'COMPLETED',source:'timeline',grade:'A',credits:3,
+    meetings:[{...course.meetings[0],room:'A101'}]}
+  const a=app()
+  await a.sync(done)
+  const [section]=a.sections(course.termCode)
+  assert.equal(a.changes([done]).length,0)
+  assert.equal(planner.removePlannedSection(a.data,course.termCode,section.sectionId),null)
+  planner.removeSectionFromPlan(a.data,course.termCode,section.sectionId)
+  assert.equal(planner.sectionStatus(a.data,section),'registered')
+  const [choice]=a.changes([done])
+  assert.equal(choice.isUpdate,true)
+  assert.equal(a.changes([{...done,section:''}]).length,0)
+  assert.equal(a.changes([{...done,state:'PLANNED',grade:''}]).length,0)
+  const record=a.data.US.records[code]
+  record.score='96'
+  record.gradeMode='score'
+  const saved=JSON.stringify(record)
+  assert.equal(await a.sync(done),1)
+  assert.equal(JSON.stringify(a.data.US.records[code]),saved)
+  assert.equal(a.sections(course.termCode).length,1)
+  assert.equal(a.changes([done]).length,0)
+  assert.deepEqual(Array.from(a.data.registrations[term]),[code])
+})
+
+test('removing a Timeline plan updates the registration, catalog and next extension scan',async()=>{
+  const a=app()
+  const plan={...course,state:'PLANNED',source:'timeline',grade:'',credits:3,
+    meetings:[{...course.meetings[0],room:'A101'}]}
+  await a.sync(plan)
+  const [sec]=a.sections(course.termCode)
+  assert.equal(a.changes([plan]).length,0)
+  assert.ok(planner.removePlannedSection(a.data,course.termCode,sec.sectionId))
+  assert.equal(planner.sectionStatus(a.data,sec),'available')
+  assert.equal(a.data.registrations[term].length,0)
+  assert.equal(a.data.US.records[code].syncTerm,undefined)
+  assert.equal(a.changes([plan])[0].isUpdate,false)
+})
+
+test('late section details can complete a matching manual grade without granting grade sync rights',async()=>{
+  const gate=Promise.withResolvers()
+  const a=app(()=>gate.promise,{setTimeout:(fn,ms)=>setTimeout(fn,ms===3500?1:ms)})
+  const original={grade:'A',status:2,confirmed:true,notes:'Manual grade'}
+  a.data.US.records[code]={...original}
+  a.data.registrations[term]=[code]
+  const done={...course,meetings:[],state:'COMPLETED',source:'timeline',grade:'A',credits:3}
+  assert.equal(await a.sync(done),1)
+  gate.resolve({sections:[catalog]})
+  await a.calendar.waitForSync(a.owner)
+  assert.equal(a.sections(course.termCode)[0].meetings[0]?.startMin,660)
+  assert.equal(await a.sync({...done,grade:'B'}),0)
+  assert.deepEqual({...a.data.US.records[code]},original)
+})
+
 test('a grade table with no section keeps verified credits without inventing a class',async()=>{
   const a=app()
   const row={...course,section:'',credits:2.75,state:'COMPLETED',grade:'A'}
@@ -270,7 +324,8 @@ test('a new confirmed Timeline scan retries the same untimed section even after 
 test('the checkmark on a saved Timeline plan changes its enrollment flag once and never in reverse',async()=>{
   const currentStatus=vm.runInNewContext(core.slice(core.indexOf('  const hasCourseGrade = record =>'),
     core.indexOf('  store.statuses[2] ='))+'\ncourseStatus',{window:{GPAwayTermPlanner:planner}})
-  const row={...course,state:'PLANNED',source:'timeline',meetings:[],faculty:[]}
+  const row={...course,state:'PLANNED',source:'timeline',meetings:[],faculty:[],
+    startDate:'2099-02-15',endDate:'2099-06-02'}
   const a=app(()=>({sections:[catalog]}))
   await a.sync(row)
   a.data.currentTerm=term
@@ -282,12 +337,39 @@ test('the checkmark on a saved Timeline plan changes its enrollment flag once an
   assert.equal(a.changes([enrolled]).length,1)
   await a.sync(enrolled)
   assert.equal(a.sections(course.termCode)[0].pluginRegistered,true)
-  assert.equal(currentStatus(a.data,'US',code,a.data.US.records[code]),1)
+  assert.equal(currentStatus(a.data,'US',code,a.data.US.records[code]),3)
+  assert.equal(planner.canRemovePlannedSection(a.data,a.sections(course.termCode)[0]),true)
   assert.equal(currentStatus(a.data,'US',code,{grade:'B+'}),2)
   assert.equal(a.sections(course.termCode).length,1)
   assert.equal(a.data.registrations[term].length,1)
   assert.equal(a.changes([enrolled]).length,0)
   assert.equal(a.changes([row]).length,0)
+  await a.sync({...row,source:'schedule',state:'IN_PROGRESS'})
+  assert.equal(currentStatus(a.data,'US',code,a.data.US.records[code]),1)
+  assert.equal(planner.removePlannedSection(a.data,course.termCode,a.sections(course.termCode)[0].sectionId),null)
+})
+
+test('a first Timeline checkmark can be corrected by exact catalog dates, including after a slow lookup',async()=>{
+  for (const slow of [false,true]) {
+    const gate=Promise.withResolvers()
+    const result={sections:[{...catalog,startDate:'2099-02-15',endDate:'2099-05-31'}]}
+    const a=app(()=>slow?gate.promise:result,{setTimeout:(fn,ms)=>setTimeout(fn,ms===3500?1:ms)})
+    a.data.currentTerm=term
+    const row={...course,source:'timeline',state:'IN_PROGRESS',startDate:'',endDate:'',meetings:[],faculty:[]}
+    assert.equal(await a.sync(row),1)
+    const eligible=()=>planner.canRemovePlannedSection(a.data,a.sections(course.termCode)[0])
+    if(slow){
+      assert.equal(eligible(),false)
+      gate.resolve(result)
+      await a.calendar.waitForSync(a.owner)
+    }
+    assert.equal(eligible(),true)
+    assert.equal(a.changes([row]).length,0)
+    await a.sync({...row,source:'schedule'})
+    assert.equal(eligible(),false)
+    await a.sync(row)
+    assert.equal(eligible(),false,'an explicit in-progress state wins over later Timeline estimates')
+  }
 })
 
 test('only a fresh login checks planned classes, once per course, with one write across all sections',async()=>{

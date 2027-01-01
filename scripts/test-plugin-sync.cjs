@@ -52,6 +52,21 @@ function app() {
   return state
 }
 
+test('a stale GPAway tab cannot report old classes or write after another tab clears a term',async()=>{
+  const a=app()
+  a.window.__gpawayCourseDataCurrent=()=>false
+  const stale=await a.scan()
+  assert.equal(stale.error,'stale_data')
+  assert.equal(stale.targetAccount,'one')
+  assert.equal(stale.loggedIn,false)
+  assert.equal(stale.existingCourses,undefined)
+  a.window.__gpawayCourseDataCurrent=()=>true
+  assert.equal((await a.scan()).loggedIn,true)
+  a.window.__gpawayCourseDataCurrent=()=>false
+  assert.equal((await a.sync()).error,'app_not_ready')
+  assert.equal(a.writes.length,0)
+})
+
 test('the selected 11 courses save once without a second confirmation in the background tab', async()=>{
   const a=app()
   await a.scan()
@@ -352,6 +367,33 @@ test('the site receipt distinguishes a successful withdrawal from an active clas
   const pills=list.children.map(item=>item.children.at(-1).children[0])
   assert.deepEqual(pills.map(p=>p.textContent),['已退课','在读','已注册未开课','计划中','成绩 P'])
   assert.doesNotMatch(pills[0].className,/is-progress/)
+})
+
+test('the receipt uses the matched section or the scanned term to identify Wenzhou',()=>{
+  const code=source.slice(source.indexOf('function showSyncCompleteDialog('),source.indexOf('let scannedAccount ='))
+  const element=()=>({children:[],appendChild(child){this.children.push(child)}})
+  const list=element()
+  const document={createElement:element,getElementById:id=>id==='sync-complete-list'?list:{open:true}}
+  const window={GPAwayTermPlanner:require('../assets/term-planner-store')}
+  const show=vm.runInNewContext(code+'\nshowSyncCompleteDialog',{document,window})
+  show([{...row,schedule:{termCode:'2026FAW'}},{...row,termCode:'26/FAWZ'},{...row,termCode:'2026FA'}],'US',true)
+  assert.deepEqual(list.children.map(item=>item.children[0].children[1].textContent),
+    ['Fall 2026 Wenzhou','Fall 2026 Wenzhou','Fall 2026'])
+})
+
+test('popup calibration preserves campus dates and explicit not-started labels within the current term',()=>{
+  const popup=readFileSync('assets/plugin-ui/popup.js','utf8')
+  const apply=vm.runInNewContext(popup.slice(popup.indexOf('function termOrder('),popup.indexOf('function displayLabelForCourse('))+'\napplyCalibration')
+  const course={term:'2027 Spring',termCode:'2027SPW',state:'REGISTERED_NOT_STARTED'}
+  const status=extra=>apply([{...course,...extra}],{ord:20272},new Date('2027-03-10T16:15:00Z'))[0].state
+  assert.equal(status({notStarted:true}),'REGISTERED_NOT_STARTED')
+  assert.equal(status({startDate:'2027-03-12'}),'REGISTERED_NOT_STARTED')
+  assert.equal(status({startDate:'2027-03-11'}),'IN_PROGRESS')
+  assert.equal(status({startDate:'2027-03-11',state:'IN_PROGRESS',termCode:'2027SP'}),'REGISTERED_NOT_STARTED')
+  assert.equal(status({startDate:'2027-04-31'}),'IN_PROGRESS')
+  assert.equal(status({}),'IN_PROGRESS')
+  assert.equal(status({state:'PLANNED'}),'PLANNED')
+  assert.equal(status({term:'2027 Fall',state:'IN_PROGRESS'}),'REGISTERED_NOT_STARTED')
 })
 
 test('a converted numeric grade is not proposed again on the next scan',()=>{
