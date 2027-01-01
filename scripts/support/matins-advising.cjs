@@ -118,14 +118,17 @@ async function open(t,options={}){
   })
   const provider=t.mock.method(require('../../api/_lib/ai-provider'),'invokeChatModel',async()=>assert.fail('Unexpected model request'))
   const account=require('../../api/account-status')
+  async function stream(question,lang,params={}){
+    const r=await api.request(account,{query:{action:'analysis'},body:{...params,stream:true,question,lang,sessionId:matins.session}})
+    assert.equal(provider.mock.callCount(),0,question)
+    assert.equal(r.code,200,question)
+    return r.body.trim().split('\n\n')
+  }
   async function ask(question,lang='en',extras={}){
     const before=matins.charges.length
     const {transcript:attach,...params}=extras
     if(attach)params.attachmentIds=[attachmentId]
-    const r=await api.request(account,{query:{action:'analysis'},body:{...params,stream:true,question,lang,sessionId:matins.session}})
-    assert.equal(provider.mock.callCount(),0,question)
-    assert.equal(r.code,200,question)
-    const events=r.body.trim().split('\n\n')
+    const events=await stream(question,lang,params)
     assert.match(events.at(-1),/^event: done/,question)
     const data=events.map(event=>JSON.parse(event.split('\ndata: ')[1]))
     const done=data.at(-1)
@@ -146,7 +149,7 @@ async function open(t,options={}){
     }
     return {...done,text:data.map(d=>d.text).join('')}
   }
-  return {ask,state,attachmentId,charges:matins.charges,publicQueries,verifyRequests}
+  return {ask,stream,state,attachmentId,charges:matins.charges,publicQueries,verifyRequests}
 }
 
 module.exports={open}

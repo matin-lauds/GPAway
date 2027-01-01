@@ -241,20 +241,28 @@ async function answer({question,history=[],browsingTerm,lang,auth,emitStep,getRa
     const request=old?.plan||question
     const latest=old?.turns.find(s=>degree.test(normalize(s))||abbreviation(s))
     const target=await resolve(auth.env,latest||request,priorGoal(history))
+    signal?.throwIfAborted()
     const {school,program,choices}=target
     const schoolLabel=school&&text(lang==='en'?school.en:school.name)
     const clarify=choices.length>1?L('请确认你要申请哪个项目。','Which program are you targeting? ')+choices.join(' / '):
       schoolLabel?L('还需要 '+schoolLabel+' 的项目全名，才能准确核对申请条件。',
         'I need the exact program at '+schoolLabel+' to check its requirements.'):
         L('我还无法定位目标项目。请提供学校和项目的正式名称。','I couldn’t identify the target program. Please give the official school and program names.')
-    if(!program&&mode==='admissions')return {reply:display(clarify)}
+    if(!program&&mode==='admissions'){
+      step('done',L('需要确认申请项目','Program clarification needed'))
+      return {reply:display(clarify)}
+    }
     const facts=program?await evidence(target,question,signal,lang):{required:[],preferred:[],curriculum:[],sources:[]}
+    signal?.throwIfAborted()
     let student
     try{
       const {state}=await getRawAccountState(auth)
       if(state)student=profile(state,lookupCourseInfo,lang)
     }catch{}
-    if(!student)return {reply:display(L('暂时无法读取当前账号的学业记录，请检查档案后重试。','I couldn’t read your current GPAway profile. Check your academic record and try again.'))}
+    if(!student){
+      step('failed',L('未能读取学业记录','Academic record unavailable'))
+      return {reply:display(L('暂时无法读取当前账号的学业记录，请检查档案后重试。','I couldn’t read your current GPAway profile. Check your academic record and try again.'))}
+    }
     const prep=preparation(program,facts,student)
     const stamp=program&&text(program.checked).match(/^20\d\d-\d\d-\d\d$/)?.[0]
     const programLabel=program?L(schoolLabel+'的 '+text(program.name),text(program.name).replace(/^Master /,'the Master ')+' at '+schoolLabel.replace(/^The /,'the ').replace(/^(University of |National University of )/,'the $1')):schoolLabel
@@ -265,7 +273,14 @@ async function answer({question,history=[],browsingTerm,lang,auth,emitStep,getRa
     const links=sources.slice(0,2).map(s=>'['+s.title+']('+s.url.replace(/\)/g,'%29')+')').join(' · ')
     const source=!facts.verified&&facts.check?L('官网暂时无法核实，本次采用'+(stamp?' '+stamp+' 保存的':'站内')+(links||'项目资料')+'。',
       'I couldn’t verify the live requirements, so I used the '+(links||'program listing')+(stamp?' dated '+stamp:'')+'.'):links
-    return {reply:display(reply)+(source?'\n\n'+display(source):''),sources}
-  }finally{step('done',L('申请准备分析完成','Application review complete'))}
+    const response={reply:display(reply)+(source?'\n\n'+display(source):''),sources}
+    signal?.throwIfAborted()
+    step('done',L('申请准备分析完成','Application review complete'))
+    return response
+  }catch(err){
+    if(signal?.aborted)step('stopped',L('已停止','Stopped'))
+    else step('failed',L('未能完成申请分析','Application review failed'))
+    throw err
+  }
 }
 module.exports={kind,answer}

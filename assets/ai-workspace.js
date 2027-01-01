@@ -2580,6 +2580,7 @@
 
     // 生成消息信息栏。
     function renderMetaBarHtml(m, idx, t) {
+      if (m.isError || m.aborted || m.steps?.some(s => s.status === 'failed' || s.status === 'stopped')) return ''
       const hasSteps = Boolean(m.streaming || m.steps?.length)
       if (!hasSteps) return ''
       const userOverride = state.userToggledSteps.has(idx) ? state.userToggledSteps.get(idx) : null
@@ -4231,6 +4232,7 @@
         const decoder = new TextDecoder()
         let buf = ''
         let evtName = 'message'
+        let receivedDone = false
 
         while (true) {
           const { value, done } = await reader.read()
@@ -4258,7 +4260,9 @@
             else if (evtName === 'card' && data.card) { assistantMsg.cards.push(data.card); dirty.cards = true; scheduleImmediate() }
             else if (evtName === 'fallback') { assistantMsg.fallbackInfo = data; dirty.fallback = true; scheduleImmediate() }
             else if (evtName === 'done') {
+              receivedDone = true
               assistantMsg.id = data.messageId
+              assistantMsg.aborted = Boolean(data.aborted)
               if(data.fallbackInfo)refreshAvailableModels(data.modelSlug)
               assistantMsg.fallbackInfo = data.fallbackInfo || assistantMsg.fallbackInfo
               assistantMsg.steps = data.steps || assistantMsg.steps
@@ -4273,8 +4277,15 @@
             }
           }
         }
+        // A closed connection is not a successful reply without the final event.
+        if (!receivedDone) {
+          if (!assistantMsg.content) throw new Error(t.sendFailed())
+          assistantMsg.aborted = true
+          assistantMsg.content += '\n\n' + t.stopped
+        }
       } catch (err) {
         if (err?.name === 'AbortError') {
+          assistantMsg.aborted = true
           assistantMsg.content = assistantMsg.content || t.stopped
         } else {
           if (isCurrentOwner() && state.messages[assistantIdx]===assistantMsg) {

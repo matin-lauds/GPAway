@@ -13,6 +13,19 @@ const history=(...questions)=>questions.flatMap(content=>[
 ])
 const gaps="I want to pursue a Master of Finance in Financial Technology at the University of Alder after graduation. Check UOA's official website and identify gaps in my academic background."
 const choice="Should I minor in Mathematics or Computer Science to better prepare for UOA? Recommend a personalized academic roadmap starting from Summer 2027."
+test('a cancelled verification stops before reading or saving a student profile',async t=>{
+  const target=require('../api/_lib/matins-graduate-target')
+  const ctrl=new AbortController()
+  t.mock.method(target,'resolve',async()=>({school:{},program:{},choices:[]}))
+  t.mock.method(target,'evidence',async()=>{ctrl.abort()})
+  const read=t.mock.fn()
+  const steps=[]
+  await assert.rejects(()=>answer({question:gaps,lang:'en',auth:{user:{id:'fixture'},env:{}},signal:ctrl.signal,
+    getRawAccountState:read,emitStep:s=>steps.push(s)}),{name:'AbortError'})
+  assert.deepEqual(steps.map(s=>s.status),['running','stopped'])
+  assert.equal(read.mock.callCount(),0)
+})
+
 const programs=[
   {name:'Master of Finance in Financial Technology',degree:'MFTech',academic:'Bachelor’s degree or equivalent',prerequisites:'Programming is preferred.',courses:['CPS 1231','CPS 2231','MATH 2415']},
   {name:'Master of Science in Financial Technology and Analytics',degree:'MSc',academic:'Engineering degree only'},
