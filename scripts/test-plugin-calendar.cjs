@@ -22,6 +22,7 @@ function app(search, timers = {}) {
   const events = {}
   let writes = 0, selected
   const window = {GPAwayTermPlanner:planner, __gpawayActiveAccount:{keyId:'fixture'},
+    __gpawayCloud:{claimPlannedRefresh:timers.claim || (async()=>true)},
     addEventListener:(name,fn)=>{events[name]=fn},
     __gpawayPlanningTerm:()=>selected,
     GPAwayPlannerBridge:{getData:()=>ctx.data,notifyDataChanged(){},updateData:(fn,options)=>{
@@ -39,7 +40,7 @@ function app(search, timers = {}) {
     saveData:d=>{ctx.data=d}, selectPlanningTerm(value){selected=value}, render(){}, AbortController, URLSearchParams, setTimeout, clearTimeout, ...timers,
     fetch:async url=>{
       const result=await search?.(new URL(url,'https://fixture.invalid').searchParams)
-      return {ok:!!result, json:async()=>({ok:true,...result})}
+      return {ok:!!result && !result.httpStatus, status:result?.httpStatus, json:async()=>({ok:true,...result})}
     }
   }
   vm.runInNewContext(syncCode,ctx)
@@ -225,6 +226,269 @@ const catalog={...course,sectionId:'cat-01',courseCode:code,sectionNumber:'01',f
   meetings:[{days:[4],startMin:660,endMin:735,room:'Old room'}]}
 
 const byCode = {...course,section:'',meetings:[],faculty:[],startDate:'',endDate:''}
+
+const loginClock = class extends Date {
+  constructor(...args){ super(...(args.length ? args : ['2027-01-05T07:00:00Z'])) }
+}
+function planned(a,number=1710,overrides={}) {
+  const courseCode='TEST '+number
+  return planner.registerSection(a.data,{...catalog,courseCode,sectionId:'local-'+number,
+    pluginLookup:'verified',faculty:['TBA'],credits:3,...overrides}).section
+}
+
+test('only a fresh login checks planned classes, once per course, with one write across all sections',async()=>{
+  const requests=[]
+  let active=0,peak=0
+  const a=app(async q=>{
+    requests.push(q)
+    peak=Math.max(peak,++active)
+    await new Promise(r=>setImmediate(r))
+    active--
+    const updated={...catalog,courseCode:'TEST '+q.get('courseNumber'),faculty:['New Faculty'],credits:1,
+      meetings:[{days:[2],startMin:900,endMin:975,room:'East 212'}]}
+    return {sections:[updated,{...updated,sectionNumber:'02',sectionId:'other',faculty:['Second Faculty']}]}
+  },{Date:loginClock})
+  planned(a)
+  planned(a,1710,{sectionNumber:'02',sectionId:'local-alt'})
+  planned(a,1720,{faculty:['Former Faculty']})
+  a.data.US.records[code]={status:0,syncTerm:term,notes:'keep me'}
+  const records=JSON.stringify([a.data.US,a.data.registrations,a.data.kwCourseMeta])
+  await a.online()
+  assert.equal(requests.length,0)
+  await Promise.all([a.calendar.refreshPlanned(),a.calendar.refreshPlanned()])
+  assert.equal(peak,1)
+  assert.equal(requests.length,2)
+  assert.ok(requests.every(q=>q.get('term')==='2027SPW' && q.get('subject')==='TEST' &&
+    q.get('keyword')==='TEST '+q.get('courseNumber') && !q.has('sectionNumber')))
+  assert.equal(a.writes,1)
+  const sections=a.sections('2027SPW')
+  assert.deepEqual(Array.from(sections,s=>s.faculty[0]),['New Faculty','Second Faculty','New Faculty'])
+  for (const section of sections) {
+    assert.equal(section.meetings[0].room,'East 212')
+    assert.equal(section.meetings[0].startMin,900)
+    assert.equal(section.credits,3)
+    assert.match(section.sectionId,/^local-/)
+  }
+  assert.equal(JSON.stringify([a.data.US,a.data.registrations,a.data.kwCourseMeta]),records)
+  await a.calendar.refreshPlanned()
+  await a.online()
+  assert.equal(requests.length,2)
+  a.reset()
+  await a.calendar.refreshPlanned()
+  assert.equal(requests.length,4)
+  assert.equal(a.writes,1,'unchanged information requires no cloud write')
+})
+
+test('sign-in excludes the current term, earlier terms, classes that started, grades, retakes and inactive plans before fetching',async()=>{
+  const requested=[]
+  const a=app(q=>{requested.push(q.get('courseNumber'));return {sections:[]}},{Date:loginClock})
+  a.data.currentTerm='0-冬季'
+  planned(a,1801,{termCode:'2026FAW',meetings:[],pluginLookup:'pending'})
+  planned(a,1802,{termCode:'2027WIW',meetings:[],pluginLookup:'pending'})
+  planned(a,1803,{startDate:'2027-01-04'})
+  planned(a,1804,{startDate:'',meetings:[{...catalog.meetings[0],startDate:'2027-01-05'}]})
+  for(const [i,record] of [{status:1},{status:2},{grade:'P'},{letterGrade:'B+'},{score:'82'},
+    {retakes:[{}]},{unlinkedGrade:{grade:'A'}},{syncTerm:'0-冬季'}].entries()){
+    const section=planned(a,1810+i)
+    a.data.US.records[section.courseCode]=record
+  }
+  planned(a,1820,{sectionNumber:'',sectionName:''})
+  planned(a,1821,{sectionNumber:'W99'})
+  planned(a,1822)
+  a.data.registrations[term]=a.data.registrations[term].filter(id=>id!=='TEST 1822')
+  a.data.termPlans['2027SPW'].plans.push({id:'unused',sections:[{...catalog,courseCode:'TEST 1823'}]})
+  await a.calendar.refreshPlanned()
+  assert.deepEqual(requested,['1821'])
+  assert.equal(a.writes,0)
+})
+
+test('a sign-in never downgrades verified times or staff and discards ambiguous, stale or different-campus results',async()=>{
+  for(const result of [null,{sections:[]},{stale:true,sections:[catalog]},
+    {cachedAt:'2020-01-01T00:00:00Z',sections:[catalog]},
+    {sections:[catalog,{...catalog,sectionId:'second'}]},
+    {sections:[{...catalog,termCode:'2027SP'}]},{sections:[{...catalog,sectionNumber:'02'}]},
+    {sections:[{...catalog,meetings:[],faculty:['TBA']}]},
+    {sections:[{...catalog,meetings:[{...catalog.meetings[0],room:''}],faculty:[]}]}]){
+    const a=app(()=>result,{Date:loginClock})
+    planned(a,1710,{faculty:['Saved Faculty']})
+    await a.calendar.refreshPlanned()
+    assert.equal(a.writes,0)
+  }
+})
+
+test('a pending login response cannot change a course that started, was graded, edited or changed accounts',async()=>{
+  for (const change of ['switchAccount','edit','reset','started','graded','dropped']) {
+    const gate=Promise.withResolvers()
+    const a=app(()=>gate.promise,{Date:loginClock})
+    planned(a)
+    const update=a.calendar.refreshPlanned()
+    if(change==='started')a.data.currentTerm=term
+    else if(change==='graded')a.data.US.records[code]={grade:'B'}
+    else if(change==='dropped')a.data.registrations[term]=[]
+    else a[change]()
+    gate.resolve({sections:[catalog]})
+    await update
+    assert.equal(a.writes,0,change)
+  }
+})
+
+test('rate limiting interrupts a sign-in batch without a polling loop or any mutation',async()=>{
+  let calls=0
+  const a=app(()=>{calls++;return {httpStatus:503}},{Date:loginClock})
+  for(let i=0;i<12;i++)planned(a,2000+i)
+  await a.calendar.refreshPlanned()
+  await a.online()
+  assert.equal(calls,1)
+  assert.equal(a.writes,0)
+})
+
+test('only the device granted the daily slot starts a lookup, and an empty plan consumes no slot',async()=>{
+  let claims=0,requests=0
+  const newDevice=()=>app(()=>{requests++;return {sections:[catalog]}},
+    {Date:loginClock,claim:async()=>++claims===1})
+  await newDevice().calendar.refreshPlanned()
+  assert.equal(claims,0)
+  const clients=[newDevice(),newDevice(),newDevice()]
+  for(const a of clients)planned(a)
+  await Promise.all(clients.map(a=>a.calendar.refreshPlanned()))
+  assert.equal(claims,3)
+  assert.equal(requests,1)
+  assert.deepEqual(clients.map(a=>a.writes),[1,0,0])
+  await clients[2].sync({...course,code:'TEST 1900',meetings:[],faculty:[]})
+  assert.equal(requests,2,'confirmed plugin imports are independent')
+})
+
+test('a multi-term Timeline import keeps looking up completed sections after the extension receipt',async()=>{
+  const gate=Promise.withResolvers()
+  const a=app(()=>gate.promise,{setTimeout:(fn,ms)=>setTimeout(fn,ms<5000?1:1000)})
+  const done={...byCode,section:'01',grade:'P',state:'COMPLETED',credits:4}
+  await a.sync(done)
+  assert.equal(a.data.US.records[code].grade,'P')
+  gate.resolve({sections:[catalog]})
+  await a.calendar.waitForSync(a.owner)
+  const [sec]=a.sections(course.termCode)
+  assert.equal(sec.meetings[0]?.startMin,660)
+  assert.equal(sec.faculty[0],catalog.faculty[0])
+  assert.equal(sec.credits,4)
+  assert.equal(a.data.US.records[code].grade,'P')
+  assert.equal(a.changes([done]).length,0)
+  assert.equal(a.writes,1)
+})
+
+test('completed classes with a unique synced enrollment recover offline, including pre-upgrade grade imports',async()=>{
+  let online=false
+  const a=app(()=>online?{sections:[catalog]}:null)
+  await a.sync({...byCode,section:'01',grade:'B+',state:'COMPLETED',credits:3})
+  const [old]=a.sections(course.termCode)
+  old.pluginRegistered=false
+  const before=JSON.stringify(a.data.US.records)
+  online=true
+  await a.online()
+  const [saved]=a.sections(course.termCode)
+  assert.equal(saved.meetings[0]?.startMin,660)
+  assert.equal(JSON.stringify(a.data.US.records),before)
+  assert.equal(saved.sectionId,old.sectionId)
+  assert.equal(a.writes,1)
+})
+
+test('Schedule and Grades in either order keep the calendar, final grade and credits',async()=>{
+  const done={...byCode,section:'01',grade:'A-',state:'COMPLETED',credits:4}
+  for (const rows of [[done,course],[course,done]]){
+    const a=app()
+    for(const row of rows)await a.sync(row)
+    const [sec]=a.sections(course.termCode)
+    assert.equal(sec.meetings[0]?.startMin,600)
+    assert.equal(sec.faculty[0],course.faculty[0])
+    assert.equal(a.data.US.records[code].grade,'A-')
+    assert.equal(sec.credits,4)
+    assert.equal(a.sections(course.termCode).length,1)
+  }
+})
+
+test('a timed class with complete dates still picks up its instructor and room by exact term and section',async()=>{
+  for (const faculty of [[],['TBA'],['T.B.D.'],['Instructor: To be announced']]) {
+    const calls=[]
+    const match={...catalog,faculty:['Morgan Demo'],meetings:[{...course.meetings[0],room:'Building B303'}]}
+    const a=app(q=>{
+      calls.push([q.get('term'),q.get('courseNumber'),q.get('sectionNumber')])
+      return {sections:[{...match,termCode:'2027SP',faculty:['Different Campus']},
+        {...match,sectionNumber:'02',faculty:['Other Section']},match]}
+    })
+    const item={...course,faculty}
+    await a.sync(item)
+    const [sec]=a.sections(course.termCode)
+    assert.deepEqual(calls,[['2027SPW','1710','01']])
+    assert.equal(sec.faculty.join(), 'Morgan Demo')
+    assert.equal(sec.meetings[0].room,'Building B303')
+    assert.equal(a.changes([item]).length,0)
+    const ics=require('../api/_lib/calendar-format').buildCalendar(a.data.termPlans[course.termCode],{sections:[sec]}).ics
+    assert.match(ics,/Morgan Demo/)
+    assert.match(ics,/Building B303/)
+  }
+})
+
+test('late and offline faculty-only repairs persist even if dates and meeting times did not change',async()=>{
+  const full={...course,faculty:['TBA'],meetings:[{...course.meetings[0],room:'Studio'}]}
+  const match={...catalog,faculty:['Jordan Example'],meetings:full.meetings}
+  let release
+  const a=app(()=>new Promise(resolve=>{release=resolve}),{
+    setTimeout:(fn,ms)=>setTimeout(fn,ms<5000?1:1000)
+  })
+  await a.sync(full)
+  assert.equal(a.sections(course.termCode)[0].faculty[0],'TBA')
+  assert.ok(release)
+  release({sections:[match]})
+  await a.calendar.waitForSync(a.owner)
+  assert.equal(a.sections(course.termCode)[0].faculty[0],'Jordan Example')
+  assert.equal(a.writes,1)
+  let online=false
+  const b=app(()=>online?{sections:[match]}:null)
+  await b.sync(full)
+  online=true
+  await b.online()
+  assert.equal(b.sections(course.termCode)[0].faculty[0],'Jordan Example')
+  assert.equal(b.writes,1)
+  await b.sync(full)
+  assert.equal(b.sections(course.termCode)[0].faculty[0],'Jordan Example')
+})
+
+test('an incomplete row does not hide the remaining confirmed meeting days or create repeat imports',async()=>{
+  const start=course.meetings[0]
+  const confirmed=[{...start,days:[1,3],room:'B303'},{days:[5],startMin:840,endMin:900,room:'Lab 101'}]
+  for(const meetings of [[start],[start,{days:[5],isTbd:true}]]){
+    const a=app(()=>({sections:[{...catalog,meetings:confirmed}]}))
+    const row={...course,meetings}
+    await a.sync(row)
+    const [sec]=a.sections(course.termCode)
+    assert.deepEqual(structuredClone(sec.meetings.map(m=>[m.days,m.startMin,m.room])),[[[1,3],600,'B303'],[[5],840,'Lab 101']])
+    assert.equal(planner.scheduleGaps(sec).time,false)
+    assert.equal(a.changes([row]).length,0)
+  }
+})
+
+test('an actual TBA teacher does not invalidate a schedule or replace a named instructor',async()=>{
+  const official={...catalog,faculty:['TBA'],meetings:[{...course.meetings[0],room:'Studio'}]}
+  const a=app(()=>({sections:[official]}))
+  await a.sync({...course,faculty:['TBA']})
+  const [sec]=a.sections(course.termCode)
+  assert.equal(sec.faculty[0],'TBA')
+  assert.equal(sec.meetings[0].isTbd,false)
+  assert.equal(sec.meetings[0].room,'Studio')
+  await a.sync({...course,faculty:['Taylor Test']})
+  await a.sync({...course,faculty:['TBA']})
+  assert.equal(a.sections(course.termCode)[0].faculty[0],'Taylor Test')
+  assert.equal(a.changes([{...course,faculty:['TBA']}]).length,0)
+})
+
+test('new faculty alone must not transfer rooms or extra days from a conflicting timetable',async()=>{
+  const a=app(()=>({sections:[{...catalog,faculty:['Correct Faculty']}]}))
+  await a.sync({...course,faculty:['TBA']})
+  const [sec]=a.sections(course.termCode)
+  assert.equal(sec.faculty[0],'Correct Faculty')
+  assert.equal(sec.meetings.length,1)
+  assert.equal(sec.meetings[0].room,'')
+  assert.equal(sec.meetings[0].startMin,600)
+})
 
 test('a missing course code stays outside GPA, registrations and the calendar feed until a class is chosen',async()=>{
   const a=app(()=>{throw Error('No directory search by title')})
@@ -488,7 +752,7 @@ test('background responses cannot commit after an account switch, sign-out or ed
   }
 })
 
-test('automatic retries are bounded, skip manual entries and never repeat on rapid online events',async()=>{
+test('recovery drains every queued section with two workers, skips manual entries and coalesces online events',async()=>{
   let offline=true,active=0,peak=0,calls=0
   const a=app(async()=>{
     if(offline)return null
@@ -503,13 +767,13 @@ test('automatic retries are bounded, skip manual entries and never repeat on rap
   offline=false
   await a.online()
   await a.online()
-  assert.equal(calls,8)
+  assert.equal(calls,rows.length)
   assert.equal(peak,2)
   assert.equal(a.writes,0)
   const b=app(()=>{calls++;return {sections:[catalog]}})
   planner.registerSection(b.data,{...catalog,meetings:[]},{course})
   await b.online()
-  assert.equal(calls,8)
+  assert.equal(calls,rows.length)
   assert.equal(b.writes,0)
 })
 

@@ -34,9 +34,12 @@ function view(data,{lang='en',height=180,catalog='',terms=[],search}={}){
     GPAwayKeanwiseCatalog:{getState:()=>({term:catalog,terms})},__gpawayGetCurrentTerm:()=>data.currentTerm,
     __gpawaySelectPlanningTerm:value=>window.GPAwayCalendarPlanner.selectTerm(planner.canonicalTerm(value)||value)}
   window.__gpawayActiveAccount={keyId:'synthetic'}
+  window.__gpawayCloud={claimPlannedRefresh:()=>true}
   if(search)window.GPAwayPlannerBridge.updateData=fn=>{fn(data);window.GPAwayCalendarPlanner.onDataChanged();return true}
-  vm.runInNewContext(script,{document,window,AbortController,setTimeout,clearTimeout,URLSearchParams,fetch:search})
+  const Clock=class extends Date {constructor(...args){super(...(args.length?args:['2027-01-01T00:00:00Z']))}}
+  vm.runInNewContext(script,{document,window,AbortController,setTimeout,clearTimeout,URLSearchParams,fetch:search,Date:Clock})
   window.GPAwayCalendarPlanner.render()
+  if (search) window.GPAwayCalendarPlanner.refreshPlanned()
   return {select:value=>listeners.change({target:{id:'cal-term-select',value}}),
     cancelClear(){
       let message
@@ -65,24 +68,30 @@ test('简中日历在后台查课期间只显示同步进度，完成后刷新�
   data.US.records[section.courseCode]={syncTerm:key,confirmed:true,status:0}
   let release
   const ui=view(data,{lang:'zh-CN',search:()=>new Promise(resolve=>{release=resolve})})
+  await Promise.resolve()
   assert.match(ui.alerts,/正在同步课表/)
+  assert.match(ui.alerts,/cal-sync-state.*class="kw-spinner".*role="status"/)
+  assert.doesNotMatch(ui.alerts.replace(/<[^>]*>/g,''),/\S/)
   assert.doesNotMatch(ui.alerts,/待定|待关联|无法同步|kw-banner-err/)
   release({ok:true,json:async()=>({ok:true,sections:[{...section,meetings:[hour('2027-02-15','2027-06-02','Room 1')]}]})})
   await new Promise(resolve=>setImmediate(resolve))
   assert.doesNotMatch(ui.alerts,/正在同步|待定|待关联/)
+  assert.doesNotMatch(ui.alerts,/kw-spinner/)
   assert.match(ui.grid,/Room 1/)
   assert.match(ui.paper,/Room 1/)
 })
 test('目录读取中没有错误提示，网络失败后能重试且保留完整班号和移除操作',async()=>{
-  const data=fixture(),key='0-秋季'
-  add(data,'2026FAW',1303,[])
-  const [sec]=planner.getActivePlan(data,'2026FAW').sections
+  const data=fixture(),key='0-春季'
+  add(data,'2027SPW',1303,[])
+  const [sec]=planner.getActivePlan(data,'2027SPW').sections
   sec.pluginRegistered=true
-  data.US.records[sec.courseCode]={syncTerm:key,confirmed:true,status:1}
+  data.US.records[sec.courseCode]={syncTerm:key,confirmed:true,status:0}
   const ui=view(data,{lang:'zh-CN',search:async()=>{throw Error('offline')}})
+  await Promise.resolve()
   assert.doesNotMatch(ui.alerts,/重试|查询|待定|失败|未读到|手动输入/)
   await new Promise(resolve=>setImmediate(resolve))
   assert.match(ui.alerts,/重新查询/)
+  assert.doesNotMatch(ui.alerts,/kw-spinner/)
   assert.match(ui.alerts,/DEMO\*1303\*W01/)
   assert.match(ui.alerts,/data-cal-remove/)
   assert.doesNotMatch(ui.alerts,/待定|手动输入|选择班级/)
@@ -222,6 +231,7 @@ test('屏幕、详情和打印保留已知的星期与教室，区分同步中�
   const before=ui.alerts
   await ui.startSync()
   assert.match(ui.alerts,/Syncing your schedule/)
+  assert.match(ui.alerts,/kw-spinner/)
   assert.doesNotMatch(ui.alerts,/cal-unscheduled-row/)
   ui.finishSync()
   assert.equal(ui.alerts,before)

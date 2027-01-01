@@ -353,25 +353,31 @@
   }
 
   // 共享刻度为短课保留完整的文字高度。同一时刻的所有列始终对齐，连堂课不会互相覆盖。
-  function timeAxis(events) {
+  function timeAxis(events, minimums = []) {
     const first = Math.min(GRID_START_HOUR, ...events.map(e => Math.floor(e.startMin / 60)));
     const last = Math.max(GRID_END_HOUR, ...events.map(e => Math.ceil(e.endMin / 60)));
     const hours = Array.from({ length: last - first + 1 }, (_, i) => (i + first) * 60);
     const times = new Set(hours);
-    const ending = new Map();
-    for (const { startMin, endMin } of events) {
+    for (const {startMin,endMin} of events) {
       times.add(startMin);
       times.add(endMin);
-      if (!ending.has(endMin)) ending.set(endMin, []);
-      ending.get(endMin).push(startMin);
     }
-    const y = new Map();
-    let previous = hours[0];
-    for (const time of Array.from(times).sort((a, b) => a - b)) {
-      const linear = (y.get(previous) || 0) + (time - previous) * HOUR_HEIGHT / 60;
-      y.set(time, Math.max(linear, ...(ending.get(time) || []).map(start => y.get(start) + 100)));
-      previous = time;
+    // Distribute extra text height over the full interval. Otherwise a long
+    // title would stretch only the last few minutes after the final hour tick.
+    const points = [...times].sort((a,b)=>a-b);
+    const positions = new Map(points.map((time,i)=>[time,i]));
+    const sizes = points.map((time,i)=>i ? (time-points[i-1])*HOUR_HEIGHT/60 : 0);
+    const ranges = events.map(({startMin,endMin},i)=>({startMin,endMin,minimum:Math.max(100,minimums[i] || 0)}))
+      .sort((a,b)=>(a.endMin-a.startMin)-(b.endMin-b.startMin));
+    for (const {startMin,endMin,minimum} of ranges) {
+      const from = positions.get(startMin)+1, to = positions.get(endMin);
+      let extra = minimum;
+      for (let i=from;i<=to;i++) extra-=sizes[i];
+      if (extra<=0) continue;
+      for (let i=from;i<=to;i++) sizes[i]+=extra*(points[i]-points[i-1])/(endMin-startMin);
     }
+    let offset = 0;
+    const y = new Map(points.map((time,i)=>[time,offset+=sizes[i]]));
     return { y, hours, height: y.get(hours.at(-1)) };
   }
 
@@ -388,7 +394,30 @@
     return [mt.startDate, mt.endDate].filter(Boolean).join(' – ');
   }
 
-  function openMeeting(id) {
+  function awaitingTimes(sec) {
+    return sec.pluginLookup === 'pending' ? text('课时待核对','Checking class times')
+      : sec.pluginLookup === 'verified' && !sec.meetings.length ? text('KeanWISE 暂未列出课时','No class times listed in KeanWISE')
+      : text('时间待定','Time TBA');
+  }
+
+  function syncSpinner() {
+    return '<span class="kw-spinner" role="status" aria-label="' +
+      text('正在同步课表','Syncing your schedule') + '"></span>';
+  }
+
+  function syncingClass(sec) {
+    const owner = window.__gpawayActiveAccount;
+    const job = ui.importJob || ui.loginJob || (recovery.busy && recovery);
+    return Boolean(owner && job?.owner === owner && job.tasks.some(row => !row.applied &&
+      window.GPAwayTermPlanner.sameSection(row.source,sec)));
+  }
+
+  function visibleFaculty(sec) {
+    return !window.GPAwayTermPlanner.hasInstructor(sec.faculty) && syncingClass(sec)
+      ? '' : sec.faculty.join(', ');
+  }
+
+  function openMeeting(id, refresh = false) {
     const planner = window.GPAwayTermPlanner;
     const plan = planner.getActivePlan(window.GPAwayPlannerBridge.getData(), ui.selectedTerm);
     const sec = plan?.sections.find(s => s.sectionId === id);
@@ -396,15 +425,26 @@
     const dialog = document.getElementById('cal-meeting-detail');
     dialog.querySelector('.kicker').textContent = sec.sectionName;
     dialog.querySelector('h2').textContent = planner.formatDisplayTitle(sec.courseCode, sec.title) || sec.courseCode;
-    const tbd = text('时间待定','Time TBA');
+    const busy = syncingClass(sec);
+    const tbd = busy ? '' : awaitingTimes(sec);
     const lines = sec.meetings.length ? sec.meetings.map(meeting => {
       const mt = planner.withDates(meeting, sec);
       const days = meetingDays(mt).map(dayLabel).join(' / ');
-      const timing = mt.isTbd || !days ? [days, tbd].filter(Boolean).join(' · ') : `${days} ${timeRange(mt)}`;
+      const clock = (!mt.isTbd || !mt.days.length) && Number.isInteger(mt.startMin) && Number.isInteger(mt.endMin) ? timeRange(mt) : tbd;
+      const timing = !days && clock !== tbd ? clock + ' · ' + text('请核对上课日和日期','Check meeting days and dates')
+        : [days,clock].filter(Boolean).join(mt.isTbd ? ' · ' : ' ');
       return [timing, place(mt), mt.method, period(mt)].filter(Boolean).join(' · ');
     }) : [[tbd, period(sec)].filter(Boolean).join(' · ')];
-    dialog.querySelector('.dialog-body').innerHTML = [sec.faculty.join(', '), ...lines].filter(Boolean)
+    const info = [visibleFaculty(sec), ...lines].filter(Boolean)
       .map(text => `<p>${esc(text)}</p>`).join('') +
+      (busy ? syncSpinner() : '');
+    if (refresh) {
+      const body = dialog.querySelector('.cal-meeting-info');
+      if (body) body.innerHTML = info;
+      return;
+    }
+    ui.detailId = id;
+    dialog.querySelector('.dialog-body').innerHTML = '<div class="cal-meeting-info">' + info + '</div>' +
       '<section class="kw-requisites" data-i18n-skip aria-live="polite"></section>';
     dialog.showModal();
     window.GPAwayKeanwiseCatalog?.renderRequisites?.(dialog.querySelector('.kw-requisites'), sec, dialog);
@@ -424,11 +464,43 @@
     return after[i].start + fraction * after[i].width;
   }
 
-  function watchGrid(scroll) {
+  // Measure the unconstrained child, not the absolutely positioned event.
+  // Every day uses the same axis, including days with overlapping classes.
+  function fitGrid(scroll, events) {
+    const body = scroll.querySelector?.('.cal-grid-body');
+    if (!body || !events.length) return null;
+    const cards = [...body.querySelectorAll('.cal-event')];
+    if (cards.length !== events.length) return null;
+    const contents = cards.map(card=>card.firstElementChild);
+    const labels = [...body.querySelectorAll('.cal-hour-label')];
+    const lines = [...body.querySelectorAll('.cal-day-col')].map(col=>[...col.querySelectorAll('.cal-hour-rule')]);
+    let sizes = [];
+    function fit() {
+      if (!body.offsetWidth || !body.isConnected) return;
+      const measured = contents.map((content,i)=>content.offsetHeight + cards[i].offsetHeight - cards[i].clientHeight + 6);
+      if (measured.every((h,i)=>sizes[i]===h)) return;
+      sizes = measured;
+      const {y,hours,height} = timeAxis(events,measured);
+      body.style.height = height+'px';
+      labels.forEach((label,i)=>{ label.style.top=y.get(hours[i])+'px'; });
+      for (const column of lines) column.forEach((line,i)=>{ line.style.top=y.get(hours[i+1])+'px'; });
+      cards.forEach((card,i)=>{
+        const e=events[i], start=y.get(e.startMin);
+        card.style.top=(start+2)+'px';
+        card.style.height=(y.get(e.endMin)-start-4)+'px';
+      });
+    }
+    fit();
+    return {contents,fit};
+  }
+
+  function watchGrid(scroll, events) {
+    const sizing = fitGrid(scroll,events);
     if (!window.ResizeObserver) return;
     let columns = dayColumns(scroll);
     ui.gridObserver = new window.ResizeObserver(() => {
       if (!scroll.offsetWidth) return;
+      sizing?.fit();
       const next = dayColumns(scroll);
       const left = scroll.scrollLeft;
       const target = dayOffset(left, columns, next);
@@ -436,6 +508,7 @@
       columns = next;
     });
     ui.gridObserver.observe(scroll.firstElementChild);
+    for (const content of sizing?.contents || []) ui.gridObserver.observe(content);
   }
 
   function renderTimetableGrid(container, termCode, events) {
@@ -460,10 +533,12 @@
         ].join(';');
         const title = planner.formatDisplayTitle(ev.sec.courseCode, ev.sec.title);
         const code = ev.sec.sectionName;
-        const details = [code, title, dayLabel(ev.day), timeRange(ev), place(ev.mt), ev.sec.faculty.join(', '), period(ev.mt)]
+        const faculty = visibleFaculty(ev.sec);
+        const details = [code, title, dayLabel(ev.day), timeRange(ev), place(ev.mt), faculty, period(ev.mt)]
           .filter(Boolean).join(' · ');
         return `
           <article class="cal-event${ev.isConflict ? ' is-conflict' : ''}" style="${style}" title="${esc(details)}">
+            <div class="cal-event-content">
             <div class="cal-event-head">
               <button type="button" class="cal-event-code" data-cal-detail="${esc(ev.sec.sectionId)}" aria-label="${esc(details)}">${esc(code).replace(/\*/g, '<wbr>*')}</button>
               <button type="button" class="cal-event-remove" data-cal-remove="${esc(ev.sec.sectionId)}" data-cal-term="${esc(termCode)}" aria-label="移除 ${esc(code)}" title="从课表移除">×</button>
@@ -471,6 +546,8 @@
             <div class="cal-event-title">${esc(title)}</div>
             <time class="cal-event-meta">${timeRange(ev)}</time>
             ${place(ev.mt) ? `<div class="cal-event-room">${esc(place(ev.mt))}</div>` : ''}
+            ${faculty ? `<div class="cal-event-teacher" data-i18n-skip>${esc(faculty)}</div>` : ''}
+            </div>
           </article>`;
       }).join('');
       return `<div class="cal-day-col">${rules}${blocks}</div>`;
@@ -503,7 +580,7 @@
     } else {
       container.innerHTML = `<div class="cal-grid-scroll" data-term="${esc(termCode)}" tabindex="0" role="region" aria-label="${label}">${grid}</div>`;
     }
-    watchGrid(container.firstElementChild);
+    watchGrid(container.firstElementChild,columns.flat());
   }
 
   // 周表只有一页时才便于对照下方的课程清单。离屏按 A4 纸宽实测，长地点和换行也计入。
@@ -518,7 +595,7 @@
   }
 
   // 打印直接排版完整的学期数据，不截取可滚动的屏幕网格。
-  function renderPrintSheet(termLabel, events, sections, pending) {
+  function renderPrintSheet(termLabel, events, sections, pending, syncing) {
     let sheet = document.getElementById('cal-print-sheet');
     if (!sheet) {
       sheet = document.createElement('section');
@@ -563,15 +640,16 @@
         ${days.map(day => `<td>${(band.days.get(day) || []).map(cell).join('')}</td>`).join('')}
       </tr>`).join('')}</tbody>
     </table>` : '';
-    const tbd = text('待定','TBA');
+    const tbd = syncing ? '—' : text('待定','TBA');
     function layout(asWeek) {
       const details = [];
       for (const {sec, meetings} of entries) {
-        const faculty = esc(sec.faculty.join(', ') || tbd);
+        const faculty = esc(visibleFaculty(sec) || (sec.pluginLookup === 'pending' ? '—' : tbd));
         const rows = asWeek ? meetings.slice(0,1) : meetings.length ? meetings : [null];
         for (const mt of rows) {
           const validDays = mt ? meetingDays(mt) : [];
-          const time = mt && !mt.isTbd && validDays.length ? timeRange(mt) : tbd;
+          const time = mt && (!mt.isTbd || !mt.days.length) && Number.isInteger(mt.startMin) && Number.isInteger(mt.endMin) ? timeRange(mt)
+            : sec.pluginLookup === 'pending' ? '—' : tbd;
           const when = validDays.map(dayLabel).join('/') + ' <span class="cal-paper-clock">' + time + '</span>';
           details.push(`<tr>
             <th scope="row">${courseLabel(sec)}</th>
@@ -582,7 +660,7 @@
         }
       }
       for (const code of pending) {
-        details.push(`<tr><th scope="row">${esc(code)}</th><td colspan="${asWeek ? 3 : 5}">${text('班级和时间待定','Section and time TBA')}</td></tr>`);
+        details.push(`<tr><th scope="row">${esc(code)}</th><td colspan="${asWeek ? 3 : 5}">${syncing ? '—' : text('班级和时间待定','Section and time TBA')}</td></tr>`);
       }
       const labels = [text('班级','Section'), text('课程','Course'),
         ...(asWeek ? [] : [text('上课时间','Time'), text('地点','Room')]), text('任课教师','Instructor'), text('上课日期','Dates')];
@@ -607,7 +685,7 @@
     if (logo?.isConnected && !document.getElementById('calendar-page').hidden) window.print();
   }
 
-  function render(recover = true) {
+  function render() {
     mountShell();
     const root = document.getElementById('calendar-page');
     const bridge = window.GPAwayPlannerBridge;
@@ -626,7 +704,6 @@
     const activePlan = bucket ? planner.getActivePlan(data, termCode) : null;
     const sections = activePlan?.sections || [];
     const analysis = planner.analyzePlan(sections);
-    if (recover && !root.hidden) recoverPending('open');
 
     // 1. 紧凑单行工具栏：学期切换 + 操作按钮一行对齐排布（不显示科目标识与学分门数）
     const toolbar = root.querySelector('#cal-toolbar');
@@ -673,11 +750,16 @@
     const owner = window.__gpawayActiveAccount;
     const current = owner && owner === recovery.owner && owner.keyId === recovery.keyId;
     const checking = current && recovery.tasks?.some(row => row.key === key && belongs(row.source.termCode));
-    if ((owner && owner === ui.pendingOwner) || (checking && recovery.busy)) {
-      alerts.push('<p class="kw-banner" role="status">' + text('正在同步课表，正在核对班级与上课时间…','Syncing your schedule and checking class times…') + '</p>');
+    const filling = owner && owner === ui.loginJob?.owner && ui.loginJob.tasks.some(row =>
+      row.key === key && belongs(row.source.termCode));
+    const syncing = (owner && owner === ui.pendingOwner) || (checking && recovery.busy) || filling;
+    if (syncing) {
+      alerts.push('<div class="cal-sync-state">' + syncSpinner() + '</div>');
     } else {
-      const failed = new Set(checking && data === recovery.data ? recovery.tasks.filter(row =>
-        row.key === key && belongs(row.source.termCode) && row.failed).map(row => row.id) : []);
+      const failures = checking && data === recovery.data ? recovery.tasks :
+        owner === ui.loginOwner && data === ui.loginFailures?.data ? ui.loginFailures.tasks : [];
+      const failed = new Set(failures.filter(row =>
+        row.key === key && belongs(row.source.termCode) && row.failed && !row.optional).map(row => row.id));
       const unlinked = pending.filter(id => !failed.has(id));
       if (failed.size) {
         const names = pending.filter(id => failed.has(id)).map(id => esc(data.US?.records?.[id]?.courseCode || id));
@@ -716,6 +798,10 @@
         const rows = unscheduled.map(sec => {
           const gaps = planner.scheduleGaps(sec);
           const status = failed.has(sec.registrationId || sec.courseCode) ? text('班级已登记','Section saved')
+            : sec.pluginLookup === 'pending' ? awaitingTimes(sec)
+            : sec.meetings.some(m => Number.isInteger(m.startMin) && Number.isInteger(m.endMin) &&
+                !meetingDays(planner.withDates(m,sec)).length) ? text('请核对上课日和日期','Check meeting days and dates')
+            : !sec.meetings.length && sec.pluginLookup === 'verified' ? awaitingTimes(sec)
             : gaps.dates && !gaps.time ? text('上课日期待定','Dates TBA')
             : events.some(event => event.sec === sec) ? text('部分上课时间待定','Some times TBA') : text('上课时间待定','Time TBA');
           return `
@@ -745,34 +831,62 @@
 
     // 3. 周课表网格
     renderTimetableGrid(root.querySelector('#cal-grid-card'), termCode, events);
+    if (ui.detailId && document.getElementById('cal-meeting-detail')?.open) openMeeting(ui.detailId,true);
     renderPrintSheet(currentTermMeta?.termLabel || termCode, events, sections,
-      pending.map(id => data.US?.records?.[id]?.courseCode || id));
+      pending.map(id => data.US?.records?.[id]?.courseCode || id),syncing);
   }
 
-  // 只补空字段。课表更新时，其他时段的教室和日期不能挪到新时段上。
-  function fillSchedule(sec, extra) {
+  // Exact section only. Enrich a partial M/W pattern or a missing lab, but never
+  // move a room or an old date range onto a different class time.
+  function fillSchedule(sec, extra, catalog = false) {
     const planner = window.GPAwayTermPlanner;
     const useCredits = sec.creditsPending && !extra.creditsPending &&
       !planner.creditRange(extra) && planner.validCredits(extra.credits);
-    const hasTime = sec.meetings.some(m => !m.isTbd);
-    const meetings = (hasTime ? sec.meetings : extra.meetings).map(m => {
-      const same = hasTime ? extra.meetings.filter(old => !old.isTbd && old.startMin === m.startMin &&
-        old.endMin === m.endMin && String(old.days) === String(m.days)) : [];
-      const match = same.length === 1 ? same[0] : null;
-      return {
-        ...m, room: m.room || match?.room || '', method: m.method || match?.method || '',
-        startDate: m.startDate || (!sec.startDate && match?.startDate) || '',
-        endDate: m.endDate || (!sec.endDate && match?.endDate) || ''
+    const timed = sec.meetings.filter(m => !m.isTbd);
+    const offered = extra.meetings.filter(m => !m.isTbd);
+    const sameTime = (a,b) => !a.isTbd && !b.isTbd && a.startMin === b.startMin && a.endMin === b.endMin &&
+      (!a.startDate || !b.endDate || a.startDate <= b.endDate) && (!a.endDate || !b.startDate || a.endDate >= b.startDate);
+    const covers = (m,others) => m.days.every(day => others.some(n => n.days.includes(day) && sameTime(m,n)));
+    const compatible = timed.every(m => covers(m,offered));
+    const fullPattern = catalog && compatible && offered.length &&
+      (offered.some(m => !covers(m,timed)) || sec.meetings.some(m => m.isTbd));
+    const useExtra = fullPattern || (!timed.length && (offered.length || !sec.meetings.length));
+    const base = useExtra ? extra.meetings : sec.meetings;
+    const other = useExtra ? timed : offered;
+    const meetings = base.map(m => {
+      const matches = other.filter(n => sameTime(m,n) && m.days.some(day => n.days.includes(day)));
+      const match = matches.length === 1 ? matches[0] : null;
+      if (!match) return m;
+      const sameDays = String(m.days) === String(match.days);
+      const source = useExtra ? match : m;
+      const backup = useExtra ? m : match;
+      return {...m,
+        room:(sameDays && source.room) || m.room || (sameDays && backup.room) || '',
+        isOnline:m.isOnline || (sameDays && match.isOnline),
+        method:source.method || backup.method || '',
+        startDate: m.startDate || (sameDays && !sec.startDate && match.startDate) || '',
+        endDate: m.endDate || (sameDays && !sec.endDate && match.endDate) || ''
       };
     });
+    const faculty = planner.hasInstructor(sec.faculty) || !extra.faculty.length ? sec.faculty : extra.faculty;
     return {
       ...extra, ...sec, sectionId: extra.sectionId, location: sec.location || extra.location,
       credits: useCredits ? extra.credits : sec.credits, maxCredits: null,
-      creditsPending: sec.creditsPending && !useCredits,
-      faculty: sec.faculty.length ? sec.faculty : extra.faculty,
+      creditsPending: sec.creditsPending && !useCredits, faculty,
+      title:(!sec.title || sec.title === sec.courseCode || sec.title === sec.sectionName) && extra.title ? extra.title : sec.title,
       startDate: sec.startDate || extra.startDate, endDate: sec.endDate || extra.endDate,
+      ...(catalog ? {pluginLookup:'verified'} : {}),
       meetings: meetings.length ? meetings : sec.meetings
     };
+  }
+
+  function lookupNeeds(sec) {
+    const planner = window.GPAwayTermPlanner;
+    const gaps = planner.scheduleGaps(sec);
+    const timing = gaps.time || gaps.dates;
+    const details = !planner.hasInstructor(sec.faculty) ||
+      sec.meetings.some(m => !m.isTbd && !m.isOnline && !m.room.trim());
+    return {timing, details, any:timing || details || sec.pluginLookup === 'pending'};
   }
 
   // 旧版成绩表只有「2027 Spring」一类学季。校区与暑期分段必须由唯一匹配的原班级确定。
@@ -801,8 +915,8 @@
       return exact.length === 1 ? exact[0] : null;
     }
     // 已知教师和已读出的时段只用于本机消歧。目录缺失相应字段时保留候选，不能据此排除。
-    const names = list => list.some(name => /^(?:t\.?b\.?[ad]\.?|staff|unknown|unassigned|to be (?:announced|assigned|determined)|待定|未定|未公布)$/i.test(name.trim()))
-      ? '' : list.map(name => name.trim().replace(/\s+/g, ' ').toLowerCase()).sort().join('|');
+    const names = list => window.GPAwayTermPlanner.hasInstructor(list)
+      ? list.map(name => name.trim().replace(/\s+/g, ' ').toLowerCase()).sort().join('|') : '';
     const faculty = names(source.faculty);
     const known = source.meetings.filter(m => !m.isTbd);
     const matches = candidates.filter(s => {
@@ -821,25 +935,38 @@
       ...source, sectionId:match.sectionId, termCode:match.termCode, termLabel:match.termLabel,
       sectionNumber:match.sectionNumber, sectionName:match.sectionName, title:match.title || row.item?.title || source.courseCode
     });
-    return sec && fillSchedule(sec, match);
+    return sec && fillSchedule(sec, match, true);
   }
 
   // 请求只含公开课程字段。一次导入共享学期列表、并发上限和取消信号。
-  function startLookup(owner, tasks, background) {
+  function startLookup(owner, tasks, background, login = false) {
     const planner = window.GPAwayTermPlanner;
     const controller = new AbortController();
     const job = {owner, keyId:owner.keyId, controller, tasks, busy:true};
     const signal = controller.signal;
-    let remaining = background ? 8 : 32;
     let terms;
+    const courses = new Map();
+    let throttled = false;
     async function read(params) {
-      if (signal.aborted || owner !== window.__gpawayActiveAccount || owner.keyId !== job.keyId ||
-          remaining-- <= 0) throw Error('cancelled');
-      const response = await fetch('/api/keanwise-catalog?' + params, {cache:'no-store', signal});
-      if (!response.ok) throw Error('catalog unavailable');
-      const result = await response.json();
-      if (signal.aborted || !result.ok || result.stale) throw Error('incomplete catalog');
-      return result;
+      if (signal.aborted || owner !== window.__gpawayActiveAccount || owner.keyId !== job.keyId) throw Error('cancelled');
+      // A slow subject may time out, never the whole multi-term import.
+      const request = new AbortController();
+      const cancel = () => request.abort();
+      signal.addEventListener('abort',cancel,{once:true});
+      const timer = setTimeout(cancel,30000);
+      try {
+        const response = await fetch('/api/keanwise-catalog?' + params, {cache:login ? 'default' : 'no-store', signal:request.signal});
+        if (login && [403,429,503].includes(response.status)) throttled = true;
+        if (!response.ok) throw Error('catalog unavailable');
+        const result = await response.json();
+        if (login && result.stale) throttled = true;
+        if (login && result.cachedAt && Date.now()-Date.parse(result.cachedAt)>180000) throw Error('expired catalog');
+        if (request.signal.aborted || !result.ok || result.stale) throw Error('incomplete catalog');
+        return result;
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort',cancel);
+      }
     }
     async function lookup(row) {
       const {source, meta} = row;
@@ -858,12 +985,15 @@
       const found = [];
       for (const term of codes) {
         const params = new URLSearchParams({mode:'search', term, subject, courseNumber:number, page:'1', pageSize:'100'});
-        if (source.sectionNumber) params.set('sectionNumber', source.sectionNumber);
+        if (login) params.set('keyword',source.courseCode);
+        else if (source.sectionNumber) params.set('sectionNumber', source.sectionNumber);
         else params.set('keyword', source.courseCode);
         let pages = 1;
         for (let page = 1; page <= pages; page++) {
           params.set('page', String(page));
-          const result = await read(params);
+          const url = params.toString();
+          if (login && !courses.has(url)) courses.set(url,read(url));
+          const result = await (login ? courses.get(url) : read(params));
           const count = Number(result.totalPages ?? 1);
           if (!Array.isArray(result.sections) || (result.page && Number(result.page) !== page) ||
               (result.term && planner.canonicalTerm(result.term) !== term) ||
@@ -886,7 +1016,11 @@
         }
       }
       row.match = selectMatch(found, source);
-      if (source.sectionNumber && source.termCode && !row.match) row.failed = true;
+      if (source.sectionNumber && source.termCode && !row.match) {
+        // An authoritative empty or ambiguous result needs review. Back off
+        // automatically only on transport failures, never poll a missing class.
+        row.failed = row.noMatch = true;
+      }
       // 匹配失败或需要人工确认时才保留班级列表，不能把同课的其他班号当作指定班级。
       if (!row.match || row.picker) {
         row.choices = found.filter(s => s.sectionNumber && (!source.sectionNumber || s.sectionNumber === source.sectionNumber));
@@ -894,16 +1028,15 @@
     }
     const queue = tasks.slice();
     async function worker() {
-      while (queue.length) {
+      while (queue.length && !signal.aborted && !throttled) {
         const row = queue.shift();
         try { await lookup(row); }
         catch { row.failed = true; }
         row.done = true;
+        job.progress?.();
       }
     }
-    const timeout = setTimeout(() => controller.abort(), 30000);
-    job.work = Promise.all(Array.from({length: Math.min(background ? 2 : 3, queue.length)}, worker))
-      .finally(() => clearTimeout(timeout));
+    job.work = Promise.all(Array.from({length: Math.min(login ? 1 : background ? 2 : 3, queue.length)}, worker));
     return job;
   }
 
@@ -1005,8 +1138,126 @@
   }
 
   let recovery = {};
+  function plannedClasses(data) {
+    const planner = window.GPAwayTermPlanner;
+    const current = window.__gpawayGetCurrentTerm?.() ?? data.currentTerm;
+    const currentKey = typeof current === 'number'
+      ? Math.floor(current / 2) + (current % 2 ? '-春季' : '-秋季') : current;
+    const currentMeta = planner.parseTermMeta(planner.registeredTermCode(currentKey, data.enrollmentYear));
+    const dates = new Map();
+    const tasks = [];
+    for (const bucket of Object.values(data.termPlans || {})) {
+      const term = planner.canonicalTerm(bucket.termCode);
+      const key = term && planner.resolveTermKey(data,term);
+      const meta = planner.parseTermMeta(term);
+      const ids = data.registrations?.[key];
+      if (!meta || !Array.isArray(ids) || !ids.length || key === currentKey ||
+          (currentMeta && meta.rank <= currentMeta.rank)) continue;
+      const zone = term.endsWith('W') ? 'Asia/Shanghai' : 'America/New_York';
+      if (!dates.has(zone)) dates.set(zone, new Intl.DateTimeFormat('sv-SE', {timeZone:zone}).format(new Date()));
+      const today = dates.get(zone);
+      for (const sec of planner.getActivePlan(data,term)?.sections || []) {
+        if (!sec.sectionNumber || planner.canonicalTerm(sec.termCode) !== term) continue;
+        const id = sec.registrationId || sec.courseCode;
+        if (!ids.includes(id)) continue;
+        const rec = data.US?.records?.[id];
+        // GPAway derives Planned from the registration term. A raw zero alone
+        // also describes an ungraded course in the current term.
+      if (rec && ((rec.status != null && ![0,3].includes(rec.status)) ||
+          [rec.grade,rec.letterGrade,rec.score].some(v=>String(v ?? '').trim()) || rec.retakes?.length || rec.unlinkedGrade ||
+            (rec.syncTerm && rec.syncTerm !== key) ||
+            (rec.courseCode && planner.normalizeCourseCode(rec.courseCode) !== sec.courseCode))) continue;
+        const starts = [sec.startDate, ...sec.meetings.map(m=>m.startDate)].filter(Boolean);
+        if (starts.some(d=>d <= today) || (sec.endDate && sec.endDate <= today) ||
+            (!starts.length && (!currentMeta || meta.year < Number(today.slice(0,4))))) continue;
+        tasks.push({key,id,meta,source:sec,original:sec,snapshot:JSON.stringify(sec)});
+      }
+    }
+    return tasks;
+  }
+
+  function updatedClass(saved, fresh) {
+    const planner = window.GPAwayTermPlanner;
+    const fields = {};
+    const names = list => list.map(n=>n.toLowerCase()).sort().join('|');
+    if (planner.hasInstructor(fresh.faculty) && names(fresh.faculty) !== names(saved.faculty)) {
+      fields.faculty = fresh.faculty;
+    }
+    const valid = fresh.meetings.filter(m=>!m.isTbd);
+    const timed = saved.meetings.filter(m=>!m.isTbd);
+    // A partial timetable cannot revoke an existing meeting. A room belongs
+    // only to the same meeting, never to a new day or time.
+    if (valid.length && (!timed.length || valid.length === fresh.meetings.length)) {
+      const meetings = fresh.meetings.map(m=>{
+        if (m.isTbd || m.room || m.isOnline) return m;
+        const same = timed.filter(n=>String(n.days) === String(m.days) &&
+          n.startMin === m.startMin && n.endMin === m.endMin);
+        return same.length === 1 && same[0].room ? {...m,room:same[0].room} : m;
+      });
+      const slot = {...saved,meetings,startDate:fresh.startDate || saved.startDate,endDate:fresh.endDate || saved.endDate};
+      const signature = s => s.meetings.map(m=>JSON.stringify([m.days,m.startMin,m.endMin,m.isTbd,
+        m.isOnline,m.room,m.method,m.startDate,m.endDate])).sort().join('|');
+      if ((!slot.startDate || !slot.endDate || slot.startDate <= slot.endDate) &&
+          meetings.every(m=>m.isTbd || meetingDays(planner.withDates(m,slot)).length) &&
+          (signature(saved) !== signature(slot) || saved.startDate !== slot.startDate || saved.endDate !== slot.endDate)) {
+        Object.assign(fields,{meetings,startDate:slot.startDate,endDate:slot.endDate});
+      }
+    }
+    if (saved.pluginLookup === 'pending' && valid.length) fields.pluginLookup = 'verified';
+    return fields;
+  }
+
+  async function refreshPlanned() {
+    const owner = window.__gpawayActiveAccount;
+    const bridge = window.GPAwayPlannerBridge;
+    if (!owner?.keyId || ui.loginOwner === owner || ui.pendingOwner || !bridge?.updateData ||
+        !window.GPAwayTermPlanner || window.navigator?.onLine === false || document.getElementById('app-shell')?.hidden) return;
+    ui.loginOwner = owner;
+    const data = bridge.getData();
+    const tasks = plannedClasses(data);
+    if (!tasks.length) return;
+    // The database serializes the rolling 24-hour window across browsers.
+    // An offline or denied claim must never fall back to a catalog query.
+    let job = ui.loginJob = {owner,tasks};
+    onDataChanged();
+    try {
+      const claimed = await window.__gpawayCloud?.claimPlannedRefresh?.(owner);
+      if (claimed !== true || ui.loginJob !== job || window.__gpawayActiveAccount !== owner ||
+          ui.pendingOwner || data !== bridge.getData() || document.getElementById('app-shell')?.hidden) return;
+      job = ui.loginJob = startLookup(owner,tasks,true,true);
+      await job.work;
+      if (job !== ui.loginJob || owner !== window.__gpawayActiveAccount || owner.keyId !== job.keyId ||
+          job.controller.signal.aborted || ui.pendingOwner || data !== bridge.getData() ||
+          document.getElementById('app-shell')?.hidden) return;
+      const current = plannedClasses(data);
+      const changes = [];
+      for (const row of tasks) {
+        if (!row.match || row.failed || !current.some(t=>t.key === row.key && t.id === row.id && t.snapshot === row.snapshot)) continue;
+        const fields = updatedClass(row.original,row.match);
+        if (Object.keys(fields).length) changes.push({row,fields});
+      }
+      // One atomic save for the whole sign-in. No write on a cache miss or no-op.
+      if (changes.length) bridge.updateData(next=>{
+        for (const {row,fields} of changes) {
+          const plan = window.GPAwayTermPlanner.getActivePlan(next,row.source.termCode);
+          const saved = plan?.sections.find(s=>s.sectionId === row.source.sectionId && JSON.stringify(s) === row.snapshot);
+          if (saved) Object.assign(saved,fields);
+        }
+      });
+      const failures = tasks.filter(t=>t.failed && lookupNeeds(t.source).timing && t.source.pluginRegistered);
+      if (failures.length) ui.loginFailures = {data:bridge.getData(),tasks:failures};
+    } finally {
+      if (ui.loginJob === job) {
+        ui.loginJob = null;
+        onDataChanged();
+      }
+    }
+  }
+
   async function preparePluginItems(items, owner) {
     const planner = window.GPAwayTermPlanner;
+    ui.loginJob?.controller?.abort();
+    ui.loginJob = ui.loginFailures = null;
     recovery.controller?.abort();
     recovery = {};
     ui.pendingOwner = owner;
@@ -1033,16 +1284,19 @@
         if (!sec) continue;
         const old = data && planner.getActivePlan(data, termCode)?.sections.find(s => planner.sameSection(s, sec));
         item.schedule = old ? fillSchedule(sec, old) : sec;
-        const gaps = planner.scheduleGaps(item.schedule);
-        if (!gaps.time && !gaps.dates) continue;
+        const needs = lookupNeeds(item.schedule);
+        if (!needs.any || item.schedule.pluginLookup === 'verified') continue;
+        if (item.schedule.pluginLookup !== 'verified') item.schedule.pluginLookup = 'pending';
       } else if (active) {
         item.scheduleLookup = planner.pluginScheduleHint({...item,courseCode:code,sectionNumber,termCode});
         if (!item.scheduleLookup) continue;
       } else continue;
-      tasks.push({item, active, original:item.schedule, source:item.schedule || item.scheduleLookup, meta});
+      tasks.push({item, active, original:item.schedule, source:item.schedule || item.scheduleLookup, meta,
+        optional:Boolean(item.schedule && !lookupNeeds(item.schedule).timing)});
     }
     // 插件桥最多等待 15 秒，云端保存另有 9 秒预算。到点只交回登记回执，保留正在运行的查询。
-    const job = ui.importJob = startLookup(owner, tasks.sort((a,b) => Number(b.active)-Number(a.active)), false);
+    tasks.sort((a,b) => Number(a.optional)-Number(b.optional) || Number(b.active)-Number(a.active));
+    const job = ui.importJob = startLookup(owner, tasks, false);
     let timer;
     try {
       await Promise.race([job.work, new Promise(resolve => { timer = setTimeout(resolve, 3500); })]);
@@ -1050,12 +1304,12 @@
     if (owner !== window.__gpawayActiveAccount || job !== ui.importJob) return;
     for (const row of tasks) {
       if (!row.done) {
-        row.continue = row.active;
+        row.continue = true;
         // 尚未取得本班的学分范围，不能抢先填入培养方案里的默认学分。
         if (row.active && row.original?.creditsPending) row.item.creditsPending = true;
         continue;
       }
-      if (row.failed) row.item.lookupFailed = true;
+      if (row.failed && !row.optional) row.item.lookupFailed = true;
       if (!row.match) continue;
       if (planner.creditRange(row.match)) row.item.creditsPending = true;
       row.item.schedule = resolvedSchedule(row);
@@ -1081,20 +1335,27 @@
       const sections = planner.scheduledFor(data, key).flatMap(p => p.sections);
       for (const id of ids) {
         const rec = data.US?.records?.[id];
-        if (rec?.syncTerm !== key || rec.grade || rec.status === 2 || rec.retakes?.length) continue;
+        if (rec?.syncTerm !== key || rec.retakes?.length) continue;
+        const completed = !!rec.grade || rec.status === 2;
         const code = planner.normalizeCourseCode(rec.courseCode || window.__gpawayCatalogLookup?.(id)?.code || id.split('::').at(-1));
         const saved = sections.filter(s => (s.registrationId || s.courseCode) === id || s.courseCode === code);
         if (saved.length) {
           for (const sec of saved) {
-            if (!sec.sectionNumber || (sec.registrationId && sec.registrationId !== id) ||
-                !planner.pluginRegistration(sec, rec, key)) continue;
-            const gaps = planner.scheduleGaps(sec);
-            if (gaps.time || gaps.dates) tasks.push({key,id,meta,original:sec,source:sec});
+            if (sec.pluginLookup === 'verified') continue;
+            if (!sec.sectionNumber || (sec.registrationId && sec.registrationId !== id) || sec.courseCode !== code) continue;
+            // Pre-upgrade graded imports carry a generated ID, but pluginRegistered
+            // is false because the course has ended. Never adopt a manual alternative.
+            const legacy = sec.sectionId === planner.canonicalTerm(sec.termCode) + ':' + sec.courseCode.replace(' ','*') + '*' + sec.sectionNumber;
+            const historical = completed && saved.length === 1 && (sec.pluginLookup || legacy) &&
+              planner.matchingRegistrations(data,key,code).length === 1;
+            if (!historical && !planner.pluginRegistration(sec,rec,key) && !(sec.pluginLookup && !completed)) continue;
+            const needs = lookupNeeds(sec);
+            if (needs.any) tasks.push({key,id,meta,original:sec,source:sec,completed,optional:!needs.timing});
           }
           continue;
         }
         // 老档案中，未开课和候补的状态相同。只自动追补明确在读或带在册标记的登记。
-        if (!rec.confirmed || (!rec.scheduleLookup && rec.status !== 1)) continue;
+        if (completed || !rec.confirmed || (!rec.scheduleLookup && rec.status !== 1)) continue;
         const source = planner.pluginScheduleHint(rec.scheduleLookup || {
           courseCode:code, credits:planner.scheduledCredits(data,code,key)
         });
@@ -1107,60 +1368,95 @@
   }
 
   // 只写入同一账号、同一份登记快照。课表被编辑、切换账号或再次导入时舍弃迟到的响应。
-  async function completeLookup(job) {
+  function saveAvailable(job) {
     const bridge = window.GPAwayPlannerBridge;
     const planner = window.GPAwayTermPlanner;
+    if (job !== recovery || job.owner !== window.__gpawayActiveAccount || job.owner.keyId !== job.keyId ||
+        job.data !== bridge.getData() || ui.pendingOwner || document.getElementById('app-shell')?.hidden) return;
+    const changes = [];
+    for (const row of job.tasks) {
+      if (!row.done || row.applied || row.failed) continue;
+      row.applied = true;
+      const sec = resolvedSchedule(row);
+      if (!sec || planner.resolveTermKey(job.data, sec.termCode) !== row.key) continue;
+      if (row.original) {
+        if (row.original.startDate === sec.startDate && row.original.endDate === sec.endDate &&
+            JSON.stringify(row.original.meetings) === JSON.stringify(sec.meetings) &&
+            JSON.stringify(row.original.faculty) === JSON.stringify(sec.faculty) &&
+            row.original.pluginLookup === sec.pluginLookup &&
+            (row.completed || !(row.original.creditsPending && !sec.creditsPending))) continue;
+      }
+      changes.push({row,sec});
+    }
+    if (!changes.length) return;
+    // 旧扩展只给学季时，首次查到校区后跟随该学期。用户主动切页或已有其他校区的课表时不跳转。
+    const term = window.__gpawayPlanningTerm?.() || ui.selectedTerm;
+    const key = planner.resolveTermKey(job.data,term) || term;
+    const resolved = new Set(changes.filter(({row}) => !row.source.termCode && row.key === key)
+      .map(({sec}) => sec.termCode));
+    const targetTermKey = term === job.browse && resolved.size === 1 && !planner.scheduledFor(job.data,key).some(p => p.sections.length)
+      ? [...resolved][0] : undefined;
+    const saved = bridge.updateData(next => {
+      for (const {row,sec} of changes) {
+        if (row.original) {
+          const plan = planner.getActivePlan(next, row.original.termCode);
+          const saved = plan?.sections.find(s => s.sectionId === row.original.sectionId && planner.sameSection(s, row.original));
+          if (!saved) continue;
+          Object.assign(saved, {meetings:sec.meetings, startDate:sec.startDate, title:sec.title,
+            endDate:sec.endDate, faculty:sec.faculty, location:sec.location, pluginLookup:sec.pluginLookup});
+          if (!row.completed && saved.creditsPending && !sec.creditsPending && planner.validCredits(sec.credits)) {
+            saved.credits = sec.credits;
+            delete saved.creditsPending;
+            planner.recordTermCredits(next,{id:row.id},row.key,sec.credits);
+          }
+        } else {
+          const known = window.__gpawayCatalogLookup?.(sec.courseCode);
+          planner.registerSection(next, {...sec,pluginRegistered:true}, {course:{...known,id:row.id,system:'US'}});
+        }
+      }
+    }, {targetTermKey});
+    if (saved === false) {
+      for (const {row} of changes) row.failed = true;
+    } else {
+      job.data = bridge.getData();
+    }
+  }
+
+  async function completeLookup(job) {
+    // Save batches as they arrive. A refresh resumes from the sections still
+    // missing details, not from the beginning of the student's Timeline.
+    let flush;
+    job.progress = () => {
+      if (flush || job !== recovery) return;
+      flush = setTimeout(() => {
+        flush = null;
+        saveAvailable(job);
+        if (job === recovery) onDataChanged();
+      },400);
+    };
     try {
       await job.work;
-      if (job !== recovery || job.owner !== window.__gpawayActiveAccount || job.owner.keyId !== job.keyId ||
-          job.data !== bridge.getData() || ui.pendingOwner || document.getElementById('app-shell')?.hidden) return;
-      const changes = [];
-      for (const row of job.tasks) {
-        const sec = resolvedSchedule(row);
-        if (!sec || planner.resolveTermKey(job.data, sec.termCode) !== row.key) continue;
-        if (row.original) {
-          if (row.original.startDate === sec.startDate && row.original.endDate === sec.endDate &&
-              JSON.stringify(row.original.meetings) === JSON.stringify(sec.meetings) &&
-              !(row.original.creditsPending && !sec.creditsPending)) continue;
-        }
-        changes.push({row,sec});
-      }
-      if (!changes.length) return;
-      // 旧扩展只给学季时，首次查到校区后跟随该学期。用户主动切页或已有其他校区的课表时不跳转。
-      const term = window.__gpawayPlanningTerm?.() || ui.selectedTerm;
-      const key = planner.resolveTermKey(job.data,term) || term;
-      const resolved = new Set(changes.filter(({row}) => !row.source.termCode && row.key === key)
-        .map(({sec}) => sec.termCode));
-      const targetTermKey = term === job.browse && resolved.size === 1 && !planner.scheduledFor(job.data,key).some(p => p.sections.length)
-        ? [...resolved][0] : undefined;
-      const saved = bridge.updateData(next => {
-        for (const {row,sec} of changes) {
-          if (row.original) {
-            const plan = planner.getActivePlan(next, row.original.termCode);
-            const saved = plan?.sections.find(s => s.sectionId === row.original.sectionId && planner.sameSection(s, row.original));
-            if (!saved) continue;
-            Object.assign(saved, {meetings:sec.meetings, startDate:sec.startDate,
-              endDate:sec.endDate, faculty:sec.faculty, location:sec.location});
-            if (saved.creditsPending && !sec.creditsPending && planner.validCredits(sec.credits)) {
-              saved.credits = sec.credits;
-              delete saved.creditsPending;
-              planner.recordTermCredits(next,{id:row.id},row.key,sec.credits);
-            }
-          } else {
-            const known = window.__gpawayCatalogLookup?.(sec.courseCode);
-            planner.registerSection(next, {...sec,pluginRegistered:true}, {course:{...known,id:row.id,system:'US'}});
-          }
-        }
-      }, {targetTermKey});
-      if (saved === false) {
-        for (const {row} of changes) row.failed = true;
-      } else {
-        job.data = bridge.getData();
-      }
+      saveAvailable(job);
     } finally {
+      clearTimeout(flush);
+      delete job.progress;
       job.busy = false;
-      if (job === recovery) onDataChanged();
+      if (job === recovery) {
+        onDataChanged();
+        retryUnfinished(job);
+      }
     }
+  }
+
+  function retryUnfinished(job) {
+    if (job !== recovery || !job.tasks.some(row=>!row.done || (row.failed && !row.noMatch)) ||
+        !window.setTimeout || job.controller.signal.aborted || job.owner !== window.__gpawayActiveAccount) return;
+    clearTimeout(job.retry);
+    const delay = Math.min(300000,10000 * 2 ** Math.min(5,job.attempt || 0));
+    job.retry = window.setTimeout(() => {
+      if (job === recovery && job.owner === window.__gpawayActiveAccount && job.owner.keyId === job.keyId) recoverPending('backoff');
+    }, delay);
+    job.controller.signal.addEventListener('abort',()=>clearTimeout(job.retry),{once:true});
   }
 
   function recoverPending(reason) {
@@ -1174,20 +1470,26 @@
     if (!keyId || !bridge?.updateData || !window.GPAwayTermPlanner || ui.pendingOwner || recovery.busy ||
         window.navigator?.onLine === false || document.getElementById('app-shell')?.hidden) return;
     const now = Date.now();
-    if (reason !== 'retry' && now < (reason === 'online' ? recovery.nextOnline : recovery.nextOpen)) return;
+    if (reason === 'online' && now < recovery.nextOnline) return;
     const data = bridge.getData();
-    const tasks = pendingSchedules(data);
+    const failed = recovery.tasks?.filter(row=>!row.done || (row.failed && (reason==='retry' || !row.noMatch))) ||
+      (ui.loginFailures?.data === data && ui.loginOwner === owner && ui.loginFailures.tasks);
+    if (!failed?.length) return;
+    const tasks = pendingSchedules(data).filter(a => failed.some(b => a.id === b.id && a.key === b.key &&
+      a.source.termCode === b.source.termCode && a.source.sectionNumber === b.source.sectionNumber));
     if (!tasks.length) return;
     const selected = window.GPAwayTermPlanner.resolveTermKey(data,ui.selectedTerm);
-    tasks.sort((a,b) => Number(b.key === selected) - Number(a.key === selected));
+    clearTimeout(recovery.retry);
+    tasks.sort((a,b) => Number(!!a.optional) - Number(!!b.optional) || Number(b.key === selected) - Number(a.key === selected));
     const job = startLookup(owner, tasks, true);
-    Object.assign(job, {data,browse:window.__gpawayPlanningTerm?.() || ui.selectedTerm,
-      nextOpen:now+60000, nextOnline:reason === 'online' ? now+30000 : recovery.nextOnline});
+    Object.assign(job, {data,browse:window.__gpawayPlanningTerm?.() || ui.selectedTerm,attempt:reason==='backoff'?(recovery.attempt||0)+1:0,
+      nextOnline:reason === 'online' ? now+30000 : recovery.nextOnline});
     recovery = job;
-    if (reason !== 'open') onDataChanged();
+    onDataChanged();
     return job.completion = completeLookup(job);
   }
-  window.addEventListener?.('online', () => recoverPending('online'));
+  // Reconnection can only continue a user-confirmed import in this session.
+  window.addEventListener?.('online', () => recovery.tasks?.length && recoverPending('online'));
 
   function finishSync(owner, accepted = [], data) {
     if (owner !== ui.pendingOwner) return false;
@@ -1197,7 +1499,7 @@
     ui.finished = ui.finish = null;
     const bridge = window.GPAwayPlannerBridge;
     if (job && data && bridge?.updateData && data === bridge.getData() && owner === window.__gpawayActiveAccount) {
-      const rows = job.tasks.filter(row => row.active && accepted.includes(row.item));
+      const rows = job.tasks.filter(row => accepted.includes(row.item));
       // 按刚刚保存的登记重新取班级。未导入、被用户保留或有成绩的行不能参与补写。
       const pending = pendingSchedules(data);
       const tasks = [];
@@ -1212,10 +1514,11 @@
         }
       }
       recovery = Object.assign(job, {tasks, data, browse:window.__gpawayPlanningTerm?.() || ui.selectedTerm,
-        nextOpen:Date.now()+60000, busy:tasks.some(row => row.continue)});
+        busy:tasks.some(row => row.continue)});
       if (job.busy) job.completion = completeLookup(job);
+      else retryUnfinished(job);
     }
-    if (recovery !== job || !job.busy) job?.controller.abort();
+    if (recovery !== job) job?.controller.abort();
     onDataChanged();
     return Boolean(job && job === recovery && job.busy);
   }
@@ -1230,17 +1533,21 @@
    */
   function onDataChanged() {
     const page = document.getElementById('calendar-page');
-    if (page && !page.hidden) render(false);
+    if (page && !page.hidden) render();
   }
 
   window.GPAwayCalendarPlanner = {
     render,
     termDisplayLabels,
     preparePluginItems,
+    refreshPlanned,
     finishSync,
     waitForSync,
     reset() {
       ui.picker?.close();
+      ui.loginJob?.controller?.abort();
+      ui.detailId = null;
+      ui.loginJob = ui.loginOwner = ui.loginFailures = null;
       ui.linkTargets = [];
       ui.gridObserver?.disconnect();
       ui.gridObserver = null;

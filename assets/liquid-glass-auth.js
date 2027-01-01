@@ -557,8 +557,6 @@
 
     const onboardingDialog = document.getElementById('onboarding-dialog');
     const onboardingForm = document.getElementById('onboarding-form');
-    const onboardingYear = document.getElementById('onboarding-year');
-    const onboardingSeason = document.getElementById('onboarding-season');
 
     const cropDialog = document.getElementById('avatar-crop-dialog');
     const cropForm = document.getElementById('avatar-crop-form');
@@ -1552,8 +1550,6 @@
         majorFields.hidden = !window.__gpawayNeedsMajor();
         if (!majorFields.hidden) resetOnboardingMajor();
         setupOwner = window.__gpawayActiveAccount.keyId;
-        onboardingYear.value = '0';
-        onboardingSeason.value = '秋季';
         const obCohort = document.getElementById('onboarding-cohort');
         if (obCohort) {
           const preset = window.__gpawayGetEnrollmentYear?.();
@@ -1577,14 +1573,11 @@
       e.preventDefault();
       const account = window.__gpawayActiveAccount;
       if (!setupOwner || account?.keyId !== setupOwner || !account.needsSetup) return;
-      const yr = onboardingYear?.value ?? '0';
-      const sn = onboardingSeason?.value ?? '秋季';
-      const termKey = yr + '-' + sn;
       const obCohortEl = document.getElementById('onboarding-cohort');
       const obCohortYear = obCohortEl ? parseInt(obCohortEl.value, 10) : null;
       if (obCohortEl && (!obCohortYear || obCohortYear < 2018 || obCohortYear > 2035)) {
         setupFeedback.dataset.field = 'onboarding-cohort';
-        setupFeedback.textContent = '请选择你的入学级数（如 2026 级）。';
+        setupFeedback.textContent = '请选择入学年份。';
         setupFeedback.hidden = false;
         obCohortEl.focus();
         return;
@@ -1592,7 +1585,7 @@
       const major = window.__gpawayNeedsMajor()
         ? document.getElementById('onboarding-major').value : window.__gpawayGetMajor();
       try {
-        window.__gpawayCompleteSetup(termKey, major, obCohortYear);
+        window.__gpawayCompleteSetup(major, obCohortYear);
         account.needsSetup = false;
         setupOwner = '';
       } catch (error) {

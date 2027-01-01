@@ -16,6 +16,23 @@ const app = 'https://gpaway.cn/app'
 const help = 'Set CHROME_BIN to the full path of a current Chrome or Chromium executable with ' +
   'CDP Extensions.loadUnpacked and Extensions.triggerAction support. No browser is downloaded.'
 const school = 'https://fixture.kean.edu/synthetic-plan'
+// These URLs are fulfilled exclusively by Fetch.fulfillRequest on an offline browser.
+const home = 'https://kean-ss.colleague.elluciancloud.com/Student'
+const plans = home + '/Planning/DegreePlans'
+const timeline = '<div role="tablist"><a role="tab" class="esg-tab__link" id="schedplan-schedule-tablink" href="#schedplan-schedule">Schedule</a>'+
+  '<a role="tab" class="esg-tab__link" data-toggle="tab" id="schedplan-timeline-tablink" href="#schedplan-dp">Timeline</a></div>'+
+  '<div id="schedplan-schedule"><li class="schedule-listitem"><span id="status-banner-m">Registered</span>'+
+  '<div class="schedule-listitem-header-title">TEST*1111*W99: Stale course</div></li></div>'+
+  '<div class="esg-tab__panel" id="schedplan-dp" hidden><button>Add a Term</button><ul>'+
+  ['2026FAW','2027WIW','2027SPW'].map((term,i)=>
+    '<li class="dp-termouter"><div class="dp-termheader"><a id="timeline-schedule-term-header-'+term+'">'+
+    ['Fall 2026 Wenzhou','Winter 2027 Wenzhou','Spring 2027 Wenzhou'][i]+'</a></div>'+
+    [[1,2],[3],[4,5]][i].map(n=>'<div class="dp-coursebubble dp-coursebubble-'+(n===5?'planned':'complete')+'">'+
+    '<a class="dp-planneditemlink" id="timeline-schedule-listitem-header-'+term+'-'+n+'">DEMO*100'+n+'*W01: Sample seminar '+n+'</a>'+
+    '<span class="dp-gradedisplay">'+(['','B+','P','✓','✓',''][n])+'</span><div><span class="dp-creditstext">Credits:</span> 3 Credits</div></div>').join('')+'</li>').join('')+
+  '</ul></div><form><button>Register Now</button><button>Drop</button></form>'+
+  '<script>window.actions=[]; document.addEventListener("click",e=>{e.preventDefault();actions.push(e.target.id||e.target.textContent);'+
+  'if(e.target.id==="schedplan-timeline-tablink"){e.target.setAttribute("aria-expanded","true");document.getElementById("schedplan-schedule").hidden=true;document.getElementById("schedplan-dp").hidden=false}})</script>'
 const term = '2027SPW'
 const fixture = '<ol id="plan-list-2027SPW">' + ['ENG*1300*W02','MATH*1010*W01'].map((code, i) =>
   '<li class="schedule-listitem"><span id="status-banner-' + i + '">Registered</span>' +
@@ -34,7 +51,10 @@ const math = {termCode:term,termLabel:'Spring 2027 Wenzhou',subject:'MATH',numbe
   sectionId:'fixture-03',courseCode:'MATH 2400',sectionNumber:'W03',
   sectionName:'MATH*2400*W03',credits:3,startDate:'2027-02-15',endDate:'2027-06-02',
   meetings:[{days:[2,4],startMin:780,endMin:855,room:'Fixture 3'}]}
-const fixtureSections = [math,...['CPS 2231','HIST 1000','MATH 2400'].flatMap((courseCode,i)=>
+const fixtureSections = [math,{...math,subject:'MATH',number:'1010',courseCode:'MATH 1010',sectionName:'MATH*1010*W01',
+  sectionNumber:'W01',sectionId:'class-1010',faculty:['Sample Instructor'],
+  meetings:[{days:[1],startMin:600,endMin:675,room:'WKU General Education Hall B303'}]},
+  ...['CPS 2231','HIST 1000','MATH 2400'].flatMap((courseCode,i)=>
   ['W01','W02'].map((sectionNumber,j)=>{
     const [subject,number]=courseCode.split(' ')
     const startMin=540+i*120+j*15
@@ -67,6 +87,9 @@ async function response(request) {
   const reply = (type, body) => ({responseCode:200, responseHeaders:[{name:'Content-Type',value:type}],
     body:Buffer.from(body).toString('base64')})
   if (url.origin === new URL(school).origin) schoolCalls.push([request.method,request.url])
+  if (url.origin === new URL(home).origin) schoolCalls.push([request.method,request.url])
+  if (request.url === home) return reply('text/html; charset=utf-8','<h1>KeanWISE</h1><a href="/Student/Planning">Student Planning</a>')
+  if (request.url === plans) return reply('text/html; charset=utf-8',timeline)
   if (request.url === school) return reply('text/html; charset=utf-8',fixture)
   if (url.origin === new URL(app).origin) {
     if (url.pathname === '/api/keanwise-catalog') {
@@ -75,6 +98,17 @@ async function response(request) {
       if (query.mode==='meta') return reply('application/json',JSON.stringify({ok:true,
         terms:[term,'2027SP','2026FAW'].map(code=>({code,label:code})),subjects:[],defaultTerm:term}))
       await held.promise
+      if(query.subject==='DEMO'){
+        const n=Number(query.courseNumber.slice(-1))
+        const days = n<=2?[1,4]:[3]
+        const startMin=540+75*n
+        const section={...math,subject:'DEMO',number:query.courseNumber,courseCode:'DEMO '+query.courseNumber,
+          sectionName:'DEMO*'+query.courseNumber+'*W01',title:'Seminar in Environmental Science and Public Policy',
+          termCode:query.term,termLabel:query.term,sectionId:'demo-'+n,sectionNumber:'W01',
+          startDate:query.term==='2026FAW'?'2026-09-01':'2027-01-01',endDate:query.term==='2026FAW'?'2026-12-11':'2027-04-01',
+          faculty:['Sample Instructor '+n],meetings:[{days,startMin,endMin:startMin+75,room:'WKU General Education Hall B30'+n}]}
+        return reply('application/json',JSON.stringify({ok:true,term:query.term,sections:[section],page:1,totalPages:1}))
+      }
       const sections=query.term===term ? fixtureSections.filter(s=>(!query.subject || s.subject===query.subject) &&
         (!query.courseNumber || s.number===query.courseNumber) && (!query.sectionNumber || s.sectionNumber===query.sectionNumber)) : []
       return reply('application/json',JSON.stringify({ok:true,term:query.term,sections,page:1,totalPages:sections.length?1:0}))
@@ -172,9 +206,9 @@ function launch(binary, dir) {
 }
 
 // Exercise the action itself: opening popup.html in a normal tab would not grant activeTab.
-async function popup(browser, id) {
+async function popup(browser, id, url=school) {
   const {targetInfos} = await browser.send('Target.getTargets',{filter:[{type:'tab'}]})
-  const tab = targetInfos.find(t=>t.url===school)
+  const tab = targetInfos.find(t=>t.url===url)
   assert.ok(tab,'Missing course fixture tab')
   await browser.send('Extensions.triggerAction',{id,targetId:tab.targetId})
   const target = await until('extension popup', async()=> (await browser.send('Target.getTargets')).targetInfos
@@ -210,7 +244,89 @@ async function popup(browser, id) {
       await panel.call('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1})
     }
   }
-  return {click,inside}
+  return {click,inside,close:()=>browser.send('Target.closeTarget',{targetId:target.targetId})}
+}
+
+async function exerciseTimeline(browser,site,id) {
+  const page=await browser.page(home)
+  assert.equal(await page.evaluate('location.href'),home)
+  assert.deepEqual(schoolCalls.filter(([,url])=>url===plans),[])
+  const ui=await popup(browser,id,home)
+  assert.equal(await page.evaluate('location.href'),plans)
+  assert.deepEqual(await page.evaluate('window.actions'),['schedplan-timeline-tablink'])
+  assert.equal(await ui.inside('doc.querySelectorAll(".course-check-row input:checked").length'),4)
+  assert.doesNotMatch(await ui.inside('doc.querySelector("#course-checklist").innerText'),/Stale course|W99/)
+  assert.deepEqual(await site.evaluate('Object.values(__gpawayReadCoreData().registrations).flat()'),[])
+  await ui.click('#btn-confirm')
+  await until('Timeline section metadata',()=>site.evaluate('Object.values(__gpawayReadCoreData().termPlans||{}).flatMap(b=>b.plans[0].sections).filter(s=>s.meetings.length && s.faculty.length).length===4'))
+  assert.deepEqual(await site.evaluate('Object.values(__gpawayReadCoreData().registrations).map(t=>t.length).sort()'),[1,1,2])
+  assert.equal(await site.evaluate('__gpawayReadCoreData().US.records["DEMO 1001"]?.grade'),'B+')
+  assert.deepEqual(await page.evaluate('window.actions'),['schedplan-timeline-tablink'])
+  assert.deepEqual(schoolCalls.filter(([method])=>method!=='GET'),[])
+  await site.evaluate('document.getElementById("sync-complete-dialog")?.close(); __gpawayNavigatePage("calendar","2026FAW")')
+  await until('graded weekly meetings',()=>site.evaluate('document.querySelectorAll(".cal-event-teacher").length===4'))
+  await site.call('Page.bringToFront')
+  for(const width of [1480,390,320,1024]) {
+    await site.call('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:width===1024?1.25:1,mobile:false})
+    await site.evaluate('document.fonts.ready.then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))))')
+    const layout=await site.evaluate('('+function(){
+      const labels=document.querySelectorAll('.cal-event-title,.cal-event-room,.cal-event-teacher,.cal-event-code,.cal-event-meta')
+      const cut=[...labels].filter(el=>el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1||
+        el.getBoundingClientRect().bottom>el.closest('.cal-event').getBoundingClientRect().bottom+1)
+      const overlap=[...document.querySelectorAll('.cal-day-col')].some(col=>{
+        const cards=[...col.querySelectorAll('.cal-event')].map(el=>el.getBoundingClientRect()).sort((a,b)=>a.top-b.top)
+        return cards.some((r,i)=>i>0&&r.top<cards[i-1].bottom)
+      })
+      return [cut.length,overlap,document.querySelectorAll('.cal-event-room').length]
+    }+')()')
+    assert.deepEqual(layout,[0,false,4],'Course text at width '+width)
+  }
+  console.log('Click-only Timeline navigation, graded sections, planned exclusion and responsive classroom labels passed')
+}
+
+async function exerciseOnboarding(site) {
+  await site.call('Page.bringToFront')
+  const before = catalogCalls.length
+  await site.evaluate('('+function(){
+    const keyId='cloud-onboarding'
+    const calendar=GPAwayTermPlanner.wkuTermKey
+    window.fixtureToday='2027-01-01T00:00:00+08:00'
+    GPAwayTermPlanner.wkuTermKey=(data,now,initial)=>calendar(data,new Date(fixtureToday),initial)
+    __gpawayCloud.canSyncTerm=()=>true
+    __gpawayEnterCloud({keyId,cloud:true,username:'Demo',needsSetup:true})
+  }+')()')
+  await until('first-time profile',()=>site.evaluate('document.querySelector("#onboarding-dialog").open'))
+  assert.deepEqual(await site.evaluate('Array.from(document.querySelectorAll("#onboarding-form select"),s=>s.id)'),
+    ['onboarding-college','onboarding-major','onboarding-cohort'])
+  await site.evaluate('('+function(){
+    const fill=(id,value)=>{
+      const el=document.getElementById(id)
+      el.value=value
+      el.dispatchEvent(new Event('change',{bubbles:true}))
+    }
+    fill('onboarding-college',GPAwayMajors.finance.college)
+    fill('onboarding-major','finance')
+    fill('onboarding-cohort','2025')
+  }+')()')
+  await site.evaluate('document.querySelector("#onboarding-form").requestSubmit()')
+  await until('onboarding saved',()=>site.evaluate('!document.querySelector("#onboarding-dialog").open'))
+  assert.equal(await site.evaluate('__gpawayGetCurrentTerm()'),'1-秋季')
+  await site.evaluate('fixtureToday="2027-01-04T00:00:00+08:00";__gpawaySyncWkuTerm()')
+  assert.equal(await site.evaluate('__gpawayGetCurrentTerm()'),'1-冬季')
+  await site.evaluate('__gpawayNavigatePage("settings");document.querySelector("[data-settings-open=term]").click();true')
+  await until('semester settings',()=>site.evaluate('document.getElementById("current-study-year").offsetWidth>0'))
+  assert.equal(await site.evaluate('document.getElementById("wku-term-auto").checked'),true)
+  await site.evaluate('const yearControl=document.getElementById("current-study-year");yearControl.value="2";yearControl.dispatchEvent(new Event("change",{bubbles:true}))')
+  assert.deepEqual(await site.evaluate('[__gpawayGetCurrentTerm(),__gpawayGetEnrollmentYear(),__gpawayReadCoreData().followWkuCalendar]'),
+    ['2-冬季',2025,true])
+  await site.evaluate('__gpawayReloadAccount();fixtureToday="2027-02-15T00:00:00+08:00";__gpawaySyncWkuTerm()')
+  assert.equal(await site.evaluate('__gpawayGetCurrentTerm()'),'2-春季')
+  await site.evaluate('__gpawayNavigatePage("settings");document.querySelector("[data-settings-open=term]").click();true')
+  await until('manual semester',()=>site.evaluate('!!document.querySelector("#current-term-menu [data-term-choice=\\"2-秋季\\"]")'))
+  await site.evaluate('document.getElementById("current-term").click();document.querySelector("#current-term-menu [data-term-choice=\\"2-秋季\\"]").click();__gpawaySyncWkuTerm()')
+  assert.deepEqual(await site.evaluate('[__gpawayGetCurrentTerm(),__gpawayReadCoreData().followWkuCalendar]'),['2-秋季',false])
+  assert.equal(catalogCalls.length,before,'changing the current semester is local')
+  console.log('Cohort-only year calculation, holiday, first teaching day, class standing, reload and manual override passed')
 }
 
 async function exercise(browser, extension) {
@@ -248,15 +364,17 @@ async function exercise(browser, extension) {
   assert.equal(first.calendarSyncing,true)
   assert.equal(first.pendingTimes+first.pendingDates+first.pendingSections,0)
   const progress=await site.evaluate('document.getElementById("cal-alerts").textContent')
-  assert.match(progress,/正在同步|Syncing/)
+  assert.equal(progress.trim(),'')
   assert.doesNotMatch(progress,/待定|待关联|手动输入|无法同步|TBA|unavailable|without a section/i)
   await until('progress in the extension',()=>ui.inside('/后台同步|背景同步|後台同步|background/i.test(doc.querySelector("#status").textContent)'))
+  assert.match(await site.evaluate('document.querySelector("#cal-alerts .kw-spinner")?.getAttribute("aria-label")'),/正在同步|Syncing/)
   held.resolve()
   await until('the slow section reaches the grid',()=>site.evaluate(
     'Array.from(document.querySelectorAll("#cal-grid-card .cal-event-code")).filter(el=>el.textContent==="MATH*2400*W03").length===2'))
   assert.deepEqual(catalogCalls.filter(q=>q.mode==='search').map(q=>[q.term,q.subject,q.courseNumber,q.sectionNumber]).sort(),
-    [['2027SPW','CPS','2231',undefined],['2027SPW','MATH','2400','W03']])
+    [['2027SPW','CPS','2231',undefined],['2027SPW','MATH','1010','W01'],['2027SPW','MATH','2400','W03']])
   assert.equal(await site.evaluate('document.querySelectorAll("[data-cal-input]").length'),1)
+  assert.equal(await site.evaluate('!!document.querySelector("#cal-alerts .kw-spinner")'),false)
   assert.match(await site.evaluate('document.querySelector("[data-cal-input]").parentElement.textContent'),/Survey of History/)
   assert.match(await site.evaluate('document.querySelector("[data-cal-choose]").parentElement.textContent'),/CPS 2231/)
   assert.equal(await site.evaluate('document.getElementById("cal-term-select").value'),term)
@@ -273,6 +391,8 @@ async function exercise(browser, extension) {
   assert.equal(section.sectionNumber,'W01')
   assert.deepEqual(section.meetings[0].days,[1])
   assert.equal(section.meetings[0].startMin,600)
+  assert.equal(section.faculty[0],'Sample Instructor')
+  assert.equal(section.meetings[0].room,'WKU General Education Hall B303')
   await site.evaluate('__gpawayNavigatePage("calendar","2027SPW")')
   const rendered = await until('weekly calendar',()=>site.evaluate(
     'document.querySelector("#cal-grid-card .cal-event-code")?.dataset.calDetail'))
@@ -297,7 +417,7 @@ async function exercise(browser, extension) {
     ['CPS 2231','MATH 1010','MATH 2400','HIST 1000'])
   assert.equal(await site.evaluate('!!__gpawayReadCoreData().kwPendingCourses'),false)
   await site.evaluate('__gpawayNavigatePage("keanwise","2027SPW")')
-  await until('matching catalog rows',()=>site.evaluate('document.querySelectorAll("[data-kw-status=planned]").length===3'))
+  await until('matching catalog rows',()=>site.evaluate('document.querySelectorAll("[data-kw-status=planned]").length===4'))
   assert.equal(await site.evaluate('document.querySelector("[data-kw-add=fixture-03]").dataset.kwStatus'),'planned')
   await site.evaluate('document.querySelector("[data-kw-add=CPS-W01]").click()')
   await until('same course replacement',()=>site.evaluate('!!document.querySelector("[data-kw-choice=replace]")'))
@@ -326,6 +446,10 @@ async function exercise(browser, extension) {
   assert.deepEqual(await site.evaluate('Object.values(__gpawayReadCoreData().registrations).flat()'),[])
   assert.deepEqual(schoolCalls.filter(([method])=>method!=='GET'),[])
   console.log(product + ': packaged import, campus label, deferred lookup, section selection, replacement, removal and stale account rejection passed')
+  await ui.close()
+  await until('popup closes',async()=>!(await browser.send('Target.getTargets')).targetInfos.some(t=>t.url==='chrome-extension://' + id + '/popup.html'))
+  await exerciseTimeline(browser,site,id)
+  await exerciseOnboarding(site)
 }
 
 async function main() {

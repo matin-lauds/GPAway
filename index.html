@@ -5,7 +5,7 @@
   <script defer src="/assets/i18n-zh-hant.js?v=cc711ebb06bc"></script>
   <script defer src="/assets/i18n-catalog-en.js?v=7ba4b6af0d8c"></script>
   <script defer src="/assets/i18n-legal-en.js?v=65a45dcb8243"></script>
-  <script defer src="/assets/i18n-dict-en.js?v=410b5fbaa6dd"></script>
+  <script defer src="/assets/i18n-dict-en.js?v=61c10394ac7e"></script>
 
 
 
@@ -212,7 +212,7 @@ html body .tabbar>button[aria-current="page"]{
 <link rel="stylesheet" href="/assets/guide.css?v=4a260dd0d0b8"><link rel="stylesheet" href="/assets/ai-workspace.css?v=5fb87c799602">  <link rel="stylesheet" href="/assets/i18n-en.css?v=857cab00c3c2">
   <link rel="stylesheet" href="/assets/mobile-planner.css?v=9f0ca6a9afe0" media="(max-width: 760px)">
   <link rel="stylesheet" href="/assets/course-feedback.css?v=3614fa52f45f">
-  <link rel="stylesheet" href="/assets/keanwise-calendar.css?v=b20b4b7727fe">
+  <link rel="stylesheet" href="/assets/keanwise-calendar.css?v=faafc239e7ce">
 
 
 </head>
@@ -1027,7 +1027,7 @@ html body .tabbar>button[aria-current="page"]{
                 <h3>通用课程同步插件</h3>
                 <p class="muted" style="font-size:13.5px;margin:4px 0 0;">同一插件包同时支持美方 KeanWISE 与温肯中方教务，安装一次即可双端使用。</p>
               </div>
-              <a href="/assets/GPAway-course-sync-plugin.zip?v=4e92a10fb4f2" download="GPAway-课程同步插件.zip" class="button primary plugin-dl-pill" style="flex:0 0 auto;">下载插件包</a>
+              <a href="/assets/GPAway-course-sync-plugin.zip?v=4ae79f64a8e7" download="GPAway-课程同步插件.zip" class="button primary plugin-dl-pill" style="flex:0 0 auto;">下载插件包</a>
             </div>
             <div style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(46,48,54,0.07);">
               <ol class="muted" style="margin:0;padding-left:1.35em;font-size:14px;line-height:1.85;">
@@ -1041,7 +1041,7 @@ html body .tabbar>button[aria-current="page"]{
             <section class="card settings-card sync-card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
               <div>
                 <h3 style="margin-bottom:6px;">美方课程同步</h3>
-                <p class="muted" style="font-size:14px;margin:0;">打开 KeanWISE 课表或成绩页，点击插件同步美方课程与成绩。</p>
+                <p class="muted" style="font-size:14px;margin:0;">登录 KeanWISE 后点击插件，自动打开 Timeline。核对班级和成绩后确认导入。只同步成绩可在 Grades 点击插件。</p>
               </div>
               <div>
                 <a href="https://kean-ss.colleague.elluciancloud.com/Student" target="_blank" rel="noopener noreferrer" class="button secondary plugin-dl-pill">前往 KeanWISE</a>
@@ -1067,8 +1067,31 @@ html body .tabbar>button[aria-current="page"]{
         </div>
         <div class="settings-sub-stack">
           <section class="card settings-card">
-            <h3>美方当前学期</h3>
-            <div id="current-term-picker" style="margin-top:10px"></div>
+            <div class="wku-term-fields">
+              <div>
+                <h3><label for="current-study-year">当前年级</label></h3>
+                <select id="current-study-year">
+                  <option value="0">大一</option>
+                  <option value="1">大二</option>
+                  <option value="2">大三</option>
+                  <option value="3">大四</option>
+                </select>
+              </div>
+              <div>
+                <h3>美方当前学期</h3>
+                <div id="current-term-picker"></div>
+              </div>
+            </div>
+            <div class="wku-term-setting">
+              <div>
+                <strong id="wku-term-title">跟随温州肯恩大学校历</strong>
+                <p class="field-hint" id="wku-term-note">开课日自动切换，假期保留原学期。手动选择学期会关闭自动切换。</p>
+              </div>
+              <label class="gp-totp-switch">
+                <input id="wku-term-auto" type="checkbox" role="switch" aria-labelledby="wku-term-title" aria-describedby="wku-term-note">
+                <span class="gp-totp-slider" aria-hidden="true"></span>
+              </label>
+            </div>
           </section>
         </div>
       </section>
@@ -1328,45 +1351,29 @@ html body .tabbar>button[aria-current="page"]{
     <dialog id="onboarding-dialog" aria-labelledby="onboarding-title">
     <form id="onboarding-form" novalidate>
       <header class="dialog-head">
-        <div><p class="kicker">学期配置</p><h2 id="onboarding-title">设置学业计划</h2></div>
+        <div><p class="kicker">学业信息</p><h2 id="onboarding-title">设置学业计划</h2></div>
       </header>
       <div class="dialog-body">
-        <p class="field-hint" style="margin-bottom:14px">选择专业、入学级数与当前学期，即可查看对应的四年计划。</p>
+        <p class="field-hint" style="margin-bottom:14px">根据入学年份和温肯校历自动确定年级与学期，之后可在学期设置中调整。</p>
         <section class="form-section">
           <div id="onboarding-major-fields" class="field-grid">
             <label>学院<select id="onboarding-college" required></select></label>
             <label>专业<select id="onboarding-major" required></select></label>
           </div>
-          <label>入学级数
+          <label>入学年份
             <select id="onboarding-cohort" required>
-              <option value="">请选择入学级数（如 2026 级）</option>
-              <option value="2020">2020 级</option>
-              <option value="2021">2021 级</option>
-              <option value="2022">2022 级</option>
-              <option value="2023">2023 级</option>
-              <option value="2024">2024 级</option>
-              <option value="2025">2025 级</option>
-              <option value="2026">2026 级</option>
-              <option value="2027">2027 级</option>
-              <option value="2028">2028 级</option>
-              <option value="2029">2029 级</option>
-              <option value="2030">2030 级</option>
-            </select>
-          </label>
-          <label style="margin-top:12px">当前年级
-            <select id="onboarding-year">
-              <option value="0">大一</option>
-              <option value="1">大二</option>
-              <option value="2">大三</option>
-              <option value="3">大四</option>
-            </select>
-          </label>
-          <label style="margin-top:12px">当前学期
-            <select id="onboarding-season">
-              <option value="秋季">秋季学期</option>
-              <option value="冬季">冬季学期</option>
-              <option value="春季">春季学期</option>
-              <option value="夏季">夏季学期</option>
+              <option value="">请选择入学年份</option>
+              <option value="2020">2020</option>
+              <option value="2021">2021</option>
+              <option value="2022">2022</option>
+              <option value="2023">2023</option>
+              <option value="2024">2024</option>
+              <option value="2025">2025</option>
+              <option value="2026">2026</option>
+              <option value="2027">2027</option>
+              <option value="2028">2028</option>
+              <option value="2029">2029</option>
+              <option value="2030">2030</option>
             </select>
           </label>
         </section>
@@ -1665,18 +1672,18 @@ html body .tabbar>button[aria-current="page"]{
   <script src="/assets/minor-plans.js?v=8d482fa95e18" defer></script>
   <script src="/assets/course-corrections.js?v=191cf9bd4ba0" defer></script>
   <script src="/assets/course-feedback.js?v=9a355741af53" defer></script>
-  <script src="/assets/term-planner-store.js?v=04f30c51b68b" defer></script>
+  <script src="/assets/term-planner-store.js?v=fa7276d1079b" defer></script>
   <script src="/assets/site-credit.js?v=b70eb1254afa" defer></script>
-  <script src="/assets/guide.js?v=dce6c89ac9e8" defer></script><script src="/assets/core-bundle.js?v=44a0376d3f3c" defer></script>
-  <script src="/assets/liquid-glass-auth.js?v=fb3c62308f1e" defer></script>
+  <script src="/assets/guide.js?v=dce6c89ac9e8" defer></script><script src="/assets/core-bundle.js?v=db17aebd6b2f" defer></script>
+  <script src="/assets/liquid-glass-auth.js?v=2d78f7af2259" defer></script>
   <script src="/assets/keanwise-prerequisites.js?v=0d461b3019d6" defer></script>
   <script src="/assets/keanwise-catalog.js?v=4af15b84e040" defer></script>
   <script src="/assets/calendar-subscription.js?v=e909788da463" defer></script>
-  <script src="/assets/calendar-planner.js?v=ba76c28b03d1" defer></script>
+  <script src="/assets/calendar-planner.js?v=ea5cf2d62328" defer></script>
   <script src="/assets/compliance-auth-patch.js?v=28eb87b17f73" defer></script>
   <script src="/assets/user-totp.js?v=3fd809859618" defer></script>
   <script src="/assets/account-cleanup.js?v=8a5fe613625c" defer></script>
-  <script src="/assets/cloud-account.js?v=ed26d37f5f4e" defer></script>
+  <script src="/assets/cloud-account.js?v=a74c73938223" defer></script>
   <script src="/assets/glisse-ui.js?v=3a1419408862" defer fetchpriority="low"></script>
   <script defer src="/assets/site-i18n.js?v=dbc16e7e1b89"></script>
 </body>

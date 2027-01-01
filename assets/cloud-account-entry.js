@@ -767,6 +767,11 @@ async function attach(user, session, consentBeforeRegistration = false, oauthPro
   // account with neither a remote nor a local record needs first-time setup.
   window.__gpawayEnterCloud({ keyId, username: user.email || '云端账号', cloud: true,
     needsSetup: remote === null && local === null }, () => {
+    // Explicit sign-ins only. Restoring a tab or refreshing a token does not query the catalog.
+    if (active === account && !account.conflict) {
+      window.__gpawaySyncWkuTerm?.();
+      if (loginMethod) void window.GPAwayCalendarPlanner?.refreshPlanned?.();
+    }
     // Account reload clears old notices. Show this result only on its own page.
     mailSaved?.then(saved => {
       if (!saved && active === account) notify('请前往隐私门户确认邮件订阅状态。');
@@ -1154,6 +1159,20 @@ async function initialize() {
 
   const redirect = location.origin + location.pathname;
   window.__gpawayCloud = {
+    canSyncTerm(owner) {
+      return !!active && !active.conflict && owner === window.__gpawayActiveAccount && owner.keyId === 'cloud-' + active.id;
+    },
+    async claimPlannedRefresh(owner) {
+      const account = active;
+      if (!account || account.conflict || owner !== window.__gpawayActiveAccount ||
+          owner?.keyId !== 'cloud-' + account.id) return false;
+      try {
+        await checkedSession(client,account.id,account.sid);
+        if (active !== account || owner !== window.__gpawayActiveAccount) return false;
+        const {data,error} = await client.rpc('gpaway_claim_planned_refresh').abortSignal(AbortSignal.timeout(5000));
+        return !error && data === true && active === account && !account.conflict && owner === window.__gpawayActiveAccount;
+      } catch { return false; }
+    },
     // 发送邮箱验证码。
     async sendEmailCode(email) {
       await reserveAttempt('send',email);

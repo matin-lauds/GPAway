@@ -15,6 +15,54 @@ const ROOT = path.resolve(__dirname, '..');
 const kw = require(path.join(ROOT, 'api/_lib/keanwise-catalog.js'));
 const planner = require(path.join(ROOT, 'assets/term-planner-store.js'));
 
+test('WKU academic terms follow published teaching dates in Shanghai, including gaps, cohorts and August summer II',()=>{
+  const period = (at,enrollmentYear=2026)=>planner.wkuTermKey({enrollmentYear},new Date(at))
+  for(const [start,end,term] of [
+    ['2026-08-31','2026-12-17','0-秋季'],['2027-01-04','2027-01-22','0-冬季'],
+    ['2027-02-15','2027-06-02','0-春季'],['2027-06-07','2027-07-16','0-夏季']]){
+    const first=Date.parse(start+'T00:00:00+08:00'),last=Date.parse(end+'T23:59:59.999+08:00')
+    assert.equal(period(first-1),null)
+    assert.equal(period(first),term)
+    assert.equal(period(last),term)
+    assert.equal(period(last+1),null)
+  }
+  assert.equal(period('2026-08-18',2025),'0-夏季')
+  assert.equal(period('2026-08-18'),null)
+  assert.equal(period('2027-01-01'),null)
+  const firstTerm=(enrollmentYear,date,studyYear)=>planner.wkuTermKey({enrollmentYear,studyYear},new Date(date),true)
+  assert.equal(firstTerm(2026,'2027-01-01'),'0-秋季')
+  assert.equal(firstTerm(2025,'2027-01-23'),'1-冬季')
+  assert.equal(firstTerm(2024,'2027-02-14T16:00Z'),'2-春季')
+  assert.equal(firstTerm(2023,'2027-06-05'),'3-春季')
+  assert.equal(firstTerm(2026,'2027-01-05',2),'2-冬季')
+  assert.equal(firstTerm(2026,'2027-02-15',2),'2-春季')
+  assert.equal(firstTerm(2027,'2027-02-15'),null)
+  assert.equal(firstTerm(2026,'2027-12-01'),null)
+  assert.equal(period('2027-02-17',2023),'3-春季')
+  assert.equal(period('2027-02-17',2022),null)
+  assert.equal(period('2027-09-13'),null)
+  assert.equal(period('2027-01-04',null),null)
+  const data={enrollmentYear:2026,registrations:{},US:{records:{}}}
+  assert.equal(planner.followsWkuCalendar(data),true)
+  planner.registerSection(data,{sectionId:'a',courseCode:'DEMO 1010',termCode:'2027SP',sectionNumber:'01',credits:3})
+  assert.equal(planner.followsWkuCalendar(data),false)
+  assert.equal(planner.followsWkuCalendar({...data,followWkuCalendar:true}),true)
+  assert.equal(planner.followsWkuCalendar({followWkuCalendar:false}),false)
+})
+
+test('parallel planned-course lookups share one guest session and one upstream search across student accounts',async()=>{
+  kw.resetRuntimeForTest()
+  const mock=createMockKeanwiseFetch()
+  const load=()=>kw.searchCatalog({term:'27/SPWZ',subject:'MATH',courseNumber:'1010',keyword:'MATH 1010',pageSize:100},
+    {fetchImpl:mock.fetchImpl})
+  const all=await Promise.all(Array.from({length:100},load))
+  assert.ok(all.every(page=>!page.stale&&page.sections.some(s=>s.sectionNumber==='W01')))
+  assert.equal(mock.calls.length,2)
+  assert.equal((await load()).cached,true)
+  assert.equal(mock.calls.length,2)
+  kw.resetRuntimeForTest()
+})
+
 /**
  * 构造一个可控的模拟 KeanWISE fetch 函数，用于测试访客令牌、缓存、限频退避与失败回退。
  * @param {object} opts 控制参数
@@ -143,6 +191,44 @@ function createMockKeanwiseFetch(opts = {}) {
     setFailSearchStatus(status) { failSearchStatus = status; }
   };
 }
+
+test('catalog keeps independently confirmed names, class days and local clock times',()=>{
+  const raw={Id:'demo',TermId:'2026FAW',SectionNameDisplay:'TEST*1000*W03',
+    InstructorDetails:[{FacultyNameFull:'TBA'}],FacultyDisplay:['Casey Lecturer'],
+    FormattedMeetingTimes:[{DaysOfWeekDisplay:'M/Th',StartTimeDisplay:'11:30 AM',EndTimeDisplay:'2:15 PM',
+      BuildingDisplay:'Main Hall',RoomDisplay:'B303',ShowTBD:true}]}
+  const sec=kw.normalizeSection(raw)
+  assert.deepEqual(sec.faculty,['Casey Lecturer'])
+  const [m]=sec.meetings
+  assert.equal(m.isTbd,false)
+  assert.deepEqual(m.days,[1,4])
+  assert.equal(m.startMin,690)
+  assert.equal(m.endMin,855)
+  assert.equal(m.room,'Main Hall B303')
+  const real=kw.normalizeSection({...raw,FacultyDisplay:[],FormattedMeetingTimes:[{Days:[2,4],ShowTBD:true}]})
+  assert.equal(real.faculty[0],'TBA')
+  assert.equal(real.meetings[0].isTbd,true)
+  assert.deepEqual(real.meetings[0].days,[2,4])
+})
+
+test('full KeanWISE meeting labels can supply local times without treating UTC values or mobile shorthand as local clocks',()=>{
+  const raw={Id:'demo',TermId:'2026FAW',SectionNameDisplay:'TEST*1000*W03',
+    Meetings:[{Days:[1,4],StartTime:'2026-12-31T13:30:00+00:00',EndTime:'2026-12-31T16:15:00+00:00'}],
+    MeetingsDisplay:['Monday, Thursday 8:30 AM - 11:15 AM Main Hall B502 (Lecture) '],
+    MobileMeetingsDisplay:['M, Th 8:30-11:15 AM']}
+  const [m]=kw.normalizeSection(raw).meetings
+  assert.deepEqual(m.days,[1,4])
+  assert.equal(m.startMin,510)
+  assert.equal(m.endMin,675)
+  assert.equal(m.room,'Main Hall B502')
+  assert.equal(m.method,'Lecture')
+  assert.equal(kw.normalizeSection({...raw,MeetingsDisplay:[]}).meetings.some(m=>!m.isTbd),false)
+  const legacy=planner.sanitizeSection({courseCode:'TEST 1000',sectionId:'demo',termCode:'2026FAW',
+    meetings:[{daysDisplay:'T/F',startTime:'1:00 PM',endTime:'2:15 PM',isTbd:true}]})
+  assert.equal(legacy.meetings[0].startMin,780)
+  assert.deepEqual(legacy.meetings[0].days,[2,5])
+  assert.equal(legacy.meetings[0].isTbd,false)
+})
 
 test('KeanWISE 动态默认学期：2026年12月自动优先 Spring 2027 Wenzhou，无该学期时动态回退最新温肯主学期', () => {
   const termsCloud = [

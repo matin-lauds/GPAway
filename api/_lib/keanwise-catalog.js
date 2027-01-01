@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const {sectionLabel} = require('../../assets/term-planner-store');
+const {sectionLabel, facultyNames, hasInstructor, meetingMinutes: parseTimeToMinutes, meetingWeekdays, formatMinutes} = require('../../assets/term-planner-store');
 const KEANWISE_BASE = 'https://kean-ss.colleague.elluciancloud.com';
 const CATALOG_PAGE_URL = `${KEANWISE_BASE}/Student/Courses/Search?searchResultsView=SectionListing`;
 const ADVANCED_SEARCH_URL = `${KEANWISE_BASE}/Student/Courses/GetCatalogAdvancedSearch`;
@@ -166,63 +166,50 @@ function parseDotNetDate(raw) {
   return '';
 }
 
-/**
- * 将 "10:00:00" 或 "10:00 AM" 解析为当天从 00:00 起的分钟数。
- * @param {string} timeStr 时间文本
- * @returns {number|null} 分钟数（0-1439）或 null
- */
-function parseTimeToMinutes(timeStr) {
-  if (!timeStr) return null;
-  const s = String(timeStr).trim();
-  const hms = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
-  if (hms) {
-    const h = parseInt(hms[1], 10);
-    const m = parseInt(hms[2], 10);
-    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) return h * 60 + m;
-  }
-  const ampm = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  if (ampm) {
-    let h = parseInt(ampm[1], 10);
-    const m = parseInt(ampm[2], 10);
-    if (h < 1 || h > 12 || m > 59) return null;
-    const meridiem = ampm[3].toUpperCase();
-    if (meridiem === 'PM' && h < 12) h += 12;
-    if (meridiem === 'AM' && h === 12) h = 0;
-    return h * 60 + m;
-  }
-  return null;
+// The raw Meetings clocks can be UTC. Only the formatted fields and full display
+// labels describe the wall time KeanWISE shows. A mobile label can omit AM/PM.
+function displayMeeting(line) {
+  if (typeof line !== 'string') return null;
+  const m = line.trim().match(/^([a-z ,/]+?)\s+(\d{1,2}:\d{2}\s*(?:AM|PM)?)\s*[-–—]\s*(\d{1,2}:\d{2}\s*(?:AM|PM)?)(?:\s+(.+))?$/i);
+  if (!m || /[AP]M/i.test(m[2]) !== /[AP]M/i.test(m[3])) return null;
+  const days = meetingWeekdays([],m[1]);
+  const tail = (m[4] || '').trim().match(/^(.*?)(?:\s*\(([^()]*)\))?$/);
+  return days.length ? {Days:days, DaysOfWeekDisplay:m[1], StartTimeDisplay:m[2].trim(),
+    EndTimeDisplay:m[3].trim(), RoomDisplay:tail?.[1].trim(), InstructionalMethodDisplay:tail?.[2]} : null;
 }
 
-/**
- * 规范化单个课程 section 的上课时间列表。
- * @param {object} rawSection KeanWISE 原始 section 对象
- * @returns {Array<object>} 标准化上课时间数组
- */
 function normalizeMeetings(rawSection) {
   const formatted = Array.isArray(rawSection?.FormattedMeetingTimes) ? rawSection.FormattedMeetingTimes : [];
+  const labels = Array.isArray(rawSection?.MeetingsDisplay) ? rawSection.MeetingsDisplay.map(displayMeeting) : [];
+  const source = formatted.length ? formatted : labels;
   const results = [];
-  for (const mt of formatted) {
+  for (const [index,mt] of source.entries()) {
     if (!mt || typeof mt !== 'object') continue;
-    const days = Array.isArray(mt.Days)
-      ? [...new Set(mt.Days.filter(d => /^[0-6]$/.test(String(d))).map(Number))]
-      : [];
-    const startMin = parseTimeToMinutes(mt.StartTime) ?? parseTimeToMinutes(mt.StartTimeDisplay);
-    const endMin = parseTimeToMinutes(mt.EndTime) ?? parseTimeToMinutes(mt.EndTimeDisplay);
-    const roomParts = [mt.BuildingDisplay, mt.RoomDisplay].filter(Boolean);
-    const room = roomParts.length ? roomParts.join(' ') : String(mt.Room || '').replace(/\*/g, ' ').trim();
+    let days = meetingWeekdays(mt.Days,mt.DaysOfWeekDisplay);
+    let startMin = parseTimeToMinutes(mt.StartTime) ?? parseTimeToMinutes(mt.StartTimeDisplay);
+    let endMin = parseTimeToMinutes(mt.EndTime) ?? parseTimeToMinutes(mt.EndTimeDisplay);
+    const alt = labels.length === source.length && labels[index];
+    const same = alt && (!days.length || String(days) === String(alt.Days)) &&
+      (startMin === null || startMin === parseTimeToMinutes(alt.StartTimeDisplay)) &&
+      (endMin === null || endMin === parseTimeToMinutes(alt.EndTimeDisplay));
+    if (same) {
+      if (!days.length) days=alt.Days;
+      startMin ??= parseTimeToMinutes(alt.StartTimeDisplay);
+      endMin ??= parseTimeToMinutes(alt.EndTimeDisplay);
+    }
+    const roomParts = [mt.BuildingDisplay, mt.RoomDisplay || String(mt.Room || '').split('*')[1]].filter(Boolean);
+    const room = roomParts.length ? roomParts.join(' ') : String(mt.Room || (same && alt.RoomDisplay) || '').replace(/\*/g, ' ').trim();
     const isOnline = Boolean(mt.IsOnline) || /online/i.test(mt.InstructionalMethodDisplay || '');
-    const isTbd = Boolean(mt.ShowTBD) || !days.length || startMin === null || endMin === null || endMin <= startMin;
+    const isTbd = !days.length || startMin === null || endMin === null || endMin <= startMin;
+    const clock = (shown,min) => min === null ? '' : parseTimeToMinutes(shown) === min ? String(shown).trim() : formatMinutes(min);
     results.push({
       days,
-      daysDisplay: String(mt.DaysOfWeekDisplay || '').trim(),
-      startMin,
-      endMin,
-      startTime: String(mt.StartTimeDisplay || '').trim(),
-      endTime: String(mt.EndTimeDisplay || '').trim(),
-      method: String(mt.InstructionalMethodDisplay || mt.InstructionalMethodCode || '').trim(),
-      room,
-      isOnline,
-      isTbd,
+      daysDisplay: String(mt.DaysOfWeekDisplay || days.map(d=>['Su','M','T','W','Th','F','Sa'][d]).join('/')).trim(),
+      startMin, endMin,
+      startTime: clock(mt.StartTimeDisplay,startMin),
+      endTime: clock(mt.EndTimeDisplay,endMin),
+      method: String(mt.InstructionalMethodDisplay || mt.InstructionalMethodCode || (same && alt.InstructionalMethodDisplay) || '').trim(),
+      room, isOnline, isTbd,
       startDate: parseDotNetDate(mt.StartDate),
       endDate: parseDotNetDate(mt.EndDate)
     });
@@ -249,13 +236,13 @@ function normalizeSection(raw) {
   const available = numberOrNull(raw?.Available);
   const capacity = numberOrNull(raw?.Capacity);
   const waitlisted = numberOrNull(raw?.Waitlisted) ?? 0;
-  const facultyFromDetails = Array.isArray(raw?.InstructorDetails)
-    ? raw.InstructorDetails.map(d => String(d?.FacultyNameFull || d?.FacultyNameDisplay || d?.FacultyName || '').trim()).filter(Boolean)
-    : [];
-  const facultyFromDisplay = Array.isArray(raw?.FacultyDisplay)
-    ? raw.FacultyDisplay.map(s => String(s || '').trim()).filter(Boolean)
-    : [];
-  const faculty = facultyFromDetails.length ? [...new Set(facultyFromDetails)] : facultyFromDisplay;
+  const details = Array.isArray(raw?.InstructorDetails) ? raw.InstructorDetails : [];
+  const facultyFromDetails = facultyNames(details.map(d => {
+    const names = facultyNames([d?.FacultyNameFull,d?.FacultyNameDisplay,d?.FacultyName]);
+    return names.find(name=>hasInstructor([name])) || names[0];
+  }));
+  const displayed = facultyNames(raw?.FacultyDisplay);
+  const faculty = hasInstructor(facultyFromDetails) || !displayed.length ? facultyFromDetails : displayed;
   const meetings = normalizeMeetings(raw);
   const isHonors = /^WHS/i.test(sectionNumber) || /\*WHS/i.test(sectionName) || /\bhonors\b/i.test(String(raw?.SectionTitleDisplay || raw?.Title || ''));
   const termCode = String(raw?.TermId || raw?.Term?.Code || '').trim();

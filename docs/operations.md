@@ -23,6 +23,8 @@
 - 课程目录、学业资料、PDF、字体、插件源文件以及 `scripts/` 内的压缩数据参与构建或供后续校对。先追踪 [构建入口](../scripts/build.cjs) 和各子脚本。前端搜索不到文件名不足以判定无用。
 - 旧版登录、申诉、初始设置及用量对象由 `retire_unused_account_objects` 迁移统一清理。它排在历史索引迁移之后，按固定顺序锁定空表，若发现数据或其他依赖则整组回滚。遇到中止先审查依赖和数据保留要求，禁止手动清空表重试。历史迁移保留了原始定义。
 - `public` 中有只经服务端、RPC、视图或触发器使用的表。RLS 已开启却没有客户端策略可能是有意隔离。核对实际授权、调用方、迁移和数据保留要求，禁止为了消除提示而放宽权限。
+- 计划班级刷新使用 `gpaway_claim_planned_refresh()`，只向已验证的当前用户发放每 24 小时一次的查询机会。先应用 `planned_class_refresh` 迁移再发布前端。回滚前端即可停用，原有课表格式不依赖这个函数。私有表仅保留每个账号的最近一次时间，随注销级联清除。网络失败或没有获准时保留原课表，主动导入独立执行。
+- 温肯学期跟随使用 [官方校历](https://www.wku.edu.cn/zh-hans/academics/cal) 的教学起止日。发布下一学年校历后，在 `assets/term-planner-store.js` 的 `wkuTeachingDates` 中补入日期并更新 `scripts/test-keanwise-calendar.cjs` 的边界测试。夏季 II 归上一学年。
 - `gpaway-ai-kb` 对应知识库文档和版本，`gpaway-ai-attachments` 对应会话附件，`gpaway-exports` 对应导出请求。三个桶都应保持私有。核对对象时只看必要的元数据与关联计数，保留暂时无法归属的文件。旧版对象键应按历史记录读取。
 - Vercel 现有定时任务按 [vercel.json](../vercel.json) 调用 `/api/export-data`，由 [导出处理器](../api/export-data.js) 和 [AI 生命周期模块](../api/_lib/ai-lifecycle.js) 按期限处理。测试时模拟请求和时间边界。线上只观察原计划运行的结果，不手动触发清理。
 - 注销验证码和完成通知、后台收件回复、普通事务邮件、订阅群发、认证模板是不同链路。Resend 与阿里云邮件推送并存。群发和退订还依赖 [活动处理器](../api/_lib/admin-campaigns.js) 与数据库偏好设置。不得跨通道重复发送。
