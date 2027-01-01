@@ -116,23 +116,58 @@ function existing(state,term) {
   return Object.values(state.termPlans || {}).filter(b => b && planner.resolveTermKey(state,b.termCode)===term.key)
     .flatMap(b => planner.getActivePlan(state,b.termCode)?.sections||[]).map(s=>planner.sanitizeSection(s)).filter(Boolean)
 }
-// Inspect only the requested course in the signed-in snapshot. A course
-// can belong to a different semester from the tab currently on screen.
-function courseStatus(state,code,requested){
-  const requestedKey=requested&&resolveTerm(state,requested).key
+// Mirror the calendar grid: a weekday outside the meeting's effective
+// date range produces no event. An unassigned instructor is fine.
+function meetingStatus(section){
+  const visible=section.meetings.filter(m=>{
+    const dated=planner.withDates(m,section)
+    return planner.meetingsOverlap(dated,dated)
+  })
+  if(!visible.length)return 'time'
+  if(visible.length<section.meetings.length)return 'partial'
+  return planner.scheduleGaps(section).dates?'dates':'scheduled'
+}
+// A registration key can span multiple campuses and summer sessions.
+// Never combine a section from one calendar with another calendar's status.
+function courseStatus(state,code,requested,options={}){
+  const keyFilter=requested&&resolveTerm(state,requested).key
+  const exact=!options.flexible&&planner.canonicalTerm(requested)
+  const matches=(key,term)=>key&&(!keyFilter||keyFilter===key)&&(!exact||term===exact)&&
+    (!options.campus||term.endsWith('W')===(options.campus==='W'))&&
+    (!options.session||term.slice(4,6)===options.session)
   const result=[]
-  for(const key of calendar){
-    if(requestedKey&&requestedKey!==key)continue
-    const ids=state.registrations?.[key]
-    const enrolled=Array.isArray(ids)&&ids.some(id=>typeof id==='string'&&courseCode(state,id)===code)
-    const sections=existing(state,{key}).filter(s=>s.courseCode===code)
-    if(!enrolled&&!sections.length)continue
-    const term=sections[0]?.termCode||planner.registeredTermCode(key,state.enrollmentYear)
-    const status=!sections.length?'unassigned':sections.every(s=>!s.meetings.some(m=>!m.isTbd))?'time':
-      sections.some(s=>planner.scheduleGaps(s).time||planner.scheduleGaps(s).dates)?'partial':'scheduled'
-    result.push({term,key,status})
+  if(!code){
+    if(!options.title||!Array.isArray(state.kwPendingCourses))return result
+    for(const item of state.kwPendingCourses){
+      const row=planner.pendingCourse(item)
+      if(!row||row.title.normalize('NFKC').toLowerCase()!==options.title)continue
+      const term=row.termCode,key=planner.resolveTermKey(state,term)
+      if(matches(key,term))result.push({term,key,status:'missingCode'})
+    }
+    return result
   }
-  return result
+  for(const key of calendar){
+    if(keyFilter&&keyFilter!==key)continue
+    const sections=existing(state,{key}).filter(s=>s.courseCode===code)
+    for(const s of sections){
+      const term=planner.canonicalTerm(s.termCode)
+      if(!matches(key,term))continue
+      const section=s.sectionNumber
+      const status=options.section&&section!==options.section?'different':meetingStatus(s)
+      result.push({term,key,section,status})
+    }
+    const ids=state.registrations?.[key]
+    if(sections.length||!Array.isArray(ids))continue
+    for(const id of ids){
+      if(typeof id!=='string'||courseCode(state,id)!==code)continue
+      const record=state.US?.records?.[id]
+      const hint=record?.syncTerm===key&&planner.pluginScheduleHint(record.scheduleLookup)
+      const linked=hint?.courseCode===code&&hint.termCode&&planner.resolveTermKey(state,hint.termCode)===key
+      const term=linked?hint.termCode:planner.registeredTermCode(key,state.enrollmentYear)
+      if(matches(key,term))result.push({term,key,status:linked?'choose':'unassigned'})
+    }
+  }
+  return options.section&&result.some(r=>r.section===options.section)?result.filter(r=>r.section===options.section):result
 }
 function summary(section) {
   return {code:section.courseCode, sectionId:section.sectionId, name:section.sectionName,
@@ -154,9 +189,10 @@ function prefers(section, prefs) {
   return section.faculty.some(n=>names.some(p=>instructorMatches(n,p)))
 }
 function blocked(section,prefs,occupied,explicit,previous) {
-  if (!(section.available>0)) return '无余位或余位未知'
+  // Remaining seats matter when switching, not for a class already held.
+  if (section!==previous && !(section.available>0)) return '无余位或余位未知'
   if (planner.creditRange(section)) return '学分可选，请在 KeanWISE 课程页确认本次学分'
-  if (section.isHonors && !explicit) return '荣誉班需明确指定班号'
+  if (section!==previous && section.isHonors && !explicit) return '荣誉班需明确指定班号'
   if (!section.meetings.length || section.meetings.some(m=>m.isTbd)) return '上课时间待定'
   const meetings=section.meetings.map(m=>{
     const dates=planner.withDates(m,section)
@@ -201,7 +237,8 @@ async function candidates(term, courses, search) {
         const section = planner.sanitizeSection(row)
         if (!section || planner.canonicalTerm(section.termCode)!==term.code || section.subject!==subject) continue
         if (row.credits == null || !Number.isFinite(Number(row.credits)) || Number(row.credits)!==section.credits) continue
-        if (/\b(?:cancelled|canceled|closed|waitlisted)\b/i.test(row.availabilityStatus)) section.available=0
+        if (/\bcancell?ed\b/i.test(row.availabilityStatus)) section.cancelled=true
+        if (section.cancelled || /\b(?:closed|waitlisted)\b/i.test(row.availabilityStatus)) section.available=0
         byCode.get(section.courseCode)?.push(section)
       }
     }
@@ -211,33 +248,94 @@ async function candidates(term, courses, search) {
   return byCode
 }
 
-// Most constrained courses first. The remaining upper bound lets us stop as
-// soon as every possible instructor preference has been met.
-function choose(groups,prefs) {
+// Compare actual gaps between consecutive meetings on the same day. A lab
+// that runs for just two weeks must not fill a gap for the entire semester.
+// Split at changes to the weekly pattern instead of expanding date ranges.
+function gapMeasure(sections){
+  const week=(date,day)=>(Date.parse(date)/86400000+4-day)/7 // 1970-01-01 was a Thursday
+  let first=Infinity,last=-Infinity
+  const meetings=new Map()
+  for(const s of new Set(sections)){
+    const slots=[]
+    for(const raw of s.meetings){
+      const m=planner.withDates(raw,s)
+      if(m.isTbd)continue
+      for(const day of m.days){
+        const from=m.startDate?Math.ceil(week(m.startDate,day)):-Infinity
+        const to=m.endDate?Math.floor(week(m.endDate,day)):Infinity
+        if(from>to)continue
+        if(Number.isFinite(from))first=Math.min(first,from)
+        if(Number.isFinite(to))last=Math.max(last,to)
+        slots.push({day,from,to,start:m.startMin,end:m.endMin})
+      }
+    }
+    meetings.set(s,slots)
+  }
+  if(!Number.isFinite(first))first=Number.isFinite(last)?last:0
+  if(first>last)last=first // undated or partially dated weekly timetable
+  return selected=>{
+    const days=Array.from({length:7},()=>[])
+    for(const s of selected)for(const m of meetings.get(s))days[m.day].push(m)
+    let total=0
+    for(const day of days){
+      if(day.length<2)continue
+      day.sort((a,b)=>a.start-b.start)
+      const edges=new Set([first,last+1])
+      for(const m of day){
+        if(m.from>first&&m.from<=last)edges.add(m.from)
+        if(m.to>=first&&m.to<last)edges.add(m.to+1)
+      }
+      const weeks=[...edges].sort((a,b)=>a-b)
+      for(let i=0;i<weeks.length-1;i++){
+        const w=weeks[i]
+        let end=0
+        for(const m of day){
+          if(w<m.from||w>m.to)continue
+          if(end&&m.start>end)total+=(m.start-end)*(weeks[i+1]-w)
+          end=Math.max(end,m.end)
+        }
+      }
+    }
+    return total/(last-first+1)
+  }
+}
+
+// Most constrained courses first. A normal section request can stop when
+// every possible instructor preference has been met. Explicit optimization
+// also compares gaps and then favors the fewest changes at equal quality.
+function choose(groups,prefs,objective) {
   const ordered = [...groups].sort((a,b)=>a.length-b.length)
   const scores = new Map(ordered.flat().map(s=>[s,Number(prefers(s,prefs))]))
+  const changed=s=>objective&&!objective.original.has(s)?1:0
   for (const group of ordered) group.sort((a,b)=>scores.get(b)-scores.get(a) ||
-    b.available-a.available || a.sectionNumber.localeCompare(b.sectionNumber))
+    changed(a)-changed(b) || b.available-a.available || a.sectionNumber.localeCompare(b.sectionNumber))
   const upper = Array(ordered.length+1).fill(0)
   for(let i=ordered.length-1;i>=0;i--) upper[i]=upper[i+1]+scores.get(ordered[i][0])
   const chosen = []
-  let best = null, bestScore = -1, nodes = 0
-  function visit(index,score) {
-    if (score+upper[index]<=bestScore || nodes>=MAX_NODES) return
+  let best = null, bestScore = -1, bestGap=Infinity, bestChanges=Infinity, nodes = 0
+  function visit(index,score,changes) {
+    if (score+upper[index]<bestScore || nodes>=MAX_NODES) return
+    if (score+upper[index]===bestScore&&(!objective||!bestGap&&changes>=bestChanges))return
     if (index===ordered.length) {
+      const gap=objective?.measure(chosen)??0
+      if(score===bestScore&&(gap>bestGap||gap===bestGap&&changes>=bestChanges))return
       bestScore=score
+      bestGap=gap
+      bestChanges=changes
       best=new Map(chosen.map(s=>[s.courseCode,s]))
       return
     }
     for (const section of ordered[index]) {
-      if (++nodes>MAX_NODES || score+scores.get(section)+upper[index+1]<=bestScore) break
+      const possible=score+scores.get(section)+upper[index+1]
+      if (++nodes>MAX_NODES || possible<bestScore || possible===bestScore&&!objective) break
       if (chosen.some(s=>s.sectionId===section.sectionId || conflicts(s,section))) continue
       chosen.push(section)
-      visit(index+1,score+scores.get(section))
+      visit(index+1,score+scores.get(section),changes+changed(section))
       chosen.pop()
     }
   }
-  visit(0,0)
+  visit(0,0,0)
+  if(objective&&nodes>=MAX_NODES)objective.limited=true
   check(best, nodes>=MAX_NODES ? '可选组合过多，请指定部分班号再排。' : '这些班级在给定条件下互相冲突。请调整时段或课程。')
   return groups.map(group=>best.get(group[0].courseCode))
 }
@@ -245,18 +343,18 @@ function choose(groups,prefs) {
 // Only check sections the solver would actually use. An explicit section or
 // receipt is pinned. A different section may override a course requirement,
 // but it must be verified before replacing an ineligible first choice.
-async function eligibleChoice(groups,courses,prefs,term,resolve,assess) {
+async function eligibleChoice(groups,courses,prefs,term,resolve,assess,objective) {
   const checks=new Map(),issues=[]
   const label=s=>s.courseCode+' '+(s.sectionNumber||s.sectionId)
   const pinned=courses.map(c=>Boolean(c.section||c.sectionId))
   for(let round=0;round<MAX_REQUISITE_ROUNDS;round++){
     let chosen
-    try { chosen=choose(groups,prefs) }
+    try { chosen=choose(groups,prefs,objective) }
     catch(e){
       if(!round||!(e instanceof ScheduleError))throw e
       break
     }
-    const pending=chosen.filter(s=>!checks.has(s))
+    const pending=chosen.filter(s=>!checks.has(s)&&!objective?.original.has(s))
     if(checks.size+pending.length>MAX_COURSES)break
     const facts=await Promise.all(pending.map(async ({courseCode:course,sectionId,sectionNumber})=>{
       try { return await resolve?.({course,term:term.code,sectionId,sectionNumber}) }
@@ -265,6 +363,7 @@ async function eligibleChoice(groups,courses,prefs,term,resolve,assess) {
     pending.forEach((s,i)=>checks.set(s,assess(s,facts[i])))
     const rejected=new Set()
     for(const section of chosen){
+      if(objective?.original.has(section))continue
       const {blocking,review}=checks.get(section)
       if(!blocking.length&&!(round&&pending.includes(section)&&review.length))continue
       rejected.add(section)
@@ -380,7 +479,51 @@ function targets(args,rows,active,term) {
   return {pending,preserved}
 }
 
-async function solve(state,term,rows,active,courses,prefs,lookup,search,resolve) {
+// One GPAway academic slot can contain several KeanWISE sessions or campuses.
+// A whole-plan request must never move a course across that boundary.
+function enrolledTerm(state,term,active,row){
+  const original=active.find(s=>s.courseCode===row.code)
+  const record=state.US?.records?.[row.id]
+  const hint=record?.syncTerm===term.key&&record.scheduleLookup
+  const code=planner.canonicalTerm(original?.termCode||hint?.termCode)
+  check(!code||planner.resolveTermKey(state,code)===term.key,'课程登记与日历不一致，请先核对班级。')
+  return code
+}
+function optimizationTargets(state,term,rows,active){
+  const pending=[],roster=[]
+  check(new Set(rows.map(r=>r.code)).size===rows.length&&
+    new Set(active.map(s=>s.courseCode)).size===active.length&&
+    active.every(s=>rows.some(r=>r.code===s.courseCode)),'课程登记与日历不一致，请先核对班级。')
+  for(const row of rows){
+    const previous=active.find(s=>s.courseCode===row.code)
+    const campus=enrolledTerm(state,term,active,row)
+    check(Number.isFinite(row.credits),row.code+' 的登记学分待核对。')
+    roster.push([row.code,row.credits,campus,previous?.sectionId||''])
+    if(campus&&campus!==term.code)continue
+    // ESL hours do not count toward the load. Preserve their nominal hours
+    // separately from the effective zero maintained by plan-rules.
+    const hours=/^ESL \d/.test(row.code)?previous?.credits:row.credits
+    const selected=state.US?.records?.[row.id]?.courseCredits??planner.scheduledCredits(state,row.code,term.key)
+    pending.push({...parseCourse(row.code),previous,hours,selected})
+  }
+  check(pending.length,'这个学期和校区没有已登记课程。')
+  check(pending.length<=MAX_COURSES,'每次最多排 8 门，请指定需要换班的课程。')
+  return {pending,preserved:[],roster}
+}
+function fixedCredits(section,course){
+  if(!Object.hasOwn(course,'hours'))return section
+  if(section.creditsPending)return null
+  const range=planner.creditRange(section)
+  if(!range)return course.hours==null||course.hours===section.credits?section:null
+  // Never turn an unselected range into its minimum or a catalog default.
+  const credits=course.selected
+  if(!Number.isFinite(credits)||credits<range.min||credits>range.max)return null
+  const copy={...section,credits}
+  delete copy.maxCredits
+  return copy
+}
+
+async function solve(state,term,rows,active,courses,prefs,lookup,search,resolve,optimize=false) {
   check(!term.past, '不能给已过的学期排课。')
   for(const c of courses){
     if(prefs.courseRules?.[c.code]?.sameInstructor)check(!unknownFaculty(c.previous),
@@ -395,14 +538,19 @@ async function solve(state,term,rows,active,courses,prefs,lookup,search,resolve)
   const errors=[]
   const groups = courses.map(c=>{
     const reasons = new Set()
-    const options = available.get(c.code).filter(s=>{
-      if (c.sectionId && c.sectionId!==s.sectionId) return false
-      if (c.section && c.section!==s.sectionNumber) return false
-      if (c.previous && planner.sameSection(c.previous,s)) return false
+    const options=[]
+    const sections=available.get(c.code)
+    const retain=optimize&&c.previous&&!sections.some(s=>s.cancelled&&planner.sameSection(c.previous,s))
+    for(const raw of retain?[c.previous,...sections]:sections){
+      if (c.sectionId && c.sectionId!==raw.sectionId) continue
+      if (c.section && c.section!==raw.sectionNumber) continue
+      if (raw!==c.previous && c.previous && planner.sameSection(c.previous,raw)) continue
+      const s=fixedCredits(raw,c)
+      if(!s){reasons.add('学分与登记不一致');continue}
       const reason=blocked(s,prefs,occupied,c.section || c.sectionId,c.previous)
       if (reason) reasons.add(reason)
-      return !reason
-    })
+      else options.push(s)
+    }
     if (!options.length) errors.push(c.code+' 没有合适班级（'+([...reasons].join('、')||'未找到匹配的班级')+'）。')
     return options
   })
@@ -411,24 +559,77 @@ async function solve(state,term,rows,active,courses,prefs,lookup,search,resolve)
   if(resolve===undefined&&search===catalog.searchCatalog)resolve=catalog.getRequisites
   const {passed,earlier,disputed}=priorCourses(state,term.key)
   const same=new Set([...rows.map(r=>r.code),...occupied.map(s=>s.courseCode),...courses.map(c=>c.code)])
-  const {chosen,checks}=await eligibleChoice(groups,courses,prefs,term,resolve,
-    (s,facts)=>constraints(s.courseCode,passed,earlier,same,facts,s,disputed))
+  const originals=courses.map(c=>c.previous).filter(Boolean)
+  const objective=optimize?{original:new Set(originals),measure:gapMeasure([...groups.flat(),...originals])}:null
+  const {chosen:solution,checks}=await eligibleChoice(groups,courses,prefs,term,resolve,
+    (s,facts)=>constraints(s.courseCode,passed,earlier,same,facts,s,disputed),objective)
+  const retained=solution.filter(s=>objective?.original.has(s))
+  const chosen=solution.filter(s=>!objective?.original.has(s))
+  occupied.push(...retained)
   const result=planChecks(state,term,rows,occupied,chosen,lookup,checks)
-  const choices=chosen.map((s,i)=>({
-    ...summary(s),previous:courses[i].previous ? summary(courses[i].previous) : null
-  }))
+  const choices=chosen.map(s=>{
+    const previous=courses.find(c=>c.code===s.courseCode).previous
+    return {...summary(s),previous:previous?summary(previous):null}
+  })
+  if(objective){
+    const complete=originals.length===courses.length&&originals.every(s=>!planner.scheduleGaps(s).time)
+    const starts=solution.flatMap(s=>s.meetings.filter(m=>{
+      const dates=planner.withDates(m,s)
+      return planner.meetingsOverlap(dates,dates)
+    }).map(m=>m.startMin))
+    result.optimization={before:complete?Math.round(objective.measure(originals)):null,
+      after:Math.round(objective.measure(solution)),earliest:Math.min(...starts),limited:Boolean(objective.limited)}
+    result.retained=retained.map(s=>s.sectionName)
+  }
   return {chosen,choices,...result}
+}
+
+// For "Summer II" without a year and no summer tab, only a unique recorded
+// session can supply the year. Never substitute the current fall or spring.
+function recordedSession(state,session,campus){
+  const codes=new Set()
+  for(const key of calendar.filter(k=>k.endsWith('夏季'))){
+    const ids=state.registrations?.[key]
+    if(!Array.isArray(ids))continue
+    const active=existing(state,{key})
+    for(const id of ids){
+      const code=enrolledTerm(state,{key},active,{id,code:courseCode(state,id)})
+      if(code.slice(4,6)===session&&(!campus||code.endsWith('W')===(campus==='W')))codes.add(code)
+    }
+  }
+  check(codes.size===1,'请指定暑期班的年份和校区。')
+  return [...codes][0]
 }
 
 async function plan(state,args,lookup,search=catalog.searchCatalog,resolve) {
   check(state, '请先建立 GPAway 学业档案。')
-  const term = resolveTerm(state,args.term)
+  const requested=args.requestedSession?recordedSession(state,args.requestedSession,args.requestedCampus):args.term
+  const term = resolveTerm(state,requested)
+  if(args.requestedCampus==='US')term.code=term.code.slice(0,6)
   const rows = registered(state,term.key,lookup)
   const active = existing(state,term)
-  const info = {termCode:term.code,term:term.key,existing:active.map(summary),
-    unassigned:rows.filter(row=>!active.some(s=>s.courseCode===row.code)).map(row=>row.code)}
+  if(args.mode==='plan'&&args.optimize&&args.inferCampus){
+    const session=term.code.slice(4,6)
+    const enrolled=new Set(rows.map(row=>enrolledTerm(state,term,active,row))
+      .filter(code=>code&&(!/^S[12]$/.test(session)||code.slice(4,6)===session)))
+    if(enrolled.size===1)term.code=[...enrolled][0]
+  }
   if (args.mode==='view') {
-    const conflicts=planner.analyzePlan(active).conflicts
+    // The open calendar limits visible classes and conflicts. Registration
+    // caps still apply to the complete academic term across all calendars.
+    const visible=args.calendarOnly?active.filter(s=>planner.canonicalTerm(s.termCode)===term.code):active
+    const pendingRows=rows.filter(row=>!active.some(s=>s.courseCode===row.code))
+    const unassigned=pendingRows.filter(row=>{
+      if(!args.calendarOnly)return true
+      const assigned=enrolledTerm(state,term,active,row)
+      return !assigned||assigned===term.code
+    }).map(row=>row.code)
+    const info={termCode:term.code,term:term.key,existing:visible.map(summary),unassigned}
+    if(visible.length!==active.length||unassigned.length!==pendingRows.length){
+      info.calendarScope={label:planner.catalogTermLabel(term.code),sectionCount:visible.length,
+        workload:'All campuses and sessions in this academic term'}
+    }
+    const conflicts=planner.analyzePlan(visible).conflicts
     const {credits,cap,needsApproval,pending}=planner.termWorkload(state,term.key,rows,active)
     return {result:{...info,conflictCount:conflicts.length,scope:'GPAway',
       workload:{credits,cap,needsApproval,markedApproved:credits>cap&&!needsApproval,...(pending ? {pending} : {})}},card:null}
@@ -440,7 +641,7 @@ async function plan(state,args,lookup,search=catalog.searchCatalog,resolve) {
     args={...args,courses:[to?code+' '+to:code],replaceCourses:[code],previousSections:{[code]:from}}
   }
   const prefs=preferences(args)
-  const {pending,preserved}=targets(args,rows,active,term)
+  const {pending,preserved,roster}=args.optimize?optimizationTargets(state,term,rows,active):targets(args,rows,active,term)
   if(prefs.sameInstructor||prefs.differentInstructor){
     // An added course has no instructor to keep. Carry this rule only on
     // the named replacements so a partial confirmation is rechecked too.
@@ -462,10 +663,16 @@ async function plan(state,args,lookup,search=catalog.searchCatalog,resolve) {
     rule.avoidInstructors=[...new Set([...rule.avoidInstructors,...previous.faculty])]
     delete rule.differentInstructor
   }
-  const {chosen,choices,warnings,totalCredits}=await solve(state,term,rows,active,pending,prefs,lookup,search,resolve)
-  const card={type:'schedule_draft',termCode:term.code,termLabel:planner.termBucket(state,term.code)?.termLabel || chosen[0].termLabel || term.code,
-    prefs,choices,totalCredits,warnings,confirmed:false}
-  return {card,result:{...card,preserved,scope:'GPAway',status:'待学生确认。尚未写入，不涉及学校选课。'}}
+  const {chosen,choices,warnings,totalCredits,optimization,retained}=await solve(state,term,rows,active,pending,prefs,lookup,search,resolve,args.optimize)
+  const termLabel=optimization?planner.catalogTermLabel(term.code):planner.termBucket(state,term.code)?.termLabel || chosen[0]?.termLabel || term.code
+  const details={termCode:term.code,termLabel,prefs,choices,totalCredits,warnings}
+  if(optimization){
+    check(totalCredits===planner.termWorkload(state,term.key,rows,active).credits,'登记学分已经变化，请重新排课。')
+    preserved.push(...retained)
+    if(!choices.length)return {card:null,result:{...details,preserved,optimization,scope:'GPAway',status:noChange}}
+  }
+  const card={type:'schedule_draft',...details,...(roster?{roster}:{}),confirmed:false}
+  return {card,result:{...card,preserved,...(optimization?{optimization}:{}),scope:'GPAway',status:'待学生确认。尚未写入，不涉及学校选课。'}}
 }
 
 // Re-read a server-generated message, never take section facts or faculty
@@ -479,14 +686,19 @@ async function review(state,card,ids,lookup,search=catalog.searchCatalog,resolve
   const term=resolveTerm(state,card.termCode)
   const active=existing(state,term)
   const rows=registered(state,term.key,lookup)
+  const locked=card.roster&&optimizationTargets(state,term,rows,active)
+  if(locked)check(isDeepStrictEqual(locked.roster,card.roster),'原有课表已经变化，请重新排课。')
   const courses=selected.map(c=>{
     const matched=active.filter(s=>s.courseCode===c.code)
     check(c.previous ? matched.length===1 && isDeepStrictEqual(c.previous,summary(matched[0])) : matched.length===0,
       '原有课表已经变化，请重新排课。')
-    return {code:c.code,sectionId:c.sectionId,previous:matched[0]}
+    const original=locked?.pending.find(course=>course.code===c.code)
+    check(!locked||original,'原有课表已经变化，请重新排课。')
+    return {...original,code:c.code,sectionId:c.sectionId,previous:matched[0]}
   })
   const {chosen,choices,totalCredits,warnings}=await solve(state,term,rows,active,courses,card.prefs,lookup,search,resolve)
   check(isDeepStrictEqual(selected,choices),'班级、教师或时间已经变化，请重新排课。')
+  if(locked)check(totalCredits===card.totalCredits,'登记学分已经变化，请重新排课。')
   const next=structuredClone(state)
   let bucket
   const metadata={}

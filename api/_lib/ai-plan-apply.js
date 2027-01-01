@@ -146,11 +146,13 @@ async function handleStudy(body,res,auth,state,revision,lookup,op) {
     for(const {term,courses} of card.terms){
       const selected=courses.filter(c=>added.some(a=>a.term===term&&a.code===c.code)).map(c=>{
         const info=lookup(c.code)
-        return {...info,...current.fields(c.code),credits:info.credit,conflict:warnings.filter(w=>w.startsWith(c.code+' ')).join('；')}
+        return {...info,...current.fields(c.code),credits:rules.creditHours(state,c.code,lookup,term),
+          conflict:warnings.filter(w=>w.startsWith(c.code+' ')).join('；')}
       })
       if(!selected.length)continue
       const totalCredits=selected.reduce((n,c)=>n+c.credits,0)
       const existingCredits=[...new Set(state.registrations?.[term]||[])].reduce((n,id)=>n+rules.creditHours(state,id,lookup,term),0)
+      if(!Number.isFinite(existingCredits+totalCredits))return res.status(422).json({error:'请先选定该学期的课程学分。'})
       if(existingCredits+totalCredits>card.maxCreditsPerTerm)return res.status(422).json({error:'该学期的学分已超过草案上限，请调整后重试。'})
       terms.push({term,existingCredits,totalCredits,courses:selected})
     }

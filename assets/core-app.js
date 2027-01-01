@@ -3663,6 +3663,11 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   // registered course, the account's current data and both confirmation steps.
   function openMatinsDestination(card, owner) {
     if (window.__gpawayActiveAccount?.keyId!==owner || page!=='analysis' || card?.type!=='site_navigation') return
+    if (card.target==='settings' && card.section==='sync') {
+      openPage('settings')
+      document.querySelector('[data-settings-open="sync"]')?.click()
+      return
+    }
     if (card.target==='settings' || card.target==='favorites') return openPage(card.target)
     if (!['removal','registered','calendar','catalog','subscription'].includes(card.target)) return
     const planner=window.GPAwayTermPlanner

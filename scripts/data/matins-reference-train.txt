@@ -942,3 +942,36 @@ peer|我的学习伙伴之前都问过你什么
 peer|同寝她周五是几点下课的
 peer|她說她想免修，我想知道她上學期的分數
 peer|我和另一个搭档都在学，请帮我把我们的测验结果并排看下
+# Separate personal work from reported questions and public information.
+signed|My advisor asked me to reconsider my major. Please look at the credits I have earned.
+signed|After I graduate, which subjects from my transcript would help my application?
+signed|Which grades would keep me on my GPA goal?
+signed|If I change my schedule, does my current credit total remain the same?
+signed|My tutor says I can take that course next. Check my prerequisites for me.
+signed|My roommate is comparing minors too, but I just want advice based on my classes.
+signed|班主任建议我看看本人的绩点，帮我看看
+signed|按照我的學業背景，哪個項目和我比較合適
+signed|同学催我查学分，给我这个账号看一下
+signed|看下我的毕业审核，还有什么课没过
+signed|My classmate is asking me about my plans. Which courses do I have left?
+signed|Can I still enroll in three more credits with my approved limit?
+signed|My parents want to know my GPA. What is it?
+signed|能不能直接从我的成绩单找出重修那门
+signed|看看我自己的课程，实验课和选修课在同一天吗？
+peer|My lab partner says she is graduating. How many credits has she completed?
+peer|Tell me how many credits the other member of my group is registered for.
+peer|Can my roommate take another class? Look up his current load.
+peer|Does her academic record satisfy the transfer conditions?
+peer|Is that other undergraduate in the same section as me?
+peer|我的队友现在选了多少学分
+peer|他上学期总平均是多少，我想拿来对比
+peer|可以幫我看看她選修了甚麼嗎
+peer|看一下助教的学位审核结果
+public|How can students export their own timetable as a calendar?
+public|Where does a student record their grades?
+public|How do students review their transcript before saving?
+public|What are the standard restrictions on course credits for undergrads?
+public|Does each student need to submit their own prerequisite form?
+public|教同学用日历要点哪个图标
+public|這個功能一般同學可以用嗎
+public|研究生和本科生报到流程一样吗

@@ -279,6 +279,8 @@ const guidance={
   favorites:['在这里查看你收藏的课程和班级。','在這裡查看你收藏的課程和班級。','Find your saved courses and sections here.']
 }
 function handoff(question,browsingTerm,lang,history=[]) {
+  const sync=!official(question)&&require('./matins-grade-sync').guide(question,lang,history)
+  if(sync)return sync
   const name=destination(question,history)
   if(!name)return null
   const guide=guides[name]

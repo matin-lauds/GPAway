@@ -1,8 +1,9 @@
 'use strict'
 // Supplement the model's schedule call with explicit constraints that must survive retries.
 // This parser never authorizes a change and never guesses an enrollment or a person's identity.
-const {canonicalTerm}=require('../../assets/term-planner-store')
+const {canonicalTerm,termCodeFromLabel}=require('../../assets/term-planner-store')
 const {teacherPolicy}=require('./matins-teacher-policy')
+const {optimization,summerSession}=require('./matins-turn')
 const seasons={秋:'FA',冬:'WI',春:'SP',夏:'SU',fall:'FA',autumn:'FA',winter:'WI',spring:'SP',summer:'SU'}
 const dayNames={日:0,天:0,一:1,二:2,三:3,四:4,五:5,六:6,mon:1,tue:2,wed:3,thu:4,fri:5,sat:6,sun:0}
 
@@ -36,19 +37,30 @@ function times(part) {
   return found
 }
 
-function semester(q) {
-  const code=q.match(/(20\d\d)(SP|SU|FA|WI)(W)?(?![a-z0-9])/i)
-  if(code)return code[0].toUpperCase()
+// Quoted KeanWISE labels and term codes are exact, including a non-Wenzhou
+// label with no suffix. A conversational season alone can follow enrollment.
+function termReference(text){
+  const literal=canonicalTerm(text.match(/\b(?:20\d{2}|\d{2}\/)(?:FA|SP|WI|WB|S[U12])(?:WZ?)?\b/i)?.[0])||
+    termCodeFromLabel(text.match(/["“「]((?:Spring|Fall|Winter|Summer)\s+20\d{2}(?:\s+Wenzhou)?)["”」]/i)?.[1])
+  const campus=/[温溫]州|\bwenzhou\b/i.test(text)?'W':/美[国國](?:校[区區]|肯恩)|美方校[区區]|\b(?:u\.?s\.? campus|union campus|new jersey)\b/i.test(text)?'US':undefined
+  return {...summerSession(text),literal,campus}
+}
+function semester(text) {
+  const {literal,campus,session,text:clean}=termReference(text)
+  if(literal)return literal
+  let q=clean
   const cn=q.match(/(春|夏|秋|冬)(?:季|季学期|季學期)?\s*(20\d\d)/)
   if(cn)q=cn[2]+cn[1]+' '+q
   const m=q.match(/(?:\b(fall|autumn|winter|spring|summer)\s*(20\d\d)\b|(20\d\d)\s*(?:年\s*)?(春|夏|秋|冬|fall|winter|spring|summer))/i)
-  if(m)return (m[2]||m[3])+seasons[(m[1]||m[4]).toLowerCase()]+(/美国校区|美國校區|[美][国國]肯恩|美方校[区區]|us campus|union campus|new jersey/i.test(q)?'':'W')
+  if(m)return (m[2]||m[3])+(session||seasons[(m[1]||m[4]).toLowerCase()])+(campus==='US'?'':'W')
   if(/下(?:一|个|個|一个|一個)?(?:大)?[学學]期|\bnext (?:term|semester)\b/i.test(q))return 'next'
   if(/[这這本](?:个|個)?[学學]期|\b(?:current|this) (?:term|semester)\b/i.test(q))return 'current'
 }
 function courses(q) {
+  q=summerSession(q).text
   const codes=new Set()
   for(const m of q.matchAll(/(?:^|[^A-Za-z0-9])([a-zA-Z]{2,10})[\s*-]*(\d{3,4}[A-Za-z]?)(?:(?:\s*[*-]\s*|\s+sec(?:tion)?\.?\s+)([A-Z]{0,4}\d{1,3}[A-Z]?)|\s+(W[A-Z]{0,3}\d{1,3}[A-Z]?))?(?=$|[^a-zA-Z0-9])/gi)) {
+    if(/^20\d\d$/.test(m[2])&&/^\s+(?:spring|winter|summer|fall|autumn)\b/i.test(q.slice(m.index+m[0].length)))continue
     if(/^(?:fall|winter|spring|autumn|summer|term|semester|year|class|since|and|the|to|in|from|for|by|before|after|at|between|until|room|schedule|plan|next|current|this)$/i.test(m[1]))continue
     if(/^\d{3}[A-Za-z]?$/.test(m[2])&&m[1]!==m[1].toUpperCase())continue
     const section=m[3]||m[4]
@@ -83,7 +95,7 @@ function teacherList(input,teacherCue=false,withdrawing=false) {
     if(cn){
       const compact=name.replace(/\s+/g,'')
       if(!/^\s*(?:老[师師]|教授|博士)/.test(tail.slice(name.length))&&
-        /(?:周[一二三四五六日天末]|星期|早[八课課]|[上中下]午|晚上|[点點]以?[前后後])/.test(compact))break
+        /(?:周[一二三四五六日天末]|星期|早[八课課上]|清晨|[上中下]午|晚上|[点點]以?[前后後])/.test(compact))break
       if(/^[他她][们們]?$/.test(compact)||omit.test(compact)||preference.test(compact)||/的$|^(?:课|課|班|老[师師]|教[师師]|教授|博士|讲座|未知|未定|优秀|比较|热门|严格|不认识|这位|那位|其他|所有|任何|哪个|哪位)/.test(compact))break
       if(!/^\s*(?:老[师師]|教授|博士|教的|[带帶]的|的[课課班])/.test(tail.slice(name.length))&&
         /^(?:[周週][一二三四五六日天末]|星期|[早晚]|上午|中午|下午|周末|[时時][间間]|都(?:行|好|可以)|均可|[没沒]有|[没沒无無](?:偏好|要求|所[谓謂])|[随隨][意便]|不限|先排|按[时時]|其他|原[来來]|不挑|不限制)/.test(compact))break
@@ -127,7 +139,7 @@ function instructors(q,edit) {
     const before=masked.slice(0,m.index).split(/[,;。!?\n]|但|\bbut\b/i).at(-1)
     if(m[2]&&/(?:avoid|skip|exclude|prefer|[优優]先)\s*$/i.test(q.slice(0,m.index)))continue
     const tail=q.slice(m.index+m[0].length)
-    const input=tail.replace(/^[\s:]+/,'').replace(/^(?:(?:安排|[选選择擇]|跟|上|[给給让讓]我?|排|改[为成為]|老[师師]|教[师師])[\s:]*|(?:professor|prof)\s*:\s*|only\s+|with\s+|taught by\s+|taking\s+|(?:(?:the|a) )?(?:classes?|sections?)\s+(?:(?:taught|led) by|with)\s+|(?:instructor|teacher|is)\b[\s:]+)+/i,'')
+    const input=tail.replace(/^[\s:]+/,'').replace(/^(?:(?:安排|[选選择擇]|跟|上(?!午)|[给給让讓]我?|排|改[为成為]|老[师師]|教[师師])[\s:]*|(?:professor|prof)\s*:\s*|only\s+|with\s+|taught by\s+|taking\s+|(?:(?:the|a) )?(?:classes?|sections?)\s+(?:(?:taught|led) by|with)\s+|(?:instructor|teacher|is)\b[\s:]+)+/i,'')
     const teacherCue=/(?:老[师師]|教[师師]|instructor|teacher)(?:[备備][注註]|偏好|方面|人[选選])?[\s:]*$/i.test(before)||
       /老[师師]|教[师師]|\b(?:teacher|instructor)\b/i.test(tail.slice(0,tail.length-input.length))
     let {values,used}=teacherList(input,teacherCue,cancel.test(before+m[0]))
@@ -144,7 +156,10 @@ function instructors(q,edit) {
     }
     const removing=cancel.test(before+m[0])||/(?:don['’]t|do not|not(?: asking to)?|never|不要|不是(?:要|想|[说說])?|不|[别別])\s*$/i.test(before)
     edit(field,values,removing)
-    masked=masked.slice(0,start)+' '.repeat(end-start)+masked.slice(end)
+    // In "avoid Prof. Lin and Fridays", the day shares the exclusion verb.
+    // Preserve its position while masking the instructor's name.
+    const shared=field==='avoidInstructors'&&!removing&&/^\s*(?:and\b|以及|和|[与與、])/i.test(masked.slice(end))
+    masked=masked.slice(0,start)+(shared?m[0]:'').padEnd(end-start)+masked.slice(end)
   }
   return masked.replace(/\b(?:dr|prof(?:essor)?|mrs?|ms)\s+(?:\p{L}\.\s*){0,3}Sun\b|[周週]\s*[一二三四五六日天](?:\s*[\p{Script=Han}]){0,2}\s*(?:老[师師]|教授|博士)/giu,' ')
 }
@@ -154,6 +169,7 @@ const dayPattern=/(?:周|週|星期|礼拜|禮拜)([一二三四五六日天])(?
 const unavailable=/忙|有事|有[约約]|[值上]班|打工|有[实實][验驗](?![吗嗎呢?])|有社[团團](?![吗嗎呢?])|[实實][习習]|兼[职職]|(?:[开開]|有)(?:[组組])?[会會]|不想|不在|不希望|勿排|不[能可]安排|空出|空[著着一]|留[给給空]|[腾騰]出|避[免開开雷]|除了?|不要|不(?:用|能|再)?排|[别別](?:[给給]我)?排|不[能]?上[课課]?|(?:不能|[没沒]法|不方便)(?:去|[来來]|到校|到[场場])|[去来來]不了|休息|不行|不[约約]|不[选選]|[没沒]空|不方便|[没沒][时時][间間]|[没沒]有?[课課]|[无無][课課]|不给|只空|\b(?:(?:is|are) out|busy|unavailable|off|free|avoid(?:ing)?|can['’]?t|cannot|don['’]?t|no|nothing|not|except|skip|without|blocked|I work|working|have work)\b/i
 const period=/上午|下午|早上|清晨|早[课課]|晚上|晚[间間课課]|傍晚|中午|\b(?:morning|evening|afternoon|night)s?\b/i
 const earlyAllowed=/早[八8](?:也|都|又)?(?:可以|行|能接受)|\b8(?::00)?\s*am\s+(?:is |works? )?(?:ok(?:ay)?|fine)\b/i
+const earlyClass=/早[八8课課]|清晨|\bearly[ -](?:mornings?|starts?|classes|lectures?|lessons?)\b/i
 const hourCue=/(?:\b(?:after|before|until|by|between|from|to|past|(?:earlier|later) than|(?:start|end|finish)(?:s|ing)? at|(?:earliest|latest)(?: (?:start|end))?(?: time)?(?: is|:)?)|最[早晚迟遲](?:[开開]始|[结結]束|下[课課])?|[-~–—至到])\s*$/i
 const hourWords='one two three four five six seven eight nine ten eleven twelve'.split(' ')
 function afterHourCue(prefix){
@@ -185,8 +201,8 @@ function slots(text,days,off,removing,edit){
   function block(start,end,on=days){
     if(start<end)edit('blockedTimes',(on.length?on:week).map(day=>({day,start,end})),removing)
   }
-  function bound(key,value){
-    if(!local)edit(key,clock(value),removing)
+  function bound(key,value,implicit=false){
+    if(!local)edit(key,clock(value),removing,implicit)
     else if(key==='notBefore')block(0,value)
     else block(value,1440)
   }
@@ -237,8 +253,8 @@ function slots(text,days,off,removing,edit){
     }else if(off&&t.value===480)bound('notBefore',540)
   }
   if(stamps.length)return
-  if(/早[八8]/.test(text)){
-    if(off||removing)bound('notBefore',540)
+  if(earlyClass.test(text)&&(off||removing)){
+    bound('notBefore',540,true)
     return
   }
   const p=text.match(period)?.[0]
@@ -256,7 +272,7 @@ function slots(text,days,off,removing,edit){
 // Only expand familiar timetable combinations. An isolated initial can be
 // part of an instructor's name, and a subject like MWF 2100 is a course.
 const shortDays={M:'Mon',T:'Tue',TU:'Tue',W:'Wed',R:'Thu',TH:'Thu',F:'Fri',SA:'Sat',SU:'Sun'}
-const timed=text=>period.test(text)||timeCue.test(text)
+const timed=text=>period.test(text)||timeCue.test(text)||earlyClass.test(text)
 const dayWord='(?:'+dayPattern.source.replace(/\((?!\?)/g,'(?:')+')'
 const clockWord='\\d{1,2}(?::\\d\\d)?\\s*(?:am|pm)'
 // "9 pm on Friday until 8 am on Saturday" has two endpoints, not two
@@ -316,6 +332,8 @@ function availability(q,edit) {
   // A time qualifier shared by multiple days belongs to all of them. Split
   // "Monday morning and Tuesday" but keep "Monday and Tuesday mornings".
   const clauses=dayLists(q).replace(overnightHours,'$2 $1 to $4 $3')
+    .replace(/\b(avoid|no|skip) ((?:mon|tues|wednes|thurs|fri|satur|sun)days?) and (early[ -](?:mornings?|starts?|classes|lectures?))/gi,'$1 $2, $1 $3')
+    .replace(/(避[免开開]|不要|不排)([周週][一二三四五六日天])(?:和|以及|[与與、])(早[课課八8])/g,'$1$2,$1$3')
     .replace(/((?:[周週]|星期)[一二三四五六日天])(?:不是|不用|不要|不必)(?:一?整天|全天)(?:空[着著]|[没沒]空|都?不排)?,\s*(?:只[是要有]?|但)?/g,'$1可以排了,$1')
     .replace(/((?:[周週]|星期)[一二三四五六日天])([没沒]空|不排|不行|有事)改[成到为為]((?:[周週]|星期)[一二三四五六日天])(?:[没沒]空|不排|不行|有事)?/g,'$1可以排了,$3$2')
     .replace(/((?:[周週]|星期)[一二三四五六日天].{0,6}最早[^,;。!?]*),(\s*最[晚迟遲])/g,(all,a,b)=>a+','+a.match(dayPattern)[0]+b)
@@ -517,7 +535,8 @@ function parse(turns,model={},scope=true){
     const replacing=/(?:改[为成為]|[换換]成|只空|\binstead\b(?! of))/i.test(q)
     const changed=new Set()
     const priorTeachers=out.requiredInstructors||[]
-    function edit(field,value,remove=false){
+    function edit(field,value,remove=false,implicit=false){
+      if(implicit&&!remove&&!replacing&&out[field])return
       const list=Array.isArray(value)
       if(remove){
         if(field==='sameInstructor'){
@@ -681,6 +700,9 @@ function switchTitle(part){
   const named=part.match(/^\s*(?:(?:[请請]|[帮幫]我|[给給]我|把|[将將]|我想|能否|能不能|可以|我的|[下本这這](?:一?[个個]?)?[学學]期)\s*)*([\p{L}\p{N} '&-]{2,64}?)(?:[这這][门門][课課])?(?:[从從由]\s*(?:(?:[周週]|星期)[一二三四五六日天]|W[a-z]{0,3}\d{1,3}[a-z]?))?\s*(?:[换換调調改挪移]到|[换換调調](?:一?[个個])?班)/iu)||
     part.match(/\b(?:move|switch|shift|reschedule)\s+(?:my |the )?(\p{L}[\p{L}\p{N} '&-]{1,63}?)(?: (?:class|section))?\s+(?:to|from)\b/iu)
   const title=named?.[1]?.trim()
+  // A polite request such as "帮我换个班" has no course title. The optional
+  // prefix in the title matcher can otherwise backtrack and capture "帮我".
+  if(/^(?:[请請]|[帮幫给給]我|我想|能否|能不能|可以|可不可以)+$/.test(title))return ''
   if(!title||weekday.test(title)||/^(?:it|this|classes?|courses?|sections?|schedule|[这這那]?[门門]?[课課班]|[课課]表|(?:[周週]|星期)[一二三四五六日天]|[上中下]午|早上|晚上)$/i.test(title))return ''
   return {title,from:originalNumber(part),to:requestedNumber(part)}
 }
@@ -748,7 +770,16 @@ function reconcileCourses(result,turns,explicit){
   }
 }
 function reconcile(args,text,history=[],browsingTerm) {
-  const result={...args}
+  const turns=conversation(text,history)
+  const optimize=args.mode==='plan'&&turns.some(optimization)
+  // The broad replacement scope comes from the student alone. Ignore a
+  // model-supplied flag, roster, section pins or inferred time preferences.
+  const result=optimize?{mode:'plan'}:{...args}
+  delete result.optimize
+  delete result.inferCampus
+  delete result.calendarOnly
+  delete result.requestedCampus
+  delete result.requestedSession
   delete result.previousSections
   delete result.replacementTitle
   delete result.sameInstructor
@@ -756,14 +787,24 @@ function reconcile(args,text,history=[],browsingTerm) {
   delete result.meetingDays
   delete result.scheduleAround
   delete result.omitCourses
-  const turns=conversation(text,history)
   const explicit=parse(turns,result.mode==='plan'?result:{})
   // A semester the student actually named wins over a tab selection. Never
   // trust a raw page parameter as a database key or a model instruction.
   const selected=typeof browsingTerm==='string'&&browsingTerm.length<=12?canonicalTerm(browsingTerm):''
+  const scope=turns.map(termReference).findLast(t=>t.literal||t.campus||t.session)||{}
   if(explicit.term)result.term=explicit.term
-  else if(selected && !/(?:上(?:一|个|個)?[学學]期|[春秋夏冬]季|(?:美国|美國|校区|校區)|\b(?:last|previous|fall|spring|autumn|summer|winter|campus)\b)/i.test(text))result.term=selected
-  if(result.mode!=='plan')return result
+  else if(scope.session){
+    if(/^20\d\dS[U12]/.test(selected))result.term=selected.slice(0,4)+scope.session+(scope.campus==='US'?'':scope.campus||selected.slice(6))
+    else delete result.term
+  }else if(scope.campus&&selected&&!/(?:上(?:一|个|個)?[学學]期|[春秋夏冬]季|\b(?:last|previous|fall|spring|autumn|summer|winter)\b)/i.test(text)){
+    result.term=selected.slice(0,6)+(scope.campus==='W'?'W':'')
+  }else if(selected && !/(?:上(?:一|个|個)?[学學]期|[春秋夏冬]季|(?:美国|美國|校区|校區)|\b(?:last|previous|fall|spring|autumn|summer|winter|campus)\b)/i.test(text))result.term=selected
+  if(scope.campus&&!canonicalTerm(result.term))result.requestedCampus=scope.campus
+  if(scope.session&&!canonicalTerm(result.term))result.requestedSession=scope.session
+  if(result.mode!=='plan'){
+    if(scope.campus||scope.literal||scope.session||(!explicit.term&&selected&&result.term===selected))result.calendarOnly=true
+    return result
+  }
   if(cancelDraft.test(turns.at(-1)))return {mode:'view',...(result.term?{term:result.term}:{})}
   const day=new Set(Array.isArray(result.avoidDays)?result.avoidDays:[])
   for(const d of explicit.avoidDays||[])day.add(d)
@@ -805,6 +846,10 @@ function reconcile(args,text,history=[],browsingTerm) {
     result[field]=result[field].filter(value=>explicit[field]?.includes(value)||!bound.has(key(value)))
   }
   reconcileCourses(result,turns,explicit.courses)
+  if(optimize&&!explicit.courses&&!result.replacementTitle){
+    result.optimize=true
+    if((explicit.term||!selected||result.requestedSession)&&!scope.literal&&!scope.campus)result.inferCampus=true
+  }
   return result
 }
-module.exports={extract,reconcile,scheduleRevision}
+module.exports={extract,reconcile,scheduleRevision,termReference}

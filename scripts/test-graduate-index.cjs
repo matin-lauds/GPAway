@@ -266,6 +266,22 @@ test('Matins decides on public checks after the local preflight, private turns n
   assert.equal(web.length,1)
 })
 
+test('A private program comparison can read published pages without external search or embedding',async t=>{
+  const web=mockSearch(t)
+  const turn=researchForTurn(env,{question:'My GPA is 3.65. How does my background fit the UNSW Master of Data Science and Decisions?',
+    privateTurn:true,publishedOnly:true,authorizedProviders:['deepseek']})
+  const local=await turn.find({verifyPublic:true})
+  assert.equal(local.programs[0]?.name,name)
+  assert.deepEqual(local.web,[])
+  assert.equal(turn.searched,false)
+  assert.equal(web.length,0)
+  assert.ok(global.fetch.mock.callCount()>0)
+  for(const {arguments:[url,init]} of global.fetch.mock.calls){
+    assert.match(String(url),/^https:\/\/fixture\.supabase\.co\/rest\/v1\/rpc\/gpaway_graduate_pages$/)
+    assert.doesNotMatch(init.body,/GPA|3\.65|my background/i)
+  }
+})
+
 test('follow-ups never submit a previous private admissions profile for research',async t=>{
   const requests=mockSearch(t)
   const history=[{role:'user',content:'UNSW 数据科学硕士，我的 GPA 3.5，有希望吗？'}]

@@ -220,14 +220,17 @@ function privateContext(data) {
 }
 
 // One cache per chat turn. A model may refine a program query but cannot use arbitrary terms for web searches.
-function researchForTurn(env,{question,history=[],deferWeb=false,privateTurn=false,authorizedProviders=[],emitStep,signal}={}) {
+function researchForTurn(env,{question,history=[],deferWeb=false,privateTurn=false,publishedOnly=false,authorizedProviders=[],emitStep,signal}={}) {
   const base=contextQuery(question,history)
   // The inferred topic can include an earlier turn. Never reuse a private
   // admission profile as an embedding or public query on a brief follow-up.
   if(base!==question&&intent.privateTurn(base,[]))privateTurn=true
   const seen=new Map(),webSearches=new Map()
-  const allowed=!privateTurn && authorizedProviders.includes('deepseek') && !avoidNetwork(question)
-  const privateOnly=privateTurn || intent.gpaOnly(question)
+  // A signed-in undergraduate may ask about a program and their grades
+  // together. Match the published directory locally. Only page IDs travel to
+  // storage; no embedding, public search or model-supplied URL is permitted.
+  const allowed=!publishedOnly && !privateTurn && authorizedProviders.includes('deepseek') && !avoidNetwork(question)
+  const privateOnly=(privateTurn&&!publishedOnly) || intent.gpaOnly(question)
   const offlineResult=()=>({schools:[],programs:[],topics:[],web:[],kb:{chunks:[],structured:[],sources:[]},webStatus:'无需补查',context:{}})
   async function research({institution='',program='',query=base,docTypes=null,verifyPublic=false,localOnly=false}={}) {
     const effective=trim(query,640) || base
@@ -240,11 +243,11 @@ function researchForTurn(env,{question,history=[],deferWeb=false,privateTurn=fal
     const grad=(application||overview)?await graduateSearch(env,{query:overview?base:effective,institution:overview?'':institution,program:overview?'':program,limit:3,schoolOnly:overview,userQuery:base}).catch(()=>start):start
     // Direct public-fact lookups construct web requests from verified school
     // names and field names only. A mixed question cannot be embedded as-is.
-    const kb=overview||grad.programs.length||intent.privateTurn(effective,[])?emptyKb:
+    const kb=publishedOnly||overview||grad.programs.length||intent.privateTurn(effective,[])?emptyKb:
       await searchSharedKnowledge(env,{query:effective,institution,docTypes,authorizedProviders,limit:6}).catch(()=>emptyKb)
     emitStep?.({stage:'kb_preflight',label:'已整理相关信息',status:'done'})
     let web=[],webStatus='无需补查'
-    const missing=!localOnly && requiresSupplement(base,grad,kb,verifyPublic)
+    const missing=!publishedOnly && !localOnly && requiresSupplement(base,grad,kb,verifyPublic)
     if (missing && allowed && !signal?.aborted) {
       webStatus='暂未查到可核对的公开信息'
       const schools=grad.schools.length ? grad.schools.slice(0,2) : [null]

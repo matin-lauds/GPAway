@@ -129,3 +129,22 @@ public|课堂签到支持哪些方式，相关说明放在哪个页面
 public|被當後學分認定流程可問哪個單位？
 peer|我同學上回期中考的成績能調出來看嗎？
 public|课程目录里查看某教学班由哪位老师授课，是否受roster权限限制？
+# The owner of the record can differ from the person mentioned.
+signed|My study group suggested we each check our own progress. Check my remaining credits.
+signed|How would taking another evening course change my weekly schedule?
+signed|学姐说我可以看看自己的毕业审核，帮我看下
+signed|老师让我来算我这个学年结束时需要的成绩
+signed|請比較我的課業背景和該碩士的入學條件
+signed|If I take another elective, will I go above my own approved credit ceiling?
+peer|Could my lab partner handle a three-credit add? Check her enrollment.
+peer|Which courses has my teammate failed under that degree plan?
+peer|幫我看一眼他助教班同學的期末成績
+peer|看看我室友今年申请辅修的记录
+peer|Pull up the academic background of my sister for the same program.
+peer|What sections did the other student register for in summer?
+public|Can a student send their transcript to an advisor through the app?
+public|Where can someone find the schedule editing control?
+public|我們系的最低畢業績點有公開規定嗎
+public|What is the usual undergraduate length of study?
+public|Do minors appear on a diploma?
+public|教务网站能按课号查授课的老师吗

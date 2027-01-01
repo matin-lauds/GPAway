@@ -24,11 +24,12 @@ function request(question,history=[]) {
   if(blocked.test(text))return {mode:'read'}
   if(raw.length>180)return null
   const args={}
+  raw=raw.replace(/下[个個]?[学學]期|\bnext (?:semester|term)\b/,s=>s.startsWith('下')?'一学期':'one term')
   raw=raw.replace(/(?:([1-8一二三四五六七八两兩])\s*[个個]?\s*[学學]期|\b(one|two|three|four|five|six|seven|eight|[1-8])[- ](?:terms?|semesters?)\b)/,(_,zh,en)=>{
     args.termCount=countOf(zh||en)
     return ' '
   })
-  raw=raw.replace(/(?:每[个個]?[学學]期)?(?:最多|至多|上限[为為]?|不超[过過])\s*(1[0-9]|[1-9])\s*[学學]分|\b(?:up to|at most|(?:a )?max(?:imum)?(?: of)?|(?:a )?cap of) (1[0-9]|[1-9]) credits?(?: (?:per (?:term|semester)|each))?\b/,(_,zh,en)=>{
+  raw=raw.replace(/(?:每[个個]?[学學]期)?(?:最多|至多|上限[为為]?|不超[过過])\s*(1[0-9]|[1-9])\s*[学學]分|\b(?:up to|at most|no more than|(?:a )?max(?:imum)?(?: of)?|(?:a )?cap of) (1[0-9]|[1-9]) credits?(?: (?:per (?:term|semester)|each))?\b/,(_,zh,en)=>{
     args.maxCreditsPerTerm=Number(zh||en)
     return ' '
   })
@@ -42,6 +43,55 @@ function request(question,history=[]) {
   return remaining?null:{mode:'draft',args}
 }
 
+// Only rephrase the planner's verified reasons. A capacity or date fallback
+// is not proof of a missing prerequisite, and a co-requisite can be concurrent.
+function emptyDraft(card,local){
+  const reasons=new Set(),other=[]
+  const {existingCredits:credits,limit}=card.emptyTerm||{}
+  let load=''
+  if(Number.isFinite(credits)&&credits>=0&&Number.isFinite(limit)&&limit>0){
+    const left=Number((limit-credits).toFixed(2))
+    const count=credits+(credits===1?' credit':' credits')
+    if(left<=0)return local('你已登记 '+credits+' 学分，'+(left?'超过':'达到')+'这次计划的 '+limit+' 学分上限。可以把新课放到其他学期。',
+      'You already have '+count+' registered, '+(left?'above':'right at')+' the '+limit+'-credit limit for this draft. Try another term for new courses.')
+    load=local('你已登记 '+credits+' 学分，按这次计划的 '+limit+' 学分上限，还能选 '+left+' 学分。',
+      'You have '+count+' registered. The '+limit+'-credit limit for this draft leaves room for '+left+' more '+(left===1?'credit.':'credits.'))
+  }
+  for(const {code,reasons:issues} of card.deferred||[]){
+    if(!/^[A-Z]{2,10} \d{3,4}[A-Z]?$/.test(code))continue
+    for(const issue of issues||[]){
+      const match=issue.match(/^([A-Z]{2,10} \d{3,4}[A-Z]?) (缺少先修|需同修|须先修或同修) ([A-Z]{2,10} \d{3,4}[A-Z]?(?: 或 [A-Z]{2,10} \d{3,4}[A-Z]?)*)$/)
+      if(match){
+        const [,course,kind,required]=match
+        const names=required.replaceAll(' 或 ',' or ')
+        const text=kind==='缺少先修'?local('先通过 '+required+'。','Pass '+names+' first.'):
+          kind==='需同修'?local('需与 '+required+' 同学期修读。','Take '+names+' in the same term.'):
+          local('需先通过 '+required+'，也可以同学期修读。','Complete '+names+' first or take it in the same term.')
+        reasons.add(course+' · '+text)
+      }else if(issue.includes('已有记录')){
+        const existing=issue.match(/^([A-Z]{2,10} \d{3,4}[A-Z]?) [a-z]+：已有记录/i)?.[1]
+        if(existing)reasons.add(existing+local(' 已有修读记录。要重修，可在课程页安排。',' is already on your record. For a retake, use the course page.'))
+      }else if(issue.includes('课程或学分待核实')){
+        const unknown=issue.match(/^课程或学分待核实 ([A-Z]{2,10} \d{3,4}[A-Z]?)$/)?.[1]
+        if(unknown)reasons.add(unknown+local(' 的课号或学分待核对。',' needs a course code or credit check.'))
+      }else if(issue==='学分待选定'){
+        reasons.add(code+local(' · 先在「KeanWISE 课程」里选定本次学分。',' · Choose the credits in KeanWISE Courses first.'))
+      }else if(issue.includes('本期容量不足或学期待核实')||issue.includes('学分未知或超过上限')){
+        other.push(code)
+      }
+    }
+  }
+  if(reasons.size)return (load||local('这次没排进新课，先处理以下要求。','I couldn’t add these courses to the draft.'))+'\n\n'+
+    [...reasons].slice(0,2).map(line=>'- '+line).join('\n')
+  if(load)return load+local('暂时没找到合适的新课，可以换个学期再排。',' I couldn’t fit another course into that space. Try a later term.')
+  if(other.length){
+    const names=[...new Set(other)].slice(0,2).join(local('、',', '))
+    return local(names+' 暂时排不进所选学期。可以换个学期，或核对已登记学分和每学期上限。',
+      'I couldn’t fit '+names+' into the requested terms. Try a later term or check your registered credits and semester limit.')
+  }
+  return local('所选学期暂无可加入的课程。可以换个学期，或指定想修的课号。',
+    'No additional courses fit the requested terms. Try another semester or specify the courses you want.')
+}
 function reply(mode,card,lang) {
   const local=(zh,en)=>lang==='en'?en:lang==='zh-Hant'?require('../../assets/i18n-zh-hant').toTraditional(zh):zh
   if(mode==='ambiguous')return local('如果是还没确认的草案，不保存即可。已保存的方案请回到原卡片查看撤销选项。本次没有修改记录。',
@@ -50,15 +100,13 @@ function reply(mode,card,lang) {
     'An unconfirmed study plan has no effect. Leave it unsaved. If you already saved it, use “Undo save” on the original card if available. No course records were changed here.')
   if(!card)return local('暂时无法读取学业档案，请先确认已设置专业和当前学期，再试一次。',
     'I could not read your academic profile. Check your major and current term, then try again.')
-  if(!card.terms.length)return local('暂时没有可以加入草案的课程。请核对专业、当前学期、已登记的课程和先修条件。没有修改任何记录。',
-    'No courses could be added to this draft. Check your major, current term, registrations and prerequisites. No records were changed.')
+  if(!card.terms.length)return emptyDraft(card,local)
   const lines=card.terms.map(t=>{
     const total=t.existingCredits+t.totalCredits
     const units=t.existingCredits?local('新增 '+t.totalCredits+' 学分，含已登记共 '+total+' 学分',t.totalCredits+' new credits, '+total+' including registrations'):
       local('新增 '+total+' 学分',total+' new credits')
     return '- '+card.termLabels[t.term]+' · '+units
   })
-  return [local('按当前课程记录拟定的学习计划草案','Study plan draft based on your course records'),...lines,'',
-    local('请在卡片中核对开课和先修条件。确认保存后才会更新 GPAway。','Review offerings and prerequisites on the card. GPAway only updates after you confirm the save.')].join('\n')
+  return [local('学习计划草案','Study plan draft'),...lines].join('\n')
 }
 module.exports={request,reply}

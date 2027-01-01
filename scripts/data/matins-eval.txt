@@ -70,3 +70,32 @@ other|Is there a trial of Pro?
 other|Where do I manage calendar subscriptions?
 other|How do I install the extension in Edge?
 other|What's the tuition at Cambridge?
+# Independently written undergraduate advising cases.
+study|How far along am I on my degree, including my GPA and the core courses I still owe?
+study|核对一下我的毕业进度，哪些必修还没开始？
+study|我這邊還有哪些畢業要求，順便看一下績點
+schedule|Rework my timetable to avoid first period and cut down waiting between labs while keeping the same units.
+schedule|我这学期的课别增减，能换个班让我少等两小时吗
+schedule|課表幫我排緊湊一點，總學分不動
+study|Could I take CHEM 3186 in Fall 2029 based on which labs I passed?
+study|查一下我修 HIST 4001 的先修是不是都夠了
+study|我准备申请境外的统计硕士，结合我的背景看一下差距
+study|For my graduate applications, which skills am I missing in my academic background?
+study|Should I minor in Statistics or Economics for my master's goal?
+study|我打算讀研，幫我比較數學與資訊管理這兩個輔修
+study|Could I add two more credits in Summer 2028 without crossing my cap?
+study|我2029年春季能再选一门四学分的选修吗
+study|我下學期加三學分會不會超限
+grades|I want a cumulative GPA of at least 3.67 by next term. What do I need?
+grades|我想把累计 GPA 提高到 3.48，明年春季要拿多少分
+grades|我的目標績點是 3.55，能給我一組可行成績嗎
+import|Pull the marks from this report card into an import preview.
+import|附件裏這些成績先給我列個匯入預覽
+view|Which sections am I registered for on Fridays?
+view|只看课表，周三下午有没有大空档
+other|What does a graduate degree normally involve?
+other|哪里可以改课表的颜色？
+other|美方的分數已經公布了，外掛要從哪裡同步
+other|Where do I get the extension that syncs my final grades?
+import|Read the attached marks and let me inspect the entries before saving.
+study|I’m considering the MSc in Engineering at Oak University. Does my record fit the program?

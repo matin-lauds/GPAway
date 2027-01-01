@@ -2165,11 +2165,11 @@
       if(!view) {
         try {
           const preview=bridge.transcript.preview(card.rows)
-          view={preview,rows:preview.rows.map(r=>({...r,selected:!r.reason&&!r.existing&&!r.duplicate}))}
+          view={preview,rows:preview.rows.map(r=>({...r,selected:!card.reviewOnly&&!r.reason&&!r.existing&&!r.duplicate}))}
           transcriptViews.set(card,view)
         }catch{return ''}
       }
-      const blocked=state.readOnly || view.saved || view.cancelled
+      const blocked=card.reviewOnly || state.readOnly || view.saved || view.cancelled
       const disabled=blocked?'disabled':''
       const {terms,year}=view.preview
       const reasons={
@@ -2182,8 +2182,8 @@
         if(view.saved&&!r.selected)return ''
         const title=esc(r.code)
         const termOptions=terms.map(k=>`<option value="${k}" ${k===r.term?'selected':''}>${esc(transcriptTerm(k,year))}</option>`).join('')
-        const review=r.existing&&!view.saved?t('已有 ','已有 ','Existing ')+r.existing+t('，勾选后将替换','，勾選後將替換','. Select to replace'):''
-        const duplicate=r.duplicate&&!view.saved?t('课号重复，只选一行','課號重複，只選一行','Duplicate course. Pick one row.'):''
+        const review=r.existing&&!view.saved?t('已有 ','已有 ','Existing ')+r.existing+(blocked?'':t('，勾选后将替换','，勾選後將替換','. Select to replace')):''
+        const duplicate=r.duplicate&&!blocked?t('课号重复，只选一行','課號重複，只選一行','Duplicate course. Pick one row.'):''
         const hint=[r.reason?reasons[r.reason]:'',review,duplicate].filter(Boolean).join(' · ')
         return `<div class="gp-ai-grade-row" data-grade-row="${i}">
           <label><input type="checkbox" data-grade-choice ${r.selected?'checked':''} ${disabled} ${r.reason?'disabled':''}>
@@ -2215,7 +2215,7 @@
     function bindTranscript(el){
       const [mi,ci]=el.dataset.transcript.split(':').map(Number)
       const msg=state.messages[mi],card=msg?.cards?.[ci],view=transcriptViews.get(card)
-      if(!view||state.readOnly||view.cancelled)return
+      if(!view||card.reviewOnly||state.readOnly||view.cancelled)return
       const t=archiveText
       const active=()=>root.isConnected&&el.isConnected&&bridge.getUserId()&&state.messages[mi]===msg&&msg.cards[ci]===card&&!state.readOnly
       const hint=el.querySelector('[data-grade-hint]')
@@ -2361,7 +2361,8 @@
           calendar:['查看日历','查看日曆','View calendar'],catalog:['KeanWISE 课程','KeanWISE 課程','KeanWISE courses'],
           memory:card.suggestion===true?['核对记忆草稿','核對記憶草稿','Review memory draft']:['打开记忆','打開記憶','Open Memory'],
           subscription:['管理日历订阅','管理日曆訂閱','Manage calendar subscription'],
-          favorites:['课程收藏','課程收藏','Saved sections'],settings:['打开设置','開啟設定','Open Settings']
+          favorites:['课程收藏','課程收藏','Saved sections'],
+          settings:card.section==='sync'?['课程同步','課程同步','Course Sync']:['打开设置','開啟設定','Open Settings']
         }
         if(!Object.hasOwn(destinations,card.target)||state.readOnly)return ''
         const label=archiveText(...destinations[card.target])+(card.course?' · '+card.course:'')
@@ -2436,20 +2437,35 @@
         const status=card.confirmed?t.draftSaved:hasCourses?t.draftPending:t.draftEmpty
         const note=card.confirmed?t.draftSavedNote:hasCourses?card.note:t.draftEmptyNote
         const termName=tm=>card.termLabels?.[tm.term] || (/^[0-3]-[春夏秋冬]季$/.test(tm.term)?transcriptTerm(tm.term):tm.term)
+        // Collapse only identical offering labels within one semester. Mixed
+        // evidence keeps its course codes, and prerequisites stay on each row.
+        const offerings=courses=>{
+          const groups=new Map()
+          for(const c of courses){
+            const label=lang!=='en'?local(c.offeringLabel):c.offeringStatus==='historical_record'
+              ? 'Previously offered, unconfirmed for this term' : 'Offering unconfirmed for this term'
+            if(!label)continue
+            if(!groups.has(label))groups.set(label,[])
+            groups.get(label).push(c.code)
+          }
+          return Array.from(groups,([label,codes])=>{
+            const scope=codes.length===courses.length?'':' · '+codes.join(lang==='en'?', ':'、')
+            return '<small style="display:block;color:var(--ink-secondary);margin-bottom:4px;">'+esc(label+scope)+'</small>'
+          }).join('')
+        }
         const details=c=>{
-          const offering=lang!=='en'?local(c.offeringLabel):c.offeringStatus==='historical_record'
-            ? 'Previously offered, unconfirmed for this term' : 'Offering unconfirmed for this term'
           const check=planLabel(c.conflict,card)||''
           const rule=check.startsWith(c.code+' ')?check.slice(c.code.length+1).replace(/^· /,''):check
-          return [offering,rule].filter(Boolean).join(' · ')
+          return rule?' · <small style="color:var(--ink-secondary);">'+esc(rule)+'</small>':''
         }
         const termsHtml = (card.terms || []).map((tm, ti) => !tm.courses?.length?'':`
           <div>
             <div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">${esc(termName(tm))} · ${esc(tm.totalCredits)} ${esc(local(t.creditsShort))}</div>
+            ${offerings(tm.courses)}
             <div style="display:grid;gap:4px;">
               ${(tm.courses || []).map((c, ci) => `
                 <div class="gp-ai-plan-course">
-                  <span><strong>${esc(c.code)}</strong> ${esc(lang==='en'?c.en||c.cn:local(c.cn||c.en))} · ${esc(c.credits)} ${esc(local(t.creditsShort))} · <small style="color:var(--ink-secondary);">${esc(details(c))}</small></span>
+                  <span><strong>${esc(c.code)}</strong> ${esc(lang==='en'?c.en||c.cn:local(c.cn||c.en))} · ${esc(c.credits)} ${esc(local(t.creditsShort))}${details(c)}</span>
                   ${!canAct||card.confirmed ? '' : `<button type="button" data-remove-plan-course="${msgIdx}:${cardIdx}:${ti}:${ci}" title="${esc(local(t.remove))}" aria-label="${esc(local(t.remove)+' '+c.code)}">${ICONS.close}</button>`}
                 </div>`).join('')}
             </div>

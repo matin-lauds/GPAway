@@ -7,7 +7,7 @@ const {train,dataset,measure,referenceLabels}=require('./train-matins.cjs')
 
 test('the local reference model is reproducible from synthetic examples',()=>{
   const data=dataset('reference-train')
-  assert.equal(data.length,942)
+  assert.equal(data.length,974)
   const model=train(data,referenceLabels)
   assert.deepEqual(model,require('../api/_lib/matins-reference-weights.json'))
   const {total,correct,confusion}=measure(model)

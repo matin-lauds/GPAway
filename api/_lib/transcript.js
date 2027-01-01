@@ -61,6 +61,18 @@ function guidance(tier, allowImages, lang) {
   return enable+upload+docs+'\n\n'+start
 }
 
+function missingTranscript(tier,allowImages,lang){
+  const files=tier==='pro', screenshot=tier!=='free'&&allowImages
+  const en=files?'Attach the transcript with **+** or paste the course codes and grades.':
+    screenshot?'Send the transcript screenshot with **+** or paste the course codes and grades.':
+      'Paste one course and grade per line, like “ENG 1430 B+”.'
+  if(lang==='en')return 'I don’t see the transcript yet. '+en+' I’ll prepare an import preview.'
+  const zh=files?'用输入框旁的“＋”附上成绩单，或直接粘贴课号和成绩。':
+    screenshot?'用输入框旁的“＋”发成绩单截图，或直接粘贴课号和成绩。':'请每行粘贴一门课和成绩，例如“ENG 1430 B+”。'
+  const answer='还没收到成绩单。'+zh+'我会整理成导入预览。'
+  return lang==='zh-Hant'?require('../../assets/i18n-zh-hant').toTraditional(answer):answer
+}
+
 // References to “this file” and “this screenshot” alone do not imply grades.
 // Keep questions about course material on the private attachment chat path.
 const recordTopic = /成[绩績]|[绩績][点點]|分[数數]|等第|[课課][号號]|[学學][业業][记紀記][录錄]|\b(?:gpa|grades?|marks?|scores?|results?|report cards?|transcripts?)\b/i
@@ -68,20 +80,32 @@ const materialTopic = /大[纲綱]|作[业業]|[讲講][义義]|[课課]件|教�
 
 // The attachment loader verifies owner, entitlement, consent and contents.
 // OCR receives only a bounded preview paired with that attachment in this request.
-async function prepare({question,att,scan,lang,tier,allowImages,lookup}) {
+async function prepare({question,att,scan,lang,tier,allowImages,lookup,history=[]}) {
   const en=lang==='en', tw=lang==='zh-Hant'
   const attached=!!(att.images.length||att.files.length)
   const explicit = edit.test(question)
   if (attached && !explicit && materialTopic.test(question) && !recordTopic.test(question)) return null
   const instruction=explicit && (sheet.test(question) || attached || course.test(question) && parse(question,lookup).rows.length>0 && !/\badd\b/i.test(question))
   const pasted=course.test(question) && (instruction || /[\n;；]/.test(question) && !/(?:算|分析|比较|比較|gpa|compare|calculate)/i.test(question))
-  if (!reviewAllowed(question)) return null
+  // A request to check the file without saving it can show a temporary card.
+  // Do not infer this from a question about automatic imports or grade analysis.
+  const noSave=/(?:先|[暂暫][时時])?(?:不要|[别別]|不用)(?:保|[储儲])?存|\b(?:do not|don['’]?t|without)\s+(?:sav(?:e|ing)|stor(?:e|ing))\b/i
+  const reviewOnly=attached&&noSave.test(question)&&recordTopic.test(question)&&
+    /核[对對]|看看|[预預][览覽]|\b(?:review|check|preview|extract)\b/i.test(question)&&
+    reviewAllowed(question.replace(noSave,''))
+  if (!reviewOnly&&!reviewAllowed(question)) return null
   if (!attached && !pasted) {
     const uploadHelp=/(?:成[绩績][单單]?|[课課][号號]).{0,10}(?:在?哪[里裡儿兒]?|[从從]哪[里裡]?|怎[么麼])(?:上?[传傳]|[发發送]|[贴貼])/.test(question)
     if (!instruction && !uploadHelp) return null
-    return {reply:guidance(tier,allowImages,lang)}
+    const how=uploadHelp||/怎么|怎麼|怎[样樣]|如何|哪里|哪裡|在哪|入口|截图|截圖|\b(?:how|where|screenshot|upload)\b/i.test(question)
+    const reply=how?guidance(tier,allowImages,lang):missingTranscript(tier,allowImages,lang)
+    // A student asking for the upload control already chose an input method.
+    if(uploadHelp||how&&/截图|截圖|上[传傳]入口|\b(?:screenshot|where (?:do|can) i upload)\b/i.test(question))return {reply}
+    return require('./matins-grade-sync').offer(reply,question,lang)
   }
-  const request=attached && (sheet.test(question) || /(?:看看|核对|核對|这[个张份]|這[個張份]|read this|check this|what is this)/i.test(question))
+  const follow=attached&&/^(?:[这這]是[补補]?[传傳]?[的了]?|[传傳]好了|[补補]上了|here (?:it is|you go)|attached|just uploaded it)[\s.!。！]*$/i.test(question.trim())&&
+    /成[绩績][单單]|[导導匯]入成[绩績]|\b(?:transcripts?|report cards?|import (?:my )?grades)\b/i.test(history.findLast(m=>m.role==='user')?.content)
+  const request=attached && (follow || sheet.test(question) || /(?:看看|核对|核對|这[个张份]|這[個張份]|read this|check this|what is this)/i.test(question))
   if (!instruction && !pasted && !request) return null
   if (att.images.length>1 || (att.images.length && att.files.length)) return {
     reply:en?'Send one screenshot at a time so you can review each set of grades.':tw?'請一次傳送一張截圖，方便逐份核對。':'请一次发送一张截图，方便逐份核对。'
@@ -100,14 +124,22 @@ async function prepare({question,att,scan,lang,tier,allowImages,lookup}) {
   const rows=results.flatMap(r=>r.rows)
   if (!rows.length) {
     if (!attached && !instruction) return null
-    return {scanned,reply:en?'I couldn’t match a course code with a grade. Nothing was saved. Try a clearer crop or paste one line per course, like “ENG 1430 B+”.':
-      tw?'沒有辨識到能配對的課號和成績，尚未儲存。可以裁出清晰的成績欄，或每行貼一筆「ENG 1430 B+」。':'没有识别到能配对的课号和成绩，尚未保存。可以裁出清晰的成绩栏，或每行粘贴一条“ENG 1430 B+”。'}
+    return {scanned,reply:en?'I couldn’t pair the course codes with grades. Paste them one per line, like “ENG 1430 B+”.':
+      tw?'課號和成績沒能配對。請每行貼一筆，例如「ENG 1430 B+」。':'课号和成绩没能配对。请每行粘贴一条，例如“ENG 1430 B+”。'}
   }
   const omitted=results.reduce((n,r)=>n+r.omitted,0)+Math.max(0,rows.length-24)
   const card={type:'transcript_draft',rows:rows.slice(0,24),omitted}
   const n=card.rows.length
-  const reply=en?'I found '+n+' grade '+(n===1?'entry':'entries')+'. Import into this GPAway account? Review the terms and marks first.':
-    tw?'辨識到 '+n+' 筆成績。要匯入目前的 GPAway 帳號嗎？請先核對學期和成績。':'识别到 '+n+' 条成绩。要导入当前 GPAway 账号吗？请先核对学期和成绩。'
+  const skipped=!omitted?'':en?` ${omitted} more ${omitted===1?'row is':'rows are'} outside the preview.`:
+    tw?`另有 ${omitted} 行未列入預覽。`:`另有 ${omitted} 行未列入预览。`
+  const reply=en?`Your import draft includes ${n} ${n===1?'course':'courses'}.${skipped} Review the terms and grades below, then confirm to save.`:
+    tw?`匯入草稿中有 ${n} 筆成績。${skipped}請核對下方的學期和成績，確認後再儲存。`:`导入草稿中有 ${n} 条成绩。${skipped}请核对下方的学期和成绩，确认后再保存。`
+  if(reviewOnly){
+    card.reviewOnly=true
+    const summary=en?'Check the courses and grades below. Your academic record is unchanged.':
+      tw?'請核對下方的課號和成績，學業紀錄未變更。':'请核对下方的课号和成绩，学业记录未变更。'
+    return {reply:summary+skipped,card,scanned}
+  }
   return {reply,card,scanned}
 }
 function privateTitle(question,attachments,lang) {

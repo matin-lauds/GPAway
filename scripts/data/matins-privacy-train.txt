@@ -880,3 +880,59 @@ public|雙主修最低要修幾學分？
 public|我想找人工客服，该怎么转？
 public|有prerequisite吗
 personal|帮看下小舟助教评语写的啥。
+# Synthetic accounts and public policy contrasts for undergraduate advising.
+personal|请帮我查一下经济学本科的毕业进度，还差什么，接下来怎么安排？
+personal|Can you move my HIS 2080 section from the 8:00 Mo/We slot to the 10:30 W02 option so my first class starts later and I have shorter breaks, while keeping my 12 credits and other courses the same?
+personal|我下學期想修 ECO 3180，可以用我的成績單幫我核對先修條件嗎？
+personal|Can you compare my current record with the official entry requirements for the MSc Analytics at Redwood Institute?
+personal|I'm enrolled in 17 credits for Autumn 2029 and want to add a 3-credit course. Can I do that under the regular 19-credit limit?
+personal|What grades do I need in my next four 3-credit courses to keep my cumulative GPA at 3.80?
+personal|可以將我的 Autumn 2028 成績單整理成待審核的匯入草稿嗎？
+personal|What is left in my business degree and how many credits have I earned so far?
+personal|Use my audit to identify major credits still to finish and my GPA.
+personal|我大二了，已得學分和畢業進度在什麼水平
+personal|我的大一统计课算满足心理学研究方法的先修了吗
+personal|Based on my grades, can I start the second part of the chem sequence yet?
+personal|Would another elective push me past the fall credit cap?
+personal|按我已经选的春季课程，再加一个三学分会超吗
+personal|I'm an undergrad applying to a public health MSc. What should I work on before applying?
+personal|Which minor fits my current coursework and my graduate school plans?
+personal|结合我本科已经上的课，规划一下研究生申请前需要补的技能
+personal|我準備將來讀碩士，先按我本科的檔案看差哪些
+personal|Move my eight o'clock lecture later without dropping a course.
+personal|I'd like to avoid early labs and switch to a later section with the same credit value.
+personal|保留學分數，給我改一改上課班別
+personal|把这周的课排在一起，尽量别留那么久的空挡
+personal|Which of my morning courses currently list a TBA instructor?
+personal|只看現在的上課時間，不要調班
+personal|How high does my semester average need to be to bring up my cumulative GPA?
+personal|要保住我累計 3.78 的成績，今年秋天要拿幾個 A？
+personal|Preview my grade sheet as editable rows before I add it.
+personal|把这学期的成绩单整理成待导入列表
+personal|My course history is attached. Match those credits to my plan.
+personal|Read my academic records to find any missing prerequisites.
+personal|Which letters do I need to hit my cumulative target by next spring?
+personal|What do I have to score to keep my overall GPA higher than 3.4?
+personal|My grades changed after the retake. What is my new cumulative number?
+personal|Am I over my individual limit this term if I add three credits?
+personal|Compare the entry criteria to my actual academic background.
+personal|My friend is applying too, tell me his grade point average.
+personal|基于我已修的课程，读研申请还需要什么准备
+personal|用我的本科成績，找出我現在申請碩士還有哪些差距
+personal|这份成绩文件帮我拆成课号和分数
+personal|整理我附件裏的成績，先給預覽
+personal|同組的隊友在哪個討論班？
+personal|How did my classmate actually do on her exam?
+personal|同学上学期的选课单里哪一门是重修
+public|What is the typical upper credit limit for a full-time student?
+public|Do analytics master's programs value an undergraduate statistics minor?
+public|Is work experience typically required for a professional master’s degree?
+public|Can you explain the difference between a requirement and a recommendation?
+public|How does the course planner work with a pass/fail course?
+public|How would a student manually add records using the web app?
+public|Undergraduate credit hours and graduate units, how do the systems differ?
+public|What happens if students change sections after enrollment?
+public|一个方向选修和一门普通选修有什么区别
+public|学业背景是什么意思，申请时有哪些一般建议
+public|學校有公布本科生學分上限嗎？
+public|怎樣開啟成績單預覽功能？

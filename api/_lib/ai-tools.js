@@ -335,7 +335,7 @@ async function gradeSnapshot(auth, question) {
 }
 
 // 执行指定学业工具。
-async function executeTool(name, args, { auth, question = '', emitStep, research, lang, history=[], browsingTerm, gradeLookup }) {
+async function executeTool(name, args, { auth, question = '', emitStep, research, lang, history=[], browsingTerm, gradeLookup, onAudit }) {
   const safeArgs = args && typeof args === 'object' ? args : {}
   if(!advisor.allowTool(name,question,history))return {result:{note:'本轮仅回答用户提出的主题，请直接解答。'},card:null,sources:[]}
   const local=(zh,en)=>lang==='en'?en:lang==='zh-Hant'?require('../../assets/i18n-zh-hant').toTraditional(zh):zh
@@ -371,10 +371,10 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
         usSummary, cnSummary, termGpas: Object.fromEntries(Object.entries(snap.academic?.terms||{}).map(([key,gpa])=>[termLabel(key),gpa])),
         ...(!pure?{retakeChecks:snap.academic?.retake||[],courseCount:courses.length}:{}),
         ...selectedTerm,
-        // The local grade reply filters the full snapshot by term or course
-        // before rendering. Keep the model's existing row limit and scope.
+        // Keep every attempt here. The model adapter prioritizes requested
+        // terms and courses when the full profile exceeds its context budget.
         courses: safeArgs.includeCourses === false ? [] : gradeLookup ? courses :
-          (pure?courses.filter(c=>c.status==='已修'&&c.countsGpa!==false&&c.grade!=null||c.status==='在修'):courses).slice(0,120)
+          (pure?courses.filter(c=>c.status==='已修'&&c.countsGpa!==false&&c.grade!=null||c.status==='在修'):courses)
       },
       card: null,
       sources: []
@@ -562,7 +562,11 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
     }
     const db = dashboard(state)
     const major = getMajorObjByName(db.data.major)
-    const summaries = db.snapshot()
+    // Reuse the authenticated snapshot for the local answer without exposing
+    // unrequested records to the model or serializing them in the card.
+    onAudit?.(db)
+    const totals = {}
+    const summaries = db.snapshot(totals)
     const met = []
     const inProgress = []
     const unmet = []
@@ -614,6 +618,7 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
       major: major?.name || '未设置专业',
       usSummary,
       cnSummary,
+      gradedCredits: { US: totals.US?.gradedCredits, China: totals.China?.gradedCredits },
       metCount: met.length,
       inProgressCount: inProgress.length,
       unmetCount: unmet.length,
@@ -759,6 +764,7 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
       future.filter(t=>/[春秋]/.test(t)).slice(0,limitTerms||4)
     const current=await courseRules(terms.length?candidates.map(c=>c.code):[])
     const termBuckets=[], pending=new Map(candidates.map(c=>[c.code,c]))
+    let emptyTerm
     const reasons=new Map()
     const warningLabels=new Map()
     for(const term of terms){
@@ -776,8 +782,10 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
             if(pending.has(code))linked.add(pending.get(code))
           }
         }
-        const entries=[...linked].map(course=>({...course,...current.fields(course.code),credits:course.credit}))
+        const entries=[...linked].map(course=>({...course,...current.fields(course.code),
+          credits:creditHours(state,course.code,lookupCourseInfo,term)}))
         const credits=entries.reduce((sum,entry)=>sum+entry.credits,0)
+        if(!Number.isFinite(credits)){reasons.set(id,['学分待选定']);continue}
         if(existingCredits+bucket.totalCredits+credits>limit)continue
         const draft=[...termBuckets,{term,courses:[...bucket.courses,...entries]}]
         try{
@@ -798,10 +806,12 @@ async function executeTool(name, args, { auth, question = '', emitStep, research
         }catch(e){reasons.set(id,[e.message])}
       }
       if(bucket.courses.length)termBuckets.push(bucket)
+      else if(terms.length===1)emptyTerm={existingCredits,limit}
     }
 
     const card = {
       type: 'plan_draft',
+      ...(emptyTerm?{emptyTerm}:{}),
       deferred:[...pending.keys()].slice(0,12).map(code=>({code,reasons:reasons.get(code)||['本期容量不足或学期待核实']})),
       title: safeArgs.goal ? local('规划草案','Study plan draft')+' · '+safeArgs.goal : local('分学期选课与学业规划草案','Term-by-term study plan'),
       major: major?.name || null,
