@@ -307,6 +307,24 @@ test('a course with more than one section needs reliable evidence and can be res
   assert.equal(a.data.registrations[term].length,1)
 })
 
+test('a TBA instructor neither disqualifies a section nor distinguishes two otherwise identical sections',async()=>{
+  for(const [source,faculty] of [['TBA','Faculty A'],['Faculty A','TBA'],['TBD','To be announced']]){
+    const a=app(()=>({sections:[{...catalog,faculty:[faculty]}]}))
+    await a.sync({...byCode,faculty:[source]})
+    const [sec]=a.sections('2027SPW')
+    assert.equal(sec?.sectionNumber,'01')
+    assert.equal(sec.meetings[0].startMin,660)
+    assert.deepEqual(planner.scheduleGaps(sec),{time:false,dates:false})
+    assert.match(require('../api/_lib/calendar-format').buildCalendar(a.data.termPlans['2027SPW'],{sections:[sec]}).ics,/BEGIN:VEVENT/)
+  }
+  const uncertain=app(()=>({sections:[catalog,{...catalog,sectionId:'cat-02',sectionNumber:'02',faculty:['TBA']}]}))
+  await uncertain.sync({...byCode,faculty:['TBA']})
+  assert.equal(uncertain.sections('2027SPW').length,0)
+  assert.deepEqual([...uncertain.data.registrations[term]],[code])
+  await uncertain.sync({...byCode,section:'02',faculty:['TBA']})
+  assert.equal(uncertain.sections('2027SPW')[0].sectionNumber,'02')
+})
+
 test('offline code-only enrollment recovers on reconnect without guessing a campus or losing the selected credits',async()=>{
   let offline=true
   const a=app(q=>offline?null:{sections:[catalog]})

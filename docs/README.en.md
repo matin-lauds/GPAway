@@ -17,7 +17,7 @@ GPAway is an independent, student-maintained planner for Wenzhou-Kean students. 
 
 *Sample printout with fictional courses and instructors.*
 
-**Missing a meeting?** Keep GPAway open while it checks the catalog. The timetable updates automatically, even if the extension has already returned an import receipt. If the lookup fails, reconnect or choose **Retry**. A section with no published dates or times stays on your plan.
+**Missing a meeting?** Keep GPAway open while it checks the catalog. The timetable updates automatically, even if the extension has already returned an import receipt. If the lookup fails, reconnect or choose **Retry**. A section with no published dates or times stays on your plan. A TBA instructor has no effect on scheduled meetings or subscriptions.
 
 If several sections match, choose **Select section** in Calendar and check the section number and instructor. Selecting a section links all its meetings. **Enter course code** appears only for an enrolled course imported with a title but no code. Enter a course such as `MATH*2400` or a complete section such as `MATH*2400*W03`, then select the section.
 

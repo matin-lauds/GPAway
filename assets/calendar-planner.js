@@ -801,10 +801,13 @@
       return exact.length === 1 ? exact[0] : null;
     }
     // 已知教师和已读出的时段只用于本机消歧。目录缺失相应字段时保留候选，不能据此排除。
-    const names = list => list.map(name => name.trim().replace(/\s+/g, ' ').toLowerCase()).sort().join('|');
+    const names = list => list.some(name => /^(?:t\.?b\.?[ad]\.?|staff|unknown|unassigned|to be (?:announced|assigned|determined)|待定|未定|未公布)$/i.test(name.trim()))
+      ? '' : list.map(name => name.trim().replace(/\s+/g, ' ').toLowerCase()).sort().join('|');
+    const faculty = names(source.faculty);
     const known = source.meetings.filter(m => !m.isTbd);
     const matches = candidates.filter(s => {
-      if (source.faculty.length && s.faculty.length && names(source.faculty) !== names(s.faculty)) return false;
+      const other = names(s.faculty);
+      if (faculty && other && faculty !== other) return false;
       return !s.meetings.length || s.meetings.some(m => m.isTbd) || known.every(m => s.meetings.some(other =>
         m.startMin === other.startMin && m.endMin === other.endMin && String(m.days) === String(other.days)));
     });

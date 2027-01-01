@@ -30,7 +30,7 @@ const fixture = '<ol id="plan-list-2027SPW">' + ['ENG*1300*W02','MATH*1010*W01']
 const catalogCalls = []
 const schoolCalls = []
 const held = Promise.withResolvers()
-const math = {termCode:term,termLabel:'Spring 2027 Wenzhou',subject:'MATH',number:'2400',faculty:[],title:'Calculus',
+const math = {termCode:term,termLabel:'Spring 2027 Wenzhou',subject:'MATH',number:'2400',faculty:['TBA'],title:'Calculus',
   sectionId:'fixture-03',courseCode:'MATH 2400',sectionNumber:'W03',
   sectionName:'MATH*2400*W03',credits:3,startDate:'2027-02-15',endDate:'2027-06-02',
   meetings:[{days:[2,4],startMin:780,endMin:855,room:'Fixture 3'}]}
@@ -266,6 +266,7 @@ async function exercise(browser, extension) {
   const sections = data.termPlans[term].plans[0].sections
   assert.equal(sections.length,2)
   assert.deepEqual(sections[1].meetings[0].days,[2,4])
+  assert.deepEqual(sections[1].faculty,['TBA'])
   assert.equal(sections[1].meetings[0].startMin,780)
   const [section] = sections
   assert.equal(section.courseCode,'MATH 1010')
