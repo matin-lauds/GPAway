@@ -219,7 +219,7 @@ function admissions({student,prep,programLabel,facts,stamp,L}){
   let advice=''
   if(student.courses.size&&(next||prep.recorded.length)){
     const base=prep.recorded.find(c=>c.status==='passed')
-    advice=!course?'':base?L('可以从 '+base.code+' 学过的内容出发，用 '+course+' 深入练习。','To build on '+base.code+', consider '+course+'. '):
+    advice=!course?'':base&&[...base.areas].some(area=>next.areas.has(area))?L('可以从 '+base.code+' 学过的内容出发，用 '+course+' 深入练习。','To build on '+base.code+', consider '+course+'. '):
       L('可以考虑 '+course+'。','One course to consider is '+course+'. ')
     advice+=project(prep,L)
   }

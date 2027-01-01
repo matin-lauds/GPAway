@@ -121,6 +121,31 @@ test('Index-only evidence is labelled. A passed course, an in-progress one and a
   assert.match(reply,/CPS 2231.*(?:in progress|in-progress|enrolled)/i)
   assert.match(reply,/GPA/)
 })
+test('A shorter title inside the requested degree is not a second choice',async t=>{
+  programs.push({name:'Advanced Computing',degree:'MSc',academic:'A first-class computing degree'},
+    {name:'Computing',degree:'MSc',academic:'An unrelated degree'})
+  t.after(()=>programs.splice(-2))
+  const ask=run(t)
+  const verify=t.mock.method(require('../api/_lib/matins-official-evidence'),'verify',async({program,school})=>({
+    verified:true,required:['First-Class Honours with a substantial Computing component.'],preferred:[],curriculum:[],
+    sources:[{title:school.en,role:'program',url:program.references[0].url}]
+  }))
+  const {reply}=await ask('How should I prepare for Advanced Computing at Birch University? Compare my background to the official course requirements.')
+  assert.equal(verify.mock.callCount(),1)
+  assert.equal(verify.mock.calls[0].arguments[0].program.name,'Advanced Computing')
+  assert.match(reply,/Advanced Computing/)
+  assert.match(reply,/substantial coursework in computing/i)
+  assert.doesNotMatch(reply,/outside the named fields|different major/i)
+  const two=await ask('For Computing and Advanced Computing at Birch University, what are my gaps?')
+  assert.match(two.reply,/Which program/)
+})
+test('A coursework concentration does not restrict an applicant’s degree title',()=>{
+  const {majorMatch}=require('../api/_lib/matins-graduate-facts')
+  const applicant={major:'Finance',majorEn:'Finance',majorZh:'金融学'}
+  assert.equal(majorMatch(applicant,['一等荣誉学士，含大量计算机课程']),null)
+  assert.equal(majorMatch(applicant,['A bachelor’s degree in computing']),false)
+  assert.equal(majorMatch(applicant,['A bachelor’s degree in finance with substantial coursework in computing']),true)
+})
 test('A follow-up preserves the program but does not interpret the requested planning term as the intake',async t=>{
   const {reply}=await run(t)(choice,history(gaps))
   assert.match(reply,/Master of Finance in Financial Technology/)

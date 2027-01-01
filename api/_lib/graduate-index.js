@@ -184,7 +184,21 @@ function unpack(page,index,wku,school,fees,q) {
 }
 
 // One directory, selected schools' program lists and only the best matching detail pages.
-async function graduateSearch(env,{query, institution='', program='', limit=3, requiredBundle=null,schoolOnly=false,userQuery=query}={}) {
+// In a personal fit check, "compare" can refer to the student's background.
+// A shorter title nested in another only counts as an additional target if
+// the student also names that degree separately.
+function namedTitles(rows,q) {
+  const found=rows.map(m=>({m,title:clean(m.row[0])})).filter(({title})=>title.length>=5&&wordMatch(q,title))
+  return found.filter(({title})=>{
+    let rest=q
+    for(const other of found){
+      if(other.title.length>title.length&&wordMatch(other.title,title))rest=rest.replaceAll(other.title,' ')
+    }
+    return wordMatch(rest,title)
+  }).map(({m})=>m)
+}
+
+async function graduateSearch(env,{query, institution='', program='', limit=3, requiredBundle=null,schoolOnly=false,userQuery=query,preferNamed=false}={}) {
   const empty={programs:[],schools:[],topics:[]}
   if(!env?.serviceKey)return empty
   const directory=(await readPages(env,['schools'],requiredBundle)).get('schools')
@@ -218,6 +232,10 @@ async function graduateSearch(env,{query, institution='', program='', limit=3, r
     const rows=list.map(row=>({school,row,fees,exact:explicitProgram(userQ,row)?10+explicitProgram(userQ,row):explicitProgram(q,row),score:scoreProgram(q,row,topics,words,wanted)}))
       .filter(m=>m.score>0||m.exact).sort((a,b)=>b.exact-a.exact||b.score-a.score)
     if(!rows.length)continue
+    if(preferNamed&&matches.length===1){
+      const titles=namedTitles(rows,userQ)
+      if(titles.length){ranked.push(...titles.slice(0,4));continue}
+    }
     const best=rows[0]
     const minScore=best.score*(multi?0.55:0.84)
     const selected=best.exact&&!multi?rows.filter(m=>m.exact===best.exact).slice(0,1):

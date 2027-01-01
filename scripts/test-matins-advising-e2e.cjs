@@ -135,6 +135,7 @@ test('Undergraduate advising through the streaming analysis endpoint',async t=>{
     for(const [lang,q,words] of [
       ['zh','我想把 KeanWISE 的成绩同步到 GPAway，怎么弄？',/Grades.*插件.*确认导入/],
       ['zh-Hant','怎麼用擴充功能同步我的成績？',/Grades.*擴充功能.*確認匯入/],
+      ['zh','我成绩在学校网页上都有，想一次带到这里，能不能不发成绩单？',/Grades.*插件.*确认导入/],
       ['en','Can I sync my grades without uploading a transcript?',/Grades.*extension.*Import selected/i]
     ]){
       const result=await ask(q,lang)

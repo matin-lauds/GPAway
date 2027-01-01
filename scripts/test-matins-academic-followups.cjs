@@ -6,6 +6,10 @@ const {open}=require('./support/matins-advising.cjs')
 
 test('Personal academic follow-ups use complete registrations and fresh catalog context',async t=>{
   const {ask,publicQueries}=await open(t)
+  const priority=await ask('我这个学期最该重点盯哪门课，才能避免耽误后面的毕业进度？','zh')
+  assert.match(priority.text,/2026 年秋季.*5 门课都已出分/)
+  assert.deepEqual(priority.cards,[])
+  assert.deepEqual(publicQueries,[])
   const audit=await ask('Review my degree progress and show my earned credits separately from next semester’s schedule.')
   assert.equal(audit.cards[0].usSummary.completed,45)
   assert.equal(audit.cards[0].gradedCredits.US,39)

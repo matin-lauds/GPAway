@@ -144,7 +144,8 @@ test('Large embedded assets stay out of the text budget and the evidence',async 
 test('Only a current explicit check can leave the site',async t=>{
   const {requests,lookups}=network(t)
   for(const q of ['How do my grades compare?','The official website is down. What are my gaps?',
-    'Check the official website, offline only.','Do not check the official site.','不要联网查官网']){
+    'Check the official website, offline only.','Do not check the official site.','不要联网查官网',
+    'The official course requirements have changed. What should I focus on?']){
     const result=await evidence(target(),q,null,'en')
     assert.equal(result.verified,false)
   }

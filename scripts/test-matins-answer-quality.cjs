@@ -73,13 +73,17 @@ test('An optional extension shortcut respects manual entry, course questions, an
   assert.doesNotMatch(local.reply,/KeanWISE/)
   assert.equal(local.card,undefined)
   for(const q of ['How do I sync my grades from KeanWISE?','Can I use the browser extension for my grades?',
-    '帮我同步一下成绩','我可以不用上传成绩单，直接从 KeanWISE 同步成绩吗？','如何同步美方成績？']){
+    '帮我同步一下成绩','我可以不用上传成绩单，直接从 KeanWISE 同步成绩吗？','如何同步美方成績？',
+    'KeanWISE 上的成绩能一次带到这里吗？','学校网页上成绩都出了，有没有办法批量搬过来？',
+    '成绩都在 KeanWISE，不想一门门输入，怎么办？','How can I get all my grades from KeanWISE in one go?',
+    'Can I bring over my final grades in bulk from the student portal?']){
     const result=handoff(q,null,'en')
     assert.equal(result?.card?.section,'sync',q)
     assert.match(result.reply,/KeanWISE.*Grades.*extension.*Import selected/i,q)
   }
   for(const q of ['Check my grades','我已经同步了成绩，帮我看看 GPA。','What grades do I need to keep a 3.8 GPA?',
-    'Why did the grade sync fail?','不要通过插件同步成绩，我想手动录入。','同步完后，哪些课还差成绩？']){
+    'Why did the grade sync fail?','不要通过插件同步成绩，我想手动录入。','同步完后，哪些课还差成绩？',
+    'What are all my grades from KeanWISE?','帮我看一下学校网页上所有成绩','Can I export my grades in bulk?']){
     assert.notEqual(handoff(q,null,'zh')?.card?.section,'sync',q)
   }
   assert.match(handoff('Are grades synced automatically from KeanWISE?',null,'en').reply,/manual/i)

@@ -8,16 +8,25 @@ const chinese=/中方|[国國]情|\b(?:chinese|china|peoplesoft|my class schedul
 const avoid=/手[动動]|手填|只[想要用]*粘贴|只[想要用]*貼上|(?:别|不要|不用|不想|不需|无需|不通过|不装).{0,8}(?:插件|[扩擴]充功能|扩展|同步)|\b(?:manually|by hand|paste only|no (?:browser )?(?:plug-?in|extension)|(?:without|don['’]?t|do not|avoid).{0,24}(?:extension|plug-?in|sync))\b/
 const card=()=>({type:'site_navigation',target:'settings',section:'sync'})
 
+// Students often ask how to move a whole term without naming the extension.
+// Require an external source and a transfer phrase, not a request to view grades.
+function bulkTransfer(t){
+  return /keanwise|学校|教务|中方|\b(?:(?:campus|student|school) portal|peoplesoft)\b/.test(t)&&
+    /(?:一次|批量|一起|全部).{0,8}(?:带|搬|转|传|弄|拉|拿|錄|录|填)(?:到|进|入|过来|来)|(?:不想|不用|不需要).{0,10}(?:逐[个条门]|一门门|一门一门|一个个).{0,6}(?:输入|录入|填|抄)|\b(?:bring (?:over|in)|move|(?:get|copy|load)\b.{0,60}\b(?:in one go|at once|in bulk))\b/.test(t)
+}
+
 function intent(question,history=[]){
   const t=normalize(question)
   const follow=/^(?:那|也可以|能不能|可以)?用?(?:插件|扩充功能|擴充功能)(?:呢|怎么弄|可以吗)?[!?。 ]*$|^(?:what about|how about|can i use) (?:the |an? )?(?:browser )?(?:extension|plug-?in)[?.! ]*$/.test(t)
   const prior=follow?normalize(history.findLast(m=>m.role==='user')?.content||''):''
-  if(t.length>200||avoid.test(t)||!((grades.test(t)&&(sync.test(t)||plugin.test(t)))||grades.test(prior)))return
+  if(t.length>200||avoid.test(t))return
+  const transfer=bulkTransfer(t)
+  if(!(grades.test(t)&&(sync.test(t)||plugin.test(t)||transfer)||grades.test(prior)))return
   const local=chinese.test(t)||chinese.test(prior)
   const auto=/自动|\bautomatic(?:ally)?\b/.test(t)
   if(/学生证|教务密码|故障|出错|失败|报错|没反应|不同步|同步不了|不显示|为什么|怎么还|同步(?:后|过|完|了)|已同步|上次|重修|覆盖|撤销|替换|课表|先修|换班|绩点|学分|毕业|申请|比较|分析|截图|附件|从.{0,5}成绩单.{0,8}提取|\b(?:gpa|prerequisites?|schedule|credits?|why|fail\w*|error|broken|stuck|not working|after|overwrite|replace|undo|imported|analy[sz]e|extract|attached|screenshot|pdf|csv|spreadsheet)\b/.test(t.replace(/\bmy class schedule\b/,' ')))return
   if(!auto&&/\bsynced\b/.test(t))return
-  if(!follow&&!plugin.test(t)&&!/同步|keanwise|peoplesoft|\bsync(?:hroni[sz]e|ed|ing|s)?\b/.test(t))return
+  if(!follow&&!transfer&&!plugin.test(t)&&!/同步|keanwise|peoplesoft|\bsync(?:hroni[sz]e|ed|ing|s)?\b/.test(t))return
   return {local,auto,mobile:/手机|平板|\b(?:phone|iphone|ipad|android|mobile)\b/.test(t)}
 }
 

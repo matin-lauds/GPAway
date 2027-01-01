@@ -6,7 +6,14 @@ const {extract}=require('./matins-constraints')
 const {creditCount,selectTerm}=require('./matins-grade-context')
 const planner=require('../../assets/term-planner-store')
 const {canonicalCourse}=require('./keanwise-requisites')
-const {progress,creditComparison}=require('./matins-academic-progress')
+const {progress,creditComparison,termPriority}=require('./matins-academic-progress')
+
+// A request to protect one course this term is narrower than a degree audit.
+const asksPriority=q=>/学期|[春夏秋冬]季|\b(?:term|semester|spring|fall|summer|winter|autumn)\b/.test(q)&&
+  /哪一?门|\b(?:which|what) (?:one |single )?(?:class|course)\b/.test(q)&&
+  /盯|优先|重点|最该|先保|最重要|\b(?:prioriti[sz]e|focus on|pay (?:most )?attention to|most important)\b/.test(q)&&
+  /毕业|先修|后[面续].{0,5}课|\b(?:graduat\w*|degree|prerequisites?|future courses?|later courses?)\b/.test(q)&&
+  !/成绩单|选哪|退哪|老师|同学|室友|\b(?:drop|enrol\w*|register|professor|roommate|friend)\b/.test(q)
 
 const compareCredits=q=>!/毕业|学业进度|degree (?:audit|check|progress|requirements)|graduation/.test(q)&&
   /已(?:获|得|修)|拿到.{0,5}学分|\b(?:earned|completed)\s+(?:credits?|hours?)\b|\bcredits? .{0,18}(?:earned|completed)\b/.test(q)&&
@@ -21,7 +28,7 @@ function direct(text) {
     /(?:不用|不要|别|勿|无需).{0,6}(?:看|读|查|用|分析|算).{0,5}(?:我|成绩|记录|档案)|导入|录入|申请|研究生|硕士|留学|辅修|转专业|排课|换班|翻译|\b(?:without (?:my|using)|don['’]t (?:use|check|read)|do not (?:use|check|read)|admissions?|postgraduate|master['’]?s|apply|minor|import|translate|optimi[sz]e|reschedule|switch sections?)\b/.test(q))return ''
   if(/绩点|\bc?gpa\b/.test(q) && /保持|维持|維持|达到|提高到|目标|保住|至少|不低于|提高|升到|\b(?:maintain|keep|stay|reach|achieve|target|goal|raise|aim for|at least|need (?:for|to get)|get my|bring my)\b/.test(q) &&
     goal(text) && !/重修|及格|课程要求|毕业门槛|\b(?:retake|minimum for|admission|scholarship|requirements?|compare)\b/.test(q))return 'target'
-  if(compareCredits(q))return 'progress'
+  if(compareCredits(q)||asksPriority(q))return 'progress'
   if(/学分|超限|\bcredits?\b/.test(q) && /能|可以|会不会|是否|上限|行不行|行吗|可不可以|\b(?:(?:can|could|may|would|should) i|would (?:it|that|adding)|credit (?:limit|cap)|room for)\b/.test(q) &&
     /加|多修|再[修选上]|多[选上]|\b(?:add|adding|extra|additional|another|more credits?)\b/.test(q) &&
     !/毕业|绩点|换算|转入|转系|抵扣|\b(?:degree|graduate|transfer|gpa)\b/.test(q))return 'load'
@@ -199,7 +206,8 @@ async function answer(options) {
   const unavailable={reply:L('暂时没读到你的学业记录。请确认课程和成绩已同步到 GPAway，再试一次。',
     'I couldn’t read your academic record. Check that your courses and grades have synced to GPAway and try again.')}
   const detail=query.type==='progress'&&compareCredits(normalize(query.text))
-  if(query.type==='progress'&&!detail){
+  const priority=query.type==='progress'&&asksPriority(normalize(query.text))
+  if(query.type==='progress'&&!detail&&!priority){
     let audit
     const {card,sources}=await executeTool('run_graduation_audit',{},{auth,question,history,lang,emitStep,onAudit:db=>{audit=db}})
     if(!card)return unavailable
@@ -228,6 +236,7 @@ async function answer(options) {
   const term=resolveTerm(db,query.term||parsed.term,browsingTerm,query.text,L)
   if(!term)return {reply:L('这个学期与档案中的入学年份或当前学期不匹配。请在学期设置里核对后再试。',
     'I couldn’t match that term to your record. Check the enrollment year and current term in Semester Settings.')}
+  if(priority)return termPriority(db,term,L,sources,options.signal)
   if(query.type==='load'||query.type==='target'){
     const credits=query.credits??hours(query.text,query.type)
     const rows=termCourses(db,term,state,options.lookupCourseInfo)

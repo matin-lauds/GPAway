@@ -196,8 +196,10 @@ function matchingField(student,requirement,L){
 }
 function majorMatch(student,criteria){
   if(!student.major)return null
-  const fields=subjects.filter(([rule])=>criteria.some(s=>rule.test(s)&&
-    (degree.test(s)||/Relevant backgrounds|相关专业背景/.test(s))&&!work.test(s)))
+  // An amount of coursework describes the transcript, not the degree title.
+  const degrees=criteria.filter(s=>(degree.test(s)||/Relevant backgrounds|相关专业背景/.test(s))&&!work.test(s))
+    .map(s=>s.split(/(?:，?含大量|with (?:substantial|significant) coursework in)/i)[0])
+  const fields=subjects.filter(([rule])=>degrees.some(s=>rule.test(s)))
   if(!fields.length)return null
   return fields.some(([rule])=>rule.test(student.majorEn+' '+student.majorZh))
 }

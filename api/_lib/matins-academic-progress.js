@@ -1,7 +1,88 @@
 'use strict'
 
 const planner=require('../../assets/term-planner-store')
-const {canonicalCourse}=require('./keanwise-requisites')
+const {canonicalCourse,classify}=require('./keanwise-requisites')
+const {calendar,priorCourses}=require('./plan-rules')
+
+// A single deadline also bounds time spent waiting on shared catalog lookups.
+// The catalog accepts fetchImpl; preserve its own per-request abort signal.
+async function priorityFacts(targets,signal){
+  if(!targets.length||signal?.aborted)return []
+  const catalog=require('./keanwise-catalog')
+  const timer=new AbortController()
+  const deadline=setTimeout(()=>timer.abort(),6000)
+  const stop=signal?AbortSignal.any([signal,timer.signal]):timer.signal
+  const expired=new Promise(resolve=>stop.addEventListener('abort',()=>resolve(null),{once:true}))
+  const fetchImpl=(url,opts={})=>fetch(url,{...opts,signal:opts.signal?AbortSignal.any([stop,opts.signal]):stop})
+  try{
+    return await Promise.all(targets.map(async target=>{
+      const lookup=catalog.getRequisites(target,{signal:stop,fetchImpl}).catch(()=>null)
+      return {target,facts:await Promise.race([lookup,expired])}
+    }))
+  }finally{clearTimeout(deadline)}
+}
+
+// Use only registered later courses. Resolve saved sections individually so
+// an empty override or an unavailable section never inherits a generic rule.
+async function termPriority(db,term,L,sources,signal){
+  const rows=db.studyRows().filter(r=>r.side==='美方'&&canonicalCourse(r.code))
+  const audit=new Map(db.Core.courseViews(db.data,'US').map(c=>[canonicalCourse(c.courseCode||c.code),c]))
+  const current=rows.filter(r=>r.term===term.key)
+  const active=current.filter(r=>r.status===1||r.status===3)
+  const grade=code=>audit.get(code)?.requirement?.match(/^(?:≥|>=)\s*([A-D][+-]?)$/)?.[1]
+  const passed=priorCourses(db.data,term.key).passed
+  const candidates=new Set(active.filter(r=>!passed.has(r.code)&&!db.data.US.records?.[r.id]?.retakes?.length).map(r=>r.code))
+  const later=rows.filter(r=>r.status!==2&&calendar.indexOf(r.term)>calendar.indexOf(term.key))
+    .sort((a,b)=>calendar.indexOf(a.term)-calendar.indexOf(b.term)).slice(0,6)
+  const targets=[]
+  for(const next of later){
+    if(!candidates.size||signal?.aborted)break
+    const course=canonicalCourse(next.code)
+    const sections=planner.scheduledFor(db.data,next.term).flatMap(p=>p.sections.filter(s=>s.courseCode===course))
+    if(sections.length>1)continue
+    const [s]=sections
+    const target={course}
+    if(s){
+      if(!/^[A-Z0-9][A-Z0-9-]{0,15}$/.test(s.sectionNumber||''))continue
+      Object.assign(target,{term:s.termCode,sectionNumber:s.sectionNumber})
+      if(/^\d{1,16}$/.test(s.sectionId))target.sectionId=String(s.sectionId)
+    }
+    targets.push(target)
+  }
+  for(const {target,facts} of await priorityFacts(targets,signal)){
+    const {course,sectionNumber}=target
+    const rule=classify(facts)
+    if(!rule.verified||rule.review.length||facts.courseCode!==course)continue
+    if(sectionNumber?facts.scope!=='section'||facts.termCode!==target.term||facts.sectionNumber!==sectionNumber||
+      !facts.sectionId||target.sectionId&&facts.sectionId!==target.sectionId:
+      facts.scope!=='course'||facts.termCode||facts.sectionNumber||facts.sectionId)continue
+    // Only unconditional, prior-only dependencies establish a bottleneck.
+    const code=rule.prior.find(c=>c!==course&&candidates.has(c)&&!rule.concurrent.includes(c)&&!rule.either.includes(c))
+    if(!code)continue
+    const name=course+(sectionNumber?' '+sectionNumber:'')
+    const minimum=grade(code)
+    const note=minimum?L(`（专业最低成绩 ${minimum}）`,` (your major requires ${minimum} or better)`):''
+    return {reply:L(`优先盯住 **${code}**${note}，KeanWISE 要求先通过它才能修你后面安排的 ${name}。`,
+      `Prioritize **${code}**${note} because KeanWISE lists it as a prerequisite for ${name} in your plan.`),
+      sources:[...sources,{type:'catalog',title:'KeanWISE · '+name}]}
+  }
+  const redo=current.find(r=>audit.get(r.code)?.needsRetake)
+  if(redo)return {reply:L(`优先看 **${redo.code}**，毕业审核显示这门课需要重修${grade(redo.code)?'，专业最低成绩是 '+grade(redo.code):''}。`,
+    `I’d prioritize **${redo.code}**. Your audit flags it for a retake${grade(redo.code)?' with a minimum grade of '+grade(redo.code):''}.`),sources}
+  const repeat=active.find(r=>db.registrationCourse(r.id,term.key)?.retakeTerm===term.key)
+  if(repeat)return {reply:L(`我会先盯住 **${repeat.code}**，这是你 ${term.label}安排的重修课。`,
+    `I’d focus on **${repeat.code}**, the course you’re retaking in ${term.label}.`),sources}
+  if(!current.length)return {reply:L(`我还没看到 ${term.label}登记的课程。`,
+    `I don’t see any courses registered for ${term.label} yet.`),sources}
+  if(current.every(r=>r.status===2&&r.grade))return {reply:L(`${term.label}登记的 ${current.length} 门课都已出分，毕业审核没有提示哪门需要重修。`,
+    `Your ${term.label} grades are in, and your degree audit doesn’t flag any of those courses for a retake.`),sources}
+  const points=new Map(db.Core.parseRules(db.data.US.rules).map(r=>[r.key,r.point]))
+  const minimum=active.filter(r=>grade(r.code)).sort((a,b)=>points.get(grade(b.code))-points.get(grade(a.code)))[0]
+  if(minimum)return {reply:L(`先盯住 **${minimum.code}**，你的专业要求这门课至少拿到 **${grade(minimum.code)}**。`,
+    `Focus on **${minimum.code}**. Your major requires **${grade(minimum.code)}** or better in that course.`),sources}
+  return {reply:L(`从 ${term.label}的课程记录和后续安排来看，暂时没有足够依据把某一门列为最优先。`,
+    `Your ${term.label} record and later course plans don’t point to one class to prioritize.`),sources}
+}
 
 // Reconcile two different dashboard totals. A passed non-GPA course adds
 // earned hours; a failed graded attempt can produce the opposite difference.
@@ -141,4 +222,4 @@ function progress(card,L,db,term,rows=[]) {
   return lines.join('\n\n')
 }
 
-module.exports={progress,creditComparison}
+module.exports={progress,creditComparison,termPriority}

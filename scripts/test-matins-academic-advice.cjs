@@ -343,3 +343,80 @@ test('a follow-up about taking a pair together respects either, compulsory and p
   assert.equal(kind('Do both have a time conflict in the same semester?',history),'')
   assert.equal(kind('Can I get a job at the same time?',history),'')
 })
+
+test('one-course priority only uses verified prior-only requirements of later registered classes',async t=>{
+  const account=student([],{'ACCT 2200':'','ECON 1020':''})
+  planner.registerSection(account,{termCode:'2029SPW',courseCode:'ACCT 2210',sectionId:'213',
+    sectionNumber:'W03',credits:3,faculty:['TBA'],meetings:[]})
+  const requests=[]
+  let rules=['ACCT*2200'],change={}
+  t.mock.method(catalog,'getRequisites',async query=>{
+    requests.push(query)
+    if(change===null)throw Error('No connection')
+    return facts(query,rules,change)
+  })
+  const q='Which class should I prioritize this semester to stay on track for graduation?'
+  const first=await ask(q,account)
+  assert.equal(first.card,undefined)
+  assert.match(first.reply,/ACCT 2200.*B-.*prerequisite.*ACCT 2210 W03/)
+  assert.equal(first.reply.split('\n').length,1)
+  assert.deepEqual(requests,[{course:'ACCT 2210',term:'2029SPW',sectionNumber:'W03',sectionId:'213'}])
+  const zh=await ask('我这学期最该盯住哪一门？担心影响毕业进度。',account,{lang:'zh'})
+  const hant=await ask('我這學期最該優先保住哪門課才不會影響畢業？',account,{lang:'zh-Hant'})
+  for(const {reply} of [zh,hant])assert.match(reply,/ACCT 2200.*先通[过過].*ACCT 2210 W03/)
+  account.major='finance'
+  for(rules of [[],[item('ACCT*2200','corequisite')],[item('ACCT*2200','either')],
+    ['ACCT*2200 or ECON*1020'],['ACCT*2200 with a minimum grade of C or permission']]){
+    const result=await ask(q,account)
+    assert.doesNotMatch(result.reply,/ACCT|ECON|prerequisite|KeanWISE/)
+  }
+  rules=['ACCT*2200']
+  for(change of [{sectionId:'929'},{sectionNumber:'W01'},{termCode:'2029SP'},{scope:'course'},{stale:true},null])
+    assert.doesNotMatch((await ask(q,account)).reply,/ACCT|prerequisite/)
+})
+
+test('one-course priority distinguishes a real retake or degree minimum from a guessed course sequence',async t=>{
+  const q='Which course should I focus on this term so I can graduate on time?'
+  const lookup=t.mock.method(catalog,'getRequisites',async()=>assert.fail('No later registration exists'))
+  const failed=student([],{'ACCT 2200':'F','ENG 1300':''})
+  assert.match((await ask(q,failed)).reply,/ACCT 2200.*retake/)
+  const minimum=student([],{'ENG 1300':'','ACCT 2200':''})
+  const result=await ask(q,minimum)
+  assert.match(result.reply,/ACCT 2200.*B-/)
+  assert.doesNotMatch(result.reply,/ACCT 2210/)
+  minimum.major='finance'
+  assert.doesNotMatch((await ask(q,minimum)).reply,/ACCT|prerequisite/)
+  assert.match((await ask(q,student())).reply,/grades are in/)
+  assert.equal(lookup.mock.callCount(),0)
+  for(const other of ['Which class should I prioritize this semester for my GPA?',
+    'Which course should I drop this term?', 'Which course should my roommate focus on to graduate?',
+    '我本学期最应该盯住哪一门才能申请研究生？','我这学期最应该重点看哪门课的作业？'])assert.equal(kind(other),'')
+})
+
+test('priority checks at most six nearest courses under one deadline and retains completed lookups',async t=>{
+  const courses=['ACCT 2210','FIN 3310','MGS 2150','MGS 3520','GE 2021','ACCT 3210']
+  const account=student(courses,{'ACCT 2200':''})
+  account.registrations['1-秋季']=['ACCT 3230','MGS 2030']
+  const requests=[]
+  let timers=0
+  const set=global.setTimeout
+  t.mock.method(global,'setTimeout',(fn,ms,...args)=>{
+    if(ms===6000){timers++;return set(fn,0,...args)}
+    return set(fn,ms,...args)
+  })
+  t.mock.method(catalog,'getRequisites',async (query,opts)=>{
+    requests.push({course:query.course,signal:opts.signal})
+    if(query.course==='ACCT 2210')return facts(query,['ACCT*2200'])
+    return new Promise(()=>{})
+  })
+  const q='Which class should I focus on this term to graduate on time?'
+  const {reply}=await ask(q,account)
+  assert.equal(timers,1)
+  assert.deepEqual(requests.map(r=>r.course),courses)
+  assert.ok(requests.every(r=>r.signal.aborted))
+  assert.match(reply,/ACCT 2200.*prerequisite.*ACCT 2210/)
+  const cancelled=await ask(q,account,{signal:AbortSignal.abort()})
+  assert.equal(requests.length,6)
+  assert.doesNotMatch(cancelled.reply,/prerequisite/)
+  assert.match(cancelled.reply,/B-/)
+})

@@ -7,7 +7,7 @@ const {summarize,text}=require('./matins-graduate-facts')
 const empty={programs:[],schools:[]}
 const namedDegree=/硕士|碩士|博士|研究生|\b(?:masters?|msc|mba|mfin\w*|mphil|phd|llm|ms|ma)\b/i
 const namedSchool=/大[学學]|[学學]院|\b(?:[Uu]niversity|[Cc]ollege|[Ii]nstitute)\b|\b[A-Z]{2,8}\b/
-const official=/(?:查|核[实實对對]|[访訪][问問]|搜|参考|參考|根据|根據|看|按|[对對]照).{0,25}(?:官[网網]|官方(?:主[页頁]|[网網](?:站|[页頁])|[资資]料))|官[网網].{0,6}(?:核[实實对對]|查|看)|\b(?:verify online|look (?:it )?up online|(?:check|search|use|read|look (?:up|at)|browse|visit|verify|consult|review|according to|compare (?:with|against)|based on|from) .{0,70}?(?:website|university site|official (?:site|page|sources?|requirements?)))\b/i
+const official=/(?:查|核[实實对對]|[访訪][问問]|搜|参考|參考|根据|根據|看|按|[对對]照).{0,25}(?:官[网網]|官方(?:主[页頁]|[网網](?:站|[页頁])|[资資]料))|官[网網].{0,6}(?:核[实實对對]|查|看)|\b(?:verify online|look (?:it )?up online|(?:check|search|use|read|look (?:up|at)|browse|visit|verify|consult|review|according to|compare (?:.{1,50} )?(?:with|against|to)|based on|from) .{0,70}?(?:website|university site|official (?:site|page|sources?|(?:course |admissions? |entry |program(?:me)? )?requirements?)))\b/i
 const offline=/(?:不要|不用|不需|先别|别|无需|禁止).{0,8}(?:[联聯上][网網]|官[网網]|官方[网網](?:站|[页頁])|[搜查][网網])|[离離][线線]|[只仅僅].{0,5}站[内內]|\b(?:offline|no (?:web|internet|browsing)|without (?:browsing|searching|going online)|(?:do not|don['’]?t|never) (?:browse|search|check|visit|go online|look (?:up|at)|use the web|access))\b/i
 
 function focus(q){
@@ -33,7 +33,7 @@ function matched(program,q){
 // The secondary published KB receives catalog-controlled names and topics only.
 async function indexed(env,q){
   if(!q.trim())return empty
-  const result=await graduateSearch(env,{query:q,limit:4}).catch(()=>empty)
+  const result=await graduateSearch(env,{query:q,limit:4,preferNamed:true}).catch(()=>empty)
   return {...result,programs:result.programs.filter(p=>matched(p,q))}
 }
 async function fallback(env,school,q,year){
