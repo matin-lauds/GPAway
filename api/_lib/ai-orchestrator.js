@@ -657,7 +657,12 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
     const consumed=Math.max(totalUsage.total_tokens,totalUsage.prompt_tokens+totalUsage.completion_tokens)
     if(!settling)await (consumed ? quota('finish',finalModel?.includes('pro')?'pro':'flash',consumed) : quota('cancel')).catch(()=>{})
     if(err?.code==='quota')return degraded(slot.meter)
-    const msg=err?.isRisk?(lang==='en'?'Please rephrase the question or give a course code.':lang==='zh-Hant'?'請換個說法，或直接給我課號。':'请换个说法，或直接给我课号。'):err?.name==='AbortError'?'已停止生成':err?.status===403?'请检查当前账号的授权、权限及附件。':err?.status===404?'会话不存在或已过期。':'暂时无法完成分析，请稍后重试。'
+    const L=(zh,en,tw)=>lang==='en'?en:lang==='zh-Hant'?tw:zh
+    const msg=err?.isRisk?L('请换个说法，或直接给我课号。','Please rephrase the question or give a course code.','請換個說法，或直接給我課號。'):
+      err?.name==='AbortError'?L('已停止生成','Stopped','已停止生成'):
+      err?.status===403?L('请检查当前账号的授权、权限及附件。','Check your account permissions and attachments.','請檢查目前帳號的授權、權限及附件。'):
+      err?.status===404?L('会话不存在或已过期。','This conversation is unavailable or has expired.','對話不存在或已過期。'):
+      L('暂时无法完成分析，请稍后重试。','I couldn’t finish the analysis. Please try again.','暫時無法完成分析，請稍後重試。')
     sseWrite(res,'error',{error:msg,status:[400,403,404,409].includes(err?.status)?err.status:503})
     res.end()
   }

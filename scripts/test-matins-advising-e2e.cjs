@@ -29,6 +29,37 @@ test('the chat endpoint uses registered ESL credits for both term totals and add
   assert.match(audit.text,/18 credits.*6 ESL credits.*degree credits or GPA.*HIST 1062.*planned/)
 })
 
+const admissionsQuestion="I want to pursue a Master of Science in Financial Technology at the University of Vale after graduation. Check the official website and identify gaps in my academic background."
+test('a terminal failure is localized, releases the reservation and has no success event',async t=>{
+  const {stream,charges}=await open(t)
+  t.mock.method(require('../api/_lib/matins-graduate-target'),'resolve',async()=>{throw Error('fixture error')})
+  for(const [lang,expected] of [['en',/couldn’t finish the analysis/],['zh',/暂时无法完成分析/],['zh-Hant',/暫時無法完成分析/]]){
+    const events=await stream(admissionsQuestion,lang)
+    assert.match(events.at(-1),/^event: error/)
+    assert.match(events.at(-1),expected)
+    assert.match(events.join(' '),/"status":"failed"/)
+    assert.doesNotMatch(events.join(' '),/fixture error|event: done|"status":"done"/)
+    assert.deepEqual(charges.slice(-2).map(c=>c.p_action),['reserve','cancel'])
+  }
+})
+
+test('a missing verifier still gives the student an explicitly dated catalog comparison',async t=>{
+  const {ask,verifyRequests}=await open(t)
+  const loader=require('node:module')
+  const load=loader._load
+  t.mock.method(loader,'_load',function(name,...rest){
+    if(name==='./matins-official-evidence')throw Object.assign(Error('verifier unavailable'),{code:'ERR_REQUIRE_ESM'})
+    return load.call(this,name,...rest)
+  })
+  const {text,sources}=await ask(admissionsQuestion)
+  assert.equal(verifyRequests.length,0)
+  assert.match(text,/University of Vale/)
+  assert.match(text,/MATH 2415/)
+  assert.match(text,/couldn’t verify.*2026-11-01/)
+  assert.doesNotMatch(text,/verifier unavailable|3\.2|ERR_REQUIRE_ESM/)
+  assert.deepEqual(sources,[])
+})
+
 // Run a single conversation so intervening drafts, saved history and changes of
 // topic exercise the same routing and account boundary as the student client.
 test('Undergraduate advising through the streaming analysis endpoint',async t=>{

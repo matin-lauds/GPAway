@@ -29,6 +29,26 @@ function network(t,html=page,{addresses=[publicIp],status=200,headers={}}={}){
   })
   return {requests,lookups}
 }
+test('the verifier loads in a CommonJS function without direct ESM interop',()=>{
+  const {execFileSync}=require('node:child_process')
+  const file=require.resolve('../api/_lib/matins-official-evidence')
+  execFileSync(process.execPath,['--no-experimental-require-module','-e','require(process.argv[1])',file],{stdio:'pipe'})
+})
+
+test('a verification error before a promise or while interpreting the page cannot discard published facts',async t=>{
+  const verifier=require('../api/_lib/matins-official-evidence')
+  for(const verify of [()=>{throw Error('initialization failed')},
+    async()=>({verified:true,sources:[{url}],get required(){throw Error('extraction failed')}}),
+    async()=>({verified:true,sources:[{url}],required:['bad input'],alternatives:[null]})]){
+    const m=t.mock.method(verifier,'verify',verify)
+    const answer=await evidence(target(),'Check the official website.',null,'en')
+    assert.equal(answer.verified,false)
+    assert.equal(answer.check,true)
+    assert.match(answer.required.join(' '),/equivalent/i)
+    m.mock.restore()
+  }
+})
+
 test('Only canonical links on both published domain lists reach DNS',async t=>{
   const {requests,lookups}=network(t)
   const bad=['http://study.alder.example/masters','https://study.alder.example:443/x',

@@ -79,13 +79,29 @@ async function evidence({program,school,year},question,signal,lang){
   const {id,pid,name,degree,field,intake,school:cn,schoolEn,domains,references,supplements}=program
   const publicProgram={id,pid,name,degree,field,intake,school:cn,schoolEn,domains,references,supplements}
   const publicSchool={id:school.id,name:school.name,en:school.en,domains:school.domains}
-  const {verify,publishedLink}=require('./matins-official-evidence')
-  const live=await verify({program:publicProgram,school:publicSchool,signal,year}).catch(()=>null)
-  if(signal?.aborted)return result
-  if(!live?.verified||!live.sources?.length||!correctYear)return {...result,sources:publishedLink(publicProgram,publicSchool)}
-  if(!live.required?.length&&!live.preferred?.length&&!live.alternatives?.length)return {...result,sources:live.sources}
-  const facts=summarize(program,live,lang)
-  if(!facts.academicVerified)return {...result,sources:live.sources}
-  return {...facts,verified:true,check,correctYear,asOf:text(live.asOf),sources:live.sources}
+  // Live verification is optional, including module initialization and page interpretation.
+  let phase='load',sources=[]
+  try{
+    const {verify,publishedLink}=require('./matins-official-evidence')
+    phase='verify'
+    sources=publishedLink(publicProgram,publicSchool)
+    const live=await verify({program:publicProgram,school:publicSchool,signal,year})
+    if(signal?.aborted)return result
+    if(!live?.verified||!correctYear||!Array.isArray(live.sources)||!live.sources.length||
+      live.sources.some(s=>typeof s?.url!=='string'))return {...result,sources}
+    // Never promote a partial or malformed extraction to verified requirements.
+    const lists=[live.required,live.preferred,live.alternatives,live.curriculum]
+    if(lists.some(rows=>rows!=null&&(!Array.isArray(rows)||rows.some(row=>typeof row!=='string'))))return {...result,sources}
+    if(!live.required?.length&&!live.preferred?.length&&!live.alternatives?.length)return {...result,sources:live.sources}
+    phase='summarize'
+    const facts=summarize(program,live,lang)
+    if(!facts.academicVerified)return {...result,sources:live.sources}
+    return {...facts,verified:true,check,correctYear,asOf:text(live.asOf),sources:live.sources}
+  }catch(err){
+    if(signal?.aborted)return result
+    const code=['ERR_REQUIRE_ESM','MODULE_NOT_FOUND','ERR_MODULE_NOT_FOUND'].includes(err?.code)?err.code:'verification_failed'
+    console.warn('[matins] official evidence unavailable',phase,code)
+    return {...result,sources}
+  }
 }
 module.exports={resolve,evidence,text,offline}

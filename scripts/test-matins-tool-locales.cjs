@@ -198,6 +198,19 @@ test('attachment badges, titles and click permissions follow fresh tiers without
   assert.match(section('    function syncComposerControlsInPlace(','    function renderComposer('),/refreshUploadControls\(t\)/)
 })
 
+test('a failed or stopped stream cannot show a successful step header',()=>{
+  const render=vm.runInNewContext(section('    function renderMetaBarHtml(','    function renderAssistantActionsHtml(')+'\nrenderMetaBarHtml',{
+    state:{userToggledSteps:new Map(),openSteps:new Set()},esc:String,researchStepLabel:s=>s.label,ICONS:{check:'✓',checkCircle:'✓'}
+  })
+  const labels={stepsLabel:()=>'Completed',thinkingLabel:'Thinking'}
+  const saved={steps:[{stage:'admissions',label:'Checking',status:'done'}]}
+  assert.match(render(saved,0,labels),/Completed/)
+  assert.match(render({...saved,streaming:true},0,labels),/Thinking/)
+  for(const flags of [{isError:true},{aborted:true},{steps:[{stage:'admissions',status:'failed'}]},{steps:[{stage:'admissions',status:'stopped'}]}]){
+    assert.doesNotMatch(render({...saved,...flags},0,labels),/Completed|✓|thinking/i)
+  }
+})
+
 test('live and saved research steps use the display language while preserving tool-specific labels',()=>{
   const source=section('    function archiveText(','    function renderHistoryListHtml(')+
     section('    function researchStepLabel(','    function renderMetaBarHtml(')+'\nresearchStepLabel'

@@ -2,7 +2,8 @@
 const dns=require('node:dns/promises')
 const net=require('node:net')
 const https=require('node:https')
-const sanitizeHtml=require('sanitize-html')
+// Use the same CommonJS bundle as the other server routes, including ESM-only dependencies.
+const sanitizeHtml=require('./legal-sanitizer.cjs')
 const {isPrivateOrReservedIp,validateCustomBaseUrl}=require('./ai-crypto')
 const {officialLinks}=require('./graduate-guidance')
 const {clean}=require('./graduate-index')
