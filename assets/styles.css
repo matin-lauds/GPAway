@@ -704,7 +704,7 @@ h3 { color: var(--ink-strong); font-size: 16px; font-weight: 700; }
 }
 .disclosure > summary:hover { opacity: 0.70; }
 .disclosure-control { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
-.expand-label, .picker-action {
+.expand-label, .picker-action, .select-field::after {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1937,6 +1937,30 @@ select:not(:disabled) {
   background-size: 14px;
 }
 select:disabled { color: var(--ink-secondary); background: rgba(46, 48, 54, 0.05); }
+/* Only short values in full-size fields. Keep the arrow for empty prompts. */
+.select-field {
+  display: block;
+  position: relative;
+  min-width: 0;
+  margin-top: 6px;
+  --picker-text: "选择";
+}
+.select-field:lang(zh-Hant) { --picker-text: "選擇"; }
+.select-field:lang(en) { --picker-text: "Select"; }
+.select-field > select { margin: 0; }
+.select-field > select:enabled:valid {
+  background-image: none;
+  padding-inline: 15px calc(15px + 3.2em);
+}
+.select-field:has(> select:enabled:valid)::after {
+  content: var(--picker-text) / "";
+  position: absolute;
+  inset-inline-end: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  line-height: 1;
+  pointer-events: none;
+}
 input[readonly] {
   background: rgba(46, 48, 54, 0.045);
   border-color: transparent;
@@ -5082,6 +5106,7 @@ button.email-resend[data-login-spinner]::after {
 #retake-form .dialog-body { padding: 18px 24px; }
 .retake-fields { display: grid; gap: 8px; }
 .retake-fields label { margin: 10px 0 0; }
+.retake-fields .select-field { margin: 0; }
 #retake-course { display: block; overflow-wrap: anywhere; }
 #retake-meta { display: block; margin-top: 4px; }
 #retake-term { width: 100%; min-height: 44px; font: inherit; margin: 0; }

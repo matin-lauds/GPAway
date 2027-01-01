@@ -258,7 +258,7 @@
    * @param {Array<object>} sections Section 列表
    * @returns {Array<object>}
    */
-  function groupSectionsByCourse(sections, currentData) {
+  function groupSectionsByCourse(sections) {
     const groups = new Map();
 
     for (const sec of sections) {
@@ -270,15 +270,10 @@
           number: sec.number,
           title: sec.title,
           credits: sec.credits,
-          sections: [],
-          plannedCount: 0
+          sections: []
         });
       }
-      const g = groups.get(key);
-      g.sections.push(sec);
-      if (courseStatus(currentData, sec) === 'planned') {
-        g.plannedCount += 1;
-      }
+      groups.get(key).sections.push(sec);
     }
     return [...groups.values()].sort((a, b) => a.courseCode.localeCompare(b.courseCode, 'en', { numeric: true }));
   }
@@ -1195,37 +1190,24 @@
     }
 
     const hasSubject = Boolean(state.subject);
-
     const courseSel = root.querySelector('#kw-course-select');
-    if (courseSel) {
-      courseSel.disabled = !hasSubject;
-      if (!hasSubject) {
-        courseSel.innerHTML = '<option value="">请先选科目</option>';
-      } else {
-        courseSel.innerHTML = [
-          `<option value=""${state.courseNumber === '' ? ' selected' : ''}>全部编号</option>`,
-          ...state.courseOptions.map(c =>
-            `<option value="${esc(c.number)}"${c.number === state.courseNumber ? ' selected' : ''}>${esc(c.number)}</option>`
-          )
-        ].join('');
-      }
-    }
-
     const secSel = root.querySelector('#kw-section-select');
-    if (secSel) {
-      secSel.disabled = !hasSubject;
+    // 禁用时留空。启用后菜单保留清除筛选的选项，收起时由样式隐藏空值文字。
+    function fillNumberFilter(select, values, selected, allLabel) {
+      if (!select) return;
+      select.disabled = !hasSubject;
       if (!hasSubject) {
-        secSel.innerHTML = '<option value="">请先选科目</option>';
-      } else {
-        const list = state.courseNumber && state.sectionsByCourse[state.courseNumber]
-          ? state.sectionsByCourse[state.courseNumber]
-          : state.sectionOptions;
-        secSel.innerHTML = [
-          `<option value=""${state.sectionNumber === '' ? ' selected' : ''}>全部班级</option>`,
-          ...list.map(s => `<option value="${esc(s)}"${s === state.sectionNumber ? ' selected' : ''}>${esc(s)}</option>`)
-        ].join('');
+        select.innerHTML = '<option value=""></option>';
+        return;
       }
+      select.innerHTML = [
+        `<option value=""${!selected ? ' selected' : ''}>${esc(allLabel)}</option>`,
+        ...values.map(value => `<option data-i18n-skip value="${esc(value)}"${String(value) === selected ? ' selected' : ''}>${esc(value)}</option>`)
+      ].join('');
     }
+    const sections = (state.courseNumber && state.sectionsByCourse[state.courseNumber]) || state.sectionOptions;
+    fillNumberFilter(courseSel, state.courseOptions.map(c => c.number), state.courseNumber, '全部编号');
+    fillNumberFilter(secSel, sections, state.sectionNumber, '全部班级');
 
     const facSel = root.querySelector('#kw-instructor-select');
     if (facSel) {
@@ -1299,7 +1281,7 @@
     const planner = window.GPAwayTermPlanner;
     const bridge = window.GPAwayPlannerBridge;
     const currentData = bridge?.getData?.() || {};
-    const groups = groupSectionsByCourse(state.sections, currentData);
+    const groups = groupSectionsByCourse(state.sections);
 
     container.innerHTML = groups.map(g => {
       const color = planner ? planner.getSubjectColor(g.subject) : { bg: '#2563eb' };
@@ -1314,7 +1296,6 @@
               <span class="kw-subj-dot" style="background:${color.bg}"></span>
               <span class="kw-group-code" data-i18n-skip>${esc(g.courseCode)}</span>
               <span class="kw-group-title" data-i18n-skip>${esc(groupTitle)}</span>
-              ${g.plannedCount > 0 ? `<span class="kw-tag kw-tag-planned">已选 ${g.plannedCount}</span>` : ''}
             </div>
           </summary>
           <div class="kw-table-wrap">
@@ -1454,6 +1435,7 @@
     state.metaLoaded = false;
     const keyword = document.getElementById('kw-keyword-input');
     if (keyword) keyword.value = '';
+    renderControls();
     const detail = document.getElementById('kw-section-detail-dialog');
     if (detail?.open) detail.close();
     document.querySelector('#favorites-page [data-stars-list]')?.replaceChildren();

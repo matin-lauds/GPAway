@@ -1618,7 +1618,7 @@
     '关键词、标题、课程': 'Keyword, title or course', '科目': 'Subject',
     '课程编号': 'Course no.', '班级': 'Section', '座位状态': 'Availability',
     '不限': 'Any', '仅看有空位': 'Open only', '已满 / 候补': 'Full / waitlist',
-    '全部科目': 'All subjects', '请先选科目': 'Select subject first',
+    '全部科目': 'All subjects',
     '全部编号': 'All numbers', '全部班级': 'All sections', '全体教师': 'All instructors',
     '加载中': 'Loading', '取消收藏': 'Remove from favorites', '收藏该班级': 'Add section to favorites',
     '这门课已注册，点击关联此班级': 'Already registered for this course. Click to link this section.',
@@ -1649,7 +1649,6 @@
   const KEANWISE_PATTERNS = [
     [/^缓存数据 · 更新于 (.+)$/, 'Cached data · Updated $1'],
     [/^共 (\d+) 条$/, (_, n) => n + (n === '1' ? ' result' : ' results')],
-    [/^已选 (\d+)$/, '$1 selected'],
     [/^第 (\d+) \/ (\d+) 页$/, 'Page $1 of $2'],
     [/^(.+) · 同门课程提醒$/, '$1 · Another section of this course'],
     [/^已选择 (.+) 的其他班级$/, 'You already selected another section of $1'],
