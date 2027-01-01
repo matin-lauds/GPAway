@@ -36,6 +36,17 @@ async function ask(data,question,lang='zh',browsingTerm='2026FAW'){
   return result
 }
 
+test('a past grade without a section goes to course history, not a current registration or class change',async()=>{
+  const data=state()
+  register(data,'2026FA','CPS 2244','01')
+  data.US.records['CPS 2244']={grade:'A',status:2}
+  planner.getActivePlan(data,'2026FA').sections=[]
+  const a=await ask(data,'Why is CPS 2244 missing from my Union campus calendar for Fall 2026?','en')
+  assert.match(a.reply,/completed.*Timeline/i)
+  assert.doesNotMatch(a.reply,/Select section|time TBA|Wenzhou/i)
+  assert.deepEqual(a.card,{type:'site_navigation',target:'calendar',term:'2026FA'})
+})
+
 test('a code-only import retains its non-Wenzhou campus and points to the section picker',async()=>{
   const data=state()
   pending(data,'2027SP','ENG 1420')

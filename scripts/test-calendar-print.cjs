@@ -100,12 +100,18 @@ test('completed sections stay on the calendar and in print, even after a stale d
   assert.equal(planner.getActivePlan(ui.data,'2027SPW').sections.length,1)
   assert.match(ui.grid,/A101/)
   assert.match(ui.paper,/A101/)
-  // 已清空的旧备份没有额外的“已清空”标志。只有本次尚未出分的课需要关联。
+  // An old clear left the registrations intact. The term must be selectable
+  // even after visiting spring, with no false alert or fabricated event.
   const copy=JSON.parse(JSON.stringify(ui.data))
   planner.getActivePlan(copy,term).sections=[]
   const empty=view(copy)
+  empty.select('2027SPW')
+  assert.match(empty.options,/value="2026FAW"/)
   empty.select(term)
-  assert.equal(empty.alerts,'')
+  assert.match(empty.options,/value="2026FAW" selected/)
+  assert.match(empty.alerts,/cal-history.*DEMO 1100.*DEMO 1104/s)
+  assert.doesNotMatch(empty.alerts,/kw-banner-warn|Registered without|Time TBA|data-cal-(link|remove)/)
+  assert.doesNotMatch(empty.grid+empty.paper,/DEMO 1100|data-cal-detail/)
   assert.doesNotMatch(empty.options,/cal-clear-term/)
   empty.clear()
   assert.deepEqual(empty.data.US.records,history)
@@ -115,10 +121,31 @@ test('completed sections stay on the calendar and in print, even after a stale d
   const again=view(copy)
   again.select(term)
   assert.match(again.alerts,/DEMO 1234/)
-  assert.doesNotMatch(again.alerts,/DEMO 110/)
+  assert.doesNotMatch(again.alerts.match(/<div class="cal-unscheduled-row">.*?<\/div>/gs)?.join('')||'',/DEMO 110/)
   copy.US.records['DEMO 1234'].retakes[0].grade='B'
   again.select(term)
-  assert.equal(again.alerts,'')
+  assert.match(again.alerts,/cal-history.*DEMO 1234/s)
+  assert.doesNotMatch(again.alerts,/Registered without|data-cal-link/)
+})
+
+test('grade-only terms survive navigation and reload, including legacy campuses and retakes, without login queries',async()=>{
+  const data=fixture(),key='0-秋季'
+  data.currentTerm='0-春季'
+  data.registrations[key]=['DEMO 1101','slot']
+  data.US.records={'DEMO 1101':{status:2,grade:'P'},slot:{courseCode:'DEMO 1102',grade:'A'}}
+  const hits=[]
+  for (const lang of ['en','zh-CN','zh-Hant']) {
+    const ui=view(structuredClone(data),{lang,search:url=>hits.push(url)})
+    assert.match(ui.options,/value="2026FAW" selected/)
+    assert.match(ui.alerts,/DEMO 1101.*DEMO 1102/s)
+    assert.doesNotMatch(ui.alerts,/data-cal-link|kw-banner-warn|kw-spinner/)
+  }
+  add(data,'26/FA',1101,[hour('2026-09-08','2026-12-01','East')])
+  planner.getActivePlan(data,'26/FA').sections=[]
+  const ui=view(data)
+  assert.match(ui.options,/Fall 2026/)
+  assert.doesNotMatch(ui.options,/2026FAW|Wenzhou/)
+  assert.deepEqual(hits,[])
 })
 
 test('in a mixed term only explicit Timeline plans have remove controls and release registrations',()=>{

@@ -485,7 +485,8 @@
     if (addOnly) {
       const [id] = planner.matchingRegistrations(currentData,targetTermKey,sec.courseCode);
       const record = currentData.US?.records?.[id];
-      if (record?.syncTerm === targetTermKey && record.scheduleLookup?.courseCode === sec.courseCode) {
+      if (record?.syncTerm === targetTermKey && record.scheduleLookup?.courseCode === sec.courseCode &&
+          !planner.completedAttempt(record,targetTermKey)) {
         sec = {...sec,pluginRegistered:true};
       }
     }
@@ -705,7 +706,32 @@
    * 按当前筛选条件请求后端 KeanWISE 公开目录（仅本科），带客户端兜底缓存防白屏。
    * @returns {Promise<void>}
    */
+  function catalogTerm(code) {
+    const canonical = window.GPAwayTermPlanner.canonicalTerm;
+    const term = canonical(code);
+    return state.terms.find(t => t.code === code || (term && canonical(t.code) === term));
+  }
+
+  function unavailableTerm() {
+    return state.metaLoaded && state.term && !catalogTerm(state.term);
+  }
+
   async function loadSearch() {
+    // An old calendar may outlive its entry in the public catalog. Never
+    // show or accept a late response for a different term in its place.
+    if (unavailableTerm()) {
+      searchController?.abort();
+      searchController = null;
+      state.loadingSearch = state.stale = false;
+      state.error = '';
+      state.warning = '公开目录中暂时没有该学期，请核对当前显示的学期。';
+      state.sections = [];
+      state.sectionMap.clear();
+      state.totalItems = state.totalPages = 0;
+      renderStatus();
+      renderResults();
+      return;
+    }
     const params = new URLSearchParams();
     params.set('mode', 'search');
     if (state.term) params.set('term', state.term);
@@ -855,7 +881,7 @@
       root.querySelector('#kw-seat-select').value = '';
     }
     renderControls();
-    loadSearch();
+    return loadSearch();
   }
 
   /**
@@ -1055,8 +1081,9 @@
   async function openForTerm(termCode, active = () => true) {
     if (!termCode) return false;
     if (!state.metaLoaded) await loadMeta();
-    if (!active() || !state.metaLoaded || !state.terms.some(t => t.code === termCode)) return false;
-    window.GPAwayPlannerBridge.openPage('keanwise', termCode);
+    const term = catalogTerm(termCode);
+    if (!active() || !state.metaLoaded || !term) return false;
+    window.GPAwayPlannerBridge.openPage('keanwise', term.code);
     return true;
   }
 
@@ -1171,10 +1198,13 @@
 
     const termSel = root.querySelector('#kw-term-select');
     if (termSel) {
-      if (!state.terms.length) {
+      if (!state.terms.length && !unavailableTerm()) {
         termSel.innerHTML = '<option value="">加载中…</option>';
       } else {
-        termSel.innerHTML = state.terms.map(t =>
+        const historical = unavailableTerm()
+          ? `<option data-i18n-skip value="${esc(state.term)}" selected disabled>${esc(window.GPAwayTermPlanner.catalogTermLabel(state.term))}</option>`
+          : '';
+        termSel.innerHTML = historical + state.terms.map(t =>
           `<option data-i18n-skip value="${esc(t.code)}"${t.code === state.term ? ' selected' : ''}>${esc(t.label)}</option>`
         ).join('');
       }
@@ -1265,6 +1295,10 @@
     const container = document.getElementById('kw-results');
     const pager = document.getElementById('kw-pagination');
     if (!container || !pager) return;
+    if (unavailableTerm()) {
+      container.innerHTML = pager.innerHTML = '';
+      return;
+    }
 
     if ((state.loadingSearch || state.loadingMeta) && !state.sections.length) {
       container.innerHTML = '<div class="card kw-empty kw-empty-loading"><span class="kw-spinner kw-spinner-lg" role="status" aria-label="加载中"></span></div>';
@@ -1397,17 +1431,17 @@
     // the registration, calendar or next Matins request.
     const visible = !document.getElementById('keanwise-page')?.hidden;
     if (visible && !selected && !termCode && state.term) window.__gpawaySelectPlanningTerm?.(state.term);
-    if (!termCode && selected && selected !== state.term && state.terms.some(t=>t.code===selected)) termCode=selected;
+    if (!termCode && selected && selected !== state.term && window.GPAwayTermPlanner.canonicalTerm(selected)) termCode=selected;
     if (termCode) {
-      const term = state.terms.find(t => t.code === termCode);
-      if (term) {
-        state.term = term.code;
-        if (visible) window.__gpawaySelectPlanningTerm?.(term.code);
+      const term = catalogTerm(termCode);
+      const requested = term?.code || window.GPAwayTermPlanner.canonicalTerm(termCode);
+      if (requested && state.metaLoaded) {
+        state.term = requested;
+        if (visible) window.__gpawaySelectPlanningTerm?.(requested);
         state.facultyIds.clear();
         state.termSubjects = state.termFacultyOptions = state.facultyOptions = [];
         return resetFilters();
       }
-      state.warning = '公开目录中暂时没有该学期，请核对当前显示的学期。';
     }
     if (state.metaLoaded && !state.loadingSearch && !state.sections.length) return loadSearch();
     renderStatus();

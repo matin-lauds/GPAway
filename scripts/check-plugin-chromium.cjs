@@ -354,6 +354,53 @@ async function exerciseOnboarding(site) {
   console.log('Cohort-only year calculation, holiday, first teaching day, class standing, reload and manual override passed')
 }
 
+async function exerciseForecast(site) {
+  await site.evaluate('('+function(){
+    const keyId='cloud-forecast'
+    const rules='A | 4 | 是\nB | 3 | 是\nF | 0 | 否'
+    localStorage.setItem('gpaway.v1:'+keyId,JSON.stringify({version:1,enrollmentYear:2026,major:'finance',
+      currentTerm:'0-秋季',registrations:{'0-春季':['CPS 1032']},US:{records:{},rules},China:{records:{},rules}}))
+    __gpawayEnterCloud({keyId,cloud:true,username:'Demo'})
+  }+')()')
+  await until('forecast account',()=>site.evaluate('__gpawayReadCoreData().registrations["0-春季"]?.includes("CPS 1032")'))
+  for (const width of [1440,390]) {
+    await site.call('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width<761})
+    await until('course layout',()=>site.evaluate('innerWidth==='+width))
+    for (const system of ['US','China']) {
+      await site.evaluate('__gpawayNavigateCourses('+JSON.stringify(system)+',"forecast")')
+      await until(system+' editable forecast '+width,()=>site.evaluate('!!document.querySelector("#course-list .inline-forecast-select:enabled")?.offsetWidth'))
+      const result=await site.evaluate('('+function(){
+        const saved=JSON.stringify(__gpawayReadCoreData())
+        const phone=innerWidth<761
+        const picker=document.querySelector('#course-list .inline-forecast-select:enabled')
+        const row=picker.closest('.course-row')
+        const status=row.querySelector(phone?'.course-mobile-badge':'.course-actions > .badge:not(.course-letter-badge)')
+        const before=status?.textContent
+        const arrow=()=>getComputedStyle(picker).backgroundImage!=='none'
+        const hasCue=arrow()
+        picker.value='A'
+        picker.dispatchEvent(new Event('change',{bubbles:true}))
+        const box=picker.getBoundingClientRect(), badge=status?.getBoundingClientRect()
+        const appearance=hasCue && (phone ? !arrow() && getComputedStyle(picker).borderTopWidth==='0px' : arrow())
+        const sameRow=badge?.width>0 && box.width>0 && box.right<=badge.x &&
+          Math.abs(box.y+box.height/2-badge.y-badge.height/2)<2
+        const search=document.getElementById(document.getElementById('course-list').dataset.system==='US'?'course-search':'china-course-search')
+        const filter=value=>{search.value=value;search.dispatchEvent(new Event('input',{bubbles:true}))}
+        filter(row.dataset.course)
+        const searchable=picker.offsetWidth>0 && picker.value==='A' && !document.getElementById('course-list').hidden
+        filter('')
+        const kept=!!before && status.textContent===before && picker.value==='A'
+        document.querySelector('[data-inline-fc-reset]').click()
+        const cleared=!picker.value && arrow()
+        document.querySelector('[data-inline-fc-exit]').click()
+        return {appearance,sameRow,searchable,kept,cleared,unchanged:saved===JSON.stringify(__gpawayReadCoreData())}
+      }+')()')
+      assert.deepEqual(result,{appearance:true,sameRow:true,searchable:true,kept:true,cleared:true,unchanged:true},system+' forecast '+width)
+    }
+  }
+  console.log('Desktop and phone What-If grade selection, course search, real status and reset passed')
+}
+
 async function exercise(browser, extension) {
   const {product} = await browser.send('Browser.getVersion')
   const {id} = await browser.send('Extensions.loadUnpacked',{path:extension})
@@ -478,6 +525,7 @@ async function exercise(browser, extension) {
   await until('popup closes',async()=>!(await browser.send('Target.getTargets')).targetInfos.some(t=>t.url==='chrome-extension://' + id + '/popup.html'))
   await exerciseTimeline(browser,site,id)
   await exerciseOnboarding(site)
+  await exerciseForecast(site)
 }
 
 async function main() {

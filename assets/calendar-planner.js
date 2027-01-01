@@ -105,9 +105,14 @@
     for (const row of data.kwPendingCourses || []) addPendingTerm(row.termCode);
     for (const [termKey, registrations] of Object.entries(regs)) {
       if (!Array.isArray(registrations)) continue;
-      const ids = registrations.filter(id => !planner.completedAttempt(data.US?.records?.[id], termKey));
+      // Course completion protects edits. It must not hide an entire semester
+      // once another page stops requesting it as the temporary selection.
+      const ids = registrations;
       if (!ids.length) continue;
-      for (const id of ids) addPendingTerm(data.US?.records?.[id]?.scheduleLookup?.termCode);
+      for (const id of ids) {
+        const record = data.US?.records?.[id];
+        if (record?.syncTerm === termKey) addPendingTerm(record.scheduleLookup?.termCode);
+      }
       // 若已有 termPlans 关联到该 gpawayTermKey，则无需重复创建
       const linked = [...byCode.values()].find(t => planner.resolveTermKey(data, t.termCode) === termKey);
       if (linked) {
@@ -116,6 +121,11 @@
         continue;
       }
       const mapped = termKeyToCalendarTerm(termKey, enroll);
+      const historyCode = planner.calendarTermCode(data,termKey);
+      if (historyCode && historyCode !== mapped.termCode) {
+        addPendingTerm(historyCode);
+        continue;
+      }
       if (byCode.has(mapped.termCode)) {
         const existing = byCode.get(mapped.termCode);
         existing.registeredCount = ids.length;
@@ -774,7 +784,8 @@
     const belongs = code => !code || planner.canonicalTerm(code) === campus;
     const pending = registered.filter(id => {
       const record = data.US?.records?.[id];
-      return !known.has(id) && !planner.completedAttempt(record, key) && belongs(record?.scheduleLookup?.termCode);
+      return !known.has(id) && !planner.completedAttempt(record, key) &&
+        belongs(record?.syncTerm === key ? record.scheduleLookup?.termCode : '');
     });
     const events = weekEvents(sections);
     const unscheduled = sections.filter(sec => {
@@ -790,6 +801,24 @@
     if (syncing) {
       alerts.push('<div class="cal-sync-state">' + syncSpinner() + '</div>');
     } else {
+      // No active-enrollment warnings, invented time blocks or edit controls
+      // for completed attempts. Their grades alone cannot identify a section.
+      const history = [];
+      const historicalTerm = planner.calendarTermCode(data,key);
+      for (const id of registered) {
+        const record = data.US?.records?.[id];
+        if (known.has(id) || !planner.completedAttempt(record,key)) continue;
+        const code = record?.courseCode || window.__gpawayCatalogLookup?.(id)?.code || id.split('::').at(-1);
+        if (known.has(planner.normalizeCourseCode(code))) continue;
+        const saved = record?.syncTerm === key && record.scheduleLookup?.termCode;
+        if (belongs(saved || historicalTerm)) history.push(esc(code));
+      }
+      if (history.length) {
+        alerts.push(`<div class="cal-history">
+          <span>${text('已修课程','Completed courses')} · <strong data-i18n-skip>${history.join(' · ')}</strong></span>
+          <span>${text('缺少班级记录。可在 KeanWISE 的 Timeline 中用插件重新同步。','Section records are missing. Sync again from KeanWISE Timeline with the extension.')}</span>
+        </div>`);
+      }
       const failures = checking && data === recovery.data ? recovery.tasks :
         owner === ui.loginOwner && data === ui.loginFailures?.data ? ui.loginFailures.tasks : [];
       const failed = new Set(failures.filter(row =>

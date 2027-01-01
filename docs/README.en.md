@@ -23,7 +23,9 @@ If several sections match, choose **Select section** in Calendar and check the s
 
 For variable-credit courses, check the number of credits selected for this particular section. If two terms have the same label, check their codes. A grade can be recorded separately when the campus is missing and there is no unique section match.
 
-**Clear planned classes** removes only **Planned** and **Registered but not started** sections in the selected term. Removing the last planned section of a course updates Registered Courses, credit totals and the GPAway KeanWISE catalog together. You can remove in-progress or completed courses only in **Registered Courses**. If a previous version cleared a timetable, scan KeanWISE Timeline again to restore the sections. These actions affect only GPAway.
+**Clear planned classes** removes only **Planned** and **Registered but not started** sections in the selected term. Removing the last planned section of a course updates Registered Courses, credit totals and the GPAway KeanWISE catalog together. You can remove in-progress or completed courses only in **Registered Courses**. These actions affect only GPAway.
+
+Completed terms stay in Calendar. If an older import or a cleared timetable left only grades, the course codes appear above the grid. Open the extension on **KeanWISE Timeline** and confirm the matching sections to recover available meeting times. When you open the catalog from Calendar or Registered Courses, check the term and campus. If the school no longer lists that term, choose another one to browse.
 
 ### Prerequisites
 
@@ -81,6 +83,8 @@ Review proposed changes before confirming. Check each term, course code and grad
 ## Credits and GPA
 
 Each curriculum has its own [grade scale and credit rules](https://gpaway.cn/app/settings/rules). Earned credits and GPA-eligible credits can differ. Check your [retake history](screenshots/grading/china-retake-history.webp) when reviewing a [GPA forecast](screenshots/grading/china-forecast.webp).
+
+In **What-If Grades**, use the dropdown to the left of the course status. On a phone, tap the arrow or the letter you picked. Search filters the list and keeps all your projected grades in the calculation. Your actual grades and course status stay unchanged.
 
 The [major plans](../assets/major-plans.js), [minor requirements](../assets/minor-plans.js) and [reference documents](./) support planning. The static catalog and live section listings update separately. Confirm graduation requirements for your entering class with the university.
 

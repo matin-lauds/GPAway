@@ -697,18 +697,6 @@
   gap: 8px;
 }
 
-.inline-forecast-select {
-  min-height: 32px;
-  padding: 4px 10px;
-  border-radius: 9px;
-  border: 1px solid var(--line, rgba(128, 128, 128, 0.3));
-  background: var(--surface, #fff);
-  color: var(--ink-strong, #111827);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
 .inline-grade-done {
   background: rgba(5, 150, 105, 0.14);
   color: #047857;
@@ -721,6 +709,19 @@
   font-weight: 700;
   background: rgba(128, 128, 128, 0.11);
   color: var(--ink-strong, #111827);
+}
+
+select.inline-forecast-select {
+  width: 104px;
+  min-height: 30px;
+  margin: 0;
+  padding: 4px 28px 4px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+select.inline-forecast-select:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 .kw-group-meta {
@@ -1235,6 +1236,15 @@
   gap: 8px;
   margin-bottom: 12px;
 }
+.cal-history {
+  display: grid;
+  gap: 3px;
+  padding: 4px 16px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+.cal-history strong { color: var(--ink-strong); }
 
 /* ── 周课表网格（表头时间与周一至周日顶部锁定，左侧时间列横向滚动锁定） ── */
 .cal-grid-card {

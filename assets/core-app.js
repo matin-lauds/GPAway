@@ -1058,10 +1058,11 @@ function decode(source, persistRepair) {
       Object.assign(clean, gradeFields(record))
       if (Retakes.terms.includes(record.syncTerm)) clean.syncTerm = record.syncTerm
       if (system === 'US') {
-        if (clean.syncTerm && record.scheduleLookup && !clean.grade && clean.status !== 2) {
+        if (clean.syncTerm && record.scheduleLookup) {
           const hint = planner?.pluginScheduleHint(record.scheduleLookup)
           if (hint && (!hint.termCode || planner.resolveTermKey(restored, hint.termCode) === clean.syncTerm)) {
-            clean.scheduleLookup = hint
+            if (!clean.grade && clean.status !== 2) clean.scheduleLookup = hint
+            else if (hint.termCode) clean.scheduleLookup = {courseCode:hint.courseCode,termCode:hint.termCode}
           }
         }
         const saved = record.unlinkedGrade
@@ -1394,7 +1395,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     const key=Retakes.terms.includes(relative)?relative:planner.resolveTermKey(data,value)
     if(!key)return
     registrationTerm=key
-    browsingTerm=planner.canonicalTerm(value)||planner.registeredTermCode(key,data.enrollmentYear)||'REG:'+key
+    browsingTerm=planner.calendarTermCode(data,key,planner.canonicalTerm(value)||browsingTerm)||'REG:'+key
     window.GPAwayCalendarPlanner?.selectTerm?.(browsingTerm)
   }
   window.__gpawaySelectPlanningTerm=selectPlanningTerm
@@ -3191,15 +3192,21 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       const row = targets.get(item.rowId)
       const actions = row?.querySelector('.course-actions')
       if (!actions) continue
-      if (!row.classList.contains('inline-forecast-row')) {
+      let grades = actions.querySelector('.inline-forecast-grades')
+      if (!grades) {
         row.classList.add('inline-forecast-row')
-        actions.replaceChildren()
+        // Replace only the grade. The original status belongs to the actual
+        // attempt, not to the projected grade or the term in the degree plan.
+        grades = document.createElement('span')
+        grades.className = 'inline-forecast-grades'
+        actions.querySelector('.course-letter-badge')?.remove()
+        actions.prepend(grades)
         for (const part of item.course.gradeParts || []) {
           if (!part.letter && !part.score) continue
           const previous = document.createElement('span')
           previous.className = 'course-meta'
           previous.textContent = part.code + ' · ' + (part.letter || part.score)
-          actions.append(previous)
+          grades.append(previous)
         }
       }
       const control = document.createElement('label')
@@ -3228,7 +3235,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
         updateInline()
       })
       control.append(sel)
-      actions.append(control)
+      grades.append(control)
       controls.push(sel)
     }
 
@@ -3938,7 +3945,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     const owner=window.__gpawayActiveAccount?.keyId
     const active=()=>button.isConnected && page==='courses' && term===registrationTerm &&
       owner===window.__gpawayActiveAccount?.keyId && !document.querySelector('dialog[open]')
-    const target=window.GPAwayTermPlanner.registeredTermCode(term,data.enrollmentYear)
+    const target=window.GPAwayTermPlanner.calendarTermCode(data,term,browsingTerm)
     button.disabled=true
     button.setAttribute('aria-busy','true')
     try {
@@ -4405,6 +4412,27 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
     }
     const query = normalizeCode(currentSearch().value)
     const results = $('course-search-results')
+    const list = $('course-list')
+    if (list.querySelector('.inline-forecast-bar')) {
+      // Keep the actual controls and the whole GPA model while filtering.
+      // The course guide normally used for search has neither.
+      results.hidden = true
+      list.hidden = false
+      const needle = query.replace(/\*/g,'')
+      let matches = 0
+      for (const row of list.querySelectorAll('.course-row[data-course]')) {
+        const text = [row.dataset.course,row.querySelector('.course-title')?.textContent,
+          row.querySelector('.course-mobile-main')?.textContent]
+        row.hidden = !!needle && !text.some(value => normalizeCode(value).replace(/\*/g,'').includes(needle))
+        if (!row.hidden) matches++
+      }
+      for (const group of list.querySelectorAll('details[data-group],.forecast-group')) {
+        group.hidden = !!needle && !group.querySelector('.course-row:not([hidden])')
+        if (needle && !group.hidden && group.tagName === 'DETAILS') group.open = true
+      }
+      $('course-feedback').textContent = needle && !matches ? '未找到匹配课程' : ''
+      return
+    }
     $('course-list').hidden = !!query
     if (!query) {
       results.hidden = true
@@ -5553,10 +5581,22 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       }
 
       if (hit.system === 'US') {
+        const importedCode = planner?.canonicalTerm(item.schedule?.termCode || item.termCode)
+        const originalCode = rec.scheduleLookup?.termCode
         delete rec.scheduleLookup
+        if (hasFinal && syncTerm && planner) {
+          // A final mark does not imply a Wenzhou enrollment. Keep the exact
+          // campus for an unlinked grade without initiating a lookup on login.
+          const code = importedCode || originalCode
+          if (code && planner.resolveTermKey(data,code) === syncTerm) {
+            noteTerm(syncTerm,code)
+            if (!item.schedule && !planner.scheduledFor(data,syncTerm).some(p=>p.sections.some(s=>s.courseCode===item.code))) {
+              rec.scheduleLookup = {courseCode:item.code,termCode:code}
+            }
+          }
+        }
         if (!hasFinal && ['REGISTERED_NOT_STARTED','IN_PROGRESS'].includes(item.state)) {
-          const code = item.schedule?.termCode || item.termCode
-          noteTerm(targetKey,code)
+          noteTerm(targetKey,importedCode)
           if (item.scheduleLookup && !item.schedule && !planner.scheduledFor(data,targetKey).some(plan =>
             plan.sections.some(s => s.courseCode === item.code))) {
             rec.scheduleLookup = item.scheduleLookup

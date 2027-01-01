@@ -136,6 +136,32 @@
     return TERM_KEY.test(saved) ? saved : null;
   }
 
+  // A relative registration term does not identify a campus or summer session.
+  // Preserve an explicit choice, then a unique saved term. Old Clear Term
+  // versions left the semester but removed the sections of graded courses.
+  function calendarTermCode(data, key, preferred) {
+    if (!TERM_KEY.test(key)) return '';
+    const selected = canonicalTerm(preferred);
+    if (selected && resolveTermKey(data, selected) === key) return selected;
+    const saved = new Set(), active = new Set();
+    for (const bucket of Object.values(data.termPlans || {})) {
+      const code = canonicalTerm(bucket?.termCode);
+      if (!code || resolveTermKey(data, code) !== key) continue;
+      saved.add(code);
+      if (getActivePlan(data, bucket.termCode)?.sections?.length) active.add(code);
+    }
+    let completed = false;
+    for (const id of data.registrations?.[key] || []) {
+      const record = data.US?.records?.[id];
+      const code = record?.syncTerm === key && canonicalTerm(record.scheduleLookup?.termCode);
+      if (code && resolveTermKey(data, code) === key) active.add(code);
+      if (completedAttempt(record, key)) completed = true;
+    }
+    if (active.size === 1) return [...active][0];
+    if (!active.size && completed && saved.size === 1) return [...saved][0];
+    return registeredTermCode(key, data.enrollmentYear);
+  }
+
   // 仅解释无法匹配的学期。改变入学年份会移动已有班级对应的注册学期。
   function termResolutionMessage(data, requested) {
     if (requested !== 'next' && !canonicalTerm(requested)) return '无法识别该学期，请重新选择。';
@@ -1240,6 +1266,7 @@
     catalogTermLabel,
     pendingCourse,
     registeredTermCode,
+    calendarTermCode,
     wkuTermKey,
     followsWkuCalendar,
     resolveTermKey,
