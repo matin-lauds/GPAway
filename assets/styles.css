@@ -891,7 +891,13 @@ button:disabled { opacity: 0.50; cursor: not-allowed; }
 
 /* Registration Panel & Strictly Aligned Toolbar */
 .registration-panel { overflow: clip; }
-.registration-header { padding: var(--panel-padding); }
+.registration-header {
+  --registration-spacing: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--registration-spacing);
+  padding: var(--registration-spacing) var(--panel-padding);
+}
 .registration-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -911,13 +917,15 @@ button:disabled { opacity: 0.50; cursor: not-allowed; }
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 26px;
-  margin-top: 16px;
-  padding-top: 14px;
+  padding-top: var(--registration-spacing);
   border-top: 1px solid var(--separator);
   font-size: 15px;
   color: var(--ink-secondary);
 }
-.registration-stats strong { font-weight: 700; color: var(--ink-strong); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.registration-stats > span { display: inline-flex; align-items: baseline; gap: 8px; }
+.registration-stats strong { font-weight: 700; color: var(--ink-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.registration-header .cal-advisor-row strong { white-space: nowrap; }
+.registration-header .cal-advisor-row > span { text-wrap: balance; }
 
 /* Clean Frosted Inner Lists (Zero Muddy Grey Fill) */
 .registration-list,

@@ -5,6 +5,30 @@ const assert=require('node:assert/strict')
 const planner=require('../assets/term-planner-store')
 const {open}=require('./support/matins-advising.cjs')
 
+test('the chat endpoint uses registered ESL credits for both term totals and add-course advice',async t=>{
+  const spring='0-春季'
+  const {grades}=require('../api/_lib/study-public.json')
+  const state={version:1,major:'finance',enrollmentYear:2026,currentTerm:'0-秋季',
+    US:{records:{},rules:grades.US},China:{records:{},rules:grades.China},registrations:{}}
+  const sections=['CPS 1032','ECON 1021','ENG 1430','ESL 0403','ESL 0405','HIST 1062'].map((courseCode,i)=>({
+    termCode:'2027SPW',courseCode,credits:i===2?6:3,sectionId:String(i+1),sectionNumber:'W01',
+    pluginRegistered:i!==5,meetings:[],title:'Test course'
+  }))
+  for(const section of sections){
+    planner.registerSection(state,section)
+    state.US.records[section.courseCode]={status:0,confirmed:true,grade:'',syncTerm:spring,
+      credit:0,requirement:'',notes:'',minutes:0,visits:0}
+  }
+  const {ask}=await open(t,{student:{state,sections}})
+  const total=await ask('我2027年春季注册了多少学分？','zh')
+  assert.match(total.text,/18 学分.*计划中.*3 学分.*21 学分.*19 学分.*ESL.*6 学分/)
+  const add=await ask('Can I add HIST 1062 as a 3-credit course in Spring 2027? Check my credit limit.')
+  assert.match(add.text,/18 to \*\*21 credits.*2 credits over.*19.*approval.*6 ESL credits/)
+  assert.doesNotMatch(add.text,/24 credits/)
+  const audit=await ask('Review my academic progress, GPA and credits left for my degree in Spring 2027.')
+  assert.match(audit.text,/18 credits.*6 ESL credits.*degree credits or GPA.*HIST 1062.*planned/)
+})
+
 // Run a single conversation so intervening drafts, saved history and changes of
 // topic exercise the same routing and account boundary as the student client.
 test('Undergraduate advising through the streaming analysis endpoint',async t=>{
@@ -159,6 +183,11 @@ test('Undergraduate advising through the streaming analysis endpoint',async t=>{
     assert.match(simplified.text,/16 学分.*18 学分/)
     const traditional=await ask('我下學期還能多選三個學分嗎？','zh-Hant')
     assert.match(traditional.text,/16 學分.*19 學分/)
+  })
+  await t.test('ESL credit questions distinguish registration from degree credit and GPA',async()=>{
+    assert.match((await ask('ESL 0403 算在注册学分上限、毕业总学分和 GPA 里吗？','zh')).text,/注册学分.*上限.*不计入毕业.*GPA/)
+    assert.match((await ask('Do ESL courses count towards my credit limit?')).text,/registration.*limit.*degree credits.*GPA/)
+    assert.match((await ask('ESL 算入學分上限嗎？','zh-Hant')).text,/註冊學分.*上限.*不計入畢業.*GPA/)
   })
   assert.doesNotMatch(JSON.stringify({publicQueries,verifyRequests}),
     /fixture-private-note|fixture-grades|test-token|@example|3\.95|academic record|my transcript|my background|my classes/i)

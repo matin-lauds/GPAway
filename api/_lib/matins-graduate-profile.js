@@ -37,7 +37,7 @@ function profile(state,lookup,lang){
     for(const id of new Set(ids)){
       const c=registrationCourse(id,key)
       if(!c){total=NaN;break}
-      if(view.courseFlags(c).countsCredits!==false)total+=Number.isFinite(c.credits)?c.credits:NaN
+      total+=Number.isFinite(c.credits)?c.credits:NaN
     }
     loads.set(key,total)
   }

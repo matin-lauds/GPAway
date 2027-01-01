@@ -358,14 +358,45 @@ async function exerciseForecast(site) {
   await site.evaluate('('+function(){
     const keyId='cloud-forecast'
     const rules='A | 4 | 是\nB | 3 | 是\nF | 0 | 否'
-    localStorage.setItem('gpaway.v1:'+keyId,JSON.stringify({version:1,enrollmentYear:2026,major:'finance',
-      currentTerm:'0-秋季',registrations:{'0-春季':['CPS 1032']},US:{records:{},rules},China:{records:{},rules}}))
+    const data={version:1,enrollmentYear:2026,major:'finance',currentTerm:'0-秋季',
+      registrations:{'0-秋季':['ENG 1300'],'0-春季':['CPS 1032','ECON 1021','ENG 1430','ESL 0403','ESL 0405']},
+      US:{records:{},rules},China:{records:{},rules}}
+    GPAwayTermPlanner.registerSection(data,{termCode:'2027SPW',courseCode:'HIST 1062',title:'History',
+      credits:3,sectionId:'history',sectionNumber:'W01',pluginRegistered:false,meetings:[]})
+    data.US.records['HIST 1062']={status:0,grade:'',confirmed:true,syncTerm:'0-春季',
+      credit:0,notes:'',requirement:'',minutes:0,visits:0}
+    localStorage.setItem('gpaway.v1:'+keyId,JSON.stringify(data))
     __gpawayEnterCloud({keyId,cloud:true,username:'Demo'})
   }+')()')
   await until('forecast account',()=>site.evaluate('__gpawayReadCoreData().registrations["0-春季"]?.includes("CPS 1032")'))
+  assert.deepEqual(await site.evaluate('__gpawayRegistrationRows("0-春季").filter(c=>c.code.startsWith("ESL ")).map(c=>c.credits)'),[3,3])
   for (const width of [1440,390]) {
     await site.call('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width<761})
     await until('course layout',()=>site.evaluate('innerWidth==='+width))
+    for (const [term,values] of [['2027SPW',['19','18','3']],['2026FAW',['19','6']]]) {
+      await site.evaluate('__gpawayNavigatePage("calendar","'+term+'")')
+      await site.evaluate('__gpawayNavigateCourses("US","registered")')
+      await until('registered load '+term,()=>site.evaluate('document.querySelectorAll(".registration-stats strong")[1]?.textContent==="'+values[1]+'"'))
+      const result=await site.evaluate('('+function(){
+        const header=document.querySelector('.registration-header')
+        const stats=header.querySelector('.registration-stats')
+        const alert=header.querySelector('.cal-advisor-row')
+        const bounds=node=>node.getBoundingClientRect()
+        // GPAway scales the desktop shell. Compare gaps in CSS pixels.
+        const scale=bounds(header).width/header.offsetWidth
+        const toolbar=bounds(header.querySelector('.registration-toolbar'))
+        const bottom=bounds(header).bottom
+        const gaps=[toolbar.top-bounds(header).top,bounds(stats).top-toolbar.bottom,
+          bounds(stats.firstElementChild).top-bounds(stats).top-scale*parseFloat(getComputedStyle(stats).borderTopWidth),
+          (alert?bounds(alert).top:bottom)-bounds(stats.lastElementChild).bottom]
+        if(alert)gaps.push(bottom-bounds(alert).bottom)
+        return {values:Array.from(stats.querySelectorAll('strong'),n=>n.textContent),gaps:gaps.map(n=>n/scale),alert:!!alert}
+      }+')()')
+      assert.deepEqual(result.values,values)
+      assert.equal(result.alert,term==='2027SPW')
+      assert.ok(result.gaps.every(g=>Math.abs(g-(width<761?14:16))<1),
+        'Registration spacing at '+width+'px for '+term+': '+result.gaps)
+    }
     for (const system of ['US','China']) {
       await site.evaluate('__gpawayNavigateCourses('+JSON.stringify(system)+',"forecast")')
       await until(system+' editable forecast '+width,()=>site.evaluate('!!document.querySelector("#course-list .inline-forecast-select:enabled")?.offsetWidth'))

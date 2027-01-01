@@ -82,6 +82,8 @@ Review proposed changes before confirming. Check each term, course code and grad
 
 ## Credits and GPA
 
+ESL courses count toward your registered credits and the semester credit limit. They contribute neither degree credits nor GPA hours.
+
 Each curriculum has its own [grade scale and credit rules](https://gpaway.cn/app/settings/rules). Earned credits and GPA-eligible credits can differ. Check your [retake history](screenshots/grading/china-retake-history.webp) when reviewing a [GPA forecast](screenshots/grading/china-forecast.webp).
 
 In **What-If Grades**, use the dropdown to the left of the course status. On a phone, tap the arrow or the letter you picked. Search filters the list and keeps all your projected grades in the calculation. Your actual grades and course status stay unchanged.

@@ -3,7 +3,7 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const vm=require('node:vm')
-const {lookupKind,gradeReply,creditQuestion}=require('../api/_lib/matins-facts')
+const {lookupKind,gradeReply,creditQuestion,eslCreditRule}=require('../api/_lib/matins-facts')
 const {reconcile}=require('../api/_lib/matins-constraints')
 const study=require('../api/_lib/matins-study')
 const {toTraditional}=require('../assets/i18n-zh-hant')
@@ -53,6 +53,14 @@ test('registered credit totals accept one explicit semester and preserve it thro
     assert.equal(creditQuestion(q),false,q)
 })
 
+test('the ESL rule leaves personal calculations, other courses and admissions to their own tools',()=>{
+  for(const question of ['算上 ESL 我还能加一门 3 学分的课吗？','我这学期算上 ESL 一共多少学分？',
+    'How many credits am I registered for, including ESL?', 'Do ESL and ENG 1300 count toward GPA?',
+    'Does ESL count toward the language requirements for admission?']){
+    assert.equal(eslCreditRule(question,'en'),undefined,question)
+  }
+})
+
 test('an empty study plan cites specific verified blockers before a generic capacity issue',()=>{
   for(const q of ['Give me a study plan for next semester with no more than 9 credits.',
     '给我一个下个学期的学业计划，至多9学分','幫我制定下學期的學習計畫，不超過 9 學分']){
@@ -93,12 +101,11 @@ test('an empty study plan cites specific verified blockers before a generic capa
   assert.match(variable,/ART 4020.*credits.*KeanWISE Courses/)
 })
 
-async function studyFixture(t,includeESL=false){
+async function studyFixture(t,limit=6){
   const data={version:1,major:'finance',currentTerm:'0-秋季',enrollmentYear:2026,
     US:{records:{},rules:''},China:{records:{},rules:''},registrations:{'0-春季':['CPS 1032','COMM 1402']}}
-  for(const code of ['ESL 0303','ESL 0305','ESL 0403','ESL 0405']){
-    if(!includeESL||code!=='ESL 0405')data.US.records[code]={status:2,grade:'P'}
-  }
+  for(const code of ['ESL 0303','ESL 0305','ESL 0403'])data.US.records[code]={status:2,grade:'P'}
+  for(const code of ['GE 1000','MATH 2400'])data.US.records[code]={status:2,grade:'A'}
   const f=await require('./support/test-db.cjs').fixture(data,['matins_schedule','study_plan_receipts'])
   t.after(f.close)
   const chat=await require('./support/test-matins.cjs').prepare(f)
@@ -107,7 +114,7 @@ async function studyFixture(t,includeESL=false){
   t.mock.method(require('../api/_lib/keanwise-catalog'),'requisitesFor',require('./support/test-kw-requisites.cjs').courseResolver())
   const model=t.mock.method(require('../api/_lib/ai-provider'),'invokeChatModel',async()=>assert.fail('Unexpected model request'))
   const account=require('../api/account-status')
-  const body={stream:true,question:'Draft a study plan for next term with at most 6 credits.',lang:'en',sessionId:chat.session}
+  const body={stream:true,question:`Draft a study plan for next term with at most ${limit} credits.`,lang:'en',sessionId:chat.session}
   const r=await api.request(account,{query:{action:'analysis'},body})
   assert.equal(r.code,200)
   const events=r.body.trim().split('\n\n')
@@ -124,10 +131,10 @@ test('a single-term plan at the student’s chosen limit explains the load witho
   assert.match(reply,/6 credits.*limit/)
 })
 
-test('ESL contact hours leave the registered credit load unchanged through preview, save and undo',async t=>{
-  const {f,chat,api,account,data,cards}=await studyFixture(t,true)
+test('ESL uses the remaining three credits through study preview, save and undo',async t=>{
+  const {f,chat,api,account,data,cards}=await studyFixture(t,9)
   const term='0-春季'
-  assert.deepEqual(cards[0].terms[0].courses.map(c=>[c.code,c.credits]),[['ESL 0405',0]])
+  assert.deepEqual(cards[0].terms[0].courses.map(c=>[c.code,c.credits]),[['ESL 0405',3]])
   const {id:messageId}=(await f.db.query("select id from gpaway_ai_messages where session_id=$1 and role='assistant'",[chat.session])).rows[0]
   const ref={messageId,index:0}
   const post=async(op,extra={})=>{
@@ -138,10 +145,10 @@ test('ESL contact hours leave the registered credit load unchanged through previ
   }
   const preview=await post('preview')
   assert.equal(preview.terms[0].existingCredits,6)
-  assert.equal(preview.terms[0].totalCredits,0)
+  assert.equal(preview.terms[0].totalCredits,3)
   const {receipt,expires}=preview
   const saved=await post('apply',{receipt,expires,revision:preview.revision,confirmed:true,reviewed:true})
-  assert.equal(saved.card.terms[0].totalCredits,0)
+  assert.equal(saved.card.terms[0].totalCredits,3)
   assert.deepEqual(saved.state.registrations[term],[...data.registrations[term],'ESL 0405'])
   const undo=await post('undo',{revision:saved.revision,snapshotId:saved.snapshotId})
   assert.deepEqual(undo.state,data)

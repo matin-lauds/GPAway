@@ -169,7 +169,7 @@ function context({question,history,summaries,academic={}}){
     if(/预设|试算|模拟|如果|WHATIF|预测/.test(q)) out.预设场景=academic.forecast
     if(joint&&academic.hypothesis) out.假设=academic.hypothesis
     if(academic.retake?.length) out.重修核对=academic.retake
-    out.个人课程字段=['体系','状态','课号','名称','成绩','标称学分','计入学分','计入绩点','修读学期']
+    out.个人课程字段=['体系','状态','课号','名称','成绩','标称学分','计入毕业学分','计入绩点','修读学期']
     out.个人课程=[]
     for(const entry of Array.isArray(academic.courses)?academic.courses.slice(0,160):[]){
       if(!Array.isArray(entry)) continue

@@ -92,6 +92,28 @@ test('a degree audit keeps current, scheduled and planned work separate and prio
   assert.doesNotMatch(reply,/ESL 0|Chinese GPA/)
 })
 
+test('ESL uses registration capacity but does not increase degree credits or either GPA denominator',async()=>{
+  const account=student(['CPS 1032','ECON 1021','ENG 1430','ESL 0403','ESL 0405'],
+    {'ENG 1300':'P','ESL 0303':'P','ESL 0305':'P','GE 1000':'A','MATH 2400':'A'})
+  account.enrollmentYear=2026
+  account.major='finance'
+  const {reply}=await ask('Can I add another 3-credit course to my Spring 2027 schedule? Check my credit limit and advise me on what to do.',account)
+  assert.match(reply,/18 to \*\*21 credits.*2 credits over.*19.*approval.*6 ESL credits/)
+  const audit=await ask('Review my academic progress, GPA and credits left for my degree.',account)
+  assert.deepEqual([audit.card.usSummary.completed,audit.card.gradedCredits.US,audit.card.usSummary.gpa],[10,4,4])
+  const {card}=await ask('What grades do I need in Spring 2027 to maintain a cumulative GPA of at least 3.9?',account)
+  assert.deepEqual([card.gradedCredits,card.plannedCredits],[4,12])
+  const {loads}=require('../api/_lib/matins-graduate-profile').profile(account,lookupCourseInfo,'en')
+  assert.deepEqual([loads.get(fall),loads.get(spring)],[16,18])
+  const code='HIST 1062'
+  planner.registerSection(account,{termCode:'2027SPW',sectionId:'history',courseCode:code,
+    sectionNumber:'WHS01',title:'History',credits:3,pluginRegistered:false,meetings:[]})
+  account.US.records[code]=record('',{status:0,syncTerm:spring})
+  const selected=await ask('Can I add HIST 1062 as a 3-credit class in Spring 2027? Check my credit limit.',account)
+  assert.match(selected.reply,/18 to \*\*21 credits.*already planned/)
+  assert.doesNotMatch(selected.reply,/24 credits/)
+})
+
 test('load counts registrations once, including unassigned courses, and compares the new total to recorded approval',async()=>{
   const account=student(['CPS 1231','ACCT 2210','ENG 1300','MATH 1010','MATH 1010'])
   const q='Can I add an extra 4-credit course in Spring 2029? Check the credit cap.'

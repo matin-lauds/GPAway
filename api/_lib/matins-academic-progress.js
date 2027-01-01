@@ -185,24 +185,31 @@ function progress(card,L,db,term,rows=[]) {
   const courses=new Map((db?.Core.courseViews(db.data,'US')||[]).map(c=>[canonicalCourse(c.courseCode||c.code),c]))
   // A saved GPAway section establishes a schedule, while an unassigned
   // planned course alone does not establish enrollment at the university.
-  const assigned=new Set()
+  const assigned=new Set(),plannedOnly=new Set()
   const pending=term?rows.filter(r=>r.course?.status===3):
     (db?.studyRows()||[]).filter(r=>r.side==='美方'&&r.status===3)
   for(const r of pending){
-    if(planner.scheduledFor(db.data,term?.key||r.term).some(p=>p.sections.some(s=>s.courseCode===r.code)))assigned.add(r.code)
+    const key=term?.key||r.term
+    const sections=planner.scheduledFor(db.data,key).flatMap(p=>p.sections).filter(s=>s.courseCode===r.code)
+    if(!sections.length)continue
+    if(sections.every(s=>planner.pluginPlan(s,db.data.US.records[s.registrationId||s.courseCode],key)))plannedOnly.add(r.code)
+    else assigned.add(r.code)
   }
   const active=join(inProgress)
   const enrolled=join(pending.filter(c=>assigned.has(c.code)))
-  const planned=join(db?pending.filter(c=>!assigned.has(c.code)):unmet.filter(c=>c.planned))
+  const planned=join(db?pending.filter(c=>!assigned.has(c.code)&&!plannedOnly.has(c.code)):unmet.filter(c=>c.planned))
+  const timeline=join(pending.filter(c=>plannedOnly.has(c.code)))
   const scheduled=[]
   if(active)scheduled.push(L(`你正在修 ${active}。`,`You’re taking ${active}.`))
   const registered=pending.filter(c=>assigned.has(c.code))
   if(term&&enrolled&&registered.every(c=>Number.isFinite(c.credits))){
-    const credits=Number(registered.reduce((sum,c)=>sum+c.credits,0).toFixed(2))
-    scheduled.push(L(`${term.label}课表里有 **${credits} 学分**，包括 ${enrolled}。这些学分还没计入已修学分。`,
-      `Your ${term.label} schedule includes **${credits} credit${credits===1?'':'s'}** across ${enrolled}. Those credits are still pending.`))
+    const {credits,creditBreakdown}=planner.termWorkload(db.data,term.key,registered)
+    scheduled.push(L(`${term.label}课表里有 **${credits} 学分**，包括 ${enrolled}。`,
+      `Your ${term.label} schedule includes **${credits} credit${credits===1?'':'s'}** across ${enrolled}.`)+
+      (require('./matins-facts').eslLoadNote(creditBreakdown,L)||L('这些学分还没计入已修学分。',' Those credits are still pending.')))
   }else if(enrolled)scheduled.push(L(`${enrolled} 已在 GPAway 登记班级，尚未计入已修学分。`,
-    `You’ve registered for ${enrolled} in GPAway. Those credits are still pending.`))
+    `You’ve registered for ${enrolled} in GPAway. These courses haven’t added to your earned credits.`))
+  if(timeline)scheduled.push(L(`${timeline} 在 KeanWISE 中仅为计划，尚未注册。`,`KeanWISE lists ${timeline} as planned, pending registration.`))
   if(planned)scheduled.push(L(`${planned} 已列入计划${db?'，还没选班':''}。`,
     `You’ve planned ${planned}${db?' without choosing sections yet':''}.`))
   if(scheduled.length)lines.push(scheduled.join(L('',' ')))
