@@ -39,7 +39,7 @@ Choose **Subscribe** in the calendar, then paste the read-only link into your ca
 - Pause, resume, remove or re-add individual terms. Deleting a subscription invalidates the link and keeps your GPAway courses. Remove the old subscription and any cached events in your calendar app as well.
 - Anyone with the URL can read meeting details. If you accidentally share it, reset the link and replace it on your devices.
 
-Print layout defaults to A4 landscape. Check page breaks and device margins in print preview.
+The A4 landscape printout always shows Monday through Sunday. It omits meetings without a scheduled time and keeps timed classes even when the instructor is TBA. If a section changes rooms or meeting times between parts of a term, the details below the grid show the dates for each meeting.
 
 ## Start with existing records
 

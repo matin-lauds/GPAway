@@ -206,6 +206,27 @@ test('Timeline uses each term heading and full section, actual credits and grade
   ])
 })
 
+test('a Planned Timeline card keeps its own clock and does not inherit a time from a warning',()=>{
+  const sample = (mark,warning='')=>{
+    const title='TEST*2999*WHS01: Seminar'
+    const bubble=element(title+' Credits: 3 Credits '+(warning||'T/Th 10:00 AM - 11:15 AM'),{
+      '.dp-planneditemlink, a[id^="timeline-schedule-listitem-header-"]':element(title),
+      '.dp-gradedisplay, span[id^="display-grade-"]':element(mark),
+      '.dp-warning-bubble':element(warning),
+      'section.dp-completedcoursetable':element('')
+    },{},{classList:{contains:name=>name==='dp-coursebubble-planned'}})
+    const label=element('Spring 2027 Wenzhou')
+    const li=element('',{'.dp-termheader':element('',{a:label})},{'div.dp-coursebubble':[bubble]})
+    return scan({timeline:[li]}).courses[0]
+  }
+  const planned=sample('')
+  assert.equal(planned.state,'PLANNED')
+  assert.deepEqual(planned.meetings.map(m=>[m.days,m.startMin,m.endMin]),[[[2,4],600,675]])
+  assert.equal(sample('✓').state,'REGISTERED_NOT_STARTED')
+  assert.equal(sample('P').state,'COMPLETED')
+  assert.equal(sample('Planned','Conflict with M/W 9:00 AM - 10:15 AM').meetings,undefined)
+})
+
 test('可变学分区间不代表所选学分，单独列明的本次学分才可导入',()=>{
   for(const credit of ['1–3 Credits','1 to 3 Credits','0.5 - 12.5 Credits','1.5至5.5 学分','1 到 6 學分']){
     const {courses:[row]}=scan({cards:[card('W01','Registered','T 12:00-13:00',{credit})]})

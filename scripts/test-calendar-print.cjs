@@ -172,7 +172,7 @@ test('冬季旧码与目录规范码选中相同的档案，切换学期后不�
   assert.deepEqual(data,before)
 })
 
-test('分周教学、同一班级部分待定和未关联登记在纸面上逐行保留',()=>{
+test('分周教学保留周表和日期对应的明细，部分待定仅跳过未排课次',()=>{
   const data=fixture()
   add(data,'2027SPW',1020,[
     hour('2027-02-01','2027-03-31','First Studio'),
@@ -180,20 +180,22 @@ test('分周教学、同一班级部分待定和未关联登记在纸面上逐�
     {days:[4],isTbd:true,room:'Third Studio',startDate:'2027-06-01',endDate:'2027-06-15'}])
   add(data,'2027SPW',1021,[{days:[6],isTbd:true,room:'Pending Room'}])
   data.registrations['0-春季'].push('TEST 1717')
+  const before=structuredClone(data)
   const ui=view(data)
+  assert.match(ui.paper,/cal-paper-week/)
   assert.match(ui.paper,/is-agenda/)
   const rows=ui.paper.match(/<tr>[\s\S]*?<\/tr>/g).map(t=>t.replace(/<[^>]*>/g,' ').replace(/\s+/g,' '))
-  for(const [room,day,range] of [['First Studio','Mon 09:00','2027-02-01'],['Second Studio','Mon 09:00','2027-04-01'],
-    ['Third Studio','Thu TBA','2027-06-01'],['Pending Room','Sat TBA','TBA']]){
+  for(const [room,day,range] of [['First Studio','Mon 09:00','2027-02-01'],['Second Studio','Mon 09:00','2027-04-01']]){
     assert.equal(rows.filter(r=>r.includes(room)&&r.includes(day)&&r.includes(range)).length,1,room)
   }
-  assert.ok(rows.some(r=>r.includes('TEST 1717')&&r.includes('Section and time TBA')))
+  assert.doesNotMatch(ui.paper,/TEST 1717|Third Studio|Pending Room|1021|TBA/)
   assert.doesNotMatch(ui.grid,/is-conflict/)
   assert.doesNotMatch(ui.alerts,/时间冲突/)
-  assert.match(view(data,{lang:'zh-CN'}).paper,/周四.*待定/)
+  assert.doesNotMatch(view(data,{lang:'zh-CN'}).paper,/待定|Third Studio|Pending Room/)
+  assert.deepEqual(data,before)
 })
 
-test('正常课表保留周视图，长文字超出 A4 时改用可分页课次表并保留页眉',()=>{
+test('A4 长课表仍保留周视图和明细，分页时保留表头',()=>{
   const data=fixture()
   for(let n=0;n<3;n++)add(data,'2027SPW',1130+n,[hour('2027-02-01','2027-04-30','Studio '+n)])
   const ui=view(data)
@@ -202,10 +204,64 @@ test('正常课表保留周视图，长文字超出 A4 时改用可分页课次�
   assert.match(ui.alerts,/3 schedule conflicts.*Mon 09:00-09:30/)
   assert.match(view(data,{lang:'zh-CN'}).alerts,/3 处时间冲突.*周一 09:00-09:30/)
   const dense=view(data,{height:216})
-  assert.doesNotMatch(dense.paper,/cal-paper-week/)
-  assert.match(dense.paper,/<thead>[\s\S]*?cal-paper-heading[\s\S]*?Weekly schedule[\s\S]*?<\/thead>/)
+  assert.match(dense.paper,/cal-paper-heading[\s\S]*Weekly schedule[\s\S]*cal-paper-week[\s\S]*cal-paper-courses/)
+  assert.equal((dense.paper.match(/<thead>/g)||[]).length,2)
   for(let n=0;n<3;n++)assert.ok(dense.paper.includes('Studio '+n))
   assert.equal(view(fixture()).paper,'')
+})
+
+test('打印始终保留周一到周日，按时间排课，待定教师不影响有时间的课',()=>{
+  const data=fixture(),term='2027SPW'
+  add(data,term,1180,[hour('2027-02-15','2027-06-02','West Building',[2,4])])
+  planner.getActivePlan(data,term).sections[0].faculty=['TBA']
+  for(const lang of ['en','zh-CN','zh-Hant']){
+    const {paper}=view(data,{lang})
+    const headers=lang==='en'?['Time','Mon','Tue','Wed','Thu','Fri','Sat','Sun']:
+      ['时间','周一','周二','周三','周四','周五','周六','周日']
+    const title=paper.match(/<thead>(.*?)<\/thead>/)[1]
+    assert.deepEqual([...title.matchAll(/<th>(.*?)<\/th>/g)].map(h=>h[1]),headers)
+    assert.match(paper,/West Building/)
+    assert.match(paper,/<td>TBA<\/td>/)
+    assert.match(paper,/<td><\/td><td><\/td><td><\/td>\s*<\/tr>/)
+  }
+  add(data,term,1181,[hour('2027-02-15','2027-06-02','Saturday Hall',[6])])
+  add(data,term,1182,[hour('2027-02-15','2027-06-02','Sunday Hall',[0])])
+  const firstRow=view(data).paper.match(/<tbody><tr>([\s\S]*?)<\/tr>/)[1]
+  const cells=Array.from(firstRow.matchAll(/<td>([\s\S]*?)<\/td>/g),m=>m[1])
+  assert.equal(cells.length,7)
+  assert.match(cells[5],/Saturday Hall/)
+  assert.match(cells[6],/Sunday Hall/)
+})
+
+test('跨学期切换不会打印旧课表，已选的 Timeline 计划课缺课时时不误报 Time TBA',()=>{
+  const data=fixture(),term='2027SPW',key='0-春季'
+  add(data,'2026FAW',1190,[hour('2026-09-01','2026-12-01','Fall Room')])
+  for(const n of [1191,1192]){
+    add(data,term,n,n===1191?[]:[{days:[6],isTbd:true}])
+    const section=planner.getActivePlan(data,term).sections.at(-1)
+    section.pluginRegistered=false
+    section.pluginLookup='verified'
+    data.US.records[section.courseCode]={status:0,syncTerm:key,confirmed:true}
+  }
+  const ui=view(data)
+  assert.match(ui.paper,/Fall Room/)
+  ui.select(term)
+  assert.equal(ui.paper,'')
+  assert.match(ui.alerts,/Planned/)
+  assert.doesNotMatch(ui.alerts+ui.openDetail('fixture1191')+ui.openDetail('fixture1192'),/Time TBA/)
+  assert.doesNotMatch(ui.grid,/Fall Room/)
+  ui.select('2026FAW')
+  assert.match(ui.paper,/Fall Room/)
+})
+
+test('超过十门课和八个时间段仍打印七天网格，未定课次不挤占位置',()=>{
+  const data=fixture(),term='2027SPW'
+  for(let n=0;n<12;n++)add(data,term,2000+n,[{days:[n%7],startMin:480+n*60,endMin:530+n*60,room:'Hall '+n}])
+  add(data,term,2099,[{days:[0],room:'Unknown Sunday'}])
+  const paper=view(data,{height:460}).paper
+  assert.equal((paper.match(/cal-paper-class"/g)||[]).length,12)
+  assert.match(paper,/cal-paper-week[\s\S]*<th>Sat<\/th><th>Sun<\/th>/)
+  assert.doesNotMatch(paper,/2099|Unknown Sunday/)
 })
 
 test('屏幕、详情和打印保留已知的星期与教室，区分同步中、部分和全部待定',async()=>{

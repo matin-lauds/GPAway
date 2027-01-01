@@ -236,6 +236,60 @@ function planned(a,number=1710,overrides={}) {
     pluginLookup:'verified',faculty:['TBA'],credits:3,...overrides}).section
 }
 
+test('a new confirmed Timeline scan retries the same untimed section even after a verified match and reload',async()=>{
+  for(const state of ['PLANNED','REGISTERED_NOT_STARTED']){
+    const row={...course,source:'timeline',state,section:'WHS01',faculty:[],meetings:[],credits:3}
+    const section={...catalog,sectionNumber:'WHS01',sectionId:'official',credits:3,faculty:['TBA']}
+    const queries=[]
+    const a=app(q=>{
+      queries.push([q.get('term'),q.get('sectionNumber')])
+      return {sections:[{...section,meetings:queries.length===1?[{days:[2,4],isTbd:true}]:
+        [{days:[2,4],startMin:600,endMin:675,room:'Lab 201'}]}]}
+    })
+    assert.equal(await a.sync(row),1)
+    const [before]=a.sections(course.termCode)
+    assert.equal(before.pluginLookup,'verified')
+    assert.equal(before.meetings[0].isTbd,true)
+    const registration=structuredClone(a.data.registrations)
+    a.data.termPlans=planner.sanitizeTermPlans(a.data.termPlans)
+    a.reset()
+    assert.equal(a.changes([row]).length,1)
+    assert.equal(await a.sync(row),1)
+    assert.deepEqual(queries,[['2027SPW','WHS01'],['2027SPW','WHS01']])
+    assert.deepEqual(structuredClone(a.data.registrations),registration)
+    const [saved]=a.sections(course.termCode)
+    assert.equal(saved.meetings[0].startMin,600)
+    assert.equal(saved.meetings[0].endMin,675)
+    assert.equal(saved.pluginRegistered,state!=='PLANNED')
+    assert.equal(saved.credits,3)
+    assert.equal(saved.faculty[0],'TBA')
+    assert.equal(a.changes([row]).length,0)
+  }
+})
+
+test('the checkmark on a saved Timeline plan changes its enrollment flag once and never in reverse',async()=>{
+  const currentStatus=vm.runInNewContext(core.slice(core.indexOf('  const hasCourseGrade = record =>'),
+    core.indexOf('  store.statuses[2] ='))+'\ncourseStatus',{window:{GPAwayTermPlanner:planner}})
+  const row={...course,state:'PLANNED',source:'timeline',meetings:[],faculty:[]}
+  const a=app(()=>({sections:[catalog]}))
+  await a.sync(row)
+  a.data.currentTerm=term
+  assert.equal(currentStatus(a.data,'US',code,a.data.US.records[code]),3)
+  assert.equal(a.sections(course.termCode)[0].pluginRegistered,false)
+  assert.equal(a.changes([row]).length,0)
+  assert.equal(a.changes([{...row,section:'02'}]).length,0)
+  const enrolled={...row,state:'REGISTERED_NOT_STARTED'}
+  assert.equal(a.changes([enrolled]).length,1)
+  await a.sync(enrolled)
+  assert.equal(a.sections(course.termCode)[0].pluginRegistered,true)
+  assert.equal(currentStatus(a.data,'US',code,a.data.US.records[code]),1)
+  assert.equal(currentStatus(a.data,'US',code,{grade:'B+'}),2)
+  assert.equal(a.sections(course.termCode).length,1)
+  assert.equal(a.data.registrations[term].length,1)
+  assert.equal(a.changes([enrolled]).length,0)
+  assert.equal(a.changes([row]).length,0)
+})
+
 test('only a fresh login checks planned classes, once per course, with one write across all sections',async()=>{
   const requests=[]
   let active=0,peak=0

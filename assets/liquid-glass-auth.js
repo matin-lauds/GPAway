@@ -3104,7 +3104,16 @@
     function conflictsWithRegistration(item, previous) {
       if (!previous) return false;
       const schedules = previous.schedules || [];
-      if (item.state === 'PLANNED') return previous.status > 0 || schedules.length > 0;
+      if (item.state === 'PLANNED') {
+        if (previous.status > 0 || previous.grade || previous.multipleRegistrations) return true;
+        if (!schedules.length) return false;
+        // A user may retry their own exact Timeline plan, but never replace
+        // a registration, a hand-picked alternative or another campus.
+        const [saved] = schedules;
+        const term = item.termCode && window.GPAwayTermPlanner?.canonicalTerm(item.termCode);
+        return schedules.length !== 1 || !saved.planned || saved.synced || !term || term !== saved.termCode ||
+          !item.section || item.section.toUpperCase() !== saved.section;
+      }
       if (item.state !== 'dropped' || !schedules.length) return false;
       const termCode = item.termCode && window.GPAwayTermPlanner.canonicalTerm(item.termCode);
       if (!termCode && schedules.length > 1) return true;

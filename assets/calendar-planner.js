@@ -394,9 +394,15 @@
     return [mt.startDate, mt.endDate].filter(Boolean).join(' – ');
   }
 
-  function awaitingTimes(sec) {
+  function awaitingTimes(sec, partial = false) {
+    const planner = window.GPAwayTermPlanner;
+    const data = window.GPAwayPlannerBridge.getData();
+    if (planner.pluginPlan(sec,data.US?.records?.[sec.registrationId || sec.courseCode],planner.resolveTermKey(data,sec.termCode))) {
+      return text('计划中','Planned');
+    }
     return sec.pluginLookup === 'pending' ? text('课时待核对','Checking class times')
       : sec.pluginLookup === 'verified' && !sec.meetings.length ? text('KeanWISE 暂未列出课时','No class times listed in KeanWISE')
+      : partial ? text('部分上课时间待定','Some times TBA')
       : text('时间待定','Time TBA');
   }
 
@@ -583,7 +589,7 @@
     watchGrid(container.firstElementChild,columns.flat());
   }
 
-  // 周表只有一页时才便于对照下方的课程清单。离屏按 A4 纸宽实测，长地点和换行也计入。
+  // 按 A4 纸宽实测长地点和换行，只决定是否收紧间距。
   function fitsPaper(sheet) {
     sheet.classList.add('cal-paper-measure');
     try {
@@ -594,16 +600,20 @@
     }
   }
 
-  // 打印直接排版完整的学期数据，不截取可滚动的屏幕网格。
-  function renderPrintSheet(termLabel, events, sections, pending, syncing) {
+  // 只打印周表上有确定日期范围内上课日和时段的课次。未排课、未关联的班级
+  // 不占格，也不会迫使其他课程退回清单。教师和教室信息独立于时间。
+  function renderPrintSheet(termLabel, events, sections) {
     let sheet = document.getElementById('cal-print-sheet');
     if (!sheet) {
       sheet = document.createElement('section');
       sheet.id = 'cal-print-sheet';
       document.body.append(sheet);
     }
+    if (!events.length) {
+      sheet.innerHTML = '';
+      return;
+    }
     const planner = window.GPAwayTermPlanner;
-    const days = weekdays.filter(d => (d > 0 && d < 6) || events.some(ev => ev.day === d));
     const bands = new Map();
     for (const ev of events) {
       const key = timeRange(ev);
@@ -614,16 +624,14 @@
     }
     const times = [...bands.values()].sort((a, b) => a.start - b.start || a.end - b.end);
     const byStart = (a, b) => (a.startDate || '').localeCompare(b.startDate || '') ||
-      Number(a.isTbd) - Number(b.isTbd) || a.startMin - b.startMin || a.endMin - b.endMin;
-    const ordered = sections.slice().sort((a, b) => a.courseCode.localeCompare(b.courseCode, 'en', {numeric:true}));
-    const slots = times.reduce((n, band) => n + Math.max(...Array.from(band.days.values(), group => group.length)), 0);
-    const entries = ordered.map(sec => ({
-      sec, meetings:sec.meetings.map(m => planner.withDates(m, sec)).sort(byStart)
-    }));
-    // 分周上课或有待定课次时不能把日期合并到课程级别，每条课次都需对应自己的地点和时段。
-    const weekly = slots > 0 && slots <= 8 && ordered.length + pending.length <= 10 &&
-      entries.every(({meetings}) => meetings.length && meetings.every(m => !m.isTbd && meetingDays(m).length) &&
-        new Set(meetings.map(period)).size === 1);
+      a.startMin - b.startMin || a.endMin - b.endMin;
+    const entries = sections.map(sec => ({
+      sec, meetings:sec.meetings.filter(m => !m.isTbd).map(m => planner.withDates(m, sec))
+        .filter(m => meetingDays(m).length).sort(byStart)
+    })).filter(({meetings}) => meetings.length)
+      .sort((a, b) => a.sec.courseCode.localeCompare(b.sec.courseCode, 'en', {numeric:true}));
+    // 同一班级分周开课时，在明细中逐条列出日期对应的时间和地点，保留上方的七天周表。
+    const splitDates = entries.some(({meetings}) => new Set(meetings.map(period)).size > 1);
     const heading = `<div class="cal-paper-heading">
       <img src="/assets/gpaway-logo.svg" alt="GPAway" width="139" height="36">
       <span>${esc(termLabel)}</span><strong>${text('周课表','Weekly schedule')}</strong>
@@ -633,48 +641,37 @@
     const cell = ev => `<div class="cal-paper-class" style="--subject:${ev.color.bg}">
       <b>${courseLabel(ev.sec)}</b>${place(ev.mt) ? `<span>${esc(place(ev.mt))}</span>` : ''}
     </div>`;
-    const grid = weekly ? `<table class="cal-paper-week">
-      <thead><tr><th>${text('时间','Time')}</th>${days.map(d => `<th>${dayLabel(d)}</th>`).join('')}</tr></thead>
+    const grid = `<table class="cal-paper-week">
+      <thead><tr><th>${text('时间','Time')}</th>${weekdays.map(d => `<th>${dayLabel(d)}</th>`).join('')}</tr></thead>
       <tbody>${times.map(band => `<tr>
         <th scope="row">${timeRange({startMin:band.start,endMin:band.end})}</th>
-        ${days.map(day => `<td>${(band.days.get(day) || []).map(cell).join('')}</td>`).join('')}
+        ${weekdays.map(day => `<td>${(band.days.get(day) || []).map(cell).join('')}</td>`).join('')}
       </tr>`).join('')}</tbody>
-    </table>` : '';
-    const tbd = syncing ? '—' : text('待定','TBA');
-    function layout(asWeek) {
-      const details = [];
-      for (const {sec, meetings} of entries) {
-        const faculty = esc(visibleFaculty(sec) || (sec.pluginLookup === 'pending' ? '—' : tbd));
-        const rows = asWeek ? meetings.slice(0,1) : meetings.length ? meetings : [null];
-        for (const mt of rows) {
-          const validDays = mt ? meetingDays(mt) : [];
-          const time = mt && (!mt.isTbd || !mt.days.length) && Number.isInteger(mt.startMin) && Number.isInteger(mt.endMin) ? timeRange(mt)
-            : sec.pluginLookup === 'pending' ? '—' : tbd;
-          const when = validDays.map(dayLabel).join('/') + ' <span class="cal-paper-clock">' + time + '</span>';
-          details.push(`<tr>
-            <th scope="row">${courseLabel(sec)}</th>
-            <td>${title(sec)}</td>
-            ${asWeek ? '' : `<td>${when}</td><td>${esc(mt && place(mt) || '—')}</td>`}
-            <td>${faculty}</td><td>${esc(period(mt || sec) || tbd)}</td>
-          </tr>`);
-        }
+    </table>`;
+    const details = [];
+    for (const {sec,meetings} of entries) {
+      const faculty = esc(visibleFaculty(sec) || (syncingClass(sec) || sec.pluginLookup === 'pending' ? '—' : text('待定','TBA')));
+      for (const mt of splitDates ? meetings : meetings.slice(0,1)) {
+        const when = meetingDays(mt).map(dayLabel).join('/') + ' <span class="cal-paper-clock">' + timeRange(mt) + '</span>';
+        details.push(`<tr>
+          <th scope="row">${courseLabel(sec)}</th>
+          <td>${title(sec)}</td>
+          ${splitDates ? `<td>${when}</td><td>${esc(place(mt) || '—')}</td>` : ''}
+          <td>${faculty}</td><td>${esc(period(mt) || '—')}</td>
+        </tr>`);
       }
-      for (const code of pending) {
-        details.push(`<tr><th scope="row">${esc(code)}</th><td colspan="${asWeek ? 3 : 5}">${syncing ? '—' : text('班级和时间待定','Section and time TBA')}</td></tr>`);
-      }
-      const labels = [text('班级','Section'), text('课程','Course'),
-        ...(asWeek ? [] : [text('上课时间','Time'), text('地点','Room')]), text('任课教师','Instructor'), text('上课日期','Dates')];
-      const table = `<table class="cal-paper-courses${asWeek ? '' : ' is-agenda'}">
-        ${asWeek ? '' : '<colgroup><col><col><col><col><col><col></colgroup>'}
-        <thead>${asWeek ? '' : `<tr><td colspan="${labels.length}">${heading}</td></tr>`}
-        <tr>${labels.map(name => `<th>${name}</th>`).join('')}</tr></thead>
-        <tbody>${details.join('')}</tbody>
-      </table>`;
-      sheet.classList.toggle('cal-paper-dense', slots >= 7 || details.length > 7);
-      sheet.innerHTML = details.length ? `${asWeek ? heading + grid : ''}${table}` : '';
     }
-    layout(weekly);
-    if (weekly && !fitsPaper(sheet)) layout(false);
+    const labels = [text('班级','Section'), text('课程','Course'),
+      ...(splitDates ? [text('上课时间','Time'), text('地点','Room')] : []), text('任课教师','Instructor'), text('上课日期','Dates')];
+    const table = `<table class="cal-paper-courses${splitDates ? ' is-agenda' : ''}">
+      ${splitDates ? '<colgroup><col><col><col><col><col><col></colgroup>' : ''}
+      <thead><tr>${labels.map(name => `<th>${name}</th>`).join('')}</tr></thead>
+      <tbody>${details.join('')}</tbody>
+    </table>`;
+    sheet.innerHTML = heading + grid + table;
+    // 内容较多时先收紧间距，仍放不下时允许浏览器按行分页，重复表头。
+    sheet.classList.remove('cal-paper-dense');
+    if (!fitsPaper(sheet)) sheet.classList.add('cal-paper-dense');
   }
 
   async function printCalendar() {
@@ -801,9 +798,8 @@
             : sec.pluginLookup === 'pending' ? awaitingTimes(sec)
             : sec.meetings.some(m => Number.isInteger(m.startMin) && Number.isInteger(m.endMin) &&
                 !meetingDays(planner.withDates(m,sec)).length) ? text('请核对上课日和日期','Check meeting days and dates')
-            : !sec.meetings.length && sec.pluginLookup === 'verified' ? awaitingTimes(sec)
             : gaps.dates && !gaps.time ? text('上课日期待定','Dates TBA')
-            : events.some(event => event.sec === sec) ? text('部分上课时间待定','Some times TBA') : text('上课时间待定','Time TBA');
+            : awaitingTimes(sec,events.some(event => event.sec === sec));
           return `
           <div class="cal-unscheduled-row">
             <span>${status} · <button type="button" class="cal-unscheduled-detail" data-cal-detail="${esc(sec.sectionId)}"
@@ -832,8 +828,7 @@
     // 3. 周课表网格
     renderTimetableGrid(root.querySelector('#cal-grid-card'), termCode, events);
     if (ui.detailId && document.getElementById('cal-meeting-detail')?.open) openMeeting(ui.detailId,true);
-    renderPrintSheet(currentTermMeta?.termLabel || termCode, events, sections,
-      pending.map(id => data.US?.records?.[id]?.courseCode || id),syncing);
+    renderPrintSheet(currentTermMeta?.termLabel || termCode, events, sections);
   }
 
   // Exact section only. Enrich a partial M/W pattern or a missing lab, but never
@@ -1285,8 +1280,10 @@
         const old = data && planner.getActivePlan(data, termCode)?.sections.find(s => planner.sameSection(s, sec));
         item.schedule = old ? fillSchedule(sec, old) : sec;
         const needs = lookupNeeds(item.schedule);
-        if (!needs.any || item.schedule.pluginLookup === 'verified') continue;
-        if (item.schedule.pluginLookup !== 'verified') item.schedule.pluginLookup = 'pending';
+        // A prior catalog match proves the section exists. It may have had
+        // no published hours back then. Retry gaps on a confirmed new import.
+        if (!needs.any || (item.schedule.pluginLookup === 'verified' && !needs.timing)) continue;
+        item.schedule.pluginLookup = 'pending';
       } else if (active) {
         item.scheduleLookup = planner.pluginScheduleHint({...item,courseCode:code,sectionNumber,termCode});
         if (!item.scheduleLookup) continue;

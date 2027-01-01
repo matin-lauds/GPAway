@@ -265,6 +265,10 @@ async function exerciseTimeline(browser,site,id) {
   assert.deepEqual(schoolCalls.filter(([method])=>method!=='GET'),[])
   await site.evaluate('document.getElementById("sync-complete-dialog")?.close(); __gpawayNavigatePage("calendar","2026FAW")')
   await until('graded weekly meetings',()=>site.evaluate('document.querySelectorAll(".cal-event-teacher").length===4'))
+  const week = await site.evaluate('Array.from(document.querySelectorAll("#cal-print-sheet .cal-paper-week thead th"),el=>el.textContent)')
+  assert.equal(week.length,8,'Print must keep the time column and every weekday, even on an empty weekend')
+  assert.ok(['Sat/Sun','周六/周日','週六/週日'].includes(week.slice(-2).join('/')))
+  assert.equal(await site.evaluate('document.querySelectorAll("#cal-print-sheet .cal-paper-class").length'),4)
   await site.call('Page.bringToFront')
   for(const width of [1480,390,320,1024]) {
     await site.call('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:width===1024?1.25:1,mobile:false})

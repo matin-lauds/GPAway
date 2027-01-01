@@ -195,6 +195,10 @@
         continue;
       }
 
+      if (mode === 'US' && item.state === 'PLANNED' && (prev.status > 0 || prev.grade ||
+          (prev.schedules?.length && (prev.schedules.length !== 1 || !termCode || !section ||
+            !saved?.planned || saved.synced)))) continue;
+
       const prevGrade = String(prev.grade || '').toUpperCase().trim();
       const prevStatus = Number(prev.status || 0);
       const sameScore = /^\d+(?:\.\d+)?$/.test(targetGrade) && prev.score != null && prev.score !== '' && Number(targetGrade) === Number(prev.score);
@@ -216,7 +220,7 @@
       );
       // Final grades without a meeting pattern cannot fill an old timetable.
       // Keep actual schedule changes and retries for active classes visible.
-      const retryTime = targetStatus !== 2 && (!saved?.hasTime || saved?.missingDates);
+      const retryTime = targetStatus !== 2 && (!saved?.hasTime || saved?.missingTimes || saved?.missingDates);
       // A collapsed card may show Monday only even though the catalog has M/W and a lab.
       const slots = patterns => (patterns||[]).flatMap(pattern=>{
         const [days,start,end]=pattern.split(':');
@@ -225,7 +229,7 @@
       const known = new Set(slots(saved?.times));
       const newTime = slots(times).some(slot=>!known.has(slot));
       const needsScheduleSync = mode !== 'CHINA' && (active || Boolean(section && (termCode || saved))) && (prev.schedules
-        ? !saved || retryTime || detailsChanged || newTime || (item.source==='timeline' && saved.lookupPending)
+        ? !saved || (active && saved.planned) || retryTime || detailsChanged || newTime || (item.source==='timeline' && saved.lookupPending)
         : prev.hasSchedule === false);
 
       if (gradeChanged || statusChanged || needsScheduleSync || creditsChanged) {

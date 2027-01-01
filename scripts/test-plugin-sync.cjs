@@ -188,6 +188,29 @@ test('a legacy scan without a term cannot fall back to the displayed semester',a
   assert.equal(a.flushes,1)
 })
 
+test('planned imports may only revisit one ungraded plan for that exact campus, term and section',async()=>{
+  const a=app()
+  const old={section:'WHS01',termCode:'2026FAW',planned:true,synced:false,hasTime:false}
+  let saved={status:0,schedules:[old]}
+  a.window.__gpawayGetExistingSummary=()=>({byTerm:{'2026 Fall|ENG 1300':saved},us:{}})
+  a.window.GPAwayTermPlanner={canonicalTerm:code=>code}
+  a.window.GPAwayCalendarPlanner={async preparePluginItems(){}}
+  const item={...row,state:'PLANNED',grade:'',section:'WHS01',termCode:'2026FAW'}
+  await a.scan()
+  for(const other of [{...item,section:'WHS02'},{...item,termCode:'2026FA'},{...item,termCode:''}]){
+    assert.equal((await a.sync({...payload,courses:[other]})).skippedCount,1)
+  }
+  for(const change of [{grade:'A'},{status:1},{multipleRegistrations:true},{schedules:[old,old]},
+    {schedules:[{...old,synced:true}]},{schedules:[{...old,planned:false}]}]){
+    saved={status:0,schedules:[old],...change}
+    assert.equal((await a.sync({...payload,courses:[item]})).skippedCount,1)
+  }
+  assert.equal(a.writes.length,0)
+  saved={status:0,schedules:[old]}
+  assert.equal((await a.sync({...payload,courses:[item]})).imported,1)
+  assert.equal(a.writes.length,1)
+})
+
 test('planned alternatives and unrelated section withdrawals leave saved registrations intact',async()=>{
   const a=app()
   const saved={status:0,schedules:[{section:'W01',termCode:'2026FAW'}]}
