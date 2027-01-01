@@ -1702,23 +1702,23 @@ html[data-theme="dark"] .cal-event.is-conflict { color: #fca5a5 !important; }
   #cal-print-sheet tr { break-inside: avoid; }
   #cal-print-sheet :is(th,td) { padding: 1.6mm 2mm; overflow-wrap: anywhere; text-align: left; vertical-align: middle; }
   #cal-print-sheet thead th { background: #edf1f5; color: #354152; font-size: 9pt; font-weight: 600; }
-  #cal-print-sheet .cal-paper-week { margin-bottom: 5mm; break-inside: avoid; }
+  #cal-print-sheet .cal-paper-week { margin-bottom: 5mm; }
   #cal-print-sheet .cal-paper-week :is(th,td) { border: 0.5pt solid #cbd2dc; }
   #cal-print-sheet .cal-paper-week th { text-align: center; }
   .cal-paper-week tr th:first-child { width: 29mm; font-size: 9pt; white-space: nowrap; }
   .cal-paper-week tbody th { color: #485365; font-weight: 500; }
   .cal-paper-week tbody td { height: 14mm; }
-  .cal-paper-class { border-left: 2.3pt solid var(--subject); padding: 0.3mm 0 0.3mm 2mm; font-size: 9pt; }
+  .cal-paper-class { border-left: 2.3pt solid var(--subject); padding: 0.3mm 0 0.3mm 2mm; font-size: 9pt; break-inside: avoid; }
   .cal-paper-class + .cal-paper-class { margin-top: 1.5mm; }
   .cal-paper-class span { display: block; font-size: 8.6pt; color: #394557; }
-  #cal-print-sheet .cal-paper-courses { font-size: 9pt; }
-  #cal-print-sheet .cal-paper-courses thead td { padding: 0; }
-  .cal-paper-courses th:first-child { width: 17%; }
-  .cal-paper-courses th:nth-last-child(2) { width: 22%; }
-  .cal-paper-courses th:last-child { width: 22%; }
+  #cal-print-sheet .cal-paper-courses { font-size: 9pt; break-inside: avoid; }
+  .cal-paper-courses:not(.is-agenda) th:first-child { width: 17%; }
+  .cal-paper-courses:not(.is-agenda) th:nth-last-child(2) { width: 22%; }
+  .cal-paper-courses:not(.is-agenda) th:last-child { width: 22%; }
   .cal-paper-courses tbody tr { border-bottom: 0.45pt solid #d2d9e2; }
   .cal-paper-clock { white-space: nowrap; }
   .cal-paper-courses.is-agenda col:first-child { width: 15%; }
+  .cal-paper-courses.is-agenda col:nth-child(2) { width: 20%; }
   .cal-paper-courses.is-agenda col:nth-child(3) { width: 18%; }
   .cal-paper-courses.is-agenda col:nth-child(4) { width: 16%; }
   .cal-paper-courses.is-agenda col:nth-last-child(2) { width: 14%; }

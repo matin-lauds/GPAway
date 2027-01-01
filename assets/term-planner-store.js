@@ -963,6 +963,14 @@
       canonicalTerm(section.termCode) + ':' + section.courseCode.replace(' ', '*') + '*' + section.sectionNumber);
   }
 
+  // A Timeline plan is opt-in. Its local status is also 0 for a future enrollment,
+  // so require the saved non-enrollment marker and the matching ungraded attempt.
+  function pluginPlan(section, record, key) {
+    return Boolean(section?.pluginRegistered === false && key && record?.syncTerm === key &&
+      record.status === 0 && !record.grade && !record.letterGrade && !record.retakes?.length &&
+      !String(record.score ?? '').trim());
+  }
+
   // 旧备份只有一份课程信息。优先匹配该学期实际保留的班级，若同课多班则沿用已选班级。
   function selectedSection(data, id, key) {
     const meta = data.kwCourseMeta?.[id];
@@ -1191,6 +1199,7 @@
     removeScheduledSection,
     scheduledFor,
     pluginRegistration,
+    pluginPlan,
     pluginScheduleHint,
     detachCourse,
     restoreSections,

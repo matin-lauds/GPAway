@@ -490,25 +490,31 @@
         const title = linkText.replace(/^[^:：]+[:：]\s*/, '');
         const courseTitle = title === linkText ? '' : title.slice(0,160);
         const creditsText = bubble.querySelector('.dp-creditstext')?.parentElement?.textContent || bubble.textContent;
-        const tlExtra = { section, termCode, ...courseCredits(creditsText) };
+        const warningTxt = clean(bubble.querySelector('.dp-warning-bubble')?.textContent);
+        // Timeline normally provides only the section. Use any additional times
+        // on its own card, never the other course mentioned by a conflict warning.
+        const meta = section && !warningTxt ? extractScheduleMeta(bubble,code,termCode) : {};
+        const tlExtra = { ...meta, section, termCode, ...courseCredits(creditsText) };
         const add = (grade,state) => addCourse(found,code,term,grade,state,true,courseTitle,tlExtra);
 
         const gradeDisplay = clean(bubble.querySelector('.dp-gradedisplay, span[id^="display-grade-"]')?.textContent);
         const gradeUpper = gradeDisplay.toUpperCase();
-        const warningTxt = clean(bubble.querySelector('.dp-warning-bubble')?.textContent);
         const isWaitlisted = /waitlist|候[补補]/i.test(warningTxt);
+        const checked = /[✓✔]/.test(gradeDisplay);
+        const markedPlanned = bubble.classList?.contains('dp-coursebubble-planned') ||
+          /^(?:planned|not registered|未[注註][册冊]|[计計][划劃]中)$/i.test(gradeDisplay);
 
         if (FINAL_GRADE_RE.test(gradeUpper) && gradeUpper !== 'I') {
           add(gradeUpper, 'COMPLETED');
           count++;
           return;
         }
-        if (isWaitlisted) {
+        if (isWaitlisted || (!checked && markedPlanned)) {
           add('', 'PLANNED');
           count++;
           return;
         }
-        const isRegistered = /[✓✔]/.test(gradeDisplay) || bubble.classList.contains('dp-coursebubble-complete') || Boolean(bubble.querySelector('section.dp-completedcoursetable'));
+        const isRegistered = checked || bubble.classList?.contains('dp-coursebubble-complete') || Boolean(bubble.querySelector('section.dp-completedcoursetable'));
         if (isRegistered) {
           const state = isFutureTerm(term, now, calibratedTerm) ? 'REGISTERED_NOT_STARTED' : 'IN_PROGRESS';
           add('', state);

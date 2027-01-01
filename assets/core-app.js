@@ -1159,7 +1159,17 @@ module.exports = { statuses, creditOptions, getRecord, load, save, decode, forMa
     const term = data.registrations
       ? Object.keys(data.registrations).find(key => data.registrations[key].includes(id))
       : data.US.records[id]?.status === 1 ? '0-秋季' : undefined
-    return term ? (term === currentTermKey(data) ? 1 : 3) : 0
+    if (!term) return 0
+    if (term !== currentTermKey(data)) return 3
+    // The start of a term does not register a Timeline plan at the school.
+    const planner = typeof window !== 'undefined' && window.GPAwayTermPlanner
+    const original = data.US?.records?.[id]
+    if (original?.syncTerm === term && planner?.pluginPlan) {
+      const sections = planner.scheduledFor(data,term).flatMap(p => p.sections)
+        .filter(s => (s.registrationId || s.courseCode) === id)
+      if (sections.length && sections.every(s => planner.pluginPlan(s,original,term))) return 3
+    }
+    return 1
   }
   store.statuses[2] = '已修'
   store.statuses[3] = '计划中'
@@ -5267,8 +5277,10 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
           termCode: planner.canonicalTerm(s.termCode), section: s.sectionNumber,
           credits: s.creditsPending ? null : s.credits,
           synced: planner.pluginRegistration(s, rec, key),
+          planned: planner.pluginPlan(s, rec, key),
           faculty: s.faculty, startDate: s.startDate, endDate: s.endDate,
           missingDates: planner.scheduleGaps(s).dates,
+          missingTimes: planner.scheduleGaps(s).time,
           hasTime: s.meetings.some(m => !m.isTbd),
           lookupPending: s.pluginLookup === 'pending',
           times: s.meetings.filter(m => !m.isTbd).map(m => [m.days.join(','),m.startMin,m.endMin].join(':')).sort()
