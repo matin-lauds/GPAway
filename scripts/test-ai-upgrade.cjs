@@ -55,9 +55,11 @@ test('AI Models: Dynamic capability inference & fallback capability guard', () =
 
 test('AI Budget: Cumulative USD cost never defaults to zero when tokens > 0', () => {
   const { calculateCallCost, getScnetBudgetEnv } = require('../api/_lib/ai-budget')
-  const envBudget = getScnetBudgetEnv()
-  assert.equal(envBudget.limit, 100)
-  assert.equal(envBudget.currency, 'USD')
+  // Do not treat the deployment's configured ceiling as the default.
+  assert.deepEqual(getScnetBudgetEnv({}), {limit:200, currency:'USD'})
+  assert.deepEqual(getScnetBudgetEnv({SCNET_BUDGET_LIMIT:'100'}), {limit:100, currency:'USD'})
+  assert.deepEqual(getScnetBudgetEnv({SCNET_BUDGET_LIMIT:'15.5', SCNET_BUDGET_CURRENCY:' cny '}), {limit:15.5, currency:'CNY'})
+  assert.deepEqual(getScnetBudgetEnv({SCNET_BUDGET_LIMIT:'bad'}), {limit:200, currency:'USD'})
 
   const c = calculateCallCost({
     provider: 'scnet',

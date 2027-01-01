@@ -17,7 +17,7 @@
   // 转义HTML特殊字符。
   const esc = s => String(s ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 
-  let data = { models: [], defaults: {}, providerStates: {}, scnetBudgetEnv: { limit: 100, currency: 'USD' }, scnetStatus: {}, fx: {} }
+  let data = { models: [], defaults: {}, providerStates: {}, scnetBudgetEnv: {}, scnetStatus: {}, fx: {} }
   let editing = null
 
   // 请求服务端接口。
@@ -161,7 +161,7 @@
   function render() {
     const scnet = data.providerStates?.scnet || {}
     const spentNum = Number(scnet.spent_usd_micros || 0) / 1e6
-    const limitUsd = Number(data.scnetBudgetEnv?.limit || scnet.budget_limit_usd || 100)
+    const limitUsd = Number(data.scnetBudgetEnv?.limit ?? scnet.budget_limit_usd ?? 200)
     const scnetCurrency = data.scnetBudgetEnv?.currency || 'USD'
     const scnetActive = Boolean(data.scnetStatus?.available || spentNum > 0)
     const chatModels = (data.models || []).filter(m => (m.capabilities?.type || 'chat') === 'chat')
