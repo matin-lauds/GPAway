@@ -22,7 +22,7 @@
     '已注册，待关联班级：': 'Registered without a section · ',
     '。请在「KeanWISE 课程」选择班级或使用插件同步。': '. Choose a section in KeanWISE Courses or sync with the extension.',
     '本学期共': 'This semester totals',
-    '若全部注册，本学期共': 'Registering for all planned courses would bring the total to',
+    '若全部注册，本学期共': 'With planned courses, you’d reach',
     '仅在 GPAway 记录本学期的批准学分': 'Record approved credits for this semester in GPAway only',
     '已获批准': 'Approved',
     'KeanWISE 课程': 'KeanWISE Courses',

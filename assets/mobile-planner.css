@@ -130,7 +130,12 @@ body:has(dialog:modal) #app-shell :is(main.wrap, #course-list, #course-search-re
 #course-list .group-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 #course-list[data-system="China"] .group-body { gap: 0; }
 #course-list .registration-list { padding: 0; border: 0; background: #fff; border-radius: 18px; }
-#course-list .registration-header { padding: 10px 0 16px; background: none; border: 0; }
+#course-list .registration-header {
+  --registration-spacing: 14px;
+  padding-inline: 0;
+  background: none;
+  border: 0;
+}
 #course-list .course-button.course-row,
 #course-list[data-system="China"] .course-button.course-row:nth-of-type(n) {
   display: block;
