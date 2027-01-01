@@ -1167,6 +1167,38 @@
 }
 .cal-advisor-row button,
 .cal-unscheduled-row button { justify-self: end; white-space: nowrap; }
+.cal-section-picker .kicker { overflow-wrap: anywhere; }
+.cal-section-picker .dialog-body { overflow-y: auto; max-height: 60dvh; }
+.cal-section-picker [role="status"]:empty { display: none; }
+.cal-code-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.cal-code-form input { font: inherit; font-size: 16px; }
+.cal-code-form .button { min-height: 40px; }
+.cal-choice-list:not(:empty) { display: grid; margin-top: 8px; }
+.cal-section-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 48px;
+  padding: 10px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-strong);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  font-size: 16px;
+}
+.cal-section-choice:last-child { border: 0; }
+.cal-section-choice span { color: var(--muted); font-size: 14px; }
+.cal-section-choice:hover, .cal-section-choice:focus-visible { background: var(--soft, rgba(128,128,128,.1)); }
 .cal-unscheduled-row .cal-unscheduled-detail {
   padding: 0;
   border: 0;

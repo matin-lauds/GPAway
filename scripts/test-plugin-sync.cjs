@@ -80,6 +80,49 @@ test('3.1.0 and 3.1.1 message IDs still work with the same scan and account chec
   assert.equal(a.writes.length,1)
 })
 
+test('the receiver routes active course-only rows to the calendar and suppresses unfinished gap warnings',async()=>{
+  const a=app()
+  a.window.GPAwayTermPlanner={canonicalTerm:value=>value,scheduleGaps:()=>({time:true,dates:true})}
+  let seen=0
+  a.window.GPAwayCalendarPlanner={
+    async preparePluginItems(items){seen++;items[0].schedule={}},
+    finishSync(){return true}
+  }
+  await a.scan()
+  const result=await a.sync({...payload,courses:[{...row,termCode:'2026FAW',grade:'',state:'IN_PROGRESS'}]})
+  assert.equal(seen,1)
+  assert.equal(result.calendarSyncing,true)
+  assert.equal(result.pendingTimes,0)
+  assert.equal(result.pendingDates,0)
+})
+
+test('a legacy full KeanWISE code in one field retains its section, and conflicting fields are held',async()=>{
+  const a=app()
+  a.window.GPAwayTermPlanner=require('../assets/term-planner-store')
+  a.window.GPAwayCalendarPlanner={async preparePluginItems(){}}
+  await a.scan()
+  const entry={...row,code:'MATH*2400*W03',grade:'',state:'IN_PROGRESS'}
+  assert.equal((await a.sync({...payload,courses:[entry]})).imported,1)
+  assert.equal(a.writes[0].code,'MATH 2400')
+  assert.equal(a.writes[0].section,'W03')
+  assert.equal((await a.sync({...payload,courses:[{...entry,section:'W02'}]})).imported,0)
+})
+
+test('a title-only active section requires a real term, a campus and explicit preview, never a grade',async()=>{
+  const a=app()
+  a.window.GPAwayTermPlanner=require('../assets/term-planner-store')
+  await a.scan()
+  const noCode={code:'',grade:'',term:'2026 Fall',termCode:'2026FAW',state:'IN_PROGRESS',title:'Calculus',missingCode:true}
+  for (const change of [{missingCode:false},{grade:'A'},{state:'PLANNED'},{title:' '},{termCode:''},{termCode:'2027SPW'}]){
+    assert.equal((await a.sync({...payload,courses:[{...noCode,...change}]})).error,'invalid_courses')
+  }
+  assert.equal(a.writes.length,0)
+  const res=await a.sync({...payload,courses:[{...noCode,meetings:[{}],faculty:['Fixture']}]})
+  assert.equal(res.pendingCodes,1)
+  assert.equal(a.writes[0].missingCode,true)
+  assert.ok(!a.writes[0].faculty && !a.writes[0].meetings)
+})
+
 test('a newly opened background tab reports pending until the account and course data are ready',async()=>{
   const a=app()
   a.transitioning=true

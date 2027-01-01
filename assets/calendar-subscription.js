@@ -227,6 +227,10 @@
       if (!token || !owner.keyId?.startsWith('cloud-')) throw Error('account_required')
       let synced = true
       if (sync || op==='list') {
+        if (window.GPAwayCalendarPlanner?.waitForSync) {
+          await window.GPAwayCalendarPlanner.waitForSync(owner)
+          if (!live()) return
+        }
         const status = await window.__gpawayCloud?.flushNow?.().catch(()=>null)
         if (!live()) return
         synced = status?.synced && Number.isSafeInteger(status.revision)

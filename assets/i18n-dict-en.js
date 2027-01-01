@@ -704,6 +704,8 @@
     '云端账号暂不可用，请刷新后重试。': 'Cloud account temporarily unavailable. Refresh and retry.',
     '云端同步失败，本机记录已保存。': 'Cloud sync failed; local records were saved.',
     '已保存在本机，云端尚未同步': 'Saved locally (not yet synced to cloud)',
+    '已保存在本机，云端待确认': 'Saved locally. Cloud sync pending.',
+    '待补课号': 'Course code needed',
     '云端记录尚未同步，请同步后再试。': 'Cloud records have not synced yet. Retry after sync.',
     '云端记录已变更，请重新登录后重试。': 'Cloud records changed. Sign in again and retry.',
     '云端已有更新。下载本机备份并重新载入云端版本？取消将保留本机数据并暂停同步。': 'Newer cloud data found. Download a local backup and reload the cloud copy? Cancel keeps local data and pauses sync.',

@@ -426,7 +426,7 @@
    * @param {object} sec 已与原行核对的班级
    * @returns {Promise<void>}
    */
-  async function handleToggleSection(sec) {
+  async function handleToggleSection(sec, {addOnly = false, pending} = {}) {
     const bridge = window.GPAwayPlannerBridge;
     const planner = window.GPAwayTermPlanner;
     if (!sec || !bridge || !planner) return;
@@ -441,6 +441,10 @@
     }
     const selected = sections.find(s => planner.sameSection(s, sec));
     if (selected) {
+      if (addOnly) {
+        bridge.showToast(reqText('该班级已在课表中','This section is already on your schedule.'));
+        return;
+      }
       if (!bridge.updateData(next => planner.removeScheduledSection(next, sec.termCode, selected.sectionId, known?.id))) return;
       bridge.showToast(`已从 ${sec.termLabel || sec.termCode} 课表移除 ${sec.sectionName}`);
       return;
@@ -451,6 +455,13 @@
       return;
     }
 
+    if (addOnly) {
+      const [id] = planner.matchingRegistrations(currentData,targetTermKey,sec.courseCode);
+      const record = currentData.US?.records?.[id];
+      if (record?.syncTerm === targetTermKey && record.scheduleLookup?.courseCode === sec.courseCode) {
+        sec = {...sec,pluginRegistered:true};
+      }
+    }
     const initialCheck = planner.evaluateAddition(currentData, sec);
     let mode = 'keep';
     let excludeIds = [];
@@ -539,7 +550,8 @@
     let outcome;
     if (!bridge.updateData(next => {
       outcome = planner.registerSection(next, sec, { mode, course: known });
-    }, { targetTermKey })) return;
+      if (pending) window.__gpawayResolvePendingCourse(next,outcome,pending);
+    }, { targetTermKey:sec.termCode })) return;
     window.__gpawaySelectPlanningTerm?.(outcome.termCode);
     window.GPAwayCalendarPlanner?.selectTerm?.(outcome.termCode);
     if (outcome?.createdTerm) {
@@ -1390,6 +1402,7 @@
 
   window.GPAwayKeanwiseCatalog = {
     render, reset,
+    chooseSection: (section,pending) => handleToggleSection(section,{addOnly:true,pending}),
     renderRequisites,
     openCourseRequirements,
     openForTerm,

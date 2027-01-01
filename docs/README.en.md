@@ -17,7 +17,9 @@ GPAway is an independent, student-maintained planner for Wenzhou-Kean students. 
 
 *Sample printout with fictional courses and instructors.*
 
-**Missing a meeting?** A course code alone does not identify a section. Check the term, campus and section in the catalog. Let any sync in progress finish. Classes awaiting a meeting time or date stay pending until the schedule is available. If your official timetable changes, review your plan or import the updated page again.
+**Missing a meeting?** Keep GPAway open while it checks the catalog. The timetable updates automatically, even if the extension has already returned an import receipt. If the lookup fails, reconnect or choose **Retry**. A section with no published dates or times stays on your plan. A TBA instructor has no effect on scheduled meetings or subscriptions.
+
+If several sections match, choose **Select section** in Calendar and check the section number and instructor. Selecting a section links all its meetings. **Enter course code** appears only for an enrolled course imported with a title but no code. Enter a course such as `MATH*2400` or a complete section such as `MATH*2400*W03`, then select the section.
 
 For variable-credit courses, check the number of credits selected for this particular section. If two terms have the same label, check their codes. A grade can be recorded separately when the campus is missing and there is no unique section match.
 
@@ -42,6 +44,8 @@ Print layout defaults to A4 landscape. Check page breaks and device margins in p
 ## Start with existing records
 
 Download the [official extension](https://gpaway.cn/assets/GPAway-course-sync-plugin.zip) from [Course sync](https://gpaway.cn/app/settings/sync). Extract the archive and load the unpacked extension in a supported Chromium browser. Sign in to GPAway and the university portal in the same browser profile. Open your own timetable or grades, click the extension and select the records to import. Check the import summary and the cloud sync status before switching devices.
+
+To update, replace the unpacked files, reload the extension and refresh both sites. GPAway distinguishes `Fall 2026 Wenzhou` from `Fall 2026`. For `MATH*2400*W03` it looks up W03 in the matching campus and semester. When an older import lacks a campus, GPAway links a section automatically only if the match is unique.
 
 ### Work with Matins
 

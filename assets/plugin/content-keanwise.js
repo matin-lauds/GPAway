@@ -58,9 +58,18 @@
     return '';
   }
 
+  // 保存原始标题中的校区，再把学季转为插件通用的 "2026 Fall"。旧版回执的学季本身没有校区。
+  function termCodeFromLabel(value) {
+    const label = clean(value);
+    const match = label.match(/^(Fall|Winter|Spring|Summer)\s+(20\d{2})(?:\s*[-–—,·]?\s*(Wenzhou))?$/i);
+    if (!match) return '';
+    const season = {fall:'FA', winter:'WI', spring:'SP', summer:'SU'}[match[1].toLowerCase()];
+    return match[2] + season + (match[3] ? 'W' : '');
+  }
+
   // 从标题提取课程编号。
   function codeFromTitle(text) {
-    const codes = clean(text).toUpperCase().matchAll(/\b([A-Z]{2,7})[\s*-]*(\d{4}[A-Z]?)\b/g);
+    const codes = clean(text).toUpperCase().matchAll(/\b([A-Z]{2,10})[\s*-]*(\d{4}[A-Z]?)\b/g);
     for (const [,subject,number] of codes) {
       if (!/^(?:FALL|SPRING|SUMMER|WINTER|TERM|YEAR)$/.test(subject)) return subject + ' ' + number;
     }
@@ -194,7 +203,7 @@
         if (hit && !SECTION_STOPWORDS.has(hit[1]) && /\d/.test(hit[1])) return hit[1];
       }
     }
-    const m = upper.match(/\b[A-Z]{2,6}[\s*\/-]+\d{4}[A-Z]?[\s*\/-]+([A-Z0-9]{1,8})\b/);
+    const m = !courseCode && upper.match(/\b[A-Z]{2,10}[\s*\/-]+\d{4}[A-Z]?[\s*\/-]+([A-Z0-9]{1,8})\b/);
     if (m && !SECTION_STOPWORDS.has(m[1]) && /\d/.test(m[1])) return m[1];
     const secLabel = upper.match(/(?:\bSECTION|\bSEC\.?|班[级級号號])\s*[:#-]?\s*([A-Z0-9]{1,8})\b/);
     if (secLabel && !SECTION_STOPWORDS.has(secLabel[1]) && /\d/.test(secLabel[1])) return secLabel[1];
@@ -249,7 +258,7 @@
     const term = termFromText(label) || termFromCode(label);
     const credits = document.querySelectorAll('span[id$="-enrolled-credits-ceus"], span[id$="-planned-credits-ceus"]');
     const options = new Set(Array.from(credits, span=>extractTermCode(span.id)).filter(c=>c && (!term || termFromCode(c) === term)));
-    const termCode = extractTermCode(label) || (options.size === 1 ? [...options][0] : '');
+    const termCode = extractTermCode(label) || termCodeFromLabel(label) || (options.size === 1 ? [...options][0] : '');
     return {term:term || termFromCode(termCode), termCode};
   }
 
@@ -333,10 +342,22 @@
       const status = cardStatus(card, term, now, calibratedTerm);
       if (status !== 'dropped' && status !== 'IN_PROGRESS' && status !== 'REGISTERED_NOT_STARTED' && status !== 'PLANNED' && status !== 'COMPLETED') return;
       const title = card.querySelector('.schedule-listitem-header-title');
-      const titleText = title ? title.textContent : '';
-      const code = codeFromTitle(titleText);
-      if (!code) return;
+      const titleText = clean(title?.textContent);
+      // 折叠卡片有时把完整班号放在独立链接或无障碍名称中。只从本卡片取值。
+      const link = card.querySelector('[id*="section-name" i], a[id*="section" i]');
+      const full = clean(card.innerText || card.textContent).match(/\b[A-Z]{2,10}\s*\*\s*\d{4}[A-Z]?\s*\*\s*[A-Z0-9]{1,16}\b/i);
+      const code = codeFromTitle(titleText) || codeFromTitle(link?.textContent) ||
+        codeFromTitle(title?.getAttribute('aria-label')) || codeFromTitle(full?.[0]);
+      if (!code) {
+        if (titleText && term && termCode && ['IN_PROGRESS','REGISTERED_NOT_STARTED'].includes(status)) {
+          const name = titleText.slice(0,160);
+          found.set(JSON.stringify([canonical(termCode),name]), {code:'', missingCode:true,
+            term,termCode:canonical(termCode),title:name,grade:'',state:status});
+        }
+        return;
+      }
       const meta = extractScheduleMeta(card, code, termCode);
+      meta.section ||= sectionFromTitle(title?.getAttribute('aria-label'),code);
       const cleanTitle = clean(titleText).replace(/^[^:：]+[:：]\s*/, '');
       if (status === 'dropped' && termCode && meta.section) {
         withdrawals.push({code, term, termCode, section:meta.section, grade:'', state:status});
@@ -387,9 +408,9 @@
       const holderId = table.closest('li[id^="Print_"]')?.id;
       const term = termFromText(headerTxt) || termFromCode(headerTxt) || termFromCode(holderId) || termFromCode(table.id);
       // 标题常只有年份和学季，校区及暑期分段来自表格编号。冲突时不要猜用哪一个。
-      const codes = [headerTxt,holderId,table.id].map(extractTermCode)
-        .filter(code => code && termFromCode(code) === term);
-      const termCode = new Set(codes.map(canonical)).size === 1 ? codes[0] : '';
+      const codes = [headerTxt,holderId,table.id].map(extractTermCode).filter(Boolean);
+      const termCode = !codes.length ? termCodeFromLabel(headerTxt) :
+        new Set(codes.map(canonical)).size === 1 && termFromCode(codes[0]) === term ? codes[0] : '';
       const termRange = parseDateRange(headerTxt);
       table.querySelectorAll('tbody tr').forEach(tr => {
         const tds = tr.querySelectorAll('td');
@@ -422,7 +443,7 @@
     terms.forEach(li => {
       const anchor = li.querySelector('a[id]');
       const header = li.querySelector('.dp-termheader')?.textContent;
-      const termCode = extractTermCode(anchor?.id) || extractTermCode(header);
+      const termCode = extractTermCode(anchor?.id) || extractTermCode(header) || termCodeFromLabel(header);
       const term = termFromCode(termCode) || termFromText(header);
       li.querySelectorAll('div.dp-coursebubble').forEach(bubble => {
         const link = bubble.querySelector('.dp-planneditemlink, a[id^="timeline-schedule-listitem-header-"]');
