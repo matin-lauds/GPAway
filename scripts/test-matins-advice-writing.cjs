@@ -2,7 +2,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {readFileSync}=require('node:fs')
-const vm=require('node:vm')
+
 const {fit,examples,evaluate}=require('./train-matins-advice.cjs')
 const {request,evaluate:review,summary}=require('../api/_lib/matins-advice-writing')
 const {open}=require('./support/matins-advising.cjs')
@@ -112,18 +112,13 @@ test('a provider outage marks the step failed, preserves only checked facts and 
   assert.deepEqual(charges.map(c=>c.p_action),['reserve','cancel','reserve','cancel'])
 })
 
-test('only the remaining reading time is used for a fast reply and stop is immediate',async()=>{
+test('a busy reservation still permits a personal audit without stealing or billing the reservation',async t=>{
+  const {stream,charges}=await open(t,{busy:true})
+  const events=await stream('How am I doing academically so far?','en',{advising:true,model:'scnet:sample'})
+  assert.match(events.at(-1),/^event: done/)
+  assert.match(events.join(' '),/3\.95/)
+  assert.doesNotMatch(events.join(' '),/正在分析中/)
+  assert.deepEqual(charges.map(c=>c.p_action),['reserve'])
   const src=readFileSync(require.resolve('../assets/ai-workspace.js'),'utf8')
-  const delays=[]
-  const wait=vm.runInNewContext(src.slice(src.indexOf('  async function waitForAdvice'),src.indexOf('  // 校验头像地址。'))+'\nwaitForAdvice',{
-    performance:{now:()=>5000},setTimeout:(fn,ms)=>{delays.push(ms);return setTimeout(fn,1)},clearTimeout
-  })
-  const c=new AbortController()
-  await wait(2700,c.signal)
-  assert.deepEqual(delays,[])
-  await wait(4200,c.signal)
-  assert.deepEqual(delays,[1200])
-  const pending=wait(5000,c.signal)
-  c.abort()
-  await assert.rejects(pending,{name:'AbortError'})
+  assert.doesNotMatch(src,/waitForAdvice/)
 })

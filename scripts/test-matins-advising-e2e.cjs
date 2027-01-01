@@ -85,7 +85,8 @@ test('Undergraduate advising through the streaming analysis endpoint',async t=>{
     assert.match(text,/3\.95/)
     assert.match(text,/ACCT 2210/)
     assert.match(text,/elective/i)
-    assert.match(text,/FIN 3311.*FIN 3380/)
+    assert.match(text,/7 FIN courses.*CPS 1032.*MATH 2400/)
+    assert.doesNotMatch(text,/FIN 3311.*FIN 3380.*first/)
     assert.doesNotMatch(text,/ESL 0|Chinese GPA|earned 0 credits/)
   })
 
