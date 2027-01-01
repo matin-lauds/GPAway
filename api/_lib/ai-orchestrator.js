@@ -373,10 +373,15 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
     if (local?.reply) {
       if(local.card)cards.push(local.card)
       const earlyCard=adviceKind==='progress'||adviceKind==='target'
-      if(earlyCard&&local.card)sseWrite(res,'card',{card:local.card})
       const advisingReply=Boolean(adviceKind&&local.evidence&&steps.every(s=>s.status==='done'))
-      if(advisingReply&&(requestedModel||req.body?.advising===true)&&authorizedProviders.length&&
-        !require('./matins-graduate-target').offline.test(question)){
+      const generateAdvice=advisingReply&&(requestedModel||req.body?.advising===true)&&authorizedProviders.length&&
+        !require('./matins-graduate-target').offline.test(question)
+      const academicReview=['progress','load','target','eligibility'].includes(adviceKind)
+      // This event is temporary. Older clients ignore it. Only the definitive
+      // delta is persisted, so a retry cannot duplicate the audit in history.
+      if(generateAdvice&&academicReview)sseWrite(res,'academic_preview',{text:local.reply})
+      if(earlyCard&&local.card)sseWrite(res,'card',{card:local.card})
+      if(generateAdvice){
         const writer=require('./matins-advice-writing')
         const input=writer.request(adviceKind,local,question,lang)
         const maxTokens=effort==='max'||local.evidence.academicPlan?4096:2600
@@ -385,8 +390,8 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
           const tokenCap=()=>allowedOutput(slot,used(),input.messages,null,maxTokens)
           const label=(en,zh,tw)=>lang==='en'?en:lang==='zh-Hant'?tw:zh
           emitStep({stage:'advice',status:'running',label:label('Comparing your options','正在比较可行方案','正在比較可行方案')})
-          const fast=effort==='off'&&['progress','load','target','eligibility'].includes(adviceKind)
-          const signal=AbortSignal.any([abortCtrl.signal,AbortSignal.timeout(fast?12000:65000)])
+          const fast=effort==='off'&&academicReview
+          const signal=AbortSignal.any([abortCtrl.signal,AbortSignal.timeout(academicReview?12000:65000)])
           let result,answer,issue
           // The model writes the entire response. If a check fails it gets one
           // correction pass with a defect category, never a pre-written answer.
@@ -413,7 +418,7 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
           emitStep({stage:'advice',status:answer?'done':'failed',label:answer?
             label('Reviewed your options','已核对方案','已核對方案'):label('Analysis unavailable','未能核实分析','未能核實分析')})
           if(!answer)console.warn('[matins] advising response unavailable',issue||'provider_unavailable')
-          local.reply=answer||(fast&&local.evidence.US?local.reply:writer.summary(input,lang))
+          if(answer)local.reply=answer
           if(used()||result?.content){
             finalProvider=result?.provider
             finalModel=result?.model||requestedModel
@@ -429,7 +434,6 @@ async function handleStreamChat(req, res, auth, { quota, requestId, startedAt })
           }
         }else{
           emitStep({stage:'advice',status:'failed',label:lang==='en'?'Analysis unavailable':lang==='zh-Hant'?'未能核實分析':'未能核实分析'})
-          local.reply=writer.summary({evidence:local.evidence,footer:local.sourceNote},lang)
         }
       }
       // No model usage. OCR still consumes a bounded processing allowance.

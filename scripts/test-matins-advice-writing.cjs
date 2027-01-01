@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const {readFileSync}=require('node:fs')
 
 const {fit,examples,evaluate}=require('./train-matins-advice.cjs')
-const {request,evaluate:review,summary}=require('../api/_lib/matins-advice-writing')
+const {request,evaluate:review}=require('../api/_lib/matins-advice-writing')
 const {open}=require('./support/matins-advising.cjs')
 
 test('answer ranking is reproducible and favors grounded actions on independent examples',()=>{
@@ -40,7 +40,7 @@ test('identical wording yields different verified conclusions with different reg
   assert.equal(review(load(18),within,'en').issue,'load')
   assert.equal(review(load(18),over,'en').issue,'approval')
   assert.ok(review(load(18),over+' You need advisor approval.','en').text)
-  assert.doesNotMatch(summary(load(18),'en'),/16/)
+  assert.equal(review(load(16),over+' You need advisor approval.','en').issue,'load')
 })
 
 test('admissions fit cannot misrepresent all earned credits as graded credits',()=>{
@@ -105,11 +105,24 @@ test('a provider outage marks the step failed, preserves only checked facts and 
     assert.doesNotMatch(events.join(' '),/model unavailable/)
     if(!extra){
       assert.match(events.at(-1),/"status":"failed"/)
-      assert.match(events.join(' '),/verify the full analysis/)
+      assert.doesNotMatch(events.join(' '),/verify the full analysis/)
+      assert.match(events.find(e=>e.startsWith('event: delta')),/16.*19/)
     }
   }
   assert.equal(n,1)
   assert.deepEqual(charges.map(c=>c.p_action),['reserve','cancel','reserve','cancel'])
+})
+
+test('a high-effort failed review retains the complete audit and sends it before the card',async t=>{
+  const {stream}=await open(t,{writer:async()=>generated('Try a course that sounds interesting.')})
+  const events=await stream('How am I doing academically so far?','en',{advising:true,model:'scnet:sample',effort:'max'})
+  const event=name=>events.findIndex(e=>e.startsWith('event: '+name+'\n'))
+  assert.ok(event('academic_preview')>=0&&event('academic_preview')<event('card'))
+  assert.ok(event('card')<event('delta'))
+  assert.doesNotMatch(events.join(' '),/verify the full analysis|sounds interesting/)
+  const body=name=>JSON.parse(events[event(name)].split('\ndata: ')[1]).text
+  assert.equal(body('academic_preview'),body('delta'))
+  assert.match(body('delta'),/3\.95[\s\S]+39[\s\S]+CPS 1032/)
 })
 
 test('a busy reservation still permits a personal audit without stealing or billing the reservation',async t=>{
