@@ -146,28 +146,5 @@ function evaluate(input,content,lang){
   return issue?{issue}:{text:body+(input.footer?'\n\n'+input.footer:'')}
 }
 
-// A failed generation must not be presented as a recommendation. Only show
-// measured facts, keeping the original source note and verification status.
-function summary({evidence:e,footer},lang){
-  const L=(en,zh,tw=zh)=>lang==='en'?en:lang==='zh-Hant'?tw:zh
-  const facts=[]
-  const add=(label,value)=>{if(Number.isFinite(value))facts.push(label+' **'+value+'**')}
-  const g=e.US||e.degree
-  add('GPA',g?.gpa??e.currentGpa)
-  add(L('Earned credits','已获学分','已獲學分'),g?.earnedCredits??g?.completed)
-  add(L('Graded credits','绩点学分','績點學分'),g?.gradedCredits??e.gradedCredits)
-  add(L('Degree credits remaining','剩余毕业学分','剩餘畢業學分'),g?.remainingCredits??g?.remaining??e.academicPlan?.remainingCredits)
-  add(L('Target GPA','目标 GPA','目標 GPA'),e.targetGpa)
-  if(e.achievable)add(L('Required average on pending grades','未出分课程所需均绩','未出分課程所需均績'),e.requiredAvg)
-  add(L('Registered credits','已注册学分','已註冊學分'),e.registeredCredits)
-  add(L('Credits after adding','加课后学分','加課後學分'),e.afterAdding)
-  add(L('Credit limit','学分上限','學分上限'),e.cap)
-  if(e.overBy>0)add(L('Over the limit, advisor approval required','需导师批准的超修学分','需導師批准的超修學分'),e.overBy)
-  if(e.verified&&e.prerequisites?.length)facts.push(e.course+' · '+L('Prerequisites','先修课','先修課')+' '+e.prerequisites.join(', '))
-  for(const m of e.minors||[])add(m.name+' · '+L('Credits after planned work','计划完成后剩余学分','計劃完成後剩餘學分'),m.afterPlan)
-  const heading=facts.length?L('I couldn’t verify the full analysis. These figures are from your records.',
-    '未能核实完整分析。以下是可以确认的记录。','未能核實完整分析。以下是可以確認的記錄。'):
-    L('I couldn’t verify the analysis. Please try again.','暂时无法核实分析，请重试。','暫時無法核實分析，請重試。')
-  return [heading,facts.map(f=>'- '+f).join('\n'),footer].filter(Boolean).join('\n\n')
-}
-module.exports={request,evaluate,summary}
+
+module.exports={request,evaluate}

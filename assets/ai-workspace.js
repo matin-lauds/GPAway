@@ -4153,6 +4153,7 @@
       const dirty = { meta: false, prose: false, cards: false, fallback: false }
       let rafPending = false
       let deltaTimer = 0
+      let previewVisible = false
       // 立即应用待处理更新。
       const flushPatch = () => {
         rafPending = false
@@ -4247,8 +4248,19 @@
               state.currentSessionId = data.sessionId
               root.dataset.sessionKey = data.sessionId
             } else if (evtName === 'progress') { assistantMsg.steps = data.steps || []; dirty.meta = true; scheduleImmediate() }
+            else if (evtName === 'academic_preview' && typeof data.text==='string' && !assistantMsg.content) {
+              signal.throwIfAborted()
+              previewVisible = true
+              assistantMsg.content = data.text
+              dirty.prose = true
+              scheduleImmediate()
+            }
             else if (evtName === 'delta') {
               signal.throwIfAborted()
+              if(previewVisible && data.text){
+                assistantMsg.content = ''
+                previewVisible = false
+              }
               assistantMsg.content += data.text || ''
               dirty.prose = true
               scheduleDelta()
@@ -4296,7 +4308,10 @@
           }
           assistantMsg.isError = true
           refreshAvailableModels()
-          assistantMsg.content = t.sendFailed(err?.message)
+          if(previewVisible){
+            assistantMsg.aborted = true
+            assistantMsg.isError = false
+          }else assistantMsg.content = t.sendFailed(err?.message)
         }
       } finally {
         if (deltaTimer) { clearTimeout(deltaTimer); deltaTimer = 0 }
