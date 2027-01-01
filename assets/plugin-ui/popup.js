@@ -10,6 +10,7 @@
     '部分课程待选班，可在 GPAway 日历中选择班级。':'Choose a section for the remaining courses in GPAway Calendar.',
     '请在 GPAway 日历中补充缺失的课号，再选择班级。':'Enter the missing course code in GPAway Calendar, then select a section.',
     '待补课号':'Course code needed',
+    '加入日历':'Add to calendar',
     '部分班级的上课时间待定，可稍后重新同步。':'Some meeting times are still pending. Sync again later.',
     '部分班级的上课日期待定，可稍后打开日历补齐。':'Some meeting dates are still pending. Open Calendar later to check again.',
     '部分班级的时间或日期待定，可稍后打开日历补齐。':'Some meeting times or dates are still pending. Open Calendar later to check again.',
@@ -233,7 +234,11 @@
         : prev.hasSchedule === false);
 
       if (gradeChanged || statusChanged || needsScheduleSync || creditsChanged) {
-        result.push({ ...item, isUpdate: true });
+        // Clearing a timetable leaves its transcript intact. Let the user
+        // explicitly opt into restoring a class while importing other terms.
+        const calendarOnly = needsScheduleSync && !prev.schedules?.length && !!prevGrade &&
+          !gradeChanged && !statusChanged && !creditsChanged;
+        result.push({ ...item, isUpdate: true, ...(calendarOnly ? {calendarOnly:true} : {}) });
       }
     }
     return result;
@@ -390,6 +395,7 @@
 
   // 获取状态说明。
   function stateMeta(item) {
+    if (item.calendarOnly) return {text:'加入日历',cls:'planned'};
     if (item.state === 'dropped') return {text:'退课 · 移除同步记录',cls:'planned'}
     const prefix = item.isUpdate ? '更新 · ' : '';
     if (item.grade) return { text: `${prefix}成绩 ${item.grade}`, cls: 'completed' };
@@ -456,7 +462,7 @@
         row.className = 'course-check-row';
         const cb = document.createElement('input');
         cb.type = 'checkbox';
-        cb.checked = selectAll && !(data.mode === 'US' && item.state === 'PLANNED');
+        cb.checked = selectAll && !item.calendarOnly && !(data.mode === 'US' && item.state === 'PLANNED');
         cb.dataset.idx = String(idx);
         cb.addEventListener('change', () => {
           showResult('');
@@ -658,6 +664,10 @@
     showUnauth('正在验证平台端登录状态…');
     const auth = await rpc('CHECK_AUTH');
     applyLanguage(auth?.language)
+    if (auth?.error === 'stale_data') {
+      showUnauth('请刷新已打开的 GPAway 页面，再回到教务页面重新打开插件。');
+      return;
+    }
     if (!auth || !auth.loggedIn) {
       showUnauth('请先完成平台端登录');
       return;

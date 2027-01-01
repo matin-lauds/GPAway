@@ -3145,6 +3145,12 @@
       const loggedIn = Boolean(!transitioning && account?.keyId && shell && !shell.hidden);
       const activeLabel = resolveActiveAccountLabel();
       if (type === 'GPAWAY_AUTH_STATUS_REQ') {
+        if (loggedIn && window.__gpawayCourseDataCurrent?.() === false) {
+          scannedAccount = null;
+          window.postMessage({type:'GPAWAY_AUTH_STATUS_RES',reqId,ok:false,loggedIn:false,
+            error:'stale_data',targetAccount:account.keyId},location.origin);
+          return;
+        }
         const boot = document.getElementById('auth-boot-overlay');
         scannedAccount = loggedIn ? account : null;
         // 会话恢复后遮罩先消失，课程数据要等切页完成后才可读，通知插件稍后再查询。
@@ -3167,6 +3173,7 @@
       const payload = e.data.payload || {};
       if (!loggedIn) return fail('not_logged_in');
       if (scannedAccount !== account || payload.targetAccount !== account.keyId) return fail('account_changed');
+      if (window.__gpawayCourseDataCurrent?.() === false) return fail('app_not_ready');
       if (importInFlight || lastImportId === reqId) return fail('sync_in_progress');
       // 插件按扫描时的入学年和当前学期判定在读状态。设置变化后需重新扫描。
       const year = scannedYear, term = scannedTerm;
@@ -3306,7 +3313,7 @@
           await calendar.preparePluginItems(matched, account);
           if (transitioning || account !== window.__gpawayActiveAccount || shell.hidden) return fail('account_changed');
           if (termChanged()) return fail('source_changed');
-          if (before !== window.__gpawayReadCoreData?.()) return fail('app_not_ready');
+          if (before !== window.__gpawayReadCoreData?.() || window.__gpawayCourseDataCurrent?.() === false) return fail('app_not_ready');
         }
         const imported = window.__gpawaySyncKeanwise(matched, cohort, currentTerm, deferred);
         const snapshot = window.__gpawayReadCoreData?.();

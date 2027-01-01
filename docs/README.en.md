@@ -23,6 +23,8 @@ If several sections match, choose **Select section** in Calendar and check the s
 
 For variable-credit courses, check the number of credits selected for this particular section. If two terms have the same label, check their codes. A grade can be recorded separately when the campus is missing and there is no unique section match.
 
+**Clear term** removes the selected timetable. GPAway keeps completed grades and retake history without asking you to select those sections again. To restore a graded class, open the extension on KeanWISE Timeline and select **Add to calendar** for that section. These entries start unchecked so importing another term leaves the cleared timetable empty.
+
 ### Prerequisites
 
 The catalog and Favorites display the course description independently of the prerequisite lookup. Select a section in [KeanWISE](https://gpaway.cn/app/keanwise), Favorites or Calendar to see its prerequisites. GPAway checks the matching term, campus and section. The course guide and minor lists show course-level requirements, which can differ from those of a specific section.

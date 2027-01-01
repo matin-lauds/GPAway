@@ -117,6 +117,46 @@ test('a credit-only change is synced once and an incomplete scan keeps the same 
   assert.equal(a.sections('2027SPW')[0].credits,2.5)
 })
 
+test('a cleared graded section is an opt-in calendar addition, not a grade change',async()=>{
+  const done={...course,state:'COMPLETED',source:'timeline',grade:'A',credits:3,
+    meetings:[{...course.meetings[0],room:'A101'}]}
+  const a=app()
+  await a.sync(done)
+  const [section]=a.sections(course.termCode)
+  assert.equal(a.changes([done]).length,0)
+  planner.removeScheduledSection(a.data,course.termCode,section.sectionId)
+  assert.equal(planner.sectionStatus(a.data,section),'available')
+  const [choice]=a.changes([done])
+  assert.equal(choice.calendarOnly,true)
+  assert.equal(a.changes([{...done,section:''}]).length,0)
+  assert.ok(!a.changes([{...done,grade:'B'}])[0].calendarOnly)
+  assert.equal(a.changes([{...done,state:'PLANNED',grade:''}]).length,0)
+  const record=a.data.US.records[code]
+  record.score='96'
+  record.gradeMode='score'
+  const saved=JSON.stringify(record)
+  assert.equal(await a.sync(done),1)
+  assert.equal(JSON.stringify(a.data.US.records[code]),saved)
+  assert.equal(a.sections(course.termCode).length,1)
+  assert.equal(a.changes([done]).length,0)
+  assert.deepEqual(Array.from(a.data.registrations[term]),[code])
+})
+
+test('late section details can complete a matching manual grade without granting grade sync rights',async()=>{
+  const gate=Promise.withResolvers()
+  const a=app(()=>gate.promise,{setTimeout:(fn,ms)=>setTimeout(fn,ms===3500?1:ms)})
+  const original={grade:'A',status:2,confirmed:true,notes:'Manual grade'}
+  a.data.US.records[code]={...original}
+  a.data.registrations[term]=[code]
+  const done={...course,meetings:[],state:'COMPLETED',source:'timeline',grade:'A',credits:3}
+  assert.equal(await a.sync(done),1)
+  gate.resolve({sections:[catalog]})
+  await a.calendar.waitForSync(a.owner)
+  assert.equal(a.sections(course.termCode)[0].meetings[0]?.startMin,660)
+  assert.equal(await a.sync({...done,grade:'B'}),0)
+  assert.deepEqual({...a.data.US.records[code]},original)
+})
+
 test('a grade table with no section keeps verified credits without inventing a class',async()=>{
   const a=app()
   const row={...course,section:'',credits:2.75,state:'COMPLETED',grade:'A'}

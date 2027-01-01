@@ -877,6 +877,13 @@
     return matchingRegistrations(data, termKey, code)[0] || suggestedId || code;
   }
 
+  // 成绩需要保留学期归属。该次修读已结束时，移除班级不会产生待关联的在册课程。
+  function completedAttempt(record, key) {
+    const attempt = record?.retakes?.find(row => row.term === key) || record;
+    return attempt?.status === 2 || [attempt?.grade, attempt?.letterGrade, attempt?.score]
+      .some(value => String(value ?? '').trim() !== '');
+  }
+
   function sectionStatus(data, sec, suggestedId) {
     const plan = getActivePlan(data, sec.termCode);
     if (plan?.sections.some(s => sameSection(s, sec))) return 'planned';
@@ -884,7 +891,8 @@
     const key = resolveTermKey(data, sec.termCode);
     const id = registrationId(data, key, sec.courseCode, suggestedId);
     if (scheduledFor(data, key).some(p => p.sections.some(s => s.courseCode === sec.courseCode))) return 'available';
-    return key && data.registrations?.[key]?.includes(id) ? 'registered' : 'available';
+    return key && data.registrations?.[key]?.includes(id) && !completedAttempt(data.US?.records?.[id], key)
+      ? 'registered' : 'available';
   }
 
   function courseDetails(code, source) {
@@ -1091,7 +1099,7 @@
     const remaining = scheduledFor(data, key).some(plan => plan.sections.some(s => s.courseCode === removed.courseCode));
     const rec = data.US?.records?.[id];
     // 成绩和重修只能由注册课程页的二次确认流程修改。
-    if (!remaining && data.registrations?.[key]?.includes(id) && !rec?.grade && !rec?.letterGrade && !rec?.score && rec?.status !== 2 && !rec?.retakes?.length) {
+    if (!remaining && data.registrations?.[key]?.includes(id) && !completedAttempt(rec, key) && !rec?.retakes?.length) {
       data.registrations[key] = data.registrations[key].filter(value => value !== id);
       if (rec && !Object.values(data.registrations).some(ids => ids.includes(id))) {
         rec.confirmed = false;
@@ -1194,6 +1202,7 @@
     sanitizeFavorites,
     sameSection,
     sectionStatus,
+    completedAttempt,
     matchingRegistrations,
     registerSection,
     removeScheduledSection,

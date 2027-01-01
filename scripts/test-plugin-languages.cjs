@@ -57,6 +57,7 @@ test('course headings follow the site language without changing the sync term or
     assert.equal(labels.termLabel('2026 Special'), '2026 Special')
     assert.equal(course.term, '2026 Fall')
     assert.equal(labels.tr(course.code), course.code)
+    assert.equal(labels.tr('加入日历'),lang==='en'?'Add to calendar':lang==='zh-Hant'?'加入日曆':'加入日历')
     const issue=labels.tr('同学期有多条同课号登记，请先在 GPAway 注册课程中核对。')
     assert.match(issue,lang==='en'?/Multiple registrations/:lang==='zh-Hant'?/多條同課號登記/:/多条同课号登记/)
   }

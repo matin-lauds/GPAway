@@ -219,23 +219,41 @@
       targetAccount = null;
       let tabs = [];
       try { tabs = await chrome.tabs.query({ url: GPAWAY_PATTERNS }); } catch {}
-      let targetTab = tabs.find(t => t.id === gpawayTabId && isAppTab(t)) || tabs.find(isAppTab);
+      if (version !== revision) return {ok:false, loggedIn:false};
+      // 首次以最近使用的 GPAway 页面为准。复核时仍绑定扫描所用的页面。
+      const apps = tabs.filter(tab => tab.id && isAppTab(tab))
+        .sort((a,b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+      let targetTab = apps.find(t => t.id === gpawayTabId) || apps[0];
       if (!targetTab) {
         targetTab = await chrome.tabs.create({ url: GPAWAY_APP_URL, active: false });
         await waitForTabComplete(targetTab.id, 9000);
         targetTab = await chrome.tabs.get(targetTab.id);
       }
       if (version !== revision || !targetTab?.id || !isAppTab(targetTab)) return { ok: true, loggedIn: false };
-      gpawayTabId = targetTab.id;
+      const check = tab => sendWithInject(tab.id, 'content-gpaway.js', { type: 'GPAWAY_CHECK_AUTH' });
       let authRes = null;
       for (let i = 0; i < 8; i++) {
-        authRes = await sendWithInject(targetTab.id, 'content-gpaway.js', { type: 'GPAWAY_CHECK_AUTH' });
+        authRes = await check(targetTab);
         if (version !== revision) return {ok:false, loggedIn:false};
-        if (authRes && authRes.loggedIn) break;
+        if (authRes?.loggedIn || authRes?.error === 'stale_data') break;
         if (authRes && !authRes.bootPending && authRes.ok !== false) break;
         if (i < 7) await sleep(450);
         if (version !== revision) return {ok:false, loggedIn:false};
       }
+      // 清空学期后，旧标签可能仍保留原课表。只接受同一账号的新摘要，否则将原错误交给弹窗。
+      if (authRes?.error === 'stale_data' && typeof authRes.targetAccount === 'string' && authRes.targetAccount.trim()) {
+        for (const tab of apps) {
+          if (tab.id === targetTab.id) continue;
+          const candidate = await check(tab);
+          if (version !== revision) return {ok:false, loggedIn:false};
+          if (!candidate?.ok || !candidate.loggedIn || candidate.bootPending || candidate.error ||
+              candidate.targetAccount !== authRes.targetAccount) continue;
+          targetTab = tab;
+          authRes = candidate;
+          break;
+        }
+      }
+      gpawayTabId = targetTab.id;
       targetAccount = authRes?.loggedIn ? authRes.targetAccount : null;
       if (['zh', 'zh-Hant', 'en'].includes(authRes?.language)) setPopupLanguage(authRes.language);
       if (scan?.account !== targetAccount || scan?.tab !== gpawayTabId) scan = null;

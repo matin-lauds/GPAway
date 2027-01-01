@@ -15,7 +15,7 @@ function add(data,termCode,number,meetings){
 const hour=(startDate,endDate,room,days=[1])=>({days,startMin:540,endMin:570,startDate,endDate,room})
 
 // 运行正式的 render 和下拉事件，仅模拟页面节点及 A4 的排版测量结果。
-function view(data,{lang='en',height=180,catalog='',terms=[],search}={}){
+function view(data,{lang='en',height=180,catalog='',terms=[],search,importSearch}={}){
   const elements={},listeners={}
   function node(){
     const classes=new Set()
@@ -35,12 +35,27 @@ function view(data,{lang='en',height=180,catalog='',terms=[],search}={}){
     __gpawaySelectPlanningTerm:value=>window.GPAwayCalendarPlanner.selectTerm(planner.canonicalTerm(value)||value)}
   window.__gpawayActiveAccount={keyId:'synthetic'}
   window.__gpawayCloud={claimPlannedRefresh:()=>true}
-  if(search)window.GPAwayPlannerBridge.updateData=fn=>{fn(data);window.GPAwayCalendarPlanner.onDataChanged();return true}
+  window.GPAwayPlannerBridge.updateData=fn=>{
+    const next=structuredClone(data)
+    fn(next)
+    data=next
+    window.GPAwayCalendarPlanner.onDataChanged()
+    return true
+  }
+  window.GPAwayPlannerBridge.showToast=()=>{}
   const Clock=class extends Date {constructor(...args){super(...(args.length?args:['2027-01-01T00:00:00Z']))}}
-  vm.runInNewContext(script,{document,window,AbortController,setTimeout,clearTimeout,URLSearchParams,fetch:search,Date:Clock})
+  window.__gpawayReadCoreData=()=>data
+  vm.runInNewContext(script,{document,window,AbortController,clearTimeout,URLSearchParams,fetch:search||importSearch,Date:Clock,
+    setTimeout:(fn,ms)=>setTimeout(fn,ms===3500?1:ms)})
   window.GPAwayCalendarPlanner.render()
   if (search) window.GPAwayCalendarPlanner.refreshPlanned()
   return {select:value=>listeners.change({target:{id:'cal-term-select',value}}),
+    get data(){return data},
+    wait:()=>window.GPAwayCalendarPlanner.waitForSync(window.__gpawayActiveAccount),
+    clear(){
+      window.confirm=()=>true
+      listeners.click({target:{closest:selector=>selector==='#cal-clear-term'}})
+    },
     cancelClear(){
       let message
       window.confirm=text=>{message=text;return false}
@@ -53,13 +68,78 @@ function view(data,{lang='en',height=180,catalog='',terms=[],search}={}){
       assert.ok(detail.open)
       return body.innerHTML
     },
-    startSync:()=>window.GPAwayCalendarPlanner.preparePluginItems([],window.__gpawayActiveAccount),
-    finishSync:()=>window.GPAwayCalendarPlanner.finishSync(window.__gpawayActiveAccount),
+    startSync:(rows=[])=>window.GPAwayCalendarPlanner.preparePluginItems(rows,window.__gpawayActiveAccount),
+    finishSync:(rows=[])=>window.GPAwayCalendarPlanner.finishSync(window.__gpawayActiveAccount,rows,data),
     get paper(){return elements['cal-print-sheet'].innerHTML},
     get grid(){return elements['cal-grid-card'].innerHTML},
     get alerts(){return elements['cal-alerts'].innerHTML},
     get options(){return elements['cal-toolbar'].innerHTML}}
 }
+test('Clear term keeps grades but never presents academic history as missing sections, including after reload',()=>{
+  const data=fixture(),key='0-秋季',term='2026FAW'
+  const grades=[{grade:'P'},{grade:'A'},{status:2},{letterGrade:'F'},{score:0}]
+  grades.forEach((fields,i)=>{
+    add(data,term,1100+i,[hour('2026-09-01','2026-12-10','A101')])
+    data.US.records['DEMO '+(1100+i)]={syncTerm:key,confirmed:true,...fields}
+  })
+  const history=structuredClone(data.US.records)
+  add(data,'2027SPW',2200,[hour('2027-02-15','2027-06-02','B202')])
+  const ui=view(data)
+  ui.select(term)
+  assert.match(ui.grid,/A101/)
+  ui.clear()
+  assert.deepEqual(ui.data.US.records,history)
+  assert.deepEqual(ui.data.registrations[key],Object.keys(history))
+  assert.equal(planner.getActivePlan(ui.data,term).sections.length,0)
+  assert.equal(planner.getActivePlan(ui.data,'2027SPW').sections.length,1)
+  assert.equal(ui.alerts,'')
+  assert.doesNotMatch(ui.grid,/A101|B202/)
+  assert.equal(ui.paper,'')
+  // 已清空的旧备份没有额外的“已清空”标志。只有本次尚未出分的课需要关联。
+  const copy=JSON.parse(JSON.stringify(ui.data))
+  copy.registrations[key].push('DEMO 1234')
+  const retry={grade:'D',status:2,retakes:[{term:key,grade:''}]}
+  copy.US.records['DEMO 1234']=retry
+  const again=view(copy)
+  again.select(term)
+  assert.match(again.alerts,/DEMO 1234/)
+  assert.doesNotMatch(again.alerts,/DEMO 110/)
+  copy.US.records['DEMO 1234'].retakes[0].grade='B'
+  again.select(term)
+  assert.equal(again.alerts,'')
+})
+
+test('clearing one term during a slow import ignores the cleared rows and still finishes other terms',async()=>{
+  const data=fixture(),gate=Promise.withResolvers()
+  const rows=['2026FAW','2027SPW'].map((termCode,i)=>({
+    termCode,term:i?'2027 Spring':'2026 Fall',code:'DEMO '+(1100+i),section:'W01',credits:3,
+    system:'US',state:i?'REGISTERED_NOT_STARTED':'COMPLETED',grade:i?'':'P'
+  }))
+  const ui=view(data,{importSearch:async url=>{
+    await gate.promise
+    const term=new URL(url,'https://example.invalid').searchParams.get('term')
+    const {schedule}=rows.find(r=>r.termCode===term)
+    return {ok:true,json:async()=>({ok:true,sections:[{...schedule,
+      meetings:[hour('2026-08-01','2027-06-01','Lab 123')]}]})}
+  }})
+  await ui.startSync(rows)
+  for (const row of rows) {
+    const {termKey}=planner.registerSection(data,{...row.schedule,pluginRegistered:!row.grade})
+    data.US.records[row.code]={syncTerm:termKey,status:row.grade?2:0,grade:row.grade,confirmed:true}
+  }
+  ui.finishSync(rows)
+  ui.select('2026FAW')
+  assert.match(ui.alerts,/kw-spinner/)
+  ui.clear()
+  const clearedAlerts=ui.alerts
+  gate.resolve()
+  await ui.wait()
+  assert.equal(planner.getActivePlan(ui.data,'2026FAW').sections.length,0)
+  assert.equal(planner.getActivePlan(ui.data,'2027SPW').sections[0].meetings[0]?.room,'Lab 123')
+  assert.equal(clearedAlerts,'')
+  assert.equal(ui.alerts,'')
+})
+
 test('简中日历在后台查课期间只显示同步进度，完成后刷新周表和打印课表',async()=>{
   const data=fixture(),term='2027SPW',key='0-春季'
   add(data,term,1111,[])

@@ -103,8 +103,10 @@
       }
     };
     for (const row of data.kwPendingCourses || []) addPendingTerm(row.termCode);
-    for (const [termKey, ids] of Object.entries(regs)) {
-      if (!Array.isArray(ids) || !ids.length) continue;
+    for (const [termKey, registrations] of Object.entries(regs)) {
+      if (!Array.isArray(registrations)) continue;
+      const ids = registrations.filter(id => !planner.completedAttempt(data.US?.records?.[id], termKey));
+      if (!ids.length) continue;
       for (const id of ids) addPendingTerm(data.US?.records?.[id]?.scheduleLookup?.termCode);
       // 若已有 termPlans 关联到该 gpawayTermKey，则无需重复创建
       const linked = [...byCode.values()].find(t => planner.resolveTermKey(data, t.termCode) === termKey);
@@ -131,15 +133,16 @@
     }
     // Keep the semester just opened in registration or the catalog, even after
     // its last section was removed. Do not silently display an unrelated term.
-    const requested = window.__gpawayPlanningTerm?.();
+    const requested = window.__gpawayPlanningTerm?.() || ui.selectedTerm;
     const code = planner.canonicalTerm(requested);
     const key = code && planner.resolveTermKey(data, code);
     if (key && ![...byCode.keys()].some(k => planner.canonicalTerm(k) === code)) {
       const catalog = window.GPAwayKeanwiseCatalog?.getState?.();
       const term = catalog?.terms?.find(t => planner.canonicalTerm(t.code) === code);
       const mapped = termKeyToCalendarTerm(key, enroll);
-      if (term || mapped.termCode === code) {
-        byCode.set(code, {termCode:code,termLabel:term?.label || mapped.termLabel,
+      const saved = planner.termBucket(data, code);
+      if (saved || term || mapped.termCode === code) {
+        byCode.set(code, {termCode:code,termLabel:term?.label || saved?.termLabel || mapped.termLabel,
           gpawayTermKey:key,activeCourseCount:0,registeredCount:regs[key]?.length || 0});
       }
     }
@@ -261,7 +264,10 @@
         const hit = window.__gpawayCatalogLookup?.(sec.courseCode);
         planner.removeScheduledSection(next, termCode, sec.sectionId, hit?.id);
       }
-    })) bridge.showToast(`已清空 ${label} 课表`);
+    })) {
+      keepRemainingLookups(data);
+      bridge.showToast(`已清空 ${label} 课表`);
+    }
   }
 
   /**
@@ -273,12 +279,31 @@
     const bridge = window.GPAwayPlannerBridge;
     const planner = window.GPAwayTermPlanner;
     if (!bridge || !planner) return;
+    const data = bridge.getData();
     let removed;
     if (bridge.updateData(next => {
       const sec = planner.getActivePlan(next, termCode)?.sections.find(s => s.sectionId === sectionId);
       const hit = sec && window.__gpawayCatalogLookup?.(sec.courseCode);
       removed = planner.removeScheduledSection(next, termCode, sectionId, hit?.id);
-    }) && removed) bridge.showToast(`已移除 ${removed.sectionName}`);
+    }) && removed) {
+      keepRemainingLookups(data);
+      bridge.showToast(`已移除 ${removed.sectionName}`);
+    }
+  }
+
+  // A calendar removal commits a new snapshot. Carry over only lookups for
+  // rows that survived that exact edit, without starting more catalog calls.
+  function keepRemainingLookups(before) {
+    const job = recovery;
+    if (job.data !== before || !job.tasks?.length || job.owner !== window.__gpawayActiveAccount) return;
+    const data = window.GPAwayPlannerBridge.getData();
+    const remaining = pendingSchedules(data);
+    job.tasks = job.tasks.filter(row => remaining.some(next =>
+      next.id === row.id && next.key === row.key && next.source.termCode === row.source.termCode &&
+      next.source.sectionNumber === row.source.sectionNumber && next.original?.sectionId === row.original?.sectionId));
+    job.data = data;
+    if (!job.tasks.length) job.controller.abort();
+    onDataChanged();
   }
 
   /**
@@ -738,7 +763,10 @@
     }
     const campus = planner.canonicalTerm(termCode);
     const belongs = code => !code || planner.canonicalTerm(code) === campus;
-    const pending = registered.filter(id => !known.has(id) && belongs(data.US?.records?.[id]?.scheduleLookup?.termCode));
+    const pending = registered.filter(id => {
+      const record = data.US?.records?.[id];
+      return !known.has(id) && !planner.completedAttempt(record, key) && belongs(record?.scheduleLookup?.termCode);
+    });
     const events = weekEvents(sections);
     const unscheduled = sections.filter(sec => {
       const gaps = planner.scheduleGaps(sec);
@@ -748,7 +776,7 @@
     const current = owner && owner === recovery.owner && owner.keyId === recovery.keyId;
     const checking = current && recovery.tasks?.some(row => row.key === key && belongs(row.source.termCode));
     const filling = owner && owner === ui.loginJob?.owner && ui.loginJob.tasks.some(row =>
-      row.key === key && belongs(row.source.termCode));
+      row.key === key && belongs(row.source.termCode) && sections.some(sec => planner.sameSection(sec,row.source)));
     const syncing = (owner && owner === ui.pendingOwner) || (checking && recovery.busy) || filling;
     if (syncing) {
       alerts.push('<div class="cal-sync-state">' + syncSpinner() + '</div>');
@@ -1025,6 +1053,7 @@
     async function worker() {
       while (queue.length && !signal.aborted && !throttled) {
         const row = queue.shift();
+        if (!job.tasks.includes(row)) continue;
         try { await lookup(row); }
         catch { row.failed = true; }
         row.done = true;
@@ -1332,13 +1361,17 @@
       const sections = planner.scheduledFor(data, key).flatMap(p => p.sections);
       for (const id of ids) {
         const rec = data.US?.records?.[id];
-        if (rec?.syncTerm !== key || rec.retakes?.length) continue;
-        const completed = !!rec.grade || rec.status === 2;
+        if (!rec || rec.retakes?.length || (rec.syncTerm && rec.syncTerm !== key)) continue;
+        const completed = planner.completedAttempt(rec, key);
+        if (!rec.syncTerm && !completed) continue;
         const code = planner.normalizeCourseCode(rec.courseCode || window.__gpawayCatalogLookup?.(id)?.code || id.split('::').at(-1));
         const saved = sections.filter(s => (s.registrationId || s.courseCode) === id || s.courseCode === code);
         if (saved.length) {
           for (const sec of saved) {
             if (sec.pluginLookup === 'verified') continue;
+            // A user may attach a Timeline class to a matching manual grade.
+            // Finish that explicit import without marking the grade as synced.
+            if (!rec.syncTerm && !(saved.length === 1 && sec.pluginLookup === 'pending' && sec.pluginRegistered === false)) continue;
             if (!sec.sectionNumber || (sec.registrationId && sec.registrationId !== id) || sec.courseCode !== code) continue;
             // Pre-upgrade graded imports carry a generated ID, but pluginRegistered
             // is false because the course has ended. Never adopt a manual alternative.

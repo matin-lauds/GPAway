@@ -749,6 +749,11 @@ module.exports = { referenceRules, initialState, importProgress }
     loadedSnapshot:null,
     readFailed: false,
     repairSaveFailed: false,
+    isCurrent(key) {
+      try {
+        return !this.readFailed && this.loadedSnapshot === localStorage.getItem(scopedStorageKey(key))
+      } catch { return false }
+    },
     // 同步读取本地存储。
     getStorageSync(key) {
       const targetKey = scopedStorageKey(key)
@@ -1138,7 +1143,8 @@ function forMajor(source, major, majorChange) {
   return decode(JSON.stringify(next))
 }
 
-module.exports = { statuses, creditOptions, getRecord, load, save, decode, forMajor, clearCourseGrade, canEditCourseIdentity, isPlannedElective, convertScore, applyGradeRules }
+module.exports = { statuses, creditOptions, getRecord, load, save, decode, forMajor, clearCourseGrade, canEditCourseIdentity, isPlannedElective, convertScore, applyGradeRules,
+  courseDataCurrent: () => wx.isCurrent(KEY) }
     return module.exports
   })((name => name === '../data/plan' ? plan : rules), storage)
   const readRecord = store.getRecord
@@ -5130,6 +5136,7 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
   }
   // 读取内存快照不会刷新 storage.loadedSnapshot，跨标签页的并发写入仍会被拦截。
   window.__gpawayReadCoreData = () => data
+  window.__gpawayCourseDataCurrent = Core.courseDataCurrent
   window.__gpawayOfficialTitle = code => officialCourseTitle(code) || ''
   window.__gpawayWriteCoreData = (mutator, targetTermKey) => {
     if (!window.__gpawayActiveAccount?.keyId) throw new Error('请先登录 GPAway')
@@ -5435,6 +5442,28 @@ module.exports = { courseViews, courseResult, summarize, recordedScore }
       }
       const cleanGrade = String(item.grade || '').trim()
       const hasFinal = Boolean(cleanGrade && cleanGrade !== '-')
+      // A matching grade and a missing calendar entry are independent. Reattach
+      // the exact class without rewriting the saved attempt or taking ownership
+      // of a manual grade. Never infer a campus from the grade alone.
+      if (hit.system === 'US' && hasFinal && item.state === 'COMPLETED' && item.schedule?.sectionNumber &&
+          syncTerm && registered === syncTerm && !previous.length && !rec.retakes?.length &&
+          (!rec.syncTerm || rec.syncTerm === syncTerm) && rec.grade &&
+          planner.canonicalTerm(item.termCode) === planner.canonicalTerm(item.schedule.termCode)) {
+        const sameGrade = cleanGrade.toUpperCase() === String(rec.grade).trim().toUpperCase() ||
+          (rec.gradeMode === 'score' && /^\d+(?:\.\d+)?$/.test(cleanGrade) &&
+            String(rec.score ?? '').trim() && Number(rec.score) === Number(cleanGrade))
+        const credits = planner.scheduledCredits(data,item.schedule.courseCode,syncTerm) ?? hit.credits
+        if (sameGrade && (!Number.isFinite(item.credits) || credits == null || item.credits === credits)) {
+          if (planner.validCredits(credits)) {
+            item.schedule.credits = credits
+            delete item.schedule.creditsPending
+          }
+          setSchedule()
+          noteTerm(syncTerm,item.schedule.termCode)
+          count++
+          continue
+        }
+      }
       const marks = hasFinal && syncedGrade(cleanGrade,score=>scoreConversion(score,hit.system))
       if (rec.retakes?.length && syncTerm !== registered) {
         const attempt=rec.retakes.find(r=>r.term===syncTerm)

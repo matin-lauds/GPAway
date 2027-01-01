@@ -52,6 +52,21 @@ function app() {
   return state
 }
 
+test('a stale GPAway tab cannot report old classes or write after another tab clears a term',async()=>{
+  const a=app()
+  a.window.__gpawayCourseDataCurrent=()=>false
+  const stale=await a.scan()
+  assert.equal(stale.error,'stale_data')
+  assert.equal(stale.targetAccount,'one')
+  assert.equal(stale.loggedIn,false)
+  assert.equal(stale.existingCourses,undefined)
+  a.window.__gpawayCourseDataCurrent=()=>true
+  assert.equal((await a.scan()).loggedIn,true)
+  a.window.__gpawayCourseDataCurrent=()=>false
+  assert.equal((await a.sync()).error,'app_not_ready')
+  assert.equal(a.writes.length,0)
+})
+
 test('the selected 11 courses save once without a second confirmation in the background tab', async()=>{
   const a=app()
   await a.scan()

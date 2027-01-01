@@ -12,7 +12,7 @@ const payload = {mode:'US', courses:[row]}
 function bridge() {
   const target = {id:2, url:appOrigin+'/app/settings/sync'}
   const source = {id:3, url:'https://qa.kean.edu/grades'}
-  const control = {target, source, writes:[], account:'student-one', scan:()=>({ok:true,data:payload})}
+  const control = {target, source, apps:[target], checks:[], writes:[], account:'student-one', scan:()=>({ok:true,data:payload})}
   let receive, sequence = 0
   const replies = new Map()
   const frame = {contentWindow:{postMessage(msg, dest) {
@@ -20,11 +20,14 @@ function bridge() {
     replies.set(msg.reqId,msg.result)
   }}}
   const tabs = {
-    async query(options) { return options.url ? [target] : [source] },
-    async get(id) { return id === 2 ? target : source },
+    async query(options) { return options.url ? control.apps : [source] },
+    async get(id) { return id === source.id ? source : control.apps.find(tab=>tab.id===id) },
     async sendMessage(id, msg) {
-      if (msg.type === 'GPAWAY_CHECK_AUTH')
+      if (msg.type === 'GPAWAY_CHECK_AUTH') {
+        control.checks.push(id)
+        if (control.auth) return control.auth(id)
         return {ok:true, loggedIn:!!control.account, targetAccount:control.account}
+      }
       if (msg.type === 'KEANWISE_EXTRACT') return structuredClone(await control.scan())
       if (msg.type === 'GPAWAY_AUTO_SYNC') {
         control.writes.push({id,...msg.payload})
@@ -50,6 +53,105 @@ function bridge() {
   }
   return control
 }
+
+const stale = {ok:false,loggedIn:false,error:'stale_data',targetAccount:'student-one'}
+const fresh = {ok:true,loggedIn:true,targetAccount:'student-one'}
+const appTab = (id,lastAccessed) => ({id,lastAccessed,url:appOrigin+'/app'})
+
+test('Clear term reopens five graded sections from the most recently used GPAway tab',async()=>{
+  const b=bridge()
+  const courses=['A','A-','B+','P','A'].map((grade,i)=>({
+    ...row,grade,code:'TEST '+(2020+i),termCode:'2026FAW',section:'W01',source:'timeline'
+  }))
+  const summary=cleared=>({byTerm:Object.fromEntries(courses.map(c=>[c.term+'|'+c.code,{
+    status:2,grade:c.grade,hasSchedule:!cleared,schedules:cleared?[]:[{section:c.section,termCode:c.termCode,hasTime:true}]
+  }]))})
+  b.apps.push(appTab(4,100),{id:5,lastAccessed:200,url:appOrigin+'/apple'})
+  b.auth=id=>({...fresh,existingCourses:summary(id===4)})
+  b.scan=()=>({ok:true,data:{mode:'US',courses}})
+  const auth=await b.call('CHECK_AUTH')
+  assert.deepEqual(b.checks,[4])
+  const ui=readFileSync('assets/plugin-ui/popup.js','utf8')
+  const diff=vm.runInNewContext(ui.slice(ui.indexOf('function resolveChinaId('),ui.indexOf('function termOrder('))+'\ncomputeSyncDiff')
+  const scanned=await b.call('SCAN_ACTIVE_TAB')
+  const selected=diff(scanned.data.courses,'US',auth.existingCourses)
+  assert.equal(selected.length,5)
+  // The scan stays bound to this tab even if a different tab later becomes active.
+  b.target.lastAccessed=300
+  await b.call('CHECK_AUTH')
+  assert.deepEqual(b.checks,[4,4])
+  assert.equal((await b.call('SYNC_TO_GPAWAY',{mode:'US',courses:selected})).imported,5)
+  assert.equal(b.writes[0].id,4)
+})
+
+test('a stale tab can be replaced only by a fresh tab for the same account',async()=>{
+  const b=bridge()
+  b.target.lastAccessed=500
+  b.apps.push(appTab(4,100),appTab(5,300),appTab(6,400))
+  b.auth=id=>id===6?{...fresh,targetAccount:'student-two'}:id===4?fresh:stale
+  await b.start()
+  assert.deepEqual(b.checks,[2,6,5,4])
+  assert.equal((await b.call('SYNC_TO_GPAWAY',payload)).ok,true)
+  assert.equal(b.writes[0].id,4)
+  assert.equal(b.writes[0].targetAccount,'student-one')
+})
+
+test('without a matching fresh account the stale result reaches the UI and blocks sync',async()=>{
+  for(const candidate of [null,{...fresh,targetAccount:'student-two'},stale,{...fresh,bootPending:true}]){
+    const b=bridge()
+    b.target.lastAccessed=100
+    if(candidate)b.apps.push(appTab(4,10))
+    b.auth=id=>id===2?stale:candidate
+    const result=await b.call('CHECK_AUTH')
+    assert.equal(result.error,'stale_data')
+    assert.equal(result.loggedIn,false)
+    assert.equal(result.targetAccount,'student-one')
+    assert.deepEqual(b.checks,candidate?[2,4]:[2])
+    assert.equal((await b.call('SCAN_ACTIVE_TAB')).ok,false)
+    assert.equal((await b.call('SYNC_TO_GPAWAY',payload)).ok,false)
+    assert.equal(b.writes.length,0)
+  }
+})
+
+test('a stale result without an account never selects another tab',async()=>{
+  const b=bridge()
+  b.target.lastAccessed=100
+  b.apps.push(appTab(4,10))
+  b.auth=id=>id===2?{...stale,targetAccount:''}:fresh
+  assert.equal((await b.call('CHECK_AUTH')).error,'stale_data')
+  assert.deepEqual(b.checks,[2])
+  assert.equal((await b.call('SCAN_ACTIVE_TAB')).ok,false)
+})
+
+test('moving to a fresh tab for the same account invalidates selections from the stale tab',async()=>{
+  const b=bridge()
+  await b.start()
+  b.apps.push(appTab(4,10))
+  b.auth=id=>id===2?stale:fresh
+  assert.equal((await b.call('CHECK_AUTH')).loggedIn,true)
+  assert.equal((await b.call('SYNC_TO_GPAWAY',payload)).ok,false)
+  assert.equal(b.writes.length,0)
+  assert.equal((await b.call('SCAN_ACTIVE_TAB')).ok,true)
+  assert.equal((await b.call('SYNC_TO_GPAWAY',payload)).ok,true)
+  assert.equal(b.writes[0].id,4)
+})
+
+test('a late fallback cannot replace a newer account check',async()=>{
+  const b=bridge()
+  b.target.lastAccessed=100
+  b.apps.push(appTab(4,10))
+  let finish
+  b.auth=id=>id===2?stale:new Promise(resolve=>{finish=resolve})
+  const pending=b.call('CHECK_AUTH')
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(typeof finish,'function')
+  b.auth=()=>fresh
+  await b.start()
+  finish(fresh)
+  assert.equal((await pending).ok,false)
+  assert.equal((await b.call('SYNC_TO_GPAWAY',payload)).ok,true)
+  assert.equal(b.writes[0].id,2)
+})
 
 test('only GPAway has permanent access, the course reader runs on explicit action with local selectors',()=>{
   const manifest = JSON.parse(script('manifest.json'))
