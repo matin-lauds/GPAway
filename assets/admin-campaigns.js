@@ -314,7 +314,8 @@
     add(box, 'b', render(item.content, {preview:true}).subject)
     for (const lang of languages) {
       const sample=render(item.content,{preview:true,lang})
-      add(box,'p',localeNames[lang]+'：'+(sample.language===lang ? sample.subject : '未填写完整，将使用简体中文版本'), 'mc-note')
+      const row=add(box,'p',localeNames[lang]+'：'+(sample.language===lang ? sample.subject : '未填写完整，将使用简体中文版本'), 'mc-note')
+      if (sample.language===lang) row.setAttribute('data-i18n-skip','')
     }
     if (!service) add(box, 'p', item.content.classification === 'notice'
       ? '产品更新（非商业广告）：仅可发送客观的功能更新，不得包含商业推广。'

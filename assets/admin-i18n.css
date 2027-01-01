@@ -1,0 +1,61 @@
+/* Keep the centered login wordmark and use the site's compact language pill. */
+.admin-auth-page .auth-topbar {
+  position: relative;
+  min-height: 36px;
+  z-index: 5;
+}
+.admin-auth-page .auth-topbar [data-admin-language] {
+  position: absolute;
+  inset: 50% 0 auto auto;
+  transform: translateY(-50%);
+}
+.ad-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ad-sidebar-head [data-admin-language] {
+  position: relative;
+  inset: auto;
+  flex: none;
+  margin-left: auto;
+}
+.ad-sidebar-head .gp-lang-switch {
+  height: 32px;
+  padding-inline: 10px;
+}
+.ad-sidebar-head .lang-label-full { display: none; }
+.ad-sidebar-head .lang-label-short { display: inline; }
+[data-admin-language] button:focus-visible {
+  outline: 2px solid #a5cdfd;
+  outline-offset: 2px;
+}
+#admin-dashboard-section .ad-nav-btn { flex-shrink: 0; }
+html[data-lang="en"] #admin-dashboard-section .ad-nav-btn {
+  min-height: 35px;
+  height: auto;
+  line-height: 1.25;
+  padding-block: 7px;
+}
+html[data-lang="en"] .ad-page-head { flex-wrap: wrap; }
+html[data-lang="en"] .ad-toolbar { flex-wrap: wrap; }
+html[data-lang="en"] .ad-page-head h1 { line-height: 1.2; }
+html[data-lang="en"] .admin-auth-page .auth-intro h1 {
+  font-size: clamp(32px, 4.8vw, 66px) !important;
+  letter-spacing: -0.025em;
+}
+@media (max-width: 900px) {
+  .ad-sidebar-head .lang-label-full { display: inline; }
+  .ad-sidebar-head .lang-label-short { display: none; }
+  #admin-dashboard-section .ad-nav-btn { white-space: nowrap; }
+}
+@media (max-width: 540px) {
+  .ad-sidebar-head .lang-label-full { display: none; }
+  .ad-sidebar-head .lang-label-short { display: inline; }
+  .ad-sidebar-head .gp-lang-switch { gap: 4px; padding-inline: 8px; }
+}
+@media (max-width: 360px) {
+  .admin-auth-page .auth-topbar-brand { margin-left: 0 !important; }
+  #admin-dashboard-section .ad-brand img { height: 18px; }
+}

@@ -45,7 +45,8 @@ flowchart TD
 - 改 `core-bundle.js` 的行为先看 `core-app.js` 和目录构建脚本。改 `cloud-account.js` 看 `cloud-account-entry.js`，改 `glisse-ui.js` 看 [glisse-ui.jsx](../assets/glisse-ui.jsx)。生成物清单见 [.gitignore](../.gitignore)。构建会改写 HTML，使用独立副本。
 - 欢迎页语言见 [welcome-i18n.js](../assets/welcome-i18n.js)，站内见 [site-i18n.js](../assets/site-i18n.js) 和 [i18n-core.js](../assets/i18n-core.js)。动态文案也可能在对应业务脚本。移动端课程布局见 [mobile-planner.css](../assets/mobile-planner.css)。核对简中、繁中、英文及两种屏幕宽度。
 - 英文界面整句与日志事件在 [i18n-dict-en.js](../assets/i18n-dict-en.js) 分开处理。培养方案按课号优先查英文目录，找不到再用 [i18n-catalog-en.js](../assets/i18n-catalog-en.js) 里的原名。课程详情在 [guide.js](../assets/guide.js) 翻译完整条件。保留课号、学分、先修和同修的原始逻辑，切勿编辑生成的课程 JSON。
-- 繁体界面先用 [i18n-zh-hant.js](../assets/i18n-zh-hant.js) 的词组消歧。Matins 的控件有独立文案，站内语言脚本只为白名单控件补繁体。消息、用户输入、附件名及自定义指令都要原样保留。退订页由 [mail-unsubscribe.js](../assets/mail-unsubscribe.js) 独立选语言。管理员后台沿用单语界面，测试要求它与学生端语言脚本隔离。
+- 繁体界面先用 [i18n-zh-hant.js](../assets/i18n-zh-hant.js) 的词组消歧。Matins 的控件有独立文案，站内语言脚本只为白名单控件补繁体。消息、用户输入、附件名及自定义指令都要原样保留。退订页由 [mail-unsubscribe.js](../assets/mail-unsubscribe.js) 独立选语言。
+- [管理后台](../assets/admin-i18n.js)复用主站语言偏好、繁体转换和菜单样式。登录页右上角和工作台侧栏顶部可切换简体中文、繁體中文及 English，无需重新加载。后台只翻译[界面文案](../assets/admin-i18n-en.js)，邮件编辑语言独立选择。原始记录、邮件、协议正文等使用 `data-i18n-skip` 标记或在后台语言脚本中排除。参见[后台语言测试](../scripts/test-admin-languages.cjs)。
 
 ## 账号与会话
 

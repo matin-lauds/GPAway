@@ -169,7 +169,7 @@ test('core-bundle restores internal campus/category keys and supports zh-Hant', 
   assert.ok(bundle.includes('toTraditional'))
 })
 
-test('Built HTML pages wire 3-language i18n, exclude admin.html, keep calligraphy, and include auth/route fixes', () => {
+test('Built HTML pages wire 3-language i18n, keep calligraphy, and include auth/route fixes', () => {
   const nonAdmin = ['welcome.html', 'index.html', 'privacy.html', 'terms.html', 'suspended.html', 'appeal.html']
   for (const file of nonAdmin) {
     const html = fs.readFileSync(file, 'utf8')
@@ -181,11 +181,6 @@ test('Built HTML pages wire 3-language i18n, exclude admin.html, keep calligraph
     const headEnd = html.indexOf('</head>')
     assert.ok(cssIdx > 0 && cssIdx < headEnd, `${file} i18n-en.css must be inside <head>`)
     assert.ok(!/assets\/(?:styles|public-terms|subpages|privacy-portal|compliance-overrides)\.css/.test(html.slice(cssIdx, headEnd)), `${file} i18n-en.css must load after base stylesheets`)
-  }
-
-  const adminHtml = fs.readFileSync('admin.html', 'utf8')
-  for (const forbidden of ['i18n-core.js', 'i18n-zh-hant.js', 'site-i18n.js', 'i18n-en.css', 'i18n-dict-en.js', 'i18n-legal-en.js']) {
-    assert.ok(!adminHtml.includes(forbidden), `admin.html must NOT load ${forbidden}`)
   }
 
   const welcomeHtml = fs.readFileSync('welcome.html', 'utf8')

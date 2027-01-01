@@ -316,7 +316,7 @@
 
     const uidLabel = fmtUid(acc.userId);
     const todayMeta = '本周期已用 '+fmtInt(acc.todayUsed)+' Token · '+(acc.unlimited?'无上限':'剩余 '+fmtInt(acc.todayRemaining)+' Token');
-    const noteMeta = acc.quotaNote ? `<span>备注：<strong>${esc(acc.quotaNote)}</strong></span>` : '';
+    const noteMeta = acc.quotaNote ? `<span>备注：<strong data-i18n-skip>${esc(acc.quotaNote)}</strong></span>` : '';
     const updatedMeta = acc.quotaUpdatedAtFormatted ? `<span>配额更新：<strong>${esc(acc.quotaUpdatedAtFormatted)}</strong></span>` : '';
 
     detailInfoWrap.innerHTML = `

@@ -75,8 +75,8 @@
     const top=add(card,'div',null,'cf-meta')
     add(top,'strong',[sections[row.section],row.course_code].filter(Boolean).join(' · '))
     add(top,'span',window.GPAwayFormatUserId(row.user_id)+' · '+date(row.submitted_at))
-    add(card,'p',row.context,'ca-hint')
-    add(card,'p',row.message,'cf-message')
+    add(card,'p',row.context,'ca-hint').setAttribute('data-i18n-skip','')
+    add(card,'p',row.message,'cf-message').setAttribute('data-i18n-skip','')
     let review
     if (row.status==='pending') {
       review=add(card,'textarea')
@@ -86,7 +86,11 @@
       review.setAttribute('aria-label','内部审核备注')
     } else {
       add(card,'p',outcome(row)+' · '+date(row.reviewed_at),row.mail_status==='failed'?'ca-error':'ca-hint')
-      if (row.review_note) add(card,'p','审核备注 · '+row.review_note,'cf-message')
+      if (row.review_note) {
+        const note=add(card,'p',null,'cf-message')
+        add(note,'span','审核备注')
+        add(note,'span',' · '+row.review_note).setAttribute('data-i18n-skip','')
+      }
     }
     const actions=add(card,'div',null,'ca-buttons')
     button(actions,'编辑相关资料',async()=>{
@@ -165,7 +169,9 @@
         b.setAttribute('aria-pressed',String(selected===item.target))
         b.dataset.target=item.target
         add(b,'strong',[item.code,item.name].filter(Boolean).join(' · '))
-        add(b,'span',item.context+(item.changed?' · 已修改':''))
+        const context=add(b,'span')
+        add(context,'span',item.context).setAttribute('data-i18n-skip','')
+        if (item.changed) context.append(' · 已修改')
         b.onclick=async()=>{ if (await discard()) select(item.target,true) }
       }
       pages('cc',offset,20,total>offset+20,find)
@@ -193,7 +199,9 @@
     const {target,revision,base,fields,controls}=item
     draft.replaceChildren()
     add(draft,'h2',item.name||base.code,'cc-heading')
-    add(draft,'p',item.context+' · '+(revision?'版本 '+revision+' · '+date(item.updated):'原始资料'),'ca-hint')
+    const context=add(draft,'p',null,'ca-hint')
+    add(context,'span',item.context).setAttribute('data-i18n-skip','')
+    context.append(' · '+(revision?'版本 '+revision+' · '+date(item.updated):'原始资料'))
     const form=add(draft,'form',null,'cc-form')
     form.autocomplete='off'
     const inputs=new Map()
@@ -215,7 +223,11 @@
       }
       if (key==='minimum') f.placeholder='例如 C 或 B+'
       f.value=(Object.hasOwn(fields,key)?fields[key]:base[key])??''
-      if (Object.hasOwn(fields,key)) add(wrap,'small','原值 · '+(base[key]||'空'),'ca-hint')
+      if (Object.hasOwn(fields,key)) {
+        const original=add(wrap,'small','原值','ca-hint')
+        const value=add(original,'span',' · '+(base[key]||'空'))
+        if (base[key]) value.setAttribute('data-i18n-skip','')
+      }
       inputs.set(key,f)
     }
     form.oninput=()=>{dirty=true}
@@ -271,8 +283,11 @@
             const row=add(list,'div')
             add(row,'p','版本 '+version.revision+' · '+time(version.updated_at),'ca-hint')
             if (!Object.keys(version.fields).length) add(row,'p','恢复原始资料')
-            for (const [k,value] of Object.entries(version.fields))
-              add(row,'p',(controls.find(c=>c.key===k)?.label||k)+' · '+(value??'空'))
+            for (const [k,value] of Object.entries(version.fields)) {
+              const field=add(row,'p',controls.find(c=>c.key===k)?.label||k)
+              const text=add(field,'span',' · '+(value??'空'))
+              if (value!=null) text.setAttribute('data-i18n-skip','')
+            }
             if (version.revision!==revision) button(row,'载入此版本',async()=>{
               if (await discard()) { fill(version.fields); form.scrollIntoView({block:'start'}) }
             })

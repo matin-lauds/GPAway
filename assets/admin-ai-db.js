@@ -362,8 +362,8 @@ function archiveLabel(doc) {
       <tr>
         <td class="aim-chk-cell"><input type="checkbox" class="ad-check" data-kb-chk="${esc(d.id)}" ${state.selected.has(d.id) ? 'checked' : ''}></td>
         <td>
-          <div class="ad-cell-primary">${esc(d.title)} <span class="aim-ver">v${d.current_version || 1}</span></div>
-          <div class="ad-cell-sub">${esc(archiveLabel(d))}${d.applicable_year ? ' · ' + esc(d.applicable_year) : ''}${d.conflict_flags?.length ? ` · <span class="aim-flag">${d.conflict_flags.length} 项待核</span>` : ''}</div>
+          <div class="ad-cell-primary" data-i18n-skip>${esc(d.title)} <span class="aim-ver">v${d.current_version || 1}</span></div>
+          <div class="ad-cell-sub"><span ${d.file_name && !d.referenceOnly && d.metadata?.format !== 'graduate-v1' ? 'data-i18n-skip' : ''}>${esc(archiveLabel(d))}</span>${d.applicable_year ? ' · ' + esc(d.applicable_year) : ''}${d.conflict_flags?.length ? ` · <span class="aim-flag">${d.conflict_flags.length} 项待核</span>` : ''}</div>
         </td>
         <td><span class="ad-pill-box ad-pill-neutral">${esc(DOC_TYPE_LABELS[d.doc_type] || d.doc_type)}</span></td>
         <td class="aim-date-cell">${esc(d.updatedAtFormatted || '—')}</td>

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="dark">
-<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-mjFsiVp2UigEB5xCtEdgKbs5xpcGyI9csLZwsKY4E4Q='; script-src-attr 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='"><script defer src="/assets/action-feedback.js?v=928d04a6aa08"></script>
+<head><meta id="gp-script-policy" http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-8tJxTzAUYCEVZFCDofBj7lLguTQcaoky+R5TNX8LS4I='; script-src-attr 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='"><script defer src="/assets/action-feedback.js?v=928d04a6aa08"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <script src="/assets/desktop-scale.js?v=acd5bdecb985"></script>
@@ -773,21 +773,23 @@
     }
   </style>
   <link rel="stylesheet" href="/assets/admin-campaigns.css?v=d45d02a34fde">
+  <script defer src="/assets/i18n-core.js?v=3e6ea10ac40d"></script>
+  <script defer src="/assets/i18n-zh-hant.js?v=cc711ebb06bc"></script>
   <script defer src="/assets/mail-layout.js?v=592b09194cdb"></script>
   <script defer src="/assets/admin-mail-template.js?v=7df78029310a"></script>
-  <script defer src="/assets/admin-campaigns.js?v=689cda5b2c2b"></script>
+  <script defer src="/assets/admin-campaigns.js?v=3152ab9817ff"></script>
   <link rel="stylesheet" href="/assets/admin-courses.css?v=62493987e424">
-  <script defer src="/assets/admin-courses.js?v=713964874a7e"></script>
+  <script defer src="/assets/admin-courses.js?v=165579b7f11c"></script>
   <link rel="stylesheet" href="/assets/admin-legal.css?v=1502246bb6aa">
   <script defer src="/assets/admin-legal.js?v=338ad364791c"></script>
   <script defer src="/assets/admin-authenticators.js?v=59c33e568c80"></script>
   <script defer src="/assets/admin-dashboard.js?v=f053b2cce58a"></script>
   <script defer src="/assets/admin-passkeys.js?v=2431d11ef13c"></script>
   <script defer src="/assets/admin-ai-models.js?v=d631a6b24276"></script>
-  <script defer src="/assets/admin-ai.js?v=df26cb359e7d"></script>
-  <script defer src="/assets/admin-ai-db.js?v=4e9123f3f8be"></script>
-  <script defer src="/assets/admin-members.js?v=aec157022fbb"></script>
-  <script defer src="/assets/admin-security.js?v=85a1e91e4ee6"></script>
+  <script defer src="/assets/admin-ai.js?v=fb7287ce3b75"></script>
+  <script defer src="/assets/admin-ai-db.js?v=deab03e6d09f"></script>
+  <script defer src="/assets/admin-members.js?v=07273464d4f0"></script>
+  <script defer src="/assets/admin-security.js?v=73034edbbea4"></script>
   <style id="gp-admin-security-style">
     #admin-auth-section.is-minimal-auth .auth-card {
       padding: 36px 28px !important;
@@ -2292,6 +2294,10 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
       dialog.ad-modal .ad-form-row-3 { grid-template-columns: 1fr; }
     }
     </style>
+  <link rel="stylesheet" href="/assets/i18n-en.css?v=857cab00c3c2">
+  <link rel="stylesheet" href="/assets/admin-i18n.css?v=33a8880b9159">
+  <script defer src="/assets/admin-i18n-en.js?v=b4acafc410b5"></script>
+  <script defer src="/assets/admin-i18n.js?v=70e8a088b9f3"></script>
 </head>
 <body>
   <div id="admin-boot-loading" class="admin-boot" role="status" aria-live="polite">
@@ -2307,6 +2313,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           <img src="/assets/gpaway-logo.svg" alt="GPAway" class="auth-topbar-logo">
         </a>
       </div>
+      <div class="gp-lang-wrap gp-auth-lang" data-admin-language data-i18n-skip hidden></div>
     </header>
 
     <div class="auth-stage">
@@ -2426,10 +2433,11 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
   <!-- 管理员工作台 -->
   <div id="admin-dashboard-section" hidden>
     <aside class="ad-sidebar">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div class="ad-sidebar-head">
         <a class="ad-brand" href="https://gpaway.cn/" aria-label="GPAway 首页">
           <img src="/assets/gpaway-logo.svg" alt="GPAway">
         </a>
+        <div class="gp-lang-wrap" data-admin-language data-i18n-skip hidden></div>
         <button type="button" id="btn-admin-logout-m" class="ad-btn ad-btn-ghost ad-btn-sm ad-mobile-logout">退出登录</button>
       </div>
 
@@ -3225,7 +3233,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
         if (typeof window.GPAwayAdminConfirm === 'function') {
           return window.GPAwayAdminConfirm({ title, message, confirmText, danger });
         }
-        return Promise.resolve(confirm(message));
+        return Promise.resolve(confirm(window.GPAwayAdminTranslate?.(message) ?? message));
       }
       window.GPAwayFormatUserId = formatUserId;
       window.GPAwayAdminUI = Object.freeze({esc, showToast, confirmDialog});
@@ -3382,7 +3390,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           cardTitle.textContent = '动态验证登录';
           cardSubtitle.textContent = '请输入验证器中的 6 位动态验证码';
           totpLoginInput.value = '';
-          setTimeout(() => totpLoginInput.focus(), 40);
+          setTimeout(() => { if (!document.activeElement?.closest('[data-admin-language]')) totpLoginInput.focus(); }, 40);
         } else if (mode === 'init') {
           cardTitle.textContent = '绑定新的动态验证器';
           cardSubtitle.textContent = '先通过授权邮箱验证，原有验证器将继续有效';
@@ -3391,7 +3399,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
           cardTitle.textContent = '扫码完成绑定';
           cardSubtitle.textContent = '支持 Okta Verify、Google 或 Microsoft Authenticator';
           totpConfirmInput.value = '';
-          setTimeout(() => totpConfirmInput.focus(), 40);
+          setTimeout(() => { if (!document.activeElement?.closest('[data-admin-language]')) totpConfirmInput.focus(); }, 40);
         }
       }
 
@@ -3493,7 +3501,7 @@ html body .gp-device-name input{margin:0!important;width:100%;box-sizing:border-
               <div class="ad-record-title">${esc(item.email)}</div>
               <div class="ad-record-meta">
                 ${esc(item.suspensionReasonLabel || item.suspensionReason)} · ${esc(item.createdAtFormatted)}
-                ${item.handledAt ? `<br>结论：${esc(item.decisionReason || '—')} · ${esc(item.handledAt)}` : ''}
+                ${item.handledAt ? `<br>结论：<span data-i18n-skip>${esc(item.decisionReason || '—')}</span> · ${esc(item.handledAt)}` : ''}
               </div>
             </div>`;
           const headRight = document.createElement('div');
@@ -3966,10 +3974,13 @@ function showMailBody(parent, mail) {
     return;
   }
   const boundary = text.search(/^(?:[ \t]*[_-]{5,}[ \t]*\n+)?(?:发件人|寄件者|From)[:：][^\n]*\n(?:[ \t]*\n)*(?:发送时间|寄件日期|Sent|Date)[:：]|^On .{1,600}wrote:\s*$|^在.{1,500}写道[:：]\s*$|^-+\s*Original Message\s*-+$|^>.*$/im);
-  body.textContent = (boundary < 0 ? text : text.slice(0,boundary).trim()) || (boundary < 0 ? '（无正文）' : '（仅引用历史邮件）');
+  const content = boundary < 0 ? text : text.slice(0,boundary).trim();
+  if (content) body.setAttribute('data-i18n-skip', '');
+  body.textContent = content || (boundary < 0 ? '（无正文）' : '（仅引用历史邮件）');
   if (boundary >= 0) {
     const original = document.createElement('div');
     original.className = 'ad-mail-text';
+    original.setAttribute('data-i18n-skip', '');
     original.textContent = text.slice(boundary);
     disclosure().append(original);
   }
@@ -3996,7 +4007,9 @@ let inboxVersion = 0;
         inboxListView.hidden = true;
         inboxDetailView.hidden = false;
         syncPath('/inbox/' + encodeURIComponent(emailId), push);
-        document.getElementById('inbox-detail-subject').textContent = '加载中';
+        const heading = document.getElementById('inbox-detail-subject');
+        heading.removeAttribute('data-i18n-skip');
+        heading.textContent = '加载中';
         document.getElementById('inbox-detail-badge').innerHTML = '';
         const inboxPanelEl = document.getElementById('panel-inbox');
         setPanelLoading(inboxPanelEl, true);
@@ -4035,7 +4048,8 @@ let inboxVersion = 0;
             const m = await read(letter);
             if (!active()) return;
             if (letter.id === emailId) {
-              document.getElementById('inbox-detail-subject').textContent = thread?.subject || m.subject;
+              heading.setAttribute('data-i18n-skip', '');
+              heading.textContent = thread?.subject || m.subject;
               document.getElementById('inbox-detail-badge').textContent = m.mailbox;
               subject.value = 'Re: ' + mailSubject(m.subject);
               send.disabled = false;
@@ -4072,7 +4086,7 @@ let inboxVersion = 0;
               head.className = 'ad-record-head';
               head.innerHTML = `
                 <div>
-                  <div class="ad-record-title">${esc(r.subject)}</div>
+                  <div class="ad-record-title" data-i18n-skip>${esc(r.subject)}</div>
                   <div class="ad-record-meta">${esc(r.mailbox)} · ${esc(r.createdAtFormatted)}</div>
                 </div>`;
               const headRight = document.createElement('div');
@@ -4170,7 +4184,7 @@ let inboxVersion = 0;
             : '<span class="ad-pill-box ad-pill-amber"><span class="ad-dot ad-dot-amber"></span>未回复</span>';
           btn.innerHTML = `
             <span class="ad-row-main">
-              <span class="ad-row-title">${esc(item.subject)}</span>
+              <span class="ad-row-title" data-i18n-skip>${esc(item.subject)}</span>
               <span class="ad-row-sub"><span>${esc(item.from)}</span><span>${esc(item.createdAtFormatted)}</span></span>
             </span>
             <span class="ad-row-right">${boxTag}${statusHtml}</span>`;
